@@ -1,57 +1,39 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { publishToSocialAccount } from "@/lib/social/social-publishing";
 
 export async function POST(request: Request) {
   const cronSecret = process.env.CRON_SECRET;
-  if (cronSecret && request.headers.get("authorization") !== `Bearer ${cronSecret}`) {
-    return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
-  }
-
-  const supabase = await createClient();
-  const now = new Date().toISOString();
-  const { data: targets, error } = await supabase
-    .from("content_targets")
-    .select("id,content_id,social_account_id,attempt_count")
-    .eq("status", "queued")
-    .lte("scheduled_at", now)
-    .order("scheduled_at", { ascending: true })
-    .limit(20);
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-
-  const results: Array<{ id: string; status: string; error?: string }> = [];
-  for (const target of targets ?? []) {
-    const { data: claimed } = await supabase
-      .from("content_targets")
-      .update({ status: "publishing", attempt_count: (target.attempt_count ?? 0) + 1, updated_at: now })
-      .eq("id", target.id)
-      .eq("status", "queued")
-      .select("id")
-      .maybeSingle();
-    if (!claimed) continue;
-
-    await supabase.from("publishing_attempts").insert({ content_target_id: target.id, status: "started" });
-    try {
-      const { data: content } = await supabase.from("content_items").select("title,caption,media_urls").eq("id", target.content_id).single();
-      const { data: account } = await supabase.from("social_accounts").select("id,platform,provider_account_id,access_token_encrypted,metadata").eq("id", target.social_account_id).single();
-      if (!content || !account) throw new Error("Publishing target data could not be loaded.");
-
-      const result = await publishToSocialAccount(account, {
-        title: content.title,
-        caption: content.caption,
-        media_urls: Array.isArray(content.media_urls) ? content.media_urls.filter((value): value is string => typeof value === "string") : [],
-      });
-
-      await supabase.from("content_targets").update({ status: "published", published_at: new Date().toISOString(), provider_post_id: result.providerPostId, last_error: null, updated_at: new Date().toISOString() }).eq("id", target.id);
-      await supabase.from("publishing_attempts").update({ status: "succeeded", provider_response: result.response }).eq("content_target_id", target.id).eq("status", "started");
-      await supabase.from("content_items").update({ status: "published", published_at: new Date().toISOString(), provider_post_ids: { [account.platform]: result.providerPostId } }).eq("id", target.content_id);
-      results.push({ id: target.id, status: "published" });
-    } catch (publishError) {
-      const message = publishError instanceof Error ? publishError.message : "Publishing failed.";
-      await supabase.from("content_targets").update({ status: "failed", last_error: message, updated_at: new Date().toISOString() }).eq("id", target.id);
-      await supabase.from("publishing_attempts").update({ status: "failed", error_message: message }).eq("content_target_id", target.id).eq("status", "started");
-      results.push({ id: target.id, status: "failed", error: message });
+  if (cronSecret && request.headers.get("authorization") !== `Bearer ${cronSecret}`) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+  try {
+    const supabase = createAdminClient();
+    const now = new Date().toISOString();
+    const { data: targets, error } = await supabase.from("content_targets").select("id,content_id,social_account_id,attempt_count").eq("status", "queued").lte("scheduled_at", now).order("scheduled_at", { ascending: true }).limit(20);
+    if (error) throw new Error(error.message);
+    const results: Array<{ id: string; status: string; error?: string }> = [];
+    for (const target of targets ?? []) {
+      const { data: claimed } = await supabase.from("content_targets").update({ status: "publishing", attempt_count: (target.attempt_count ?? 0) + 1, updated_at: now }).eq("id", target.id).eq("status", "queued").select("id").maybeSingle();
+      if (!claimed) continue;
+      await supabase.from("publishing_attempts").insert({ content_target_id: target.id, status: "started" });
+      try {
+        const { data: content } = await supabase.from("content_items").select("title,caption,media_urls").eq("id", target.content_id).single();
+        const { data: account } = await supabase.from("social_accounts").select("id,platform,provider_account_id,access_token_encrypted,metadata").eq("id", target.social_account_id).single();
+        if (!content || !account) throw new Error("Publishing target data could not be loaded.");
+        const result = await publishToSocialAccount(account, { title: content.title, caption: content.caption, media_urls: Array.isArray(content.media_urls) ? content.media_urls.filter((value): value is string => typeof value === "string") : [] });
+        const publishedAt = new Date().toISOString();
+        await supabase.from("content_targets").update({ status: "published", published_at: publishedAt, provider_post_id: result.providerPostId, last_error: null, updated_at: publishedAt }).eq("id", target.id);
+        await supabase.from("publishing_attempts").update({ status: "succeeded", provider_response: result.response }).eq("content_target_id", target.id).eq("status", "started");
+        await supabase.from("content_items").update({ status: "published", published_at: publishedAt }).eq("id", target.content_id);
+        results.push({ id: target.id, status: "published" });
+      } catch (publishError) {
+        const message = publishError instanceof Error ? publishError.message : "Publishing failed.";
+        await supabase.from("content_targets").update({ status: "failed", last_error: message, updated_at: new Date().toISOString() }).eq("id", target.id);
+        await supabase.from("publishing_attempts").update({ status: "failed", error_message: message }).eq("content_target_id", target.id).eq("status", "started");
+        results.push({ id: target.id, status: "failed", error: message });
+      }
     }
+    return NextResponse.json({ processed: results.length, results });
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Publishing processor failed." }, { status: 500 });
   }
-  return NextResponse.json({ processed: results.length, results });
 }
