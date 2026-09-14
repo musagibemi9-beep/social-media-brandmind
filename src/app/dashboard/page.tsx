@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { listMyWorkspacesAndBrands } from "@/lib/workspaces/workspace-service";
 
@@ -19,7 +20,7 @@ export default async function DashboardPage() {
             <p className="mt-2 text-sm text-slate-600">Signed in as {email}</p>
           </div>
           <form action="/auth/signout" method="post">
-            <button className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700">
+            <button type="submit" className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
               Sign out
             </button>
           </form>
@@ -38,9 +39,9 @@ export default async function DashboardPage() {
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
             Create a brand profile first. Later, Brand Brain will combine this approved profile with websites, documents, assets, and other knowledge sources.
           </p>
-          <a href="/dashboard/brands" className="mt-5 inline-flex rounded-xl bg-slate-950 px-5 py-3 text-sm font-semibold text-white">
+          <Link href="/dashboard/brands" className="mt-5 inline-flex rounded-xl bg-slate-950 px-5 py-3 text-sm font-semibold text-white hover:bg-slate-800">
             Open Brand Brain
-          </a>
+          </Link>
         </section>
       </div>
     </main>
@@ -56,9 +57,9 @@ function Card({ title, value, href }: { title: string; value: string; href?: str
   );
 
   return href ? (
-    <a href={href} className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 hover:ring-slate-400">
+    <Link href={href} className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 hover:ring-slate-400">
       {content}
-    </a>
+    </Link>
   ) : (
     <div className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">{content}</div>
   );
