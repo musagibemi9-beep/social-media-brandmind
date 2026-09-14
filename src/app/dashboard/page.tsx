@@ -5,11 +5,10 @@ import { listMyWorkspacesAndBrands } from "@/lib/workspaces/workspace-service";
 const navigation = [
   { label: "Overview", href: "/dashboard", active: true },
   { label: "Create", href: "/dashboard/content-studio" },
+  { label: "Content", href: "/dashboard/content-studio" },
   { label: "Calendar" },
-  { label: "Content Library" },
-  { label: "Brand Brain", href: "/dashboard/brands" },
+  { label: "Brands", href: "/dashboard/brands" },
   { label: "Social Accounts", href: "/dashboard/brands" },
-  { label: "Campaigns" },
   { label: "Analytics" },
   { label: "Settings" },
 ];
@@ -34,19 +33,8 @@ export default async function DashboardPage() {
           <nav className="flex-1 space-y-1 p-4">
             {navigation.map((item) =>
               item.href ? (
-                <Link
-                  key={item.label}
-                  href={item.href}
-                  className={`flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium ${
-                    item.active
-                      ? "bg-slate-950 text-white"
-                      : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"
-                  }`}
-                >
+                <Link key={item.label} href={item.href} className={`flex items-center rounded-xl px-3 py-2.5 text-sm font-medium ${item.active ? "bg-slate-950 text-white" : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"}`}>
                   <span>{item.label}</span>
-                  {!item.active && item.label === "Create" && (
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] uppercase tracking-wide text-slate-500">Live</span>
-                  )}
                 </Link>
               ) : (
                 <div key={item.label} className="flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium text-slate-400">
@@ -59,9 +47,7 @@ export default async function DashboardPage() {
           <div className="border-t border-slate-200 p-4">
             <p className="truncate text-xs text-slate-500">{email}</p>
             <form action="/auth/signout" method="post" className="mt-3">
-              <button type="submit" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
-                Sign out
-              </button>
+              <button type="submit" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Sign out</button>
             </form>
           </div>
         </aside>
@@ -74,16 +60,12 @@ export default async function DashboardPage() {
                 <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Overview</h1>
                 <p className="mt-1 text-sm text-slate-500">Your brand operations command center.</p>
               </div>
-              <Link href="/dashboard/content-studio" className="rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800">
-                + Create
-              </Link>
+              <Link href="/dashboard/content-studio" className="rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800">Create</Link>
             </div>
             <nav className="mx-auto mt-5 flex max-w-7xl gap-2 overflow-x-auto pb-1 lg:hidden">
               {navigation.map((item) =>
                 item.href ? (
-                  <Link key={item.label} href={item.href} className={`whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium ${item.active ? "bg-slate-950 text-white" : "bg-slate-100 text-slate-600"}`}>
-                    {item.label}
-                  </Link>
+                  <Link key={item.label} href={item.href} className={`whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium ${item.active ? "bg-slate-950 text-white" : "bg-slate-100 text-slate-600"}`}>{item.label}</Link>
                 ) : (
                   <span key={item.label} className="whitespace-nowrap rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-400">{item.label}</span>
                 ),
@@ -95,7 +77,7 @@ export default async function DashboardPage() {
             <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
               <MetricCard label="Brands" value={String(brandCount)} href="/dashboard/brands" />
               <MetricCard label="Brand Brain" value={brandCount ? "Active" : "Start here"} href="/dashboard/brands" />
-              <MetricCard label="Content Studio" value="Ready" href="/dashboard/content-studio" />
+              <MetricCard label="Content" value="Ready" href="/dashboard/content-studio" />
               <MetricCard label="Publishing" value="Coming next" />
             </section>
 
@@ -105,16 +87,14 @@ export default async function DashboardPage() {
                   <div>
                     <p className="text-xs font-bold uppercase tracking-[0.16em] text-slate-400">Workflow</p>
                     <h2 className="mt-2 text-2xl font-bold tracking-tight">From brand knowledge to publishing</h2>
-                    <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-                      BrandMind follows the product structure: understand the brand, create grounded content, connect destinations, then publish, schedule, measure, and learn.
-                    </p>
+                    <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">BrandMind follows the product structure: understand the brand, create grounded content, connect destinations, then publish, schedule, measure, and learn.</p>
                   </div>
                   <Link href="/dashboard/brands" className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Manage brands</Link>
                 </div>
 
                 <div className="mt-7 grid gap-3 md:grid-cols-5">
                   <WorkflowStep number="01" title="Brand Brain" detail="Source of truth" href="/dashboard/brands" />
-                  <WorkflowStep number="02" title="Create" detail="Content Studio" href="/dashboard/content-studio" />
+                  <WorkflowStep number="02" title="Create" detail="Content workspace" href="/dashboard/content-studio" />
                   <WorkflowStep number="03" title="Connect" detail="Social destinations" href="/dashboard/brands" />
                   <WorkflowStep number="04" title="Publish" detail="Coming next" />
                   <WorkflowStep number="05" title="Learn" detail="Analytics & optimization" />
@@ -123,11 +103,9 @@ export default async function DashboardPage() {
 
               <div className="rounded-2xl bg-slate-950 p-6 text-white shadow-sm sm:p-7">
                 <p className="text-xs font-bold uppercase tracking-[0.16em] text-slate-400">Primary action</p>
-                <h2 className="mt-2 text-2xl font-bold">Teach BrandMind a brand</h2>
-                <p className="mt-2 text-sm leading-6 text-slate-300">
-                  Start or improve a brand brain so every future content decision is grounded in approved brand context.
-                </p>
-                <Link href="/dashboard/brands" className="mt-6 inline-flex rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-slate-100">Open Brand Brain</Link>
+                <h2 className="mt-2 text-2xl font-bold">Build your brand intelligence</h2>
+                <p className="mt-2 text-sm leading-6 text-slate-300">Give BrandMind your website and source material so it can build the intelligence that powers everything else.</p>
+                <Link href="/dashboard/brands" className="mt-6 inline-flex rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-slate-100">Open Brands</Link>
               </div>
             </section>
 
@@ -142,9 +120,7 @@ export default async function DashboardPage() {
 
               <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {brands.length === 0 ? (
-                  <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-7 text-sm text-slate-500 md:col-span-2 xl:col-span-3">
-                    No brands yet. Create your first brand to establish the Brand Brain foundation.
-                  </div>
+                  <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-7 text-sm text-slate-500 md:col-span-2 xl:col-span-3">No brands yet. Create your first brand to establish the Brand Brain foundation.</div>
                 ) : (
                   brands.slice(0, 6).map((brand) => (
                     <article key={brand.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -155,10 +131,7 @@ export default async function DashboardPage() {
                         </div>
                         <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-500">{brand.status}</span>
                       </div>
-                      <div className="mt-5 grid grid-cols-2 gap-2">
-                        <Link href={`/dashboard/brands/${brand.id}`} className="rounded-lg bg-slate-950 px-3 py-2 text-center text-xs font-bold text-white hover:bg-slate-800">Brand Brain</Link>
-                        <Link href={`/dashboard/brands/${brand.id}/content-studio`} className="rounded-lg border border-slate-300 px-3 py-2 text-center text-xs font-bold text-slate-700 hover:bg-slate-50">Create</Link>
-                      </div>
+                      <div className="mt-5"><Link href={`/dashboard/brands/${brand.id}`} className="block rounded-lg bg-slate-950 px-3 py-2 text-center text-xs font-bold text-white hover:bg-slate-800">Open brand</Link></div>
                     </article>
                   ))
                 )}
