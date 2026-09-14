@@ -97,7 +97,12 @@ export async function buildBrandContext(brandId: string): Promise<BrandContext> 
       logoRules: identity.logo_rules,
     } : null,
     knowledge: (knowledge ?? []).map((item) => ({
-      ...item,
+      id: item.id,
+      title: item.title,
+      knowledgeType: item.knowledge_type,
+      content: item.content,
+      sourceUrl: item.source_url,
+      sourceType: item.source_type,
       reviewStatus: "approved" as const,
     })),
   };
