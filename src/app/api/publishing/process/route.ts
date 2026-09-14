@@ -4,7 +4,7 @@ import { publishToSocialAccount } from "@/lib/social/social-publishing";
 
 export async function POST(request: Request) {
   const cronSecret = process.env.CRON_SECRET;
-  if (cronSecret && request.headers.get("authorization") !== `Bearer ${cronSecret}`) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+  if (!cronSecret || request.headers.get("authorization") !== `Bearer ${cronSecret}`) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   try {
     const supabase = createAdminClient();
     const now = new Date().toISOString();
