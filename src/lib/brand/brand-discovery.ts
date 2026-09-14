@@ -1,4 +1,4 @@
-export type SocialPlatform = "facebook" | "instagram" | "linkedin" | "x" | "youtube" | "tiktok" | "bluesky";
+export type SocialPlatform = string;
 
 export interface PageSignals {
   title: string;
@@ -10,7 +10,7 @@ export interface PageSignals {
 }
 
 export interface SocialProfile {
-  platform: SocialPlatform;
+  platform: string;
   url: string;
 }
 
@@ -19,14 +19,25 @@ const PRIORITY_TERMS = [
   "contact", "team", "mission", "vision", "story", "organization", "organisation",
 ];
 
-const SOCIAL_PATTERNS: Array<[SocialPlatform, RegExp]> = [
-  ["facebook", /https?:\/\/(?:www\.)?facebook\.com\//i],
-  ["instagram", /https?:\/\/(?:www\.)?instagram\.com\//i],
-  ["linkedin", /https?:\/\/(?:[a-z]+\.)?linkedin\.com\/(?:company|in|school|show|organization)\//i],
-  ["x", /https?:\/\/(?:www\.)?(?:x|twitter)\.com\//i],
-  ["youtube", /https?:\/\/(?:www\.)?youtube\.com\//i],
-  ["tiktok", /https?:\/\/(?:www\.)?tiktok\.com\//i],
-  ["bluesky", /https?:\/\/(?:bsky\.app|bsky\.social)\//i],
+const SOCIAL_HOSTS: Array<[string, RegExp]> = [
+  ["Facebook", /(?:^|\.)facebook\.com$/i],
+  ["Instagram", /(?:^|\.)instagram\.com$/i],
+  ["LinkedIn", /(?:^|\.)linkedin\.com$/i],
+  ["X", /(?:^|\.)x\.com$|(?:^|\.)twitter\.com$/i],
+  ["YouTube", /(?:^|\.)youtube\.com$|(?:^|\.)youtu\.be$/i],
+  ["TikTok", /(?:^|\.)tiktok\.com$/i],
+  ["Bluesky", /(?:^|\.)bsky\.app$|(?:^|\.)bsky\.social$/i],
+  ["Threads", /(?:^|\.)threads\.net$/i],
+  ["Reddit", /(?:^|\.)reddit\.com$/i],
+  ["Pinterest", /(?:^|\.)pinterest\.com$/i],
+  ["Snapchat", /(?:^|\.)snapchat\.com$/i],
+  ["Telegram", /(?:^|\.)t\.me$|(?:^|\.)telegram\.me$/i],
+  ["WhatsApp", /(?:^|\.)wa\.me$|(?:^|\.)whatsapp\.com$/i],
+  ["Vimeo", /(?:^|\.)vimeo\.com$/i],
+  ["Medium", /(?:^|\.)medium\.com$/i],
+  ["GitHub", /(?:^|\.)github\.com$/i],
+  ["Discord", /(?:^|\.)discord\.com$|(?:^|\.)discord\.gg$/i],
+  ["Mastodon", /(?:^|\.)mastodon\.[a-z.]+$/i],
 ];
 
 function decodeEntities(value: string): string {
@@ -86,7 +97,10 @@ export function extractPageSignals(html: string, pageUrl: string): PageSignals {
   const metadata: Record<string, string> = {};
   for (const match of html.matchAll(/<meta\b[^>]*(?:name|property)=["']([^"']+)["'][^>]*content=["']([\s\S]*?)["'][^>]*>/gi)) {
     const key = match[1].toLowerCase();
-    if (["description", "og:title", "og:description", "og:site_name", "twitter:title", "twitter:description"].includes(key)) metadata[key] = cleanText(match[2]);
+    if (["description", "og:title", "og:description", "og:site_name", "og:image", "twitter:title", "twitter:description", "twitter:image"].includes(key)) {
+      const value = cleanText(match[2]);
+      try { metadata[key] = key.includes("image") ? new URL(value, pageUrl).toString() : value; } catch { metadata[key] = value; }
+    }
   }
   const body = html.match(/<body\b[^>]*>([\s\S]*?)<\/body>/i)?.[1] ?? html;
   const text = cleanText(body).slice(0, 12000);
@@ -94,14 +108,13 @@ export function extractPageSignals(html: string, pageUrl: string): PageSignals {
 }
 
 export function extractSocialProfiles(urls: string[]): SocialProfile[] {
-  const found = new Map<SocialPlatform, string>();
+  const found = new Map<string, string>();
   for (const raw of urls) {
     let url: URL;
     try { url = new URL(raw); } catch { continue; }
     url.hash = "";
-    for (const [platform, pattern] of SOCIAL_PATTERNS) {
-      if (pattern.test(url.toString())) { found.set(platform, url.toString()); break; }
-    }
+    const match = SOCIAL_HOSTS.find(([, pattern]) => pattern.test(url.hostname));
+    if (match) found.set(match[0], url.toString());
   }
   return [...found.entries()].map(([platform, url]) => ({ platform, url }));
 }
