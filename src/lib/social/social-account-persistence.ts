@@ -1,0 +1,82 @@
+import "server-only";
+
+import { createClient } from "@/lib/supabase/server";
+import type { SocialAccountSummary, SocialPlatform } from "./social-account-types";
+import { encryptSocialToken } from "./social-token-crypto";
+
+function mapAccount(data: Record<string, unknown>): SocialAccountSummary {
+  return {
+    id: String(data.id),
+    platform: data.platform as SocialPlatform,
+    providerAccountId: String(data.provider_account_id),
+    accountName: typeof data.account_name === "string" ? data.account_name : null,
+    username: typeof data.username === "string" ? data.username : null,
+    profileUrl: typeof data.profile_url === "string" ? data.profile_url : null,
+    status: data.status as SocialAccountSummary["status"],
+    tokenExpiresAt: typeof data.token_expires_at === "string" ? data.token_expires_at : null,
+    scopes: Array.isArray(data.scopes) ? data.scopes.filter((x): x is string => typeof x === "string") : [],
+    lastError: typeof data.last_error === "string" ? data.last_error : null,
+    createdAt: String(data.created_at),
+    updatedAt: String(data.updated_at),
+  };
+}
+
+async function requireBrandAccess(brandId: string) {
+  const supabase = await createClient();
+  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+  if (claimsError || !claimsData?.claims?.sub) throw new Error("Authentication required.");
+  const { data: brand, error: brandError } = await supabase.from("brands").select("id, workspace_id").eq("id", brandId).maybeSingle();
+  if (brandError || !brand) throw new Error("Brand not found.");
+  const { data: membership, error: membershipError } = await supabase.from("workspace_members").select("workspace_id").eq("workspace_id", brand.workspace_id).eq("user_id", claimsData.claims.sub).maybeSingle();
+  if (membershipError || !membership) throw new Error("Brand access denied.");
+  return { supabase, userId: String(claimsData.claims.sub) };
+}
+
+export async function listSocialAccounts(brandId: string): Promise<SocialAccountSummary[]> {
+  const { supabase } = await requireBrandAccess(brandId);
+  const { data, error } = await supabase.from("social_accounts").select("id, platform, provider_account_id, account_name, username, profile_url, status, token_expires_at, scopes, last_error, created_at, updated_at").eq("brand_id", brandId).order("created_at", { ascending: true });
+  if (error) throw new Error("Unable to load social accounts.");
+  return (data ?? []).map((row) => mapAccount(row));
+}
+
+export async function saveSocialAccount(input: {
+  brandId: string;
+  platform: SocialPlatform;
+  providerAccountId: string;
+  accountName?: string | null;
+  username?: string | null;
+  profileUrl?: string | null;
+  accessToken?: string | null;
+  refreshToken?: string | null;
+  tokenExpiresAt?: string | null;
+  scopes?: string[];
+  metadata?: Record<string, unknown>;
+}): Promise<SocialAccountSummary> {
+  const { supabase, userId } = await requireBrandAccess(input.brandId);
+  const accessTokenEncrypted = input.accessToken ? await encryptSocialToken(input.accessToken) : null;
+  const refreshTokenEncrypted = input.refreshToken ? await encryptSocialToken(input.refreshToken) : null;
+  const { data, error } = await supabase.from("social_accounts").upsert({
+    brand_id: input.brandId,
+    platform: input.platform,
+    provider_account_id: input.providerAccountId,
+    account_name: input.accountName ?? null,
+    username: input.username ?? null,
+    profile_url: input.profileUrl ?? null,
+    status: "connected",
+    access_token_encrypted: accessTokenEncrypted,
+    refresh_token_encrypted: refreshTokenEncrypted,
+    token_expires_at: input.tokenExpiresAt ?? null,
+    scopes: input.scopes ?? [],
+    metadata: input.metadata ?? {},
+    last_error: null,
+  }, { onConflict: "brand_id,platform,provider_account_id" }).select("id, platform, provider_account_id, account_name, username, profile_url, status, token_expires_at, scopes, last_error, created_at, updated_at").single();
+  if (error || !data) throw new Error("Unable to save social account.");
+  void userId;
+  return mapAccount(data);
+}
+
+export async function disconnectSocialAccount(brandId: string, accountId: string): Promise<void> {
+  const { supabase } = await requireBrandAccess(brandId);
+  const { error } = await supabase.from("social_accounts").update({ status: "disconnected", access_token_encrypted: null, refresh_token_encrypted: null, updated_at: new Date().toISOString() }).eq("id", accountId).eq("brand_id", brandId);
+  if (error) throw new Error("Unable to disconnect social account.");
+}
