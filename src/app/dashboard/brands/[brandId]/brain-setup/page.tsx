@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { formatBrandBrainAutoSetupValue } from "@/lib/brand/brand-brain-auto-setup";
+import { formatBrandBrainAutoSetupValue } from "@/lib/brand/brand-brain-auto-setup-format";
 import { requestBrandBrainAutoSetup } from "@/lib/brand/brand-brain-auto-setup-client";
 
 export default function BrandBrainSetupPage({ params }: { params: { brandId: string } }) {
