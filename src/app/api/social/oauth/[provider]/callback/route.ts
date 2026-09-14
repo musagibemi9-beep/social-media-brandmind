@@ -27,8 +27,7 @@ async function fetchLinkedInProfile(accessToken: string) {
 }
 
 async function fetchMetaPages(accessToken: string) {
-  const fields = "id,name,access_token,category,link";
-  const response = await fetch(`https://graph.facebook.com/v24.0/me/accounts?fields=${fields}&access_token=${encodeURIComponent(accessToken)}`, { cache: "no-store" });
+  const response = await fetch(`https://graph.facebook.com/v24.0/me/accounts?fields=id,name,access_token,category,link&access_token=${encodeURIComponent(accessToken)}`, { cache: "no-store" });
   const data = await response.json() as { data?: Array<Record<string, unknown>> };
   if (!response.ok || !Array.isArray(data.data)) throw new Error("Unable to load Meta Pages.");
   return data.data;
@@ -47,7 +46,6 @@ export async function GET(request: Request, context: { params: Promise<{ provide
   const { provider } = await context.params;
   const platform = provider as SocialPlatform;
   if (!["facebook", "instagram", "linkedin"].includes(platform)) return NextResponse.json({ error: "Unsupported OAuth provider." }, { status: 400 });
-
   const url = new URL(request.url);
   const state = url.searchParams.get("state");
   const code = url.searchParams.get("code");
@@ -55,31 +53,14 @@ export async function GET(request: Request, context: { params: Promise<{ provide
   if (!state) return NextResponse.json({ error: "OAuth state is required." }, { status: 400 });
 
   const supabase = await createClient();
-  const { data: oauthState, error: stateError } = await supabase
-    .from("social_oauth_states")
-    .select("id, state, brand_id, user_id, provider, redirect_uri, expires_at, consumed_at")
-    .eq("state", state)
-    .maybeSingle();
-
+  const { data: oauthState, error: stateError } = await supabase.from("social_oauth_states").select("id,state,brand_id,user_id,provider,redirect_uri,expires_at,consumed_at").eq("state", state).maybeSingle();
   if (stateError || !oauthState) return NextResponse.json({ error: "Invalid OAuth state." }, { status: 400 });
   if (oauthState.provider !== platform) return NextResponse.json({ error: "OAuth provider mismatch." }, { status: 400 });
-  if (oauthState.consumed_at || new Date(oauthState.expires_at).getTime() < Date.now()) {
-    return redirectToAccounts(request, oauthState.brand_id, { error: "OAuth session expired." });
-  }
+  if (oauthState.consumed_at || new Date(oauthState.expires_at).getTime() < Date.now()) return redirectToAccounts(request, oauthState.brand_id, { error: "OAuth session expired." });
 
   const { data: claimsData } = await supabase.auth.getClaims();
-  if (!claimsData?.claims?.sub || claimsData.claims.sub !== oauthState.user_id) {
-    return NextResponse.json({ error: "Authentication required." }, { status: 401 });
-  }
-
-  const { data: consumedState, error: consumeError } = await supabase
-    .from("social_oauth_states")
-    .update({ consumed_at: new Date().toISOString() })
-    .eq("id", oauthState.id)
-    .is("consumed_at", null)
-    .select("id")
-    .maybeSingle();
-
+  if (!claimsData?.claims?.sub || claimsData.claims.sub !== oauthState.user_id) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  const { data: consumedState, error: consumeError } = await supabase.from("social_oauth_states").update({ consumed_at: new Date().toISOString() }).eq("id", oauthState.id).is("consumed_at", null).select("id").maybeSingle();
   if (consumeError || !consumedState) return redirectToAccounts(request, oauthState.brand_id, { error: "OAuth session was already used." });
   if (providerError) return redirectToAccounts(request, oauthState.brand_id, { error: providerError });
   if (!code) return redirectToAccounts(request, oauthState.brand_id, { error: "OAuth authorization code missing." });
@@ -89,10 +70,9 @@ export async function GET(request: Request, context: { params: Promise<{ provide
     const accessToken = String(token.access_token);
     const refreshToken = typeof token.refresh_token === "string" ? token.refresh_token : null;
     const tokenExpiresAt = typeof token.expires_in === "number" ? new Date(Date.now() + token.expires_in * 1000).toISOString() : null;
-
     if (platform === "linkedin") {
       const profile = await fetchLinkedInProfile(accessToken);
-      await saveSocialAccount({ brandId: oauthState.brand_id, platform, providerAccountId: profile.id, accountName: profile.name, username: profile.username, profileUrl: profile.profileUrl, accessToken, refreshToken, tokenExpiresAt, scopes: ["openid", "profile", "email", "w_member_social"], metadata: { provider: "linkedin" } });
+      await saveSocialAccount({ brandId: oauthState.brand_id, platform, providerAccountId: profile.id, accountName: profile.name, username: profile.username, profileUrl: profile.profileUrl, accessToken, refreshToken, tokenExpiresAt, scopes: ["openid", "profile", "email", "w_member_social"], metadata: { provider: "linkedin", authorUrn: `urn:li:person:${profile.id}` } });
     } else {
       const pages = await fetchMetaPages(accessToken);
       if (!pages.length) throw new Error("No Facebook Pages were available for this account.");
