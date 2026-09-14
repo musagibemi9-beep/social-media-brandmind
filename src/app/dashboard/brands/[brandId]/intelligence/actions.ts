@@ -16,7 +16,7 @@ export async function scanWebsiteAction(brandId: string, formData: FormData): Pr
   } catch {
     redirect(`/dashboard/brands/${brandId}/intelligence?error=scan`);
   }
-  redirect(`/dashboard/brands/${brandId}/intelligence?scanned=1`);
+  redirect(`/dashboard/brands/${brandId}/brain-setup?auto=1`);
 }
 
 export async function reviewFindingAction(brandId: string, findingId: string, status: ReviewStatus): Promise<void> {
