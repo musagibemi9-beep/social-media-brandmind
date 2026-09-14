@@ -18,16 +18,17 @@ describe("brand discovery", () => {
     expect(prioritizeUrl(normalizeCrawlUrl("https://example.com/about"))).toBeGreaterThan(prioritizeUrl(normalizeCrawlUrl("https://example.com/random")));
   });
 
-  it("extracts page signals and absolute links", () => {
-    const html = `<html><head><title>Maple Microdevelopment</title><meta property="og:site_name" content="Maple Microdevelopment"></head><body><h1>Community Development</h1><p>Local work.</p><a href="/about">About</a><a href="https://instagram.com/maple">Instagram</a></body></html>`;
+  it("extracts page signals, absolute links, and preview imagery", () => {
+    const html = `<html><head><title>Maple Microdevelopment</title><meta property="og:site_name" content="Maple Microdevelopment"><meta property="og:image" content="/images/about.jpg"></head><body><h1>Community Development</h1><p>Local work.</p><a href="/about">About</a><a href="https://instagram.com/maple">Instagram</a></body></html>`;
     const result = extractPageSignals(html, "https://example.com/");
     expect(result.title).toBe("Maple Microdevelopment");
     expect(result.headings).toContain("Community Development");
     expect(result.links).toContain("https://example.com/about");
     expect(result.links).toContain("https://instagram.com/maple");
+    expect(result.metadata["og:image"]).toBe("https://example.com/images/about.jpg");
   });
 
-  it("discovers public social profiles by platform", () => {
+  it("discovers public social profiles beyond the initial platform list", () => {
     const profiles = extractSocialProfiles([
       "https://www.facebook.com/example",
       "https://www.instagram.com/example",
@@ -36,8 +37,11 @@ describe("brand discovery", () => {
       "https://www.youtube.com/@example",
       "https://www.tiktok.com/@example",
       "https://bsky.app/profile/example.bsky.social",
+      "https://threads.net/@example",
     ]);
-    expect(profiles.map((p) => p.platform)).toEqual(["facebook", "instagram", "linkedin", "x", "youtube", "tiktok", "bluesky"]);
+    expect(profiles.map((p) => p.platform)).toEqual([
+      "Facebook", "Instagram", "LinkedIn", "X", "YouTube", "TikTok", "Bluesky", "Threads",
+    ]);
   });
 
   it("deduplicates related names and ignores generic navigation labels", () => {
