@@ -1,9 +1,18 @@
 import type { BrandBrainAutoSetupResult } from "./brand-brain-auto-setup-types";
 
+export interface SavedBrandBrainAnalysis {
+  analysisId: string;
+  brandId: string;
+  sourceMaterial: string;
+  result: BrandBrainAutoSetupResult;
+  status: "pending" | "reviewed" | "discarded";
+  createdAt: string;
+}
+
 export async function requestBrandBrainAutoSetup(
   brandId: string,
   sourceMaterial: string,
-): Promise<BrandBrainAutoSetupResult> {
+): Promise<SavedBrandBrainAnalysis> {
   const response = await fetch("/api/brand-brain/analyze", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -15,5 +24,5 @@ export async function requestBrandBrainAutoSetup(
     throw new Error(typeof data?.error === "string" ? data.error : "Analysis failed.");
   }
 
-  return data as BrandBrainAutoSetupResult;
+  return data as SavedBrandBrainAnalysis;
 }
