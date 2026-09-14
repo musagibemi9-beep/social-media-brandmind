@@ -1,0 +1,66 @@
+import "server-only";
+
+import { randomBytes, randomUUID } from "node:crypto";
+import type { SocialPlatform } from "./social-account-types";
+
+export interface SocialOAuthState {
+  id: string;
+  state: string;
+  brandId: string;
+  userId: string;
+  provider: SocialPlatform;
+  redirectUri: string;
+  codeVerifier: string | null;
+  expiresAt: string;
+}
+
+export function createOAuthState(): string {
+  return randomBytes(32).toString("base64url");
+}
+
+export function createOAuthStateId(): string {
+  return randomUUID();
+}
+
+export function getProviderConfig(provider: SocialPlatform) {
+  const configs: Record<SocialPlatform, { clientId?: string; clientSecret?: string; authorizationUrl?: string; tokenUrl?: string }> = {
+    facebook: {
+      clientId: process.env.META_CLIENT_ID,
+      clientSecret: process.env.META_CLIENT_SECRET,
+      authorizationUrl: "https://www.facebook.com/v24.0/dialog/oauth",
+      tokenUrl: "https://graph.facebook.com/v24.0/oauth/access_token",
+    },
+    instagram: {
+      clientId: process.env.META_CLIENT_ID,
+      clientSecret: process.env.META_CLIENT_SECRET,
+      authorizationUrl: "https://www.facebook.com/v24.0/dialog/oauth",
+      tokenUrl: "https://graph.facebook.com/v24.0/oauth/access_token",
+    },
+    linkedin: {
+      clientId: process.env.LINKEDIN_CLIENT_ID,
+      clientSecret: process.env.LINKEDIN_CLIENT_SECRET,
+      authorizationUrl: "https://www.linkedin.com/oauth/v2/authorization",
+      tokenUrl: "https://www.linkedin.com/oauth/v2/accessToken",
+    },
+    bluesky: {
+      clientId: process.env.BLUESKY_CLIENT_ID,
+      clientSecret: process.env.BLUESKY_CLIENT_SECRET,
+    },
+  };
+  return configs[provider];
+}
+
+export function requireProviderClient(provider: SocialPlatform) {
+  const config = getProviderConfig(provider);
+  if (provider === "bluesky") throw new Error("Bluesky OAuth is not enabled in this release.");
+  if (!config.clientId || !config.clientSecret || !config.authorizationUrl || !config.tokenUrl) {
+    throw new Error(`${provider} OAuth is not configured.`);
+  }
+  return config as { clientId: string; clientSecret: string; authorizationUrl: string; tokenUrl: string };
+}
+
+export function getOAuthRedirectBaseUrl(request: Request): string {
+  const configured = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "");
+  if (configured) return configured;
+  return new URL(request.url).origin;
+}
