@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { formatBrandBrainAutoSetupValue } from "@/lib/brand/brand-brain-auto-setup";
+import { requestBrandBrainAutoSetup } from "@/lib/brand/brand-brain-auto-setup-client";
 
 export default function BrandBrainSetupPage({ params }: { params: { brandId: string } }) {
   const [source, setSource] = useState("");
@@ -13,13 +14,7 @@ export default function BrandBrainSetupPage({ params }: { params: { brandId: str
     setLoading(true);
     setError("");
     try {
-      const response = await fetch("/api/brand-brain/analyze", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ brandId: params.brandId, sourceMaterial: source }),
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Analysis failed.");
+      const data = await requestBrandBrainAutoSetup(params.brandId, source.slice(0, 30000));
       setResult(data);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Analysis failed.");
