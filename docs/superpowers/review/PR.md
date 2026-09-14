@@ -1,0 +1,1 @@
+Brand Brain is ready for review against `main`. The feature branch contains the approved Brand Brain design, overview/profile/knowledge/context implementation, Supabase knowledge migration, tests, and duplicate authentication artifact cleanup. Local test/lint/build execution is not available in this connector-only session; Vercel/CI verification is required before merge.
