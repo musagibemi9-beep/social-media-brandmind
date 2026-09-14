@@ -1,11 +1,6 @@
 import { buildBrandContext } from "@/lib/brand/brand-context";
 import { generateWithGemini } from "@/lib/ai/gemini-provider";
-
-export interface BrandBrainAutoSetupResult {
-  profile: Record<string, unknown>;
-  identity: Record<string, unknown>;
-  knowledge: Array<{ title: string; knowledgeType: string; content: string }>;
-}
+import type { BrandBrainAutoSetupResult } from "./brand-brain-auto-setup-types";
 
 const PROFILE_STRING_FIELDS = [
   "mission",
