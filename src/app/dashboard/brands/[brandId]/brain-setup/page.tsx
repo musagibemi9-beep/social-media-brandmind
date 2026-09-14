@@ -2,13 +2,12 @@
 
 import { use, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { requestBrandBrainAutoSetup } from "@/lib/brand/brand-brain-auto-setup-client";
+import { requestBrandBrainAutoSetup, type SavedBrandBrainAnalysis } from "@/lib/brand/brand-brain-auto-setup-client";
 import type { BrandBrainAutoSetupResult } from "@/lib/brand/brand-brain-auto-setup-types";
 import BrandBrainReview from "@/components/brand/BrandBrainReview";
 
 type BrandBrainSetupPageProps = { params: Promise<{ brandId: string }>; searchParams: Promise<{ auto?: string }> };
 type PendingReview = { analysisId: string; result: BrandBrainAutoSetupResult };
-type SavedAnalysis = { analysisId: string; result: BrandBrainAutoSetupResult; status: string };
 
 export default function BrandBrainSetupPage({ params, searchParams }: BrandBrainSetupPageProps) {
   const { brandId } = use(params);
@@ -32,7 +31,7 @@ export default function BrandBrainSetupPage({ params, searchParams }: BrandBrain
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ brandId }),
           });
-          const data = await response.json() as SavedAnalysis & { error?: string };
+          const data = await response.json() as SavedBrandBrainAnalysis & { error?: string };
           if (!response.ok) throw new Error(data.error ?? "Automatic Brand Intelligence failed.");
           if (!cancelled) {
             setReview({ analysisId: data.analysisId, result: data.result });
@@ -42,7 +41,7 @@ export default function BrandBrainSetupPage({ params, searchParams }: BrandBrain
         }
         const response = await fetch(`/api/brand-brain/review?brandId=${encodeURIComponent(brandId)}`);
         if (response.status === 404) return;
-        const data = await response.json() as SavedAnalysis & { error?: string };
+        const data = await response.json() as SavedBrandBrainAnalysis & { error?: string };
         if (!response.ok) throw new Error(data.error ?? "Unable to load Brand Brain review.");
         if (!cancelled && data.status === "pending") setReview({ analysisId: data.analysisId, result: data.result });
       } catch (e) {
