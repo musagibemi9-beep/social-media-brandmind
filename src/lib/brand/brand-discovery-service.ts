@@ -127,6 +127,26 @@ export async function listBrandDiscoveryFindings(brandId: string, runId?: string
   return (data ?? []).map(mapFinding);
 }
 
+export async function getDiscoveryAnalysisMaterial(brandId: string, runId?: string): Promise<{ runId: string; sourceMaterial: string }> {
+  const run = runId ? await (async () => {
+    const supabase = await createClient();
+    const { data, error } = await supabase.from("brand_discovery_runs").select("*").eq("id", runId).eq("brand_id", brandId).maybeSingle();
+    if (error || !data) throw new Error("Discovery run not found.");
+    return mapRun(data);
+  })() : await getLatestBrandDiscovery(brandId);
+  if (!run) throw new Error("No website discovery run exists.");
+  if (run.status !== "completed") throw new Error("Website discovery is not complete.");
+  const findings = await listBrandDiscoveryFindings(brandId, run.id);
+  const sections = findings.map((finding) => [
+    `[${finding.findingType}] ${finding.title ?? "Discovery"}`,
+    `Source: ${finding.sourceUrl}`,
+    finding.content,
+  ].join("\n"));
+  const sourceMaterial = sections.join("\n\n").slice(0, 30000);
+  if (!sourceMaterial.trim()) throw new Error("Website discovery produced no analyzable material.");
+  return { runId: run.id, sourceMaterial };
+}
+
 export async function setDiscoveryFindingReviewStatus(brandId: string, findingId: string, status: ReviewStatus): Promise<void> {
   const supabase = await createClient();
   const { error } = await supabase.from("brand_discovery_findings").update({ review_status: status }).eq("id", findingId).eq("brand_id", brandId);
