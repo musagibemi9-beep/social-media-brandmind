@@ -1,11 +1,6 @@
 import { buildBrandContext } from "@/lib/brand/brand-context";
 import { generateWithGemini } from "@/lib/ai/gemini-provider";
-
-export interface BrandBrainAutoSetupResult {
-  profile: Record<string, unknown>;
-  identity: Record<string, unknown>;
-  knowledge: Array<{ title: string; knowledgeType: string; content: string }>;
-}
+import type { BrandBrainAutoSetupResult } from "./brand-brain-auto-setup-types";
 
 const PROFILE_STRING_FIELDS = [
   "mission",
@@ -77,22 +72,6 @@ export function normalizeBrandBrainAutoSetup(raw: unknown): BrandBrainAutoSetupR
     .filter((item): item is { title: string; knowledgeType: string; content: string } => item !== null);
 
   return { profile, identity, knowledge };
-}
-
-export function formatBrandBrainAutoSetupValue(value: unknown): string {
-  if (value === null || value === undefined || value === "") return "Not detected";
-  if (Array.isArray(value)) {
-    const values = value.filter((item): item is string => typeof item === "string" && item.trim());
-    return values.length ? values.join(", ") : "Not detected";
-  }
-  if (typeof value === "object") {
-    try {
-      return JSON.stringify(value);
-    } catch {
-      return "Not detected";
-    }
-  }
-  return String(value);
 }
 
 export async function analyzeBrandForAutoSetup(brandId: string, sourceMaterial: string): Promise<BrandBrainAutoSetupResult> {
