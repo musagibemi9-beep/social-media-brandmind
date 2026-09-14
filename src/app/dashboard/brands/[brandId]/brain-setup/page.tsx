@@ -1,18 +1,19 @@
 "use client";
 
 import { use, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { requestBrandBrainAutoSetup } from "@/lib/brand/brand-brain-auto-setup-client";
 import type { BrandBrainAutoSetupResult } from "@/lib/brand/brand-brain-auto-setup-types";
 import BrandBrainReview from "@/components/brand/BrandBrainReview";
 
 type BrandBrainSetupPageProps = { params: Promise<{ brandId: string }>; searchParams: Promise<{ auto?: string }> };
 type PendingReview = { analysisId: string; result: BrandBrainAutoSetupResult };
-
 type SavedAnalysis = { analysisId: string; result: BrandBrainAutoSetupResult; status: string };
 
 export default function BrandBrainSetupPage({ params, searchParams }: BrandBrainSetupPageProps) {
   const { brandId } = use(params);
   const query = use(searchParams);
+  const router = useRouter();
   const [source, setSource] = useState("");
   const [review, setReview] = useState<PendingReview | null>(null);
   const [loading, setLoading] = useState(false);
@@ -33,7 +34,10 @@ export default function BrandBrainSetupPage({ params, searchParams }: BrandBrain
           });
           const data = await response.json() as SavedAnalysis & { error?: string };
           if (!response.ok) throw new Error(data.error ?? "Automatic Brand Intelligence failed.");
-          if (!cancelled) setReview({ analysisId: data.analysisId, result: data.result });
+          if (!cancelled) {
+            setReview({ analysisId: data.analysisId, result: data.result });
+            router.replace(`/dashboard/brands/${brandId}/brain-setup`);
+          }
           return;
         }
         const response = await fetch(`/api/brand-brain/review?brandId=${encodeURIComponent(brandId)}`);
@@ -52,7 +56,7 @@ export default function BrandBrainSetupPage({ params, searchParams }: BrandBrain
     }
     void loadAutomaticAnalysis();
     return () => { cancelled = true; };
-  }, [brandId, query.auto]);
+  }, [brandId, query.auto, router]);
 
   async function analyzeManual() {
     setLoading(true);
