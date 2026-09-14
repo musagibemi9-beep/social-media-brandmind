@@ -71,7 +71,61 @@ export default async function WebsiteIntelligencePage({ params, searchParams }: 
 }
 
 function FindingGroup({ title, items, brandId }: { title: string; items: Awaited<ReturnType<typeof listBrandDiscoveryFindings>>; brandId: string }) {
-  return <section className="rounded-xl border bg-white p-5 shadow-sm"><h2 className="text-lg font-semibold">{title}<span className="ml-2 text-sm font-normal text-zinc-400">{items.length}</span></h2><div className="mt-4 grid gap-3">{items.length === 0 ? <p className="text-sm text-zinc-500">Nothing discovered yet.</p> : items.map((item) => <article key={item.id} className="rounded-lg border p-4"><div className="flex items-start justify-between gap-3"><h3 className="text-sm font-semibold">{item.title ?? "Discovery"}</h3><span className="rounded-full bg-zinc-100 px-2 py-1 text-[11px] capitalize text-zinc-600">{item.reviewStatus}</span></div><p className="mt-2 break-words text-sm leading-5 text-zinc-700">{item.content.slice(0, 700)}{item.content.length > 700 ? "…" : ""}</p><a href={item.sourceUrl} target="_blank" rel="noreferrer" className="mt-2 block truncate text-xs text-zinc-500">Source: {item.sourceUrl}</a><div className="mt-3 flex flex-wrap gap-2">{item.reviewStatus !== "approved" && <form action={reviewFindingAction.bind(null, brandId, item.id, "approved")}><button className="rounded-md border px-2.5 py-1.5 text-xs font-semibold">Approve</button></form>}{item.reviewStatus !== "pending" && <form action={reviewFindingAction.bind(null, brandId, item.id, "pending")}><button className="rounded-md border px-2.5 py-1.5 text-xs">Pending</button></form>}{item.reviewStatus !== "rejected" && <form action={reviewFindingAction.bind(null, brandId, item.id, "rejected")}><button className="rounded-md border px-2.5 py-1.5 text-xs">Reject</button></form>}{item.reviewStatus !== "approved" && <form action={approveFindingAction.bind(null, brandId, item.id)}><button className="rounded-md bg-zinc-900 px-2.5 py-1.5 text-xs font-semibold text-white">Add to Brand Brain</button></form>}</div></article>)}</div></section>;
+  return (
+    <section className="min-w-0 rounded-xl border bg-white p-5 shadow-sm">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold">{title}</h2>
+        <span className="shrink-0 text-sm font-normal text-zinc-400">{items.length}</span>
+      </div>
+      <div className="mt-4 grid gap-3">
+        {items.length === 0 ? <p className="text-sm text-zinc-500">Nothing discovered yet.</p> : items.map((item) => <FindingCard key={item.id} item={item} brandId={brandId} />)}
+      </div>
+    </section>
+  );
+}
+
+function FindingCard({ item, brandId }: { item: Awaited<ReturnType<typeof listBrandDiscoveryFindings>>[number]; brandId: string }) {
+  const metadata = item.metadata;
+  const previewUrl = typeof metadata.previewUrl === "string" ? metadata.previewUrl : null;
+  const platform = typeof metadata.platform === "string" ? metadata.platform : item.title?.replace(/ profile$/i, "") ?? "Social";
+  const isSocial = item.findingType === "social_profile";
+
+  return (
+    <article className="overflow-hidden rounded-lg border bg-white">
+      {isSocial ? (
+        <div className="flex items-center gap-3 border-b bg-zinc-50 px-4 py-3">
+          <SocialIcon platform={platform} />
+          <div className="min-w-0 flex-1">
+            <h3 className="truncate text-sm font-semibold">{platform}</h3>
+            <p className="text-xs text-zinc-500">Public social profile</p>
+          </div>
+          <span className="shrink-0 rounded-full bg-white px-2 py-1 text-[11px] capitalize text-zinc-600 shadow-sm">{item.reviewStatus}</span>
+        </div>
+      ) : (
+        <div className="relative aspect-[16/7] w-full overflow-hidden bg-zinc-100">
+          {previewUrl ? <img src={previewUrl} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-xs font-semibold uppercase tracking-wide text-zinc-400">Website page</div>}
+          <span className="absolute right-3 top-3 rounded-full bg-white/95 px-2 py-1 text-[11px] capitalize text-zinc-600 shadow-sm">{item.reviewStatus}</span>
+        </div>
+      )}
+      <div className="p-4">
+        {!isSocial && <h3 className="text-sm font-semibold leading-5">{item.title ?? "Discovery"}</h3>}
+        <p className="mt-2 break-words text-sm leading-5 text-zinc-700">{item.content.slice(0, isSocial ? 300 : 700)}{item.content.length > (isSocial ? 300 : 700) ? "…" : ""}</p>
+        <a href={item.sourceUrl} target="_blank" rel="noreferrer" className="mt-2 block truncate text-xs text-zinc-500">Source: {item.sourceUrl}</a>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {item.reviewStatus !== "approved" && <form action={reviewFindingAction.bind(null, brandId, item.id, "approved")}><button className="rounded-md border px-2.5 py-1.5 text-xs font-semibold">Approve</button></form>}
+          {item.reviewStatus !== "pending" && <form action={reviewFindingAction.bind(null, brandId, item.id, "pending")}><button className="rounded-md border px-2.5 py-1.5 text-xs">Pending</button></form>}
+          {item.reviewStatus !== "rejected" && <form action={reviewFindingAction.bind(null, brandId, item.id, "rejected")}><button className="rounded-md border px-2.5 py-1.5 text-xs">Reject</button></form>}
+          {item.reviewStatus !== "approved" && <form action={approveFindingAction.bind(null, brandId, item.id)}><button className="rounded-md bg-zinc-900 px-2.5 py-1.5 text-xs font-semibold text-white">Add to Brand Brain</button></form>}
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function SocialIcon({ platform }: { platform: string }) {
+  const key = platform.toLowerCase();
+  const label = key === "facebook" ? "f" : key === "instagram" ? "◎" : key === "linkedin" ? "in" : key === "youtube" ? "▶" : key === "tiktok" ? "♪" : key === "threads" ? "@" : key === "x" ? "X" : key === "bluesky" ? "✦" : "↗";
+  return <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border bg-white text-sm font-bold text-zinc-800 shadow-sm">{label}</span>;
 }
 
 function Stat({ label, value }: { label: string; value: string }) { return <div className="rounded-xl border bg-white p-4 shadow-sm"><p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">{label}</p><p className="mt-2 text-xl font-bold capitalize">{value}</p></div>; }
