@@ -1,10 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { use, useState } from "react";
 import { formatBrandBrainAutoSetupValue } from "@/lib/brand/brand-brain-auto-setup-format";
 import { requestBrandBrainAutoSetup } from "@/lib/brand/brand-brain-auto-setup-client";
 
-export default function BrandBrainSetupPage({ params }: { params: { brandId: string } }) {
+type BrandBrainSetupPageProps = {
+  params: Promise<{ brandId: string }>;
+};
+
+export default function BrandBrainSetupPage({ params }: BrandBrainSetupPageProps) {
+  const { brandId } = use(params);
   const [source, setSource] = useState("");
   const [result, setResult] = useState<unknown>(null);
   const [loading, setLoading] = useState(false);
@@ -14,7 +19,7 @@ export default function BrandBrainSetupPage({ params }: { params: { brandId: str
     setLoading(true);
     setError("");
     try {
-      const data = await requestBrandBrainAutoSetup(params.brandId, source.slice(0, 30000));
+      const data = await requestBrandBrainAutoSetup(brandId, source.slice(0, 30000));
       setResult(data);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Analysis failed.");
