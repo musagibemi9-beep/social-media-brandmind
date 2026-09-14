@@ -3,6 +3,7 @@
 import { use, useState } from "react";
 import { formatBrandBrainAutoSetupValue } from "@/lib/brand/brand-brain-auto-setup-format";
 import { requestBrandBrainAutoSetup } from "@/lib/brand/brand-brain-auto-setup-client";
+import type { BrandBrainAutoSetupResult } from "@/lib/brand/brand-brain-auto-setup-types";
 
 type BrandBrainSetupPageProps = {
   params: Promise<{ brandId: string }>;
@@ -11,7 +12,7 @@ type BrandBrainSetupPageProps = {
 export default function BrandBrainSetupPage({ params }: BrandBrainSetupPageProps) {
   const { brandId } = use(params);
   const [source, setSource] = useState("");
-  const [result, setResult] = useState<unknown>(null);
+  const [result, setResult] = useState<BrandBrainAutoSetupResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
