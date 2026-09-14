@@ -57,7 +57,6 @@ export async function GET(request: Request, context: { params: Promise<{ provide
   if (stateError || !oauthState) return NextResponse.json({ error: "Invalid OAuth state." }, { status: 400 });
   if (oauthState.provider !== platform) return NextResponse.json({ error: "OAuth provider mismatch." }, { status: 400 });
   if (oauthState.consumed_at || new Date(oauthState.expires_at).getTime() < Date.now()) return redirectToAccounts(request, oauthState.brand_id, { error: "OAuth session expired." });
-
   const { data: claimsData } = await supabase.auth.getClaims();
   if (!claimsData?.claims?.sub || claimsData.claims.sub !== oauthState.user_id) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   const { data: consumedState, error: consumeError } = await supabase.from("social_oauth_states").update({ consumed_at: new Date().toISOString() }).eq("id", oauthState.id).is("consumed_at", null).select("id").maybeSingle();
@@ -70,9 +69,11 @@ export async function GET(request: Request, context: { params: Promise<{ provide
     const accessToken = String(token.access_token);
     const refreshToken = typeof token.refresh_token === "string" ? token.refresh_token : null;
     const tokenExpiresAt = typeof token.expires_in === "number" ? new Date(Date.now() + token.expires_in * 1000).toISOString() : null;
+    const refreshTokenExpiresAt = typeof token.refresh_token_expires_in === "number" ? new Date(Date.now() + token.refresh_token_expires_in * 1000).toISOString() : null;
+
     if (platform === "linkedin") {
       const profile = await fetchLinkedInProfile(accessToken);
-      await saveSocialAccount({ brandId: oauthState.brand_id, platform, providerAccountId: profile.id, accountName: profile.name, username: profile.username, profileUrl: profile.profileUrl, accessToken, refreshToken, tokenExpiresAt, scopes: ["openid", "profile", "email", "w_member_social"], metadata: { provider: "linkedin", authorUrn: `urn:li:person:${profile.id}` } });
+      await saveSocialAccount({ brandId: oauthState.brand_id, platform, providerAccountId: profile.id, accountName: profile.name, username: profile.username, profileUrl: profile.profileUrl, accessToken, refreshToken, tokenExpiresAt, refreshTokenExpiresAt, scopes: ["openid", "profile", "email", "w_member_social"], metadata: { provider: "linkedin", authorUrn: `urn:li:person:${profile.id}` } });
     } else {
       const pages = await fetchMetaPages(accessToken);
       if (!pages.length) throw new Error("No Facebook Pages were available for this account.");
