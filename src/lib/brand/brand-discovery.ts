@@ -108,19 +108,16 @@ export function extractSocialProfiles(urls: string[]): SocialProfile[] {
 
 export function extractRelatedNames(title: string, headings: string[], metadata: Record<string, string>): string[] {
   const candidates = [title, metadata["og:site_name"], metadata["og:title"], ...headings]
-    .map((x) => x?.trim() ?? "")
+    .map((x) => x?.replace(/\s+/g, " ").trim() ?? "")
     .filter((x) => x.length >= 3 && x.length <= 120);
-  const counts = new Map<string, number>();
-  for (const value of candidates) {
-    const normalized = value.replace(/\s+/g, " ").trim();
-    counts.set(normalized.toLowerCase(), (counts.get(normalized.toLowerCase()) ?? 0) + 1);
+  const seen = new Set<string>();
+  const results: string[] = [];
+  for (const candidate of candidates) {
+    const key = candidate.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (/^(home|about|contact|services?|products?|blog|news|faq|menu)$/i.test(candidate)) continue;
+    results.push(candidate);
   }
-  return [...counts.entries()].filter(([, count]) => count >= 2 || title.toLowerCase().includes(countsKeyFallback(count))).map(([key]) => {
-    const original = candidates.find((x) => x.toLowerCase() === key);
-    return original ?? key;
-  }).slice(0, 15);
-}
-
-function countsKeyFallback(count: number): string {
-  return count > 1 ? "brand" : "";
+  return results.slice(0, 15);
 }
