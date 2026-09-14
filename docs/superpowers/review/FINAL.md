@@ -1,0 +1,1 @@
+Final gate: run repository tests, lint, and production build before merging this branch to `main`.
