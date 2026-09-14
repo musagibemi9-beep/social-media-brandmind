@@ -73,14 +73,14 @@ export async function startBrandDiscovery(brandId: string, mode: CrawlMode): Pro
         const signals = result.signals;
         const pageContent = [signals.description, signals.text].filter(Boolean).join("\n\n").slice(0, 8000);
         if (pageContent) {
-          const { error } = await supabase.from("brand_discovery_findings").insert({ run_id: runId, brand_id: brandId, finding_type: "page", title: signals.title || new URL(pageUrl).pathname, content: pageContent, source_url: pageUrl, confidence: "high", metadata: { headings: signals.headings.slice(0, 20), description: signals.description } });
+          const { error } = await supabase.from("brand_discovery_findings").insert({ run_id: runId, brand_id: brandId, finding_type: "page", title: signals.title || new URL(pageUrl).pathname, content: pageContent, source_url: pageUrl, confidence: "high", metadata: { headings: signals.headings.slice(0, 20), description: signals.description, previewUrl: signals.metadata["og:image"] ?? signals.metadata["twitter:image"] ?? null } });
           if (!error) findingsCount += 1;
         }
         for (const name of extractRelatedNames(signals.title, signals.headings, signals.metadata).slice(0, 8)) {
           const nameKey = name.toLowerCase();
           if (relatedNamesSeen.has(nameKey)) continue;
           relatedNamesSeen.add(nameKey);
-          const { error } = await supabase.from("brand_discovery_findings").insert({ run_id: runId, brand_id: brandId, finding_type: "related_name", title: name, content: `Publicly discovered brand-related name: ${name}`, source_url: pageUrl, confidence: signals.metadata["og:site_name"]?.toLowerCase() === nameKey ? "high" : "medium", metadata: { pageTitle: signals.title } });
+          const { error } = await supabase.from("brand_discovery_findings").insert({ run_id: runId, brand_id: brandId, finding_type: "related_name", title: name, content: `Publicly discovered brand-related name: ${name}`, source_url: pageUrl, confidence: signals.metadata["og:site_name"]?.toLowerCase() === nameKey ? "high" : "medium", metadata: { pageTitle: signals.title, previewUrl: signals.metadata["og:image"] ?? signals.metadata["twitter:image"] ?? null } });
           if (!error) findingsCount += 1;
         }
         for (const social of extractSocialProfiles(signals.links)) {
