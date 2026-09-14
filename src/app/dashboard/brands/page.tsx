@@ -45,6 +45,7 @@ export default async function BrandsPage() {
                       <p className="mt-1 text-sm text-zinc-500">{brand.status}</p>
                       <div className="mt-4 flex flex-wrap gap-3">
                         <Link href={`/dashboard/brands/${brand.id}`} className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-semibold text-white">Open Brand Brain</Link>
+                        <Link href={`/dashboard/brands/${brand.id}/content-studio`} className="rounded-lg bg-zinc-800 px-4 py-2 text-sm font-semibold text-white">Content Studio</Link>
                         <Link href={`/dashboard/brands/${brand.id}/intelligence`} className="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-semibold text-zinc-800">Website Intelligence</Link>
                         <Link href={`/dashboard/brands/${brand.id}/identity`} className="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-semibold text-zinc-800">Brand Identity</Link>
                       </div>
