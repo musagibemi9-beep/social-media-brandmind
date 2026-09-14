@@ -23,6 +23,17 @@ function cleanStringArray(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string").map((item) => item.trim()).filter(Boolean) : [];
 }
 
+function mapAnalysis(data: Record<string, unknown>): PendingBrandBrain {
+  return {
+    analysisId: String(data.id),
+    brandId: String(data.brand_id),
+    sourceMaterial: String(data.source_material ?? ""),
+    result: assertRecord(data.result) as unknown as BrandBrainAutoSetupResult,
+    status: data.status as PendingBrandBrain["status"],
+    createdAt: String(data.created_at),
+  };
+}
+
 async function requireBrandAccess(brandId: string) {
   const supabase = await createClient();
   const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
@@ -39,14 +50,21 @@ export async function saveBrandBrainAnalysis(brandId: string, sourceMaterial: st
   const { supabase, userId } = await requireBrandAccess(brandId);
   const { data, error } = await supabase.from("brand_brain_analysis_runs").insert({ brand_id: brandId, source_material: sourceMaterial.slice(0, 30000), result, created_by: userId }).select("id, brand_id, source_material, result, status, created_at").single();
   if (error || !data) throw new Error("Unable to save Brand Brain analysis.");
-  return { analysisId: String(data.id), brandId: String(data.brand_id), sourceMaterial: String(data.source_material), result: assertRecord(data.result) as unknown as BrandBrainAutoSetupResult, status: data.status as PendingBrandBrain["status"], createdAt: String(data.created_at) };
+  return mapAnalysis(data);
 }
 
 export async function getBrandBrainAnalysis(brandId: string, analysisId: string): Promise<PendingBrandBrain> {
   const { supabase } = await requireBrandAccess(brandId);
   const { data, error } = await supabase.from("brand_brain_analysis_runs").select("id, brand_id, source_material, result, status, created_at").eq("id", analysisId).eq("brand_id", brandId).maybeSingle();
   if (error || !data) throw new Error("Brand Brain analysis not found.");
-  return { analysisId: String(data.id), brandId: String(data.brand_id), sourceMaterial: String(data.source_material), result: assertRecord(data.result) as unknown as BrandBrainAutoSetupResult, status: data.status as PendingBrandBrain["status"], createdAt: String(data.created_at) };
+  return mapAnalysis(data);
+}
+
+export async function getLatestBrandBrainAnalysis(brandId: string): Promise<PendingBrandBrain | null> {
+  const { supabase } = await requireBrandAccess(brandId);
+  const { data, error } = await supabase.from("brand_brain_analysis_runs").select("id, brand_id, source_material, result, status, created_at").eq("brand_id", brandId).eq("status", "pending").order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (error) throw new Error("Unable to load pending Brand Brain analysis.");
+  return data ? mapAnalysis(data) : null;
 }
 
 function normalizeReviewedResult(input: { profile: Record<string, unknown>; identity: Record<string, unknown>; knowledge: Array<{ title: string; knowledgeType: string; content: string }> }): BrandBrainAutoSetupResult {
