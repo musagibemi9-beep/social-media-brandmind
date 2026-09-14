@@ -1,19 +1,22 @@
 import type { BrandBrainAutoSetupResult } from "./brand-brain-auto-setup-types";
-import type { PendingBrandBrain } from "./brand-brain-persistence";
 
-export async function saveBrandBrainAnalysis(
+export interface PendingBrandBrainReview {
+  analysisId: string;
+  brandId: string;
+  sourceMaterial: string;
+  result: BrandBrainAutoSetupResult;
+  status: "pending" | "reviewed" | "discarded";
+  createdAt: string;
+}
+
+export async function requestBrandBrainReview(
   brandId: string,
-  sourceMaterial: string,
-  result: BrandBrainAutoSetupResult,
-): Promise<PendingBrandBrain> {
-  const response = await fetch("/api/brand-brain/analyze", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ brandId, sourceMaterial, result }),
-  });
+  analysisId: string,
+): Promise<PendingBrandBrainReview> {
+  const response = await fetch(`/api/brand-brain/review?brandId=${encodeURIComponent(brandId)}&analysisId=${encodeURIComponent(analysisId)}`);
   const data = await response.json();
-  if (!response.ok) throw new Error(typeof data?.error === "string" ? data.error : "Unable to save analysis.");
-  return data as PendingBrandBrain;
+  if (!response.ok) throw new Error(typeof data?.error === "string" ? data.error : "Unable to load review.");
+  return data as PendingBrandBrainReview;
 }
 
 export async function reviewBrandBrainAnalysis(
