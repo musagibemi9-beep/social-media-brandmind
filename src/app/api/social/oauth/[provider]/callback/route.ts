@@ -10,7 +10,7 @@ function redirectToAccounts(request: Request, brandId: string, params: Record<st
   return NextResponse.redirect(url);
 }
 
-async function exchangeCode(request: Request, platform: SocialPlatform, code: string, redirectUri: string) {
+async function exchangeCode(platform: SocialPlatform, code: string, redirectUri: string) {
   const config = requireProviderClient(platform);
   const body = new URLSearchParams({ client_id: config.clientId, client_secret: config.clientSecret, code, redirect_uri: redirectUri, grant_type: "authorization_code" });
   const response = await fetch(config.tokenUrl, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body, cache: "no-store" });
@@ -46,6 +46,8 @@ async function fetchMetaInstagramAccounts(page: Record<string, unknown>, pageAcc
 export async function GET(request: Request, context: { params: Promise<{ provider: string }> }) {
   const { provider } = await context.params;
   const platform = provider as SocialPlatform;
+  if (!["facebook", "instagram", "linkedin"].includes(platform)) return NextResponse.json({ error: "Unsupported OAuth provider." }, { status: 400 });
+
   const url = new URL(request.url);
   const state = url.searchParams.get("state");
   const code = url.searchParams.get("code");
@@ -53,18 +55,37 @@ export async function GET(request: Request, context: { params: Promise<{ provide
   if (!state) return NextResponse.json({ error: "OAuth state is required." }, { status: 400 });
 
   const supabase = await createClient();
-  const { data: oauthState, error: stateError } = await supabase.from("social_oauth_states").select("id, state, brand_id, user_id, provider, redirect_uri, expires_at, consumed_at").eq("state", state).maybeSingle();
+  const { data: oauthState, error: stateError } = await supabase
+    .from("social_oauth_states")
+    .select("id, state, brand_id, user_id, provider, redirect_uri, expires_at, consumed_at")
+    .eq("state", state)
+    .maybeSingle();
+
   if (stateError || !oauthState) return NextResponse.json({ error: "Invalid OAuth state." }, { status: 400 });
-  if (oauthState.consumed_at || new Date(oauthState.expires_at).getTime() < Date.now()) return redirectToAccounts(request, oauthState.brand_id, { error: "OAuth session expired." });
+  if (oauthState.provider !== platform) return NextResponse.json({ error: "OAuth provider mismatch." }, { status: 400 });
+  if (oauthState.consumed_at || new Date(oauthState.expires_at).getTime() < Date.now()) {
+    return redirectToAccounts(request, oauthState.brand_id, { error: "OAuth session expired." });
+  }
 
   const { data: claimsData } = await supabase.auth.getClaims();
-  if (!claimsData?.claims?.sub || claimsData.claims.sub !== oauthState.user_id) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
-  await supabase.from("social_oauth_states").update({ consumed_at: new Date().toISOString() }).eq("id", oauthState.id).is("consumed_at", null);
+  if (!claimsData?.claims?.sub || claimsData.claims.sub !== oauthState.user_id) {
+    return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  }
+
+  const { data: consumedState, error: consumeError } = await supabase
+    .from("social_oauth_states")
+    .update({ consumed_at: new Date().toISOString() })
+    .eq("id", oauthState.id)
+    .is("consumed_at", null)
+    .select("id")
+    .maybeSingle();
+
+  if (consumeError || !consumedState) return redirectToAccounts(request, oauthState.brand_id, { error: "OAuth session was already used." });
   if (providerError) return redirectToAccounts(request, oauthState.brand_id, { error: providerError });
   if (!code) return redirectToAccounts(request, oauthState.brand_id, { error: "OAuth authorization code missing." });
 
   try {
-    const token = await exchangeCode(request, platform, code, oauthState.redirect_uri);
+    const token = await exchangeCode(platform, code, oauthState.redirect_uri);
     const accessToken = String(token.access_token);
     const refreshToken = typeof token.refresh_token === "string" ? token.refresh_token : null;
     const tokenExpiresAt = typeof token.expires_in === "number" ? new Date(Date.now() + token.expires_in * 1000).toISOString() : null;
