@@ -1,6 +1,16 @@
 import type { BrandContext } from "@/lib/brand/brand-context";
 
-export type ContentPlatform = "facebook" | "instagram" | "linkedin" | "bluesky";
+export type ContentPlatform =
+  | "facebook"
+  | "instagram"
+  | "linkedin"
+  | "bluesky"
+  | "tiktok"
+  | "youtube"
+  | "pinterest"
+  | "x"
+  | "threads"
+  | "reddit";
 
 export interface ContentGenerationInput {
   sourceTitle?: string | null;
@@ -35,57 +45,81 @@ function compactContext(context: BrandContext): string {
   });
 }
 
-export class OpenAICompatibleProvider implements AiProvider {
-  constructor(private readonly apiKey: string, private readonly model = "gpt-5-mini") {}
+const generatedContentSchema = {
+  type: "object",
+  properties: {
+    title: { type: "string" },
+    caption: { type: "string" },
+    hashtags: { type: "array", items: { type: "string" } },
+    rationale: { type: "string" },
+  },
+  required: ["title", "caption", "hashtags", "rationale"],
+};
+
+export class GeminiProvider implements AiProvider {
+  constructor(
+    private readonly apiKey: string,
+    private readonly model = process.env.GEMINI_MODEL || "gemini-3.8-flash",
+  ) {}
 
   async generateContent(input: ContentGenerationInput, context: BrandContext): Promise<GeneratedContent> {
-    const response = await fetch("https://api.openai.com/v1/chat/completions", {
+    const prompt = [
+      "You are BrandMind's brand-safe social content engine.",
+      "Use only the supplied approved Brand Brain context and source material.",
+      "Do not invent facts, claims, statistics, services, partnerships, or brand rules.",
+      "Respect prohibited vocabulary and identity rules.",
+      "Create platform-appropriate content while preserving the approved brand voice.",
+      `Approved Brand Brain context: ${compactContext(context)}`,
+      `Source material: ${JSON.stringify(input)}`,
+    ].join("\n\n");
+
+    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${this.apiKey}`,
+        "x-goog-api-key": this.apiKey,
       },
       body: JSON.stringify({
         model: this.model,
-        temperature: 0.7,
-        response_format: { type: "json_object" },
-        messages: [
-          {
-            role: "system",
-            content: [
-              "You are BrandMind's brand-safe social content engine.",
-              "Use only the supplied approved Brand Brain context and source material.",
-              "Do not invent facts, claims, statistics, services, partnerships, or brand rules.",
-              "Respect prohibited vocabulary and identity rules.",
-              "Return valid JSON with title, caption, hashtags (array of strings), and rationale.",
-              `Approved Brand Brain context: ${compactContext(context)}`,
-            ].join("\n\n"),
-          },
-          {
-            role: "user",
-            content: JSON.stringify(input),
-          },
-        ],
+        input: prompt,
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: generatedContentSchema,
+        },
       }),
     });
 
     if (!response.ok) {
-      throw new Error(`AI provider request failed (${response.status}).`);
+      const errorBody = await response.text().catch(() => "");
+      throw new Error(`Gemini request failed (${response.status})${errorBody ? `: ${errorBody.slice(0, 300)}` : "."}`);
     }
 
-    const payload = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
-    const content = payload.choices?.[0]?.message?.content;
-    if (!content) throw new Error("AI provider returned no content.");
+    const payload = (await response.json()) as {
+      output_text?: string;
+      status?: string;
+      steps?: Array<{
+        type?: string;
+        content?: Array<{ type?: string; text?: string }>;
+      }>;
+    };
+
+    const content = payload.output_text ?? payload.steps
+      ?.filter((step) => step.type === "model_output")
+      .flatMap((step) => step.content ?? [])
+      .find((part) => part.type === "text")?.text;
+
+    if (!content) throw new Error("Gemini returned no content.");
 
     let parsed: Partial<GeneratedContent>;
     try {
       parsed = JSON.parse(content) as Partial<GeneratedContent>;
     } catch {
-      throw new Error("AI provider returned invalid JSON.");
+      throw new Error("Gemini returned invalid JSON.");
     }
 
     if (!parsed.title || !parsed.caption || !Array.isArray(parsed.hashtags) || !parsed.rationale) {
-      throw new Error("AI provider returned an incomplete content result.");
+      throw new Error("Gemini returned an incomplete content result.");
     }
 
     return {
@@ -98,7 +132,7 @@ export class OpenAICompatibleProvider implements AiProvider {
 }
 
 export function getAiProvider(): AiProvider {
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) throw new Error("AI is not configured. Add OPENAI_API_KEY on the server.");
-  return new OpenAICompatibleProvider(apiKey, process.env.OPENAI_MODEL || "gpt-5-mini");
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) throw new Error("AI is not configured. Add GEMINI_API_KEY on the server.");
+  return new GeminiProvider(apiKey);
 }
