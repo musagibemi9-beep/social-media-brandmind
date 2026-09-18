@@ -53,7 +53,7 @@ export async function POST(request: Request) {
     const allowedIds = new Set(accounts.map(a => a.id));
     if (accounts.length !== socialAccountIds.length) throw new Error("One or more selected destinations are no longer connected.");
 
-    const targets = socialAccountIds.map((socialAccountId) => ({
+    const targets = socialAccountIds.map((socialAccountId: string) => ({
       content_id: content.id,
       social_account_id: socialAccountId,
       status: "publishing",
