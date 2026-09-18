@@ -1,0 +1,97 @@
+import { NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { publishToSocialAccount } from "@/lib/social/social-publishing";
+
+export async function POST(request: Request) {
+  try {
+    const supabase = await createClient();
+    const { data: claims, error: authError } = await supabase.auth.getClaims();
+    const userId = claims?.claims?.sub;
+    if (authError || !userId) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+
+    const body = await request.json();
+    const brandId = typeof body.brandId === "string" ? body.brandId : "";
+    const socialAccountIds = Array.isArray(body.socialAccountIds) ? body.socialAccountIds.filter((v: unknown): v is string => typeof v === "string") : [];
+    const title = typeof body.title === "string" ? body.title.trim() : "";
+    const caption = typeof body.caption === "string" ? body.caption : "";
+    const hashtags = Array.isArray(body.hashtags) ? body.hashtags.filter((v: unknown): v is string => typeof v === "string") : [];
+    const mediaUrls = Array.isArray(body.mediaUrls) ? body.mediaUrls.filter((v: unknown): v is string => typeof v === "string") : [];
+    const publishedLink = typeof body.publishedLink === "string" ? body.publishedLink.trim() : "";
+
+    if (!brandId || !title) return NextResponse.json({ error: "brandId and title are required." }, { status: 400 });
+    if (!socialAccountIds.length) return NextResponse.json({ error: "Select at least one connected destination." }, { status: 400 });
+    if (!caption.trim()) return NextResponse.json({ error: "Caption is required." }, { status: 400 });
+
+    const { data: brand } = await supabase.from("brands").select("id").eq("id", brandId).maybeSingle();
+    if (!brand) return NextResponse.json({ error: "Brand not found or access denied." }, { status: 404 });
+
+    const fullCaption = publishedLink && !caption.includes(publishedLink) ? `${caption.trim()}\n\n${publishedLink}` : caption.trim();
+    const { data: content, error: contentError } = await supabase.from("content_items").insert({
+      brand_id: brandId,
+      created_by: userId,
+      title,
+      caption: fullCaption,
+      hashtags,
+      platform: "multi-platform",
+      format: "social-post",
+      objective: body.objective ?? null,
+      source_content: body.sourceContent ?? null,
+      source_url: body.sourceUrl ?? null,
+      ai_rationale: body.rationale ?? null,
+      media_urls: mediaUrls,
+      status: "draft",
+    }).select("*").single();
+    if (contentError || !content) throw new Error(contentError?.message || "Unable to create content.");
+
+    const { data: accounts, error: accountsError } = await supabase.from("social_accounts")
+      .select("id,platform,provider_account_id,access_token_encrypted,refresh_token_encrypted,token_expires_at,refresh_token_expires_at,metadata,account_name,username,status")
+      .eq("brand_id", brandId).in("id", socialAccountIds).eq("status", "connected");
+    if (accountsError) throw new Error(accountsError.message);
+    if (!accounts?.length) throw new Error("No selected connected destinations are available.");
+
+    const allowedIds = new Set(accounts.map(a => a.id));
+    if (accounts.length !== socialAccountIds.length) throw new Error("One or more selected destinations are no longer connected.");
+
+    const targets = socialAccountIds.map((socialAccountId) => ({
+      content_id: content.id,
+      social_account_id: socialAccountId,
+      status: "publishing",
+      scheduled_at: null,
+      attempt_count: 1,
+    }));
+    const { data: targetRows, error: targetError } = await supabase.from("content_targets").upsert(targets, { onConflict: "content_id,social_account_id" }).select("*");
+    if (targetError) throw new Error(targetError.message);
+
+    const results: Array<{ targetId: string; accountId: string; platform: string; accountName: string; status: "published" | "failed"; providerPostId?: string | null; error?: string }> = [];
+    for (const account of accounts) {
+      const target = targetRows?.find(t => t.social_account_id === account.id);
+      if (!target || !allowedIds.has(account.id)) continue;
+      await supabase.from("publishing_attempts").insert({ content_target_id: target.id, status: "started" });
+      try {
+        const result = await publishToSocialAccount(account, { title: content.title, caption: content.caption, media_urls: mediaUrls });
+        const publishedAt = new Date().toISOString();
+        await supabase.from("content_targets").update({ status: "published", published_at: publishedAt, provider_post_id: result.providerPostId, last_error: null, updated_at: publishedAt }).eq("id", target.id);
+        await supabase.from("publishing_attempts").update({ status: "succeeded", provider_response: result.response }).eq("content_target_id", target.id).eq("status", "started");
+        results.push({ targetId: target.id, accountId: account.id, platform: account.platform, accountName: account.account_name || account.username || "Account", status: "published", providerPostId: result.providerPostId });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Publishing failed.";
+        await supabase.from("content_targets").update({ status: "failed", last_error: message, updated_at: new Date().toISOString() }).eq("id", target.id);
+        await supabase.from("publishing_attempts").update({ status: "failed", error_message: message }).eq("content_target_id", target.id).eq("status", "started");
+        results.push({ targetId: target.id, accountId: account.id, platform: account.platform, accountName: account.account_name || account.username || "Account", status: "failed", error: message });
+      }
+    }
+
+    const published = results.filter(r => r.status === "published").length;
+    const failed = results.filter(r => r.status === "failed").length;
+    await supabase.from("content_items").update({
+      status: published > 0 ? "published" : "draft",
+      published_at: published > 0 ? new Date().toISOString() : null,
+      provider_post_ids: Object.fromEntries(results.filter(r => r.providerPostId).map(r => [r.accountId, r.providerPostId])),
+    }).eq("id", content.id);
+
+    return NextResponse.json({ contentId: content.id, published, failed, results }, { status: published > 0 ? 200 : 502 });
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Publish failed." }, { status: 500 });
+  }
+}
