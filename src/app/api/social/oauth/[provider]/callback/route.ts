@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { requireProviderClient } from "@/lib/social/social-oauth";
 import { saveSocialAccount } from "@/lib/social/social-account-persistence";
+import { encryptSocialToken } from "@/lib/social/social-token-crypto";
 import type { SocialPlatform } from "@/lib/social/social-account-types";
 
 function redirectToAccounts(request: Request, brandId: string, params: Record<string, string>) {
@@ -78,6 +79,7 @@ export async function GET(request: Request, context: { params: Promise<{ provide
       const pages = await fetchMetaPages(accessToken);
       if (!pages.length) throw new Error("No Facebook Pages were available for this account.");
       let saved = 0;
+      const candidateExpiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
       for (const page of pages) {
         const pageId = typeof page.id === "string" ? page.id : null;
         const pageName = typeof page.name === "string" ? page.name : null;
@@ -85,18 +87,44 @@ export async function GET(request: Request, context: { params: Promise<{ provide
         const link = typeof page.link === "string" ? page.link : null;
         if (!pageId || !pageAccessToken) continue;
         if (platform === "facebook") {
-          await saveSocialAccount({ brandId: oauthState.brand_id, platform, providerAccountId: pageId, accountName: pageName, profileUrl: link, accessToken: pageAccessToken, tokenExpiresAt, scopes: ["pages_show_list", "pages_read_engagement", "pages_manage_posts"], metadata: { provider: "meta", pageId } });
+          const encrypted = await encryptSocialToken(pageAccessToken);
+          await supabase.from("social_connection_candidates").insert({
+            brand_id: oauthState.brand_id,
+            user_id: oauthState.user_id,
+            platform: "facebook",
+            provider_account_id: pageId,
+            account_name: pageName,
+            profile_url: link,
+            access_token_encrypted: encrypted,
+            token_expires_at: tokenExpiresAt,
+            scopes: ["pages_show_list", "pages_read_engagement", "pages_manage_posts"],
+            metadata: { provider: "meta", pageId },
+            expires_at: candidateExpiresAt,
+          });
           saved += 1;
         } else {
           const instagramAccounts = await fetchMetaInstagramAccounts(page, pageAccessToken);
           for (const instagramId of instagramAccounts) {
-            await saveSocialAccount({ brandId: oauthState.brand_id, platform, providerAccountId: instagramId, accountName: pageName, accessToken: pageAccessToken, tokenExpiresAt, scopes: ["instagram_basic", "instagram_content_publish"], metadata: { provider: "meta", facebookPageId: pageId } });
+            const encrypted = await encryptSocialToken(pageAccessToken);
+            await supabase.from("social_connection_candidates").insert({
+              brand_id: oauthState.brand_id,
+              user_id: oauthState.user_id,
+              platform: "instagram",
+              provider_account_id: instagramId,
+              account_name: pageName,
+              access_token_encrypted: encrypted,
+              token_expires_at: tokenExpiresAt,
+              scopes: ["instagram_basic", "instagram_content_publish"],
+              metadata: { provider: "meta", facebookPageId: pageId },
+              expires_at: candidateExpiresAt,
+            });
             saved += 1;
           }
         }
       }
       if (!saved) throw new Error(platform === "instagram" ? "No Instagram business account was found on the connected Pages." : "No Facebook Page could be connected.");
     }
+    if (platform === "facebook" || platform === "instagram") return redirectToAccounts(request, oauthState.brand_id, { select: platform });
     return redirectToAccounts(request, oauthState.brand_id, { connected: platform });
   } catch (error) {
     return redirectToAccounts(request, oauthState.brand_id, { error: error instanceof Error ? error.message : "Social account connection failed." });
