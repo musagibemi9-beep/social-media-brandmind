@@ -52,7 +52,7 @@ export async function signup(formData: FormData): Promise<never> {
 
   const supabase = await createClient()
   const siteUrl = getSiteUrl()
-  const emailRedirectTo = siteUrl ? `${siteUrl.replace(/\\/$/, '')}/auth/confirm` : undefined
+  const emailRedirectTo = siteUrl ? `${siteUrl.replace(/\/$/, '')}/auth/confirm` : undefined
 
   const { data, error } = await supabase.auth.signUp({
     email,
