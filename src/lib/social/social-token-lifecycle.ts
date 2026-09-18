@@ -7,8 +7,8 @@ import { getProviderConfig } from "./social-oauth";
 const REFRESH_WINDOW_MS = 10 * 60 * 1000;
 
 export async function getValidSocialAccessToken(account: {
-  id: string; platform: string; access_token_encrypted: string | null; refresh_token_encrypted: string | null;
-  token_expires_at: string | null; refresh_token_expires_at?: string | null;
+  id: string; platform: string; access_token_encrypted: string | null; refresh_token_encrypted?: string | null;
+  token_expires_at?: string | null; refresh_token_expires_at?: string | null;
 }) {
   if (!account.access_token_encrypted) throw new Error("Social account has no access token.");
   const now = Date.now();
