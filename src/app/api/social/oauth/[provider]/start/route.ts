@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createOAuthState, getOAuthRedirectBaseUrl, requireProviderClient } from "@/lib/social/social-oauth";
 import type { SocialPlatform } from "@/lib/social/social-account-types";
 
-const META_SCOPES = ["pages_show_list", "pages_read_engagement", "pages_manage_posts", "instagram_basic", "instagram_content_publish"];
+const META_SCOPES = ["pages_show_list", "pages_read_engagement", "instagram_basic", "instagram_content_publish"];
 const LINKEDIN_SCOPES = ["openid", "profile", "email", "w_member_social"];
 
 export async function GET(request: Request, context: { params: Promise<{ provider: string }> }) {
@@ -42,7 +42,15 @@ export async function GET(request: Request, context: { params: Promise<{ provide
     url.searchParams.set("redirect_uri", redirectUri);
     url.searchParams.set("response_type", "code");
     url.searchParams.set("state", state);
-    url.searchParams.set("scope", platform === "linkedin" ? LINKEDIN_SCOPES.join(" ") : META_SCOPES.join(","));
+
+    if (platform === "facebook" || platform === "instagram") {
+      if (!config.configId) throw new Error("Meta Facebook Login for Business configuration is not configured.");
+      url.searchParams.set("config_id", config.configId);
+      url.searchParams.set("scope", META_SCOPES.join(","));
+    } else {
+      url.searchParams.set("scope", LINKEDIN_SCOPES.join(" "));
+    }
+
     return NextResponse.redirect(url);
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Unable to start OAuth." }, { status: 400 });
