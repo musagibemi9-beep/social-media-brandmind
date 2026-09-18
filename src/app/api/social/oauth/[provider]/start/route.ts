@@ -42,7 +42,15 @@ export async function GET(request: Request, context: { params: Promise<{ provide
     url.searchParams.set("redirect_uri", redirectUri);
     url.searchParams.set("response_type", "code");
     url.searchParams.set("state", state);
-    url.searchParams.set("scope", platform === "linkedin" ? LINKEDIN_SCOPES.join(" ") : META_SCOPES.join(","));
+
+    if (platform === "facebook" || platform === "instagram") {
+      if (!config.configId) throw new Error("Meta Facebook Login for Business configuration is not configured.");
+      url.searchParams.set("config_id", config.configId);
+      url.searchParams.set("scope", META_SCOPES.join(","));
+    } else {
+      url.searchParams.set("scope", LINKEDIN_SCOPES.join(" "));
+    }
+
     return NextResponse.redirect(url);
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Unable to start OAuth." }, { status: 400 });
