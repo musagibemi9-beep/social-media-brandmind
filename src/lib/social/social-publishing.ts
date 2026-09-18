@@ -24,6 +24,7 @@ const LINKEDIN_HEADERS = {
   "X-Restli-Protocol-Version": "2.0.0",
   "Linkedin-Version": LINKEDIN_VERSION,
 };
+const META_VERSION = process.env.META_GRAPH_API_VERSION || "v24.0";
 
 async function uploadLinkedInImage(token: string, owner: string, mediaUrl: string) {
   const initializeResponse = await fetch(
@@ -131,14 +132,184 @@ async function publishLinkedIn(
   });
 
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(`LinkedIn publish failed (${response.status}).`);
+  if (!response.ok) throw new Error(`LinkedIn publish failed (${response.status}).`);
+
+  return { providerPostId: response.headers.get("x-restli-id"), response: data };
+}
+
+async function publishFacebook(
+  token: string,
+  account: SocialAccount,
+  content: Content,
+  media: string[],
+) {
+  const base = `https://graph.facebook.com/${META_VERSION}`;
+  const pageId = encodeURIComponent(account.provider_account_id);
+
+  if (media.length === 0) {
+    const response = await fetch(`${base}/${pageId}/feed`, {
+      method: "POST",
+      body: new URLSearchParams({
+        message: content.caption,
+        access_token: token,
+      }),
+      cache: "no-store",
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || typeof data.id !== "string") {
+      throw new Error(`Facebook text publish failed (${response.status}).`);
+    }
+    return { providerPostId: data.id, response: data };
   }
 
-  return {
-    providerPostId: response.headers.get("x-restli-id"),
-    response: data,
-  };
+  if (media.length === 1) {
+    const response = await fetch(`${base}/${pageId}/photos`, {
+      method: "POST",
+      body: new URLSearchParams({
+        url: media[0],
+        caption: content.caption,
+        access_token: token,
+      }),
+      cache: "no-store",
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || typeof data.id !== "string") {
+      throw new Error(`Facebook photo publish failed (${response.status}).`);
+    }
+    return { providerPostId: data.post_id || data.id, response: data };
+  }
+
+  const photoIds: string[] = [];
+  for (const mediaUrl of media) {
+    const response = await fetch(`${base}/${pageId}/photos`, {
+      method: "POST",
+      body: new URLSearchParams({
+        url: mediaUrl,
+        published: "false",
+        access_token: token,
+      }),
+      cache: "no-store",
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || typeof data.id !== "string") {
+      throw new Error(`Facebook photo preparation failed (${response.status}).`);
+    }
+    photoIds.push(data.id);
+  }
+
+  const attachedMedia = photoIds.map((id) => JSON.stringify({ media_fbid: id }));
+  const params = new URLSearchParams({
+    message: content.caption,
+    access_token: token,
+  });
+  attachedMedia.forEach((value) => params.append("attached_media", value));
+
+  const response = await fetch(`${base}/${pageId}/feed`, {
+    method: "POST",
+    body: params,
+    cache: "no-store",
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || typeof data.id !== "string") {
+    throw new Error(`Facebook multi-photo publish failed (${response.status}).`);
+  }
+
+  return { providerPostId: data.id, response: data };
+}
+
+async function createInstagramImageContainer(
+  token: string,
+  accountId: string,
+  imageUrl: string,
+  caption?: string,
+) {
+  const response = await fetch(
+    `https://graph.facebook.com/${META_VERSION}/${encodeURIComponent(accountId)}/media`,
+    {
+      method: "POST",
+      body: new URLSearchParams({
+        image_url: imageUrl,
+        ...(caption ? { caption } : {}),
+        access_token: token,
+      }),
+      cache: "no-store",
+    },
+  );
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || typeof data.id !== "string") {
+    throw new Error(`Instagram image container failed (${response.status}).`);
+  }
+  return data.id as string;
+}
+
+async function publishInstagram(
+  token: string,
+  account: SocialAccount,
+  content: Content,
+  media: string[],
+) {
+  if (media.length === 0) {
+    throw new Error("Instagram publishing requires at least one image.");
+  }
+
+  const accountId = account.provider_account_id;
+  let creationId: string;
+
+  if (media.length === 1) {
+    creationId = await createInstagramImageContainer(
+      token,
+      accountId,
+      media[0],
+      content.caption,
+    );
+  } else {
+    const children = [];
+    for (const imageUrl of media.slice(0, 10)) {
+      const childId = await createInstagramImageContainer(
+        token,
+        accountId,
+        imageUrl,
+      );
+      children.push(childId);
+    }
+
+    const carouselResponse = await fetch(
+      `https://graph.facebook.com/${META_VERSION}/${encodeURIComponent(accountId)}/media`,
+      {
+        method: "POST",
+        body: new URLSearchParams({
+          media_type: "CAROUSEL",
+          children: children.join(","),
+          caption: content.caption,
+          access_token: token,
+        }),
+        cache: "no-store",
+      },
+    );
+    const carousel = await carouselResponse.json().catch(() => ({}));
+    if (!carouselResponse.ok || typeof carousel.id !== "string") {
+      throw new Error(`Instagram carousel creation failed (${carouselResponse.status}).`);
+    }
+    creationId = carousel.id;
+  }
+
+  const publishResponse = await fetch(
+    `https://graph.facebook.com/${META_VERSION}/${encodeURIComponent(accountId)}/media_publish`,
+    {
+      method: "POST",
+      body: new URLSearchParams({
+        creation_id: creationId,
+        access_token: token,
+      }),
+      cache: "no-store",
+    },
+  );
+  const published = await publishResponse.json().catch(() => ({}));
+  if (!publishResponse.ok || typeof published.id !== "string") {
+    throw new Error(`Instagram publish failed (${publishResponse.status}).`);
+  }
+
+  return { providerPostId: published.id, response: published };
 }
 
 export async function publishToSocialAccount(
@@ -149,87 +320,23 @@ export async function publishToSocialAccount(
   try {
     token = await getValidSocialAccessToken(account);
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Social authorization failed.";
+    const message = error instanceof Error ? error.message : "Social authorization failed.";
     await markSocialAccountError(account.id, message, "expired");
     throw error;
   }
 
-  const media = Array.isArray(content.media_urls)
-    ? content.media_urls.filter(Boolean)
-    : [];
+  const media = Array.isArray(content.media_urls) ? content.media_urls.filter(Boolean) : [];
 
   try {
     if (account.platform === "linkedin") {
       return await publishLinkedIn(token, account, content, media);
     }
-
     if (account.platform === "facebook") {
-      const params = new URLSearchParams({
-        message: content.caption,
-        access_token: token,
-      });
-      if (media[0]) params.set("link", media[0]);
-
-      const response = await fetch(
-        `https://graph.facebook.com/v24.0/${encodeURIComponent(account.provider_account_id)}/feed`,
-        { method: "POST", body: params, cache: "no-store" },
-      );
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok || typeof data.id !== "string") {
-        throw new Error(`Facebook publish failed (${response.status}).`);
-      }
-
-      return { providerPostId: data.id, response: data };
+      return await publishFacebook(token, account, content, media);
     }
-
     if (account.platform === "instagram") {
-      if (!media[0]) {
-        throw new Error(
-          "Instagram publishing requires a publicly accessible image URL.",
-        );
-      }
-
-      const createResponse = await fetch(
-        `https://graph.facebook.com/v24.0/${encodeURIComponent(account.provider_account_id)}/media`,
-        {
-          method: "POST",
-          body: new URLSearchParams({
-            image_url: media[0],
-            caption: content.caption,
-            access_token: token,
-          }),
-          cache: "no-store",
-        },
-      );
-      const container = await createResponse.json().catch(() => ({}));
-      if (!createResponse.ok || typeof container.id !== "string") {
-        throw new Error(
-          `Instagram media creation failed (${createResponse.status}).`,
-        );
-      }
-
-      const publishResponse = await fetch(
-        `https://graph.facebook.com/v24.0/${encodeURIComponent(account.provider_account_id)}/media_publish`,
-        {
-          method: "POST",
-          body: new URLSearchParams({
-            creation_id: container.id,
-            access_token: token,
-          }),
-          cache: "no-store",
-        },
-      );
-      const published = await publishResponse.json().catch(() => ({}));
-      if (!publishResponse.ok || typeof published.id !== "string") {
-        throw new Error(
-          `Instagram publish failed (${publishResponse.status}).`,
-        );
-      }
-
-      return { providerPostId: published.id, response: published };
+      return await publishInstagram(token, account, content, media);
     }
-
     throw new Error(`Publishing is not implemented for ${account.platform}.`);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Publishing failed.";
