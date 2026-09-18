@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createOAuthState, getOAuthRedirectBaseUrl, requireProviderClient } from "@/lib/social/social-oauth";
 import type { SocialPlatform } from "@/lib/social/social-account-types";
 
-const META_SCOPES = ["pages_show_list", "pages_read_engagement", "pages_manage_posts", "instagram_basic", "instagram_content_publish"];
+const META_SCOPES = ["pages_show_list", "pages_read_engagement", "instagram_basic", "instagram_content_publish"];
 const LINKEDIN_SCOPES = ["openid", "profile", "email", "w_member_social"];
 
 export async function GET(request: Request, context: { params: Promise<{ provider: string }> }) {
