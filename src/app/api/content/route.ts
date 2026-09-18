@@ -46,6 +46,7 @@ export async function POST(request: Request) {
       media_urls: body.mediaUrls ?? [],
       status: body.status ?? "draft",
       scheduled_at: body.scheduledAt ?? null,
+      provider_post_ids: body.providerPostIds ?? {},
     }).select("*").single();
     if (error) throw new Error(error.message);
     return NextResponse.json({ item: data }, { status: 201 });
