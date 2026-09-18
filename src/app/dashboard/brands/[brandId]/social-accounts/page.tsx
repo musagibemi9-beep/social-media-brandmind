@@ -17,6 +17,9 @@ export default function SocialAccountsPage({ params }: { params: Promise<{ brand
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [candidates, setCandidates] = useState<Array<{ id: string; platform: string; account_name: string | null; username: string | null; provider_account_id: string; profile_url: string | null }>>([]);
+  const [selectedCandidates, setSelectedCandidates] = useState<string[]>([]);
+  const [selecting, setSelecting] = useState(false);
 
   async function loadAccounts() {
     setLoading(true);
@@ -39,8 +42,44 @@ export default function SocialAccountsPage({ params }: { params: Promise<{ brand
     const connectionError = query.get("error");
     if (connected) setMessage(`${connected} connected successfully.`);
     if (connectionError) setError(connectionError);
-    if (connected || connectionError) window.history.replaceState({}, "", `/dashboard/brands/${brandId}/social-accounts`);
+    const select = query.get("select");
+    if (select) void loadCandidates();
+    if (connected || connectionError || select) window.history.replaceState({}, "", `/dashboard/brands/${brandId}/social-accounts`);
   }, [brandId]);
+
+  async function loadCandidates() {
+    try {
+      const response = await fetch(`/api/social/candidates?brandId=${encodeURIComponent(brandId)}`, { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "Unable to load accounts.");
+      setCandidates(data.candidates ?? []);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Unable to load account candidates.");
+    }
+  }
+
+  async function confirmCandidates() {
+    if (!selectedCandidates.length) return;
+    setSelecting(true);
+    setError("");
+    try {
+      const response = await fetch("/api/social/candidates", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ candidateIds: selectedCandidates }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "Unable to connect selected accounts.");
+      setCandidates([]);
+      setSelectedCandidates([]);
+      setMessage(`${data.connected} account(s) connected.`);
+      await loadAccounts();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Unable to connect selected accounts.");
+    } finally {
+      setSelecting(false);
+    }
+  }
 
   function connect(platform: SocialPlatform) {
     if (platform === "bluesky") {
@@ -74,6 +113,29 @@ export default function SocialAccountsPage({ params }: { params: Promise<{ brand
       </div>
       {message && <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700">{message}</div>}
       {error && <div className="mt-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</div>}
+      {candidates.length > 0 && (
+        <section className="mt-8 rounded-2xl border bg-white p-5 shadow-sm">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            <div>
+              <h2 className="font-semibold">Choose accounts to connect</h2>
+              <p className="mt-1 text-sm text-gray-600">Meta returned these publishing destinations. Select only the Pages or Instagram accounts you want BrandMind to manage.</p>
+            </div>
+            <button onClick={confirmCandidates} disabled={selecting || !selectedCandidates.length} className="rounded-xl bg-black px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{selecting ? "Connecting…" : "Connect selected"}</button>
+          </div>
+          <div className="mt-5 grid gap-3 md:grid-cols-2">
+            {candidates.map((candidate) => (
+              <label key={candidate.id} className="flex cursor-pointer items-center gap-3 rounded-xl border p-4 hover:bg-gray-50">
+                <input type="checkbox" checked={selectedCandidates.includes(candidate.id)} onChange={() => setSelectedCandidates((current) => current.includes(candidate.id) ? current.filter((id) => id !== candidate.id) : [...current, candidate.id])} />
+                <div>
+                  <p className="text-sm font-semibold">{candidate.account_name ?? candidate.username ?? candidate.provider_account_id}</p>
+                  <p className="text-xs text-gray-500">{candidate.platform === "facebook" ? "Facebook Page" : "Instagram professional account"}</p>
+                </div>
+              </label>
+            ))}
+          </div>
+        </section>
+      )}
+
       <section className="mt-8 grid gap-4 md:grid-cols-2">
         {platforms.map((platform) => {
           const connected = accounts.filter((account) => account.platform === platform.id);
