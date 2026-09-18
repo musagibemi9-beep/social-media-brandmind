@@ -1,95 +1,344 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 
 type Brand = { id: string; name: string; websiteUrl: string | null };
 type Account = { id: string; brand_id: string; platform: string; account_name: string | null; username: string | null; status: string };
-type Result = { title: string; caption: string; hashtags: string[]; rationale: string };
+type Generated = { title: string; caption: string; hashtags: string[]; rationale: string };
+type Media = { url: string; name: string };
+
 const platforms = ["facebook", "instagram", "linkedin", "bluesky"] as const;
-const formats = ["social-post", "carousel", "short-video-script", "story", "announcement"];
+
+const platformLabel: Record<string, string> = {
+  facebook: "Facebook",
+  instagram: "Instagram",
+  linkedin: "LinkedIn",
+  bluesky: "Bluesky",
+};
 
 export default function ContentStudio({ brands, accounts }: { brands: Brand[]; accounts: Account[] }) {
   const [brandId, setBrandId] = useState(brands[0]?.id ?? "");
+  const [title, setTitle] = useState("");
+  const [caption, setCaption] = useState("");
+  const [hashtags, setHashtags] = useState("");
   const [sourceContent, setSourceContent] = useState("");
-  const [sourceTitle, setSourceTitle] = useState("");
   const [sourceUrl, setSourceUrl] = useState("");
-  const [platform, setPlatform] = useState<(typeof platforms)[number]>("linkedin");
-  const [format, setFormat] = useState("social-post");
+  const [publishedLink, setPublishedLink] = useState("");
   const [objective, setObjective] = useState("Educate and build trust");
-  const [result, setResult] = useState<Result | null>(null);
-  const [savedId, setSavedId] = useState<string | null>(null);
+  const [aiPlatform, setAiPlatform] = useState<(typeof platforms)[number]>("linkedin");
+  const [media, setMedia] = useState<Media[]>([]);
   const [selectedAccounts, setSelectedAccounts] = useState<string[]>([]);
-  const [scheduleAt, setScheduleAt] = useState("");
   const [status, setStatus] = useState("");
+  const [publishingResults, setPublishingResults] = useState<Array<{ platform: string; accountName: string; status: string; error?: string }> | null>(null);
   const [loading, setLoading] = useState(false);
-  const selectedBrand = useMemo(() => brands.find((b) => b.id === brandId), [brands, brandId]);
-  const brandAccounts = useMemo(() => accounts.filter((a) => a.brand_id === brandId), [accounts, brandId]);
+  const fileInput = useRef<HTMLInputElement>(null);
 
-  function toggleAccount(id: string) { setSelectedAccounts((current) => current.includes(id) ? current.filter((x) => x !== id) : [...current, id]); }
-  async function generate() {
-    setLoading(true); setStatus(""); setSavedId(null);
+  const brandAccounts = useMemo(
+    () => accounts.filter((a) => a.brand_id === brandId),
+    [accounts, brandId],
+  );
+
+  const allSelected = brandAccounts.length > 0 && brandAccounts.every((a) => selectedAccounts.includes(a.id));
+
+  function toggleAccount(id: string) {
+    setSelectedAccounts((current) => current.includes(id) ? current.filter((x) => x !== id) : [...current, id]);
+  }
+
+  function selectAll() {
+    setSelectedAccounts(allSelected ? [] : brandAccounts.map((a) => a.id));
+  }
+
+  async function uploadFiles(files: FileList | null) {
+    if (!files?.length) return;
+    setLoading(true);
+    setStatus("Uploading media…");
     try {
-      const response = await fetch("/api/ai/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ brandId, sourceTitle, sourceContent, sourceUrl: sourceUrl || null, platform, format, objective }) });
+      for (const file of Array.from(files)) {
+        const form = new FormData();
+        form.append("file", file);
+        form.append("brandId", brandId);
+        const response = await fetch("/api/content-media", { method: "POST", body: form });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Media upload failed.");
+        setMedia((current) => [...current, { url: data.url, name: data.name }]);
+      }
+      setStatus("Media uploaded.");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Media upload failed.");
+    } finally {
+      setLoading(false);
+      if (fileInput.current) fileInput.current.value = "";
+    }
+  }
+
+  function removeMedia(url: string) {
+    setMedia((current) => current.filter((item) => item.url !== url));
+  }
+
+  async function generate() {
+    if (!sourceContent.trim()) {
+      setStatus("Add an idea or source material before generating.");
+      return;
+    }
+    setLoading(true);
+    setStatus("BrandMind is generating…");
+    try {
+      const response = await fetch("/api/ai/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          brandId,
+          sourceTitle: title,
+          sourceContent,
+          sourceUrl: sourceUrl || null,
+          platform: aiPlatform,
+          format: "social-post",
+          objective,
+        }),
+      });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Generation failed.");
-      setResult(data.result);
-    } catch (error) { setStatus(error instanceof Error ? error.message : "Generation failed."); }
-    finally { setLoading(false); }
+      const result = data.result as Generated;
+      setTitle(result.title);
+      setCaption(result.caption);
+      setHashtags(result.hashtags.join(" "));
+      setStatus("Content generated. Review and edit before publishing.");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Generation failed.");
+    } finally {
+      setLoading(false);
+    }
   }
-  async function saveDraft() {
-    if (!result) return;
-    setLoading(true); setStatus("");
+
+  async function publishEverywhere() {
+    if (!brandId || !title.trim() || !caption.trim()) {
+      setStatus("Title and caption are required.");
+      return;
+    }
+    if (!selectedAccounts.length) {
+      setStatus("Select at least one connected destination.");
+      return;
+    }
+
+    setLoading(true);
+    setPublishingResults(null);
+    setStatus("Publishing to selected destinations…");
     try {
-      const response = await fetch("/api/content", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ brandId, title: result.title, caption: result.caption, hashtags: result.hashtags, platform, format, objective, sourceContent, sourceUrl: sourceUrl || null, rationale: result.rationale }) });
+      const response = await fetch("/api/publishing/publish-now", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          brandId,
+          title,
+          caption,
+          hashtags: hashtags.split(/[\s,]+/).map((tag) => tag.trim()).filter(Boolean),
+          mediaUrls: media.map((item) => item.url),
+          publishedLink: publishedLink || null,
+          sourceContent: sourceContent || null,
+          sourceUrl: sourceUrl || null,
+          objective,
+          socialAccountIds: selectedAccounts,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok && !data.results) throw new Error(data.error || "Publishing failed.");
+      setPublishingResults(data.results ?? []);
+      setStatus(`${data.published ?? 0} published · ${data.failed ?? 0} failed`);
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Publishing failed.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function saveDraft() {
+    if (!title.trim() || !caption.trim()) {
+      setStatus("Title and caption are required.");
+      return;
+    }
+    setLoading(true);
+    try {
+      const response = await fetch("/api/content", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          brandId,
+          title,
+          caption,
+          hashtags: hashtags.split(/[\s,]+/).filter(Boolean),
+          platform: "multi-platform",
+          format: "social-post",
+          objective,
+          sourceContent: sourceContent || null,
+          sourceUrl: sourceUrl || null,
+          mediaUrls: media.map((item) => item.url),
+        }),
+      });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Save failed.");
-      setSavedId(data.item.id); setStatus("Saved to Content Library.");
-    } catch (error) { setStatus(error instanceof Error ? error.message : "Save failed."); }
-    finally { setLoading(false); }
-  }
-  async function schedule() {
-    if (!result) return;
-    if (!selectedAccounts.length) { setStatus("Select at least one connected destination."); return; }
-    if (!scheduleAt) { setStatus("Choose a publishing time."); return; }
-    setLoading(true); setStatus("");
-    try {
-      let contentId = savedId;
-      if (!contentId) {
-        const saveResponse = await fetch("/api/content", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ brandId, title: result.title, caption: result.caption, hashtags: result.hashtags, platform, format, objective, sourceContent, sourceUrl: sourceUrl || null, rationale: result.rationale }) });
-        const saveData = await saveResponse.json();
-        if (!saveResponse.ok) throw new Error(saveData.error || "Unable to save content.");
-        contentId = saveData.item.id; setSavedId(contentId);
-      }
-      const response = await fetch("/api/content-targets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contentId, socialAccountIds: selectedAccounts, scheduledAt: new Date(scheduleAt).toISOString() }) });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Scheduling failed.");
-      setStatus("Scheduled. BrandMind will publish it automatically.");
-    } catch (error) { setStatus(error instanceof Error ? error.message : "Scheduling failed."); }
-    finally { setLoading(false); }
+      setStatus("Saved to Content Library.");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Save failed.");
+    } finally {
+      setLoading(false);
+    }
   }
 
-  if (!brands.length) return <main className="min-h-screen bg-zinc-50 p-8"><div className="mx-auto max-w-3xl rounded-2xl border bg-white p-8"><h1 className="text-2xl font-bold">Create</h1><p className="mt-2 text-zinc-600">Create a brand first so BrandMind has approved context for content.</p><Link href="/dashboard/brands" className="mt-5 inline-block rounded-lg bg-zinc-900 px-4 py-2 text-sm font-semibold text-white">Create brand</Link></div></main>;
+  if (!brands.length) {
+    return (
+      <main className="min-h-screen bg-zinc-50 p-8">
+        <div className="mx-auto max-w-3xl rounded-2xl border bg-white p-8">
+          <h1 className="text-2xl font-bold">Create</h1>
+          <p className="mt-2 text-zinc-600">Create a brand first so BrandMind has approved context for content.</p>
+          <Link href="/dashboard/brands" className="mt-5 inline-block rounded-lg bg-zinc-900 px-4 py-2 text-sm font-semibold text-white">Create brand</Link>
+        </div>
+      </main>
+    );
+  }
 
-  return <main className="min-h-screen bg-zinc-50 px-4 py-6 text-zinc-900 sm:px-6 lg:px-8"><div className="mx-auto max-w-7xl">
-    <div className="flex flex-col justify-between gap-4 border-b pb-6 sm:flex-row sm:items-end"><div><Link href="/dashboard" className="text-sm text-zinc-500">← Overview</Link><h1 className="mt-2 text-3xl font-bold">Create</h1><p className="mt-1 text-zinc-600">One workspace from brand intelligence to ready-to-publish content.</p></div><Link href="/dashboard/content" className="rounded-lg border bg-white px-4 py-2 text-sm font-semibold">Content Library</Link></div>
-    <div className="mt-6 grid gap-6 lg:grid-cols-[360px_1fr]">
-      <section className="rounded-2xl border bg-white p-5 shadow-sm"><h2 className="font-semibold">Content brief</h2><div className="mt-4 grid gap-4">
-        <label className="grid gap-1.5 text-sm font-medium">Brand<select value={brandId} onChange={e => { setBrandId(e.target.value); setSelectedAccounts([]); }} className="rounded-lg border p-2.5">{brands.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
-        {selectedBrand?.websiteUrl && <p className="-mt-2 truncate text-xs text-zinc-500">{selectedBrand.websiteUrl}</p>}
-        <label className="grid gap-1.5 text-sm font-medium">Source title<input value={sourceTitle} onChange={e => setSourceTitle(e.target.value)} className="rounded-lg border p-2.5" placeholder="Campaign, article, announcement..." /></label>
-        <label className="grid gap-1.5 text-sm font-medium">Source / idea<textarea value={sourceContent} onChange={e => setSourceContent(e.target.value)} className="min-h-40 rounded-lg border p-2.5" placeholder="Give BrandMind the source material or idea..." /></label>
-        <label className="grid gap-1.5 text-sm font-medium">Source URL<input value={sourceUrl} onChange={e => setSourceUrl(e.target.value)} className="rounded-lg border p-2.5" placeholder="https://..." /></label>
-        <div className="grid grid-cols-2 gap-3"><label className="grid gap-1.5 text-sm font-medium">Platform<select value={platform} onChange={e => setPlatform(e.target.value as typeof platform)} className="rounded-lg border p-2.5 capitalize">{platforms.map(p => <option key={p} value={p}>{p}</option>)}</select></label><label className="grid gap-1.5 text-sm font-medium">Format<select value={format} onChange={e => setFormat(e.target.value)} className="rounded-lg border p-2.5">{formats.map(f => <option key={f} value={f}>{f.replaceAll("-", " ")}</option>)}</select></label></div>
-        <label className="grid gap-1.5 text-sm font-medium">Objective<input value={objective} onChange={e => setObjective(e.target.value)} className="rounded-lg border p-2.5" /></label>
-        <button onClick={generate} disabled={loading || !brandId || !sourceContent.trim()} className="rounded-lg bg-zinc-900 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">{loading ? "Working…" : "Generate content"}</button>
-      </div></section>
-      <section className="rounded-2xl border bg-white p-5 shadow-sm">{!result ? <div className="flex min-h-[620px] items-center justify-center text-center"><div><div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-zinc-100 text-2xl">✦</div><h2 className="mt-4 text-xl font-semibold">Your content workspace</h2><p className="mt-2 max-w-md text-sm leading-6 text-zinc-500">Approved Brand Brain context powers the draft. Review it here before saving or scheduling.</p></div></div> : <div>
-        <div className="flex flex-col justify-between gap-3 border-b pb-5 sm:flex-row sm:items-center"><div><p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">{platform} · {format.replaceAll("-", " ")}</p><input value={result.title} onChange={e => setResult({ ...result, title: e.target.value })} className="mt-1 w-full border-0 p-0 text-2xl font-bold outline-none" /></div><div className="flex gap-2"><button onClick={generate} disabled={loading} className="rounded-lg border px-3 py-2 text-sm font-semibold">Regenerate</button><button onClick={saveDraft} disabled={loading || !!savedId} className="rounded-lg bg-zinc-900 px-3 py-2 text-sm font-semibold text-white">{savedId ? "Saved" : "Save draft"}</button></div></div>
-        <div className="mt-6 grid gap-6 xl:grid-cols-[1fr_300px]"><div><label className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Caption</label><textarea value={result.caption} onChange={e => setResult({ ...result, caption: e.target.value })} className="mt-2 min-h-72 w-full rounded-xl border p-4 leading-7" /><label className="mt-5 block text-xs font-semibold uppercase tracking-wide text-zinc-500">Hashtags</label><div className="mt-2 flex flex-wrap gap-2">{result.hashtags.map((tag, i) => <span key={i} className="rounded-full bg-zinc-100 px-3 py-1 text-sm">{tag}</span>)}</div>
-          <div className="mt-7 rounded-xl border bg-zinc-50 p-4"><div className="flex items-center justify-between"><div><h3 className="font-semibold">Publishing</h3><p className="mt-1 text-xs text-zinc-500">Select connected destinations.</p></div><Link href="/dashboard/social-accounts" className="text-xs font-semibold">Manage</Link></div><div className="mt-3 grid gap-2">{brandAccounts.length ? brandAccounts.map(account => <label key={account.id} className="flex cursor-pointer items-center gap-3 rounded-lg border bg-white p-3"><input type="checkbox" checked={selectedAccounts.includes(account.id)} onChange={() => toggleAccount(account.id)} /><span className="text-sm font-medium capitalize">{account.platform}</span><span className="ml-auto text-xs text-zinc-500">{account.account_name || account.username || "Account"}</span></label>) : <p className="rounded-lg bg-white p-3 text-xs text-zinc-500">No connected destinations for this brand.</p>}</div><div className="mt-4 grid gap-2"><label className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Schedule time</label><input type="datetime-local" value={scheduleAt} onChange={e => setScheduleAt(e.target.value)} className="rounded-lg border bg-white p-2.5 text-sm" /><button onClick={schedule} disabled={loading || !selectedAccounts.length || !scheduleAt} className="rounded-lg bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">Schedule publishing</button></div></div>
-        </div><aside className="rounded-xl bg-zinc-50 p-4"><h3 className="font-semibold">Brand grounding</h3><p className="mt-2 text-sm leading-6 text-zinc-600">{result.rationale}</p><div className="mt-5 border-t pt-4"><p className="text-xs uppercase tracking-wide text-zinc-500">Source</p><p className="mt-1 break-words text-sm">{sourceTitle || "Provided idea"}</p>{sourceUrl && <a href={sourceUrl} target="_blank" rel="noreferrer" className="mt-1 block truncate text-xs text-zinc-500">{sourceUrl}</a>}</div></aside></div>
-        {status && <p className="mt-5 rounded-lg bg-zinc-100 p-3 text-sm text-zinc-700">{status}</p>}
-      </div>}</section>
-    </div></div></main>;
+  return (
+    <main className="min-h-screen bg-zinc-50 px-4 py-6 text-zinc-900 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl">
+        <div className="flex flex-col justify-between gap-4 border-b pb-6 sm:flex-row sm:items-end">
+          <div>
+            <Link href="/dashboard" className="text-sm text-zinc-500">← Overview</Link>
+            <h1 className="mt-2 text-3xl font-bold">Content Studio</h1>
+            <p className="mt-1 text-zinc-600">Create once. Choose your channels. Publish everywhere.</p>
+          </div>
+          <Link href="/dashboard/content" className="rounded-lg border bg-white px-4 py-2 text-sm font-semibold">Content Library</Link>
+        </div>
+
+        <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_340px]">
+          <section className="rounded-2xl border bg-white p-5 shadow-sm">
+            <div className="grid gap-5">
+              <label className="grid gap-1.5 text-sm font-medium">
+                Brand
+                <select value={brandId} onChange={(e) => { setBrandId(e.target.value); setSelectedAccounts([]); }} className="rounded-lg border p-3">
+                  {brands.map((brand) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}
+                </select>
+              </label>
+
+              <label className="grid gap-1.5 text-sm font-medium">
+                Title
+                <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Post title / internal name" className="rounded-lg border p-3" />
+              </label>
+
+              <label className="grid gap-1.5 text-sm font-medium">
+                Caption
+                <textarea value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="Write your post…" className="min-h-56 rounded-xl border p-4 leading-7" />
+              </label>
+
+              <label className="grid gap-1.5 text-sm font-medium">
+                Hashtags
+                <input value={hashtags} onChange={(e) => setHashtags(e.target.value)} placeholder="#Brand #Campaign #Community" className="rounded-lg border p-3" />
+              </label>
+
+              <div className="rounded-xl border border-dashed bg-zinc-50 p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="font-semibold">Media</p>
+                    <p className="text-xs text-zinc-500">JPG, PNG or WebP · up to 10 MB each</p>
+                  </div>
+                  <button type="button" onClick={() => fileInput.current?.click()} disabled={loading} className="rounded-lg border bg-white px-3 py-2 text-sm font-semibold">+ Add images</button>
+                  <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => uploadFiles(e.target.files)} />
+                </div>
+                {media.length > 0 && (
+                  <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    {media.map((item) => (
+                      <div key={item.url} className="relative overflow-hidden rounded-xl border bg-white">
+                        <img src={item.url} alt={item.name} className="aspect-square w-full object-cover" />
+                        <button type="button" onClick={() => removeMedia(item.url)} className="absolute right-2 top-2 rounded-full bg-black/70 px-2 py-1 text-xs text-white">Remove</button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <label className="grid gap-1.5 text-sm font-medium">
+                Link to publish
+                <input value={publishedLink} onChange={(e) => setPublishedLink(e.target.value)} placeholder="https://example.com/your-story" className="rounded-lg border p-3" />
+                <span className="text-xs font-normal text-zinc-500">This is the link that will be included in the published post. It is separate from source material.</span>
+              </label>
+
+              <div className="rounded-xl border bg-zinc-50 p-4">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                  <label className="grid flex-1 gap-1.5 text-sm font-medium">
+                    Source / idea for AI
+                    <textarea value={sourceContent} onChange={(e) => setSourceContent(e.target.value)} placeholder="Give BrandMind the facts, idea or source material…" className="min-h-28 rounded-lg border bg-white p-3" />
+                  </label>
+                  <div className="grid gap-2">
+                    <label className="text-xs font-semibold uppercase tracking-wide text-zinc-500">AI style</label>
+                    <select value={aiPlatform} onChange={(e) => setAiPlatform(e.target.value as typeof aiPlatform)} className="rounded-lg border bg-white p-2.5 capitalize">
+                      {platforms.map((platform) => <option key={platform} value={platform}>{platformLabel[platform]}</option>)}
+                    </select>
+                    <button onClick={generate} disabled={loading || !sourceContent.trim()} className="rounded-lg bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{loading ? "Working…" : "Generate with Brand Brain"}</button>
+                  </div>
+                </div>
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  <input value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} placeholder="Source URL (optional)" className="rounded-lg border bg-white p-2.5 text-sm" />
+                  <input value={objective} onChange={(e) => setObjective(e.target.value)} placeholder="Objective" className="rounded-lg border bg-white p-2.5 text-sm" />
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <aside className="h-fit space-y-5">
+            <section className="rounded-2xl border bg-white p-5 shadow-sm">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="font-semibold">Publish to</h2>
+                  <p className="mt-1 text-xs text-zinc-500">Select where this content should go.</p>
+                </div>
+                <button type="button" onClick={selectAll} disabled={!brandAccounts.length} className="text-xs font-semibold">{allSelected ? "Clear all" : "Select all"}</button>
+              </div>
+
+              <div className="mt-4 grid gap-2">
+                {brandAccounts.length ? brandAccounts.map((account) => (
+                  <label key={account.id} className="flex cursor-pointer items-center gap-3 rounded-xl border p-3 hover:bg-zinc-50">
+                    <input type="checkbox" checked={selectedAccounts.includes(account.id)} onChange={() => toggleAccount(account.id)} />
+                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-zinc-100 text-xs font-bold">{platformLabel[account.platform]?.slice(0, 2) || "SM"}</span>
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold">{platformLabel[account.platform] || account.platform}</span>
+                      <span className="block truncate text-xs text-zinc-500">{account.account_name || account.username || "Connected account"}</span>
+                    </span>
+                  </label>
+                )) : (
+                  <div className="rounded-xl border border-dashed p-4 text-sm text-zinc-500">
+                    No social accounts connected yet.
+                    <Link href="/dashboard/social-accounts" className="mt-2 block font-semibold text-zinc-900">Connect accounts →</Link>
+                  </div>
+                )}
+              </div>
+
+              <button onClick={publishEverywhere} disabled={loading || !selectedAccounts.length} className="mt-5 w-full rounded-xl bg-zinc-900 px-4 py-4 text-sm font-bold text-white disabled:opacity-50">
+                {loading ? "Publishing…" : "PUBLISH EVERYWHERE"}
+              </button>
+              <button onClick={saveDraft} disabled={loading} className="mt-2 w-full rounded-xl border px-4 py-3 text-sm font-semibold">Save draft</button>
+            </section>
+
+            {publishingResults && (
+              <section className="rounded-2xl border bg-white p-5 shadow-sm">
+                <h2 className="font-semibold">Publishing results</h2>
+                <div className="mt-3 grid gap-2">
+                  {publishingResults.map((item, index) => (
+                    <div key={index} className="rounded-lg border p-3">
+                      <div className="flex justify-between gap-3 text-sm">
+                        <span className="font-semibold">{platformLabel[item.platform] || item.platform}</span>
+                        <span className={item.status === "published" ? "font-semibold text-emerald-700" : "font-semibold text-red-700"}>{item.status === "published" ? "✓ Published" : "✕ Failed"}</span>
+                      </div>
+                      <p className="mt-1 text-xs text-zinc-500">{item.accountName}</p>
+                      {item.error && <p className="mt-2 text-xs text-red-600">{item.error}</p>}
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {status && <div className="rounded-xl border bg-white p-4 text-sm text-zinc-700">{status}</div>}
+          </aside>
+        </div>
+      </div>
+    </main>
+  );
 }
