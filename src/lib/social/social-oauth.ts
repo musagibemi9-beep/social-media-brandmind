@@ -23,16 +23,18 @@ export function createOAuthStateId(): string {
 }
 
 export function getProviderConfig(provider: SocialPlatform) {
-  const configs: Record<SocialPlatform, { clientId?: string; clientSecret?: string; authorizationUrl?: string; tokenUrl?: string }> = {
+  const configs: Record<SocialPlatform, { clientId?: string; clientSecret?: string; configId?: string; authorizationUrl?: string; tokenUrl?: string }> = {
     facebook: {
       clientId: process.env.META_CLIENT_ID,
       clientSecret: process.env.META_CLIENT_SECRET,
+      configId: process.env.META_BUSINESS_LOGIN_CONFIG_ID,
       authorizationUrl: "https://www.facebook.com/v24.0/dialog/oauth",
       tokenUrl: "https://graph.facebook.com/v24.0/oauth/access_token",
     },
     instagram: {
       clientId: process.env.META_CLIENT_ID,
       clientSecret: process.env.META_CLIENT_SECRET,
+      configId: process.env.META_BUSINESS_LOGIN_CONFIG_ID,
       authorizationUrl: "https://www.facebook.com/v24.0/dialog/oauth",
       tokenUrl: "https://graph.facebook.com/v24.0/oauth/access_token",
     },
@@ -56,7 +58,10 @@ export function requireProviderClient(provider: SocialPlatform) {
   if (!config.clientId || !config.clientSecret || !config.authorizationUrl || !config.tokenUrl) {
     throw new Error(`${provider} OAuth is not configured.`);
   }
-  return config as { clientId: string; clientSecret: string; authorizationUrl: string; tokenUrl: string };
+  if ((provider === "facebook" || provider === "instagram") && !config.configId) {
+    throw new Error("Meta Facebook Login for Business configuration is not configured.");
+  }
+  return config as { clientId: string; clientSecret: string; configId?: string; authorizationUrl: string; tokenUrl: string };
 }
 
 export function getOAuthRedirectBaseUrl(request: Request): string {
