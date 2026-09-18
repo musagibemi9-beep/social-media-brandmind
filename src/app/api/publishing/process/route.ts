@@ -17,7 +17,7 @@ export async function POST(request: Request) {
       await supabase.from("publishing_attempts").insert({ content_target_id: target.id, status: "started" });
       try {
         const { data: content } = await supabase.from("content_items").select("title,caption,media_urls").eq("id", target.content_id).single();
-        const { data: account } = await supabase.from("social_accounts").select("id,platform,provider_account_id,access_token_encrypted,metadata").eq("id", target.social_account_id).single();
+        const { data: account } = await supabase.from("social_accounts").select("id,platform,provider_account_id,access_token_encrypted,refresh_token_encrypted,token_expires_at,refresh_token_expires_at,metadata").eq("id", target.social_account_id).single();
         if (!content || !account) throw new Error("Publishing target data could not be loaded.");
         const result = await publishToSocialAccount(account, { title: content.title, caption: content.caption, media_urls: Array.isArray(content.media_urls) ? content.media_urls.filter((value): value is string => typeof value === "string") : [] });
         const publishedAt = new Date().toISOString();
