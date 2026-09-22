@@ -64,6 +64,8 @@ function isActive(pathname: string, href: string) {
 export default function DashboardShell({
   children,
   workspaceName,
+  workspaceId,
+  workspaces,
   email,
   accounts,
 }: DashboardShellProps) {
