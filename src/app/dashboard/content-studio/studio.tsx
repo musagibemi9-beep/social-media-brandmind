@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 
 type Brand = { id: string; name: string; websiteUrl: string | null };
@@ -35,7 +35,78 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
   const [status, setStatus] = useState("");
   const [publishingResults, setPublishingResults] = useState<Array<{ platform: string; accountName: string; status: string; error?: string }> | null>(null);
   const [loading, setLoading] = useState(false);
+  const [draftId, setDraftId] = useState<string | null>(null);
+  const [autoSaveState, setAutoSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const hydrated = useRef(false);
   const fileInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const contentId = new URLSearchParams(window.location.search).get("contentId");
+    if (!contentId) {
+      hydrated.current = true;
+      return;
+    }
+    (async () => {
+      try {
+        const response = await fetch(`/api/content?contentId=${contentId}`);
+        const data = await response.json();
+        if (!response.ok || !data.item) throw new Error(data.error || "Draft not found.");
+        const item = data.item;
+        setDraftId(item.id);
+        setBrandId(item.brand_id);
+        setTitle(item.title ?? "");
+        setCaption(item.caption ?? "");
+        setHashtags(Array.isArray(item.hashtags) ? item.hashtags.join(" ") : "");
+        setSourceContent(item.source_content ?? "");
+        setSourceUrl(item.source_url ?? "");
+        setScheduleAt(item.scheduled_at ? new Date(item.scheduled_at).toISOString().slice(0, 16) : "");
+        setObjective(item.objective ?? "Educate and build trust");
+        setMedia(Array.isArray(item.media_urls) ? item.media_urls.map((url: string) => ({ url, name: "Saved media", size: 0, status: "uploaded" as const })) : []);
+        setStatus("Draft loaded.");
+      } catch (error) {
+        setStatus(error instanceof Error ? error.message : "Could not load draft.");
+      } finally {
+        hydrated.current = true;
+      }
+    })();
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated.current || !brandId) return;
+    const hasContent = Boolean(title.trim() || caption.trim() || sourceContent.trim() || media.length);
+    if (!hasContent || loading) return;
+    const timer = window.setTimeout(async () => {
+      setAutoSaveState("saving");
+      try {
+        const payload = {
+          contentId: draftId,
+          brandId,
+          title: title.trim() || "Untitled post",
+          caption,
+          hashtags: hashtags.split(/[\\s,]+/).filter(Boolean),
+          platform: "multi-platform",
+          format: "social-post",
+          objective,
+          sourceContent: sourceContent || null,
+          sourceUrl: sourceUrl || null,
+          mediaUrls: media.map((item) => item.url),
+          status: "draft",
+        };
+        const response = await fetch("/api/content", {
+          method: draftId ? "PUT" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(draftId ? payload : { ...payload, contentId: undefined }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Auto-save failed.");
+        setDraftId(data.item.id);
+        setAutoSaveState("saved");
+      } catch {
+        setAutoSaveState("error");
+      }
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [brandId, title, caption, hashtags, sourceContent, sourceUrl, objective, media, draftId, loading]);
 
   const brandAccounts = useMemo(
     () => accounts.filter((a) => a.brand_id === brandId),
@@ -136,6 +207,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          contentId: draftId,
           brandId,
           title,
           caption,
@@ -151,6 +223,8 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
       const data = await response.json();
       if (!response.ok && !data.results) throw new Error(data.error || "Publishing failed.");
       setPublishingResults(data.results ?? []);
+      setDraftId(data.contentId ?? draftId);
+      setAutoSaveState("saved");
       setStatus(`${data.published ?? 0} published · ${data.failed ?? 0} failed`);
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Publishing failed.");
@@ -163,42 +237,49 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
     if (!brandId || !title.trim() || !caption.trim()) { setStatus("Title and caption are required."); return; }
     if (!selectedAccounts.length) { setStatus("Select at least one destination."); return; }
     if (!scheduleAt) { setStatus("Choose a date and time."); return; }
-    const contentResponse = await fetch("/api/content", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ brandId, title, caption, hashtags: hashtags.split(/[\s,]+/).filter(Boolean), platform: "multi-platform", format: "social-post", objective, sourceContent: sourceContent || null, sourceUrl: sourceUrl || null, mediaUrls: media.map((item) => item.url), status: "scheduled", scheduledAt: new Date(scheduleAt).toISOString() }) });
+    const contentResponse = await fetch("/api/content", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contentId: draftId, brandId, title, caption, hashtags: hashtags.split(/[\s,]+/).filter(Boolean), platform: "multi-platform", format: "social-post", objective, sourceContent: sourceContent || null, sourceUrl: sourceUrl || null, mediaUrls: media.map((item) => item.url), status: "scheduled", scheduledAt: new Date(scheduleAt).toISOString() }) });
     const contentData = await contentResponse.json();
     if (!contentResponse.ok) throw new Error(contentData.error || "Could not create content.");
     const targetResponse = await fetch("/api/content-targets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contentId: contentData.item.id, socialAccountIds: selectedAccounts, scheduledAt: new Date(scheduleAt).toISOString() }) });
     const targetData = await targetResponse.json();
     if (!targetResponse.ok) throw new Error(targetData.error || "Could not schedule content.");
+    setAutoSaveState("saved");
     setStatus(`Scheduled for ${new Date(scheduleAt).toLocaleString()}.`);
   }
 
   async function saveDraft() {
-    if (!title.trim() || !caption.trim()) {
-      setStatus("Title and caption are required.");
+    if (!title.trim() && !caption.trim() && !sourceContent.trim() && !media.length) {
+      setStatus("Add some content before saving.");
       return;
     }
     setLoading(true);
     try {
+      const payload = {
+        contentId: draftId,
+        brandId,
+        title: title.trim() || "Untitled post",
+        caption,
+        hashtags: hashtags.split(/[\\s,]+/).filter(Boolean),
+        platform: "multi-platform",
+        format: "social-post",
+        objective,
+        sourceContent: sourceContent || null,
+        sourceUrl: sourceUrl || null,
+        mediaUrls: media.map((item) => item.url),
+        status: "draft",
+      };
       const response = await fetch("/api/content", {
-        method: "POST",
+        method: draftId ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          brandId,
-          title,
-          caption,
-          hashtags: hashtags.split(/[\s,]+/).filter(Boolean),
-          platform: "multi-platform",
-          format: "social-post",
-          objective,
-          sourceContent: sourceContent || null,
-          sourceUrl: sourceUrl || null,
-          mediaUrls: media.map((item) => item.url),
-        }),
+        body: JSON.stringify(draftId ? payload : { ...payload, contentId: undefined }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Save failed.");
+      setDraftId(data.item.id);
+      setAutoSaveState("saved");
       setStatus("Saved to Content Library.");
     } catch (error) {
+      setAutoSaveState("error");
       setStatus(error instanceof Error ? error.message : "Save failed.");
     } finally {
       setLoading(false);
@@ -224,7 +305,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
           <div>
             <Link href="/dashboard" className="text-sm text-zinc-500">← Overview</Link>
             <h1 className="mt-2 text-3xl font-bold">Content Studio</h1>
-            <p className="mt-1 text-zinc-600">Create once. Choose your channels. Publish everywhere.</p>
+            <p className="mt-1 text-zinc-600">Your workspace for creating, previewing, saving and publishing content.</p><div className="mt-2 flex items-center gap-2 text-xs text-zinc-500"><span className={`h-2 w-2 rounded-full ${autoSaveState === "saving" ? "bg-amber-400" : autoSaveState === "error" ? "bg-red-500" : autoSaveState === "saved" ? "bg-emerald-500" : "bg-zinc-300"}`} />{autoSaveState === "saving" ? "Saving draft…" : autoSaveState === "saved" ? "Draft saved automatically" : autoSaveState === "error" ? "Auto-save failed — changes remain on screen" : "Draft auto-save ready"}</div>
           </div>
           <Link href="/dashboard/content" className="rounded-lg border bg-white px-4 py-2 text-sm font-semibold">Content Library</Link>
         </div>
@@ -303,7 +384,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
             </div>
           </section>
 
-          <aside className="h-fit space-y-5">
+          <aside className="h-fit space-y-5 lg:sticky lg:top-6">
             <section className="rounded-2xl border bg-white p-5 shadow-sm">
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -341,7 +422,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
                   SCHEDULE POST
                 </button>
               </div>
-              <button onClick={saveDraft} disabled={loading} className="mt-2 w-full rounded-xl border px-4 py-3 text-sm font-semibold">Save draft</button>
+              <button onClick={saveDraft} disabled={loading} className="mt-2 w-full rounded-xl border px-4 py-3 text-sm font-semibold">{draftId ? "Save draft now" : "Save draft"}</button>
             </section>
 
             {publishingResults && (
