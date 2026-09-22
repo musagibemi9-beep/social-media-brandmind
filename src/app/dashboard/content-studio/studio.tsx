@@ -6,14 +6,16 @@ import Link from "next/link";
 type Brand = { id: string; name: string; websiteUrl: string | null };
 type Account = { id: string; brand_id: string; platform: string; account_name: string | null; username: string | null; status: string };
 type Generated = { title: string; caption: string; hashtags: string[]; rationale: string };
-type Media = { url: string; name: string };
+type Media = { url: string; name: string; size: number; status: "uploading" | "uploaded" | "failed"; error?: string };
 
-const platforms = ["facebook", "instagram", "linkedin", "bluesky"] as const;
+const platforms = ["tiktok", "instagram", "facebook", "linkedin", "x", "pinterest", "bluesky"] as const;
 
 const platformLabel: Record<string, string> = {
   facebook: "Facebook",
   instagram: "Instagram",
   linkedin: "LinkedIn",
+  x: "X",
+  pinterest: "Pinterest",
   bluesky: "Bluesky",
 };
 
@@ -53,18 +55,23 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
   async function uploadFiles(files: FileList | null) {
     if (!files?.length) return;
     setLoading(true);
-    setStatus("Uploading media…");
+    setStatus("Uploading media to Supabase Storage…");
     try {
       for (const file of Array.from(files)) {
+        const localId = `${file.name}-${file.size}-${Date.now()}-${Math.random()}`;
+        setMedia((current) => [...current, { url: URL.createObjectURL(file), name: file.name, size: file.size, status: "uploading" }]);
         const form = new FormData();
         form.append("file", file);
         form.append("brandId", brandId);
         const response = await fetch("/api/content-media", { method: "POST", body: form });
         const data = await response.json();
-        if (!response.ok) throw new Error(data.error || "Media upload failed.");
-        setMedia((current) => [...current, { url: data.url, name: data.name }]);
+        if (!response.ok) {
+          setMedia((current) => current.map((item) => item.name === file.name && item.status === "uploading" ? { ...item, status: "failed", error: data.error || "Media upload failed." } : item));
+          throw new Error(data.error || "Media upload failed.");
+        }
+        setMedia((current) => current.map((item) => item.name === file.name && item.status === "uploading" ? { ...item, url: data.url, size: file.size, status: "uploaded" } : item));
       }
-      setStatus("Media uploaded.");
+      setStatus("Media uploaded and stored in Supabase Storage.");
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Media upload failed.");
     } finally {
@@ -223,7 +230,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
           <Link href="/dashboard/content" className="rounded-lg border bg-white px-4 py-2 text-sm font-semibold">Content Library</Link>
         </div>
 
-        <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_340px]">
+        <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_360px]">
           <section className="rounded-2xl border bg-white p-5 shadow-sm">
             <div className="grid gap-5">
               <label className="grid gap-1.5 text-sm font-medium">
@@ -252,7 +259,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <p className="font-semibold">Media</p>
-                    <p className="text-xs text-zinc-500">JPG, PNG or WebP · up to 10 MB each</p>
+                    <p className="text-xs text-zinc-500">JPG, PNG or WebP · up to 10 MB each · stored in Supabase Storage</p>
                   </div>
                   <button type="button" onClick={() => fileInput.current?.click()} disabled={loading} className="rounded-lg border bg-white px-3 py-2 text-sm font-semibold">+ Add images</button>
                   <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => uploadFiles(e.target.files)} />
@@ -325,7 +332,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
                 )}
               </div>
 
-              <button onClick={publishEverywhere} disabled={loading || !selectedAccounts.length} className="mt-5 w-full rounded-xl bg-zinc-900 px-4 py-4 text-sm font-bold text-white disabled:opacity-50">
+              <div className="rounded-xl border bg-zinc-50 p-4">\n                <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Connected destinations</p>\n                <p className="mt-1 text-xs text-zinc-500">Only currently connected and usable accounts appear here.</p>\n              </div>\n              <button onClick={publishEverywhere} disabled={loading || !selectedAccounts.length} className="mt-5 w-full rounded-xl bg-zinc-900 px-4 py-4 text-sm font-bold text-white disabled:opacity-50">
                 {loading ? "Publishing…" : "PUBLISH NOW"}
               </button>
               <div className="mt-3 grid gap-2">
