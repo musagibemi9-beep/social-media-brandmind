@@ -76,11 +76,11 @@ export default async function CalendarPage() {
   });
 
   return (
-    <main className="min-h-screen bg-zinc-50 px-4 py-6 text-zinc-900 sm:px-6 lg:px-8">
+    <main className="px-4 py-6 text-zinc-900 sm:px-6 lg:px-8 lg:py-8">
       <div className="mx-auto max-w-7xl">
         <div className="flex flex-col justify-between gap-4 border-b pb-6 sm:flex-row sm:items-end">
           <div>
-            <Link href="/dashboard" className="text-sm text-zinc-500">← Overview</Link>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-zinc-400">Publish</p>
             <h1 className="mt-2 text-3xl font-bold">Calendar</h1>
             <p className="mt-1 text-zinc-600">Scheduled content by destination and publishing status.</p>
           </div>
