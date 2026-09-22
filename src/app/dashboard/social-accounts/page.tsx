@@ -89,7 +89,7 @@ export default async function SocialAccountsPage() {
                   </div>
 
                   <Link
-                    href={\`/dashboard/brands/\${account.brand_id}/social-accounts\`}
+                    href={"/dashboard/brands/" + account.brand_id + "/social-accounts"}
                     className="rounded-lg border border-zinc-200 px-3 py-2 text-xs font-semibold transition hover:border-zinc-400 hover:bg-zinc-50"
                   >
                     Manage
@@ -116,7 +116,7 @@ export default async function SocialAccountsPage() {
                 </p>
 
                 <Link
-                  href={\`/dashboard/brands/\${brand.id}/social-accounts\`}
+                  href={"/dashboard/brands/" + brand.id + "/social-accounts"}
                   className="mt-4 inline-block rounded-lg bg-zinc-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-zinc-800"
                 >
                   Open connections
