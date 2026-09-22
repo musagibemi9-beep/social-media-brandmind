@@ -42,8 +42,8 @@ export default async function DashboardPage() {
   const accountById = new Map(connectedAccounts.map((account) => [account.id, account]));
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-      <header className="flex flex-col justify-between gap-4 border-b border-zinc-200 pb-6 sm:flex-row sm:items-end">
+    <div className="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+      <header className="flex flex-col justify-between gap-5 rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm sm:flex-row sm:items-end">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.16em] text-zinc-400">Home</p>
           <h1 className="mt-1 text-3xl font-bold tracking-tight">Dashboard</h1>
@@ -75,7 +75,7 @@ export default async function DashboardPage() {
         </section>
       ) : (
         <>
-          <section className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <section className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <MetricCard label="Drafts" value={String(drafts)} href="/dashboard/content?status=draft" />
             <MetricCard label="Scheduled" value={String(scheduled)} href="/dashboard/calendar" />
             <MetricCard label="Published" value={String(published)} href="/dashboard/content?status=published" />
@@ -192,9 +192,9 @@ function formatDate(value: string | null) {
 
 function MetricCard({ label, value, href }: { label: string; value: string; href: string }) {
   return (
-    <Link href={href} className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm transition hover:border-zinc-400">
+    <Link href={href} className="group rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-zinc-400 hover:shadow-md">
       <p className="text-sm font-medium text-zinc-500">{label}</p>
-      <p className="mt-2 text-2xl font-bold">{value}</p>
+      <div className="mt-3 flex items-end justify-between gap-3"><p className="text-3xl font-bold tracking-tight">{value}</p><span className="text-xs font-semibold text-zinc-400 transition group-hover:text-zinc-700">View →</span></div>
     </Link>
   );
 }
