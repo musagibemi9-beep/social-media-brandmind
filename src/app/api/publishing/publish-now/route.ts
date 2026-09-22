@@ -27,22 +27,25 @@ export async function POST(request: Request) {
     if (!brand) return NextResponse.json({ error: "Brand not found or access denied." }, { status: 404 });
 
     const fullCaption = publishedLink && !caption.includes(publishedLink) ? `${caption.trim()}\n\n${publishedLink}` : caption.trim();
-    const { data: content, error: contentError } = await supabase.from("content_items").insert({
-      brand_id: brandId,
-      created_by: userId,
-      title,
-      caption: fullCaption,
-      hashtags,
-      platform: "multi-platform",
-      format: "social-post",
-      objective: body.objective ?? null,
-      source_content: body.sourceContent ?? null,
-      source_url: body.sourceUrl ?? null,
-      ai_rationale: body.rationale ?? null,
-      media_urls: mediaUrls,
-      status: "draft",
-    }).select("*").single();
-    if (contentError || !content) throw new Error(contentError?.message || "Unable to create content.");
+    const contentId = typeof body.contentId === "string" ? body.contentId : null;
+    let content;
+    if (contentId) {
+      const { data, error } = await supabase.from("content_items").update({
+        brand_id: brandId, title, caption: fullCaption, hashtags, platform: "multi-platform", format: "social-post",
+        objective: body.objective ?? null, source_content: body.sourceContent ?? null, source_url: body.sourceUrl ?? null,
+        ai_rationale: body.rationale ?? null, media_urls: mediaUrls, status: "draft", published_at: null,
+      }).eq("id", contentId).eq("created_by", userId).select("*").single();
+      if (error || !data) throw new Error(error?.message || "Unable to update content.");
+      content = data;
+    } else {
+      const { data, error } = await supabase.from("content_items").insert({
+        brand_id: brandId, created_by: userId, title, caption: fullCaption, hashtags, platform: "multi-platform", format: "social-post",
+        objective: body.objective ?? null, source_content: body.sourceContent ?? null, source_url: body.sourceUrl ?? null,
+        ai_rationale: body.rationale ?? null, media_urls: mediaUrls, status: "draft",
+      }).select("*").single();
+      if (error || !data) throw new Error(error?.message || "Unable to create content.");
+      content = data;
+    }
 
     const { data: accounts, error: accountsError } = await supabase.from("social_accounts")
       .select("id,platform,provider_account_id,access_token_encrypted,refresh_token_encrypted,token_expires_at,refresh_token_expires_at,metadata,account_name,username,status")
