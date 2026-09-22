@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
+import { getActiveWorkspace, listMyWorkspacesAndBrands } from "@/lib/workspaces/workspace-service";
 
 const filters = [
   ["All", "all"],
@@ -110,12 +111,18 @@ export default async function ContentLibraryPage({
     return <main className="p-8">Authentication required.</main>;
   }
 
+  const workspaces = await listMyWorkspacesAndBrands();
+  const activeWorkspace = await getActiveWorkspace(workspaces);
+  const activeBrandIds = (activeWorkspace?.brands ?? []).map((brand) => brand.id);
+
   let contentQuery = supabase
     .from("content_items")
     .select(
       "id,title,caption,platform,format,status,scheduled_at,updated_at,created_at,media_urls,brands(id,name)"
     )
     .order("updated_at", { ascending: false });
+
+  if (activeBrandIds.length) contentQuery = contentQuery.in("brand_id", activeBrandIds);
 
   if (status) contentQuery = contentQuery.eq("status", status);
   if (query) contentQuery = contentQuery.or(`title.ilike.%${query}%,caption.ilike.%${query}%`);
