@@ -1,8 +1,18 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #08090c;
+  --foreground: #f5f5f7;
+  --bm-bg: #08090c;
+  --bm-surface: #0f1117;
+  --bm-surface-2: #141720;
+  --bm-border: rgba(255,255,255,.09);
+  --bm-muted: #8b90a0;
+  --bm-text: #f5f5f7;
+  --bm-violet: #a78bfa;
+  --bm-cyan: #67e8f9;
+  --bm-pink: #f0abfc;
+  --bm-green: #6ee7b7;
 }
 
 @theme inline {
@@ -12,15 +22,83 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--bm-bg);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
+  margin: 0;
+  background:
+    radial-gradient(circle at 78% -10%, rgba(124, 58, 237, .13), transparent 30rem),
+    radial-gradient(circle at 18% 100%, rgba(34, 211, 238, .07), transparent 28rem),
+    var(--bm-bg);
+  color: var(--bm-text);
   font-family: Arial, Helvetica, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: rgba(167, 139, 250, .35);
+  color: white;
+}
+
+.bm-glow {
+  position: relative;
+  overflow: hidden;
+}
+
+.bm-glow::before {
+  content: "";
+  position: absolute;
+  inset: -35%;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 25% 35%, rgba(167,139,250,.16), transparent 25%),
+    radial-gradient(circle at 75% 70%, rgba(103,232,249,.10), transparent 25%);
+  filter: blur(24px);
+}
+
+.bm-glass {
+  border: 1px solid var(--bm-border);
+  background: linear-gradient(145deg, rgba(20,23,32,.86), rgba(10,11,15,.88));
+  box-shadow: 0 20px 60px rgba(0,0,0,.24), inset 0 1px 0 rgba(255,255,255,.04);
+  backdrop-filter: blur(22px);
+}
+
+.bm-card {
+  border: 1px solid var(--bm-border);
+  background: rgba(15,17,23,.78);
+  box-shadow: 0 12px 40px rgba(0,0,0,.16), inset 0 1px 0 rgba(255,255,255,.025);
+}
+
+.bm-card-hover {
+  transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
+}
+
+.bm-card-hover:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255,255,255,.16);
+  box-shadow: 0 20px 55px rgba(0,0,0,.24), inset 0 1px 0 rgba(255,255,255,.05);
+}
+
+.bm-orb {
+  background:
+    radial-gradient(circle at 32% 25%, rgba(255,255,255,.9), transparent 3%),
+    radial-gradient(circle at 65% 45%, rgba(167,139,250,.8), transparent 22%),
+    radial-gradient(circle at 45% 70%, rgba(103,232,249,.6), transparent 28%),
+    linear-gradient(135deg, #171922, #090a0e 65%);
+}
+
+.bm-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.bm-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(255,255,255,.12);
+  border-radius: 999px;
 }
