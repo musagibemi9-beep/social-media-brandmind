@@ -2,6 +2,9 @@ import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
 import { listMyWorkspacesAndBrands } from "@/lib/workspaces/workspace-service";
 
+const platformMark = (platform: string) =>
+  platform === "instagram" ? "◎" : platform === "facebook" ? "f" : platform === "linkedin" ? "in" : "•";
+
 export default async function SocialAccountsPage() {
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
@@ -25,74 +28,87 @@ export default async function SocialAccountsPage() {
   const byBrand = new Map(brands.map((brand) => [brand.id, brand]));
 
   return (
-    <main className="px-4 py-6 text-zinc-900 sm:px-6 lg:px-8 lg:py-8">
-      <div className="mx-auto max-w-7xl">
-        <p className="text-xs font-bold uppercase tracking-[0.16em] text-zinc-400">Channels</p>
+    <main className="min-h-full bg-[#f7f7f8] px-4 py-6 text-zinc-950 sm:px-6 lg:px-8 lg:py-8">
+      <div className="mx-auto max-w-[1400px]">
+        <section className="relative overflow-hidden rounded-[28px] bg-zinc-950 p-6 text-white shadow-xl sm:p-8">
+          <div className="absolute -right-20 -top-24 h-64 w-64 rounded-full bg-white/10 blur-3xl" />
+          <div className="absolute -bottom-32 left-1/3 h-72 w-72 rounded-full bg-white/5 blur-3xl" />
 
-        <div className="mt-2 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div>
-            <h1 className="text-3xl font-bold">Social Accounts</h1>
-            <p className="mt-1 max-w-2xl text-zinc-600">
-              Manage connected destinations across your brands. The platform layer is extensible beyond the initial providers.
-            </p>
-          </div>
-
-          <Link
-            href="/dashboard/brands"
-            className="rounded-lg border border-zinc-200 bg-white px-4 py-2 text-sm font-semibold shadow-sm transition hover:border-zinc-400 hover:shadow"
-          >
-            Manage brands
-          </Link>
-        </div>
-
-        <section className="mt-6 rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm">
-          <div className="flex items-end justify-between gap-4">
+          <div className="relative flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.16em] text-zinc-400">Connected channels</p>
-              <h2 className="mt-1 text-xl font-bold">Connected accounts</h2>
+              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-zinc-300">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                Channel Control
+              </div>
+              <h1 className="text-3xl font-black tracking-tight sm:text-4xl">Social Accounts</h1>
+              <p className="mt-3 max-w-2xl text-sm leading-6 text-zinc-400">
+                One control layer for every connected destination across your brands.
+              </p>
             </div>
-            <span className="rounded-full bg-zinc-100 px-3 py-1 text-xs font-semibold text-zinc-600">
-              {accounts?.length ?? 0} total
+
+            <Link
+              href="/dashboard/brands"
+              className="inline-flex items-center justify-center rounded-xl bg-white px-5 py-3 text-sm font-bold text-zinc-950 shadow-lg transition hover:-translate-y-0.5 hover:bg-zinc-100"
+            >
+              Manage brands <span className="ml-2">→</span>
+            </Link>
+          </div>
+        </section>
+
+        <section className="mt-6 overflow-hidden rounded-[24px] border border-zinc-200 bg-white shadow-sm">
+          <div className="flex flex-col justify-between gap-4 border-b border-zinc-100 px-5 py-5 sm:flex-row sm:items-center sm:px-6">
+            <div>
+              <p className="text-[11px] font-black uppercase tracking-[0.18em] text-zinc-400">Live connections</p>
+              <h2 className="mt-1 text-xl font-black tracking-tight">Connected channels</h2>
+            </div>
+            <span className="rounded-full bg-zinc-950 px-3 py-1.5 text-xs font-bold text-white">
+              {accounts?.length ?? 0} connected
             </span>
           </div>
 
-          <div className="mt-5 grid gap-3">
+          <div className="divide-y divide-zinc-100">
             {!accounts?.length ? (
-              <p className="rounded-xl bg-zinc-50 p-6 text-sm text-zinc-500">
-                No social accounts connected yet. Open a brand to connect Facebook, Instagram, or LinkedIn.
-              </p>
+              <div className="p-8">
+                <div className="rounded-2xl border border-dashed border-zinc-300 bg-zinc-50 p-8 text-center">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-zinc-950 text-lg text-white">+</div>
+                  <p className="mt-4 font-bold">No channels connected</p>
+                  <p className="mx-auto mt-1 max-w-md text-sm text-zinc-500">
+                    Open a brand to connect Facebook, Instagram, or LinkedIn.
+                  </p>
+                </div>
+              </div>
             ) : (
               accounts.map((account: any) => (
                 <div
                   key={account.id}
-                  className="group flex flex-col justify-between gap-4 rounded-xl border border-zinc-200 p-4 transition hover:-translate-y-0.5 hover:border-zinc-400 hover:shadow-sm sm:flex-row sm:items-center"
+                  className="group flex flex-col justify-between gap-5 px-5 py-5 transition hover:bg-zinc-50 sm:flex-row sm:items-center sm:px-6"
                 >
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-zinc-950 text-xs font-black text-white">
-                      {account.platform === "instagram"
-                        ? "◎"
-                        : account.platform === "facebook"
-                          ? "f"
-                          : account.platform === "linkedin"
-                            ? "in"
-                            : "•"}
-                    </span>
-
-                    <div>
-                      <p className="text-sm font-semibold">
+                  <div className="flex min-w-0 items-center gap-4">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-zinc-950 text-sm font-black text-white shadow-sm">
+                      {platformMark(account.platform)}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate font-bold">
                         {account.account_name || account.username || "Connected account"}
                       </p>
-                      <p className="mt-1 text-xs capitalize text-zinc-500">
-                        {byBrand.get(account.brand_id)?.name} · {account.platform} · {account.status}
-                      </p>
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-zinc-500">
+                        <span>{byBrand.get(account.brand_id)?.name}</span>
+                        <span>·</span>
+                        <span className="capitalize">{account.platform}</span>
+                        <span>·</span>
+                        <span className="inline-flex items-center gap-1 font-semibold text-emerald-600">
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                          {account.status}
+                        </span>
+                      </div>
                     </div>
                   </div>
 
                   <Link
                     href={"/dashboard/brands/" + account.brand_id + "/social-accounts"}
-                    className="rounded-lg border border-zinc-200 px-3 py-2 text-xs font-semibold transition hover:border-zinc-400 hover:bg-zinc-50"
+                    className="inline-flex items-center justify-center rounded-xl border border-zinc-200 px-4 py-2.5 text-xs font-bold transition group-hover:border-zinc-900 group-hover:bg-zinc-950 group-hover:text-white"
                   >
-                    Manage
+                    Manage <span className="ml-2">→</span>
                   </Link>
                 </div>
               ))
@@ -101,26 +117,43 @@ export default async function SocialAccountsPage() {
         </section>
 
         <section className="mt-8">
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-zinc-400">Brands</p>
-          <h2 className="mt-1 text-xl font-bold">Brand destinations</h2>
+          <div className="flex items-end justify-between gap-4">
+            <div>
+              <p className="text-[11px] font-black uppercase tracking-[0.18em] text-zinc-400">Workspace structure</p>
+              <h2 className="mt-1 text-xl font-black tracking-tight">Brand destinations</h2>
+            </div>
+            <span className="hidden text-xs font-semibold text-zinc-400 sm:block">{brands.length} brands</span>
+          </div>
 
           <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {brands.map((brand) => (
               <article
                 key={brand.id}
-                className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+                className="group relative overflow-hidden rounded-[22px] border border-zinc-200 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:border-zinc-300 hover:shadow-xl"
               >
-                <h3 className="font-bold">{brand.name}</h3>
-                <p className="mt-1 text-sm text-zinc-500">
-                  Connect and manage this brand&apos;s social destinations.
-                </p>
+                <div className="absolute right-0 top-0 h-24 w-24 rounded-full bg-zinc-100 blur-2xl transition group-hover:bg-zinc-200" />
+                <div className="relative">
+                  <div className="flex items-start justify-between">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-zinc-950 text-sm font-black text-white">
+                      {brand.name.slice(0, 1).toUpperCase()}
+                    </div>
+                    <span className="rounded-full bg-zinc-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                      Brand
+                    </span>
+                  </div>
 
-                <Link
-                  href={"/dashboard/brands/" + brand.id + "/social-accounts"}
-                  className="mt-4 inline-block rounded-lg bg-zinc-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-zinc-800"
-                >
-                  Open connections
-                </Link>
+                  <h3 className="mt-5 text-lg font-black">{brand.name}</h3>
+                  <p className="mt-1 text-sm leading-5 text-zinc-500">
+                    Connect and manage this brand&apos;s social destinations.
+                  </p>
+
+                  <Link
+                    href={"/dashboard/brands/" + brand.id + "/social-accounts"}
+                    className="mt-5 inline-flex w-full items-center justify-between rounded-xl bg-zinc-950 px-4 py-3 text-sm font-bold text-white transition hover:bg-zinc-800"
+                  >
+                    Open connections <span>↗</span>
+                  </Link>
+                </div>
               </article>
             ))}
           </div>
