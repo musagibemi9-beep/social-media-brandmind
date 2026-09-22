@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { cookies } from "next/headers";
 import { slugifyBrandName } from "@/lib/brand/brand-domain";
 import type { ValidatedBrandInput } from "@/lib/brand/brand-validation";
 
@@ -74,4 +75,10 @@ export async function listMyWorkspacesAndBrands() {
 
   if (error) throw new Error(error.message);
   return data ?? [];
+}
+
+export async function getActiveWorkspace(workspaces: Awaited<ReturnType<typeof listMyWorkspacesAndBrands>>) {
+  const cookieStore = await cookies();
+  const selectedId = cookieStore.get("brandmind_workspace_id")?.value;
+  return workspaces.find((workspace) => workspace.id === selectedId) ?? workspaces[0] ?? null;
 }
