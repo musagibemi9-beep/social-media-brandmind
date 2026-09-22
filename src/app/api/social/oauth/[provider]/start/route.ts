@@ -3,7 +3,6 @@ import { createClient } from "@/lib/supabase/server";
 import { createOAuthState, getOAuthRedirectBaseUrl, requireProviderClient } from "@/lib/social/social-oauth";
 import type { SocialPlatform } from "@/lib/social/social-account-types";
 
-const META_SCOPES = ["pages_show_list", "pages_read_engagement", "instagram_basic", "instagram_content_publish"];
 const LINKEDIN_SCOPES = ["openid", "profile", "email", "w_member_social"];
 
 export async function GET(request: Request, context: { params: Promise<{ provider: string }> }) {
@@ -45,8 +44,10 @@ export async function GET(request: Request, context: { params: Promise<{ provide
 
     if (platform === "facebook" || platform === "instagram") {
       if (!config.configId) throw new Error("Meta Facebook Login for Business configuration is not configured.");
+      // Facebook Login for Business uses the saved configuration to define
+      // assets and permissions. Sending a scope list here can cause Meta to
+      // reject permissions that are valid but not configured for this flow.
       url.searchParams.set("config_id", config.configId);
-      url.searchParams.set("scope", META_SCOPES.join(","));
     } else {
       url.searchParams.set("scope", LINKEDIN_SCOPES.join(" "));
     }
