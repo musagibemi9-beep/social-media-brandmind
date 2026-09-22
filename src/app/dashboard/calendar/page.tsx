@@ -3,6 +3,15 @@ import Link from "next/link";
 import { getActiveWorkspace, listMyWorkspacesAndBrands } from "@/lib/workspaces/workspace-service";
 import CalendarView, { type CalendarItem } from "./calendar-view";
 
+type CalendarBrand = { id: string; name: string };
+type CalendarContent = {
+  id: string;
+  title: string;
+  caption: string;
+  status: string;
+  media_urls: unknown;
+  brands: CalendarBrand | CalendarBrand[] | null;
+};
 type CalendarTarget = {
   id: string;
   content_id: string;
@@ -15,24 +24,7 @@ type CalendarTarget = {
     | { platform: string; account_name: string | null; username: string | null }
     | { platform: string; account_name: string | null; username: string | null }[]
     | null;
-  content_items:
-    | {
-        id: string;
-        title: string;
-        caption: string;
-        status: string;
-        media_urls: unknown;
-        brands: { id: string; name: string } | { id: string; name: string }[] | null;
-      }
-    | {
-        id: string;
-        title: string;
-        caption: string;
-        status: string;
-        media_urls: unknown;
-        brands: { name: string } | { name: string }[] | null;
-      }[]
-    | null;
+  content_items: CalendarContent | CalendarContent[] | null;
 };
 
 function one<T>(value: T | T[] | null): T | null {
@@ -42,6 +34,7 @@ function one<T>(value: T | T[] | null): T | null {
 export default async function CalendarPage() {
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
+
   if (!claims?.claims?.sub) {
     return <main className="p-8">Authentication required.</main>;
   }
@@ -58,10 +51,19 @@ export default async function CalendarPage() {
     .not("scheduled_at", "is", null)
     .order("scheduled_at", { ascending: true });
 
-  const activeTargets = (targets ?? []).filter((target: any) => {\n    const content = one(target.content_items as CalendarTarget["content_items"]);\n    const brand = content ? one(content.brands) : null;\n    return !!brand && brandIds.includes(brand.id);\n  });\n\n  const items: CalendarItem[] = activeTargets.map((target) => {
-    const account = one(target.social_accounts as CalendarTarget["social_accounts"]);
-    const content = one(target.content_items as CalendarTarget["content_items"]);
+  const activeTargets = (targets ?? []).filter((target) => {
+    const typedTarget = target as CalendarTarget;
+    const content = one(typedTarget.content_items);
     const brand = content ? one(content.brands) : null;
+    return !!brand && brandIds.includes(brand.id);
+  });
+
+  const items: CalendarItem[] = activeTargets.map((rawTarget) => {
+    const target = rawTarget as CalendarTarget;
+    const account = one(target.social_accounts);
+    const content = one(target.content_items);
+    const brand = content ? one(content.brands) : null;
+
     return {
       id: target.id,
       content_id: target.content_id,
