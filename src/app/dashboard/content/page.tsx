@@ -123,13 +123,11 @@ export default async function ContentLibraryPage({
   const { data: items, error } = await contentQuery;
 
   return (
-    <main className="min-h-screen bg-zinc-50 px-3 py-5 text-zinc-900 sm:px-6 sm:py-8">
+    <main className="px-4 py-6 text-zinc-900 sm:px-6 lg:px-8 lg:py-8">
       <div className="mx-auto max-w-7xl">
         <header className="flex flex-col gap-4 border-b pb-6 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <Link href="/dashboard" className="text-sm font-medium text-zinc-500">
-              ← Dashboard
-            </Link>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-zinc-400">Publish</p>
             <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">Content Library</h1>
             <p className="mt-1 text-sm text-zinc-600">Review content before it goes live.</p>
           </div>
