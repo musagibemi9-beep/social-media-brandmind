@@ -295,7 +295,7 @@ function NavItem({
     <Link
       href={href}
       onClick={onClick}
-      className={`flex items-center gap-3 rounded-lg px-${compact ? "2.5" : "3"} py-2.5 text-sm font-semibold transition ${active ? "bg-zinc-100 text-zinc-950" : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950"}`}
+      className={`flex items-center gap-3 rounded-lg ${compact ? "px-2.5" : "px-3"} py-2.5 text-sm font-semibold transition ${active ? "bg-zinc-100 text-zinc-950" : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950"}`}
     >
       {icon && <span className="flex w-5 justify-center text-sm">{icon}</span>}
       <span>{label}</span>
