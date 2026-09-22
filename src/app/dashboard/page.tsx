@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { listMyWorkspacesAndBrands } from "@/lib/workspaces/workspace-service";
+import { listMyWorkspacesAndBrands, getActiveWorkspace } from "@/lib/workspaces/workspace-service";
 
 export default async function DashboardPage() {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   const email = typeof data?.claims?.email === "string" ? data.claims.email : "Account";
   const workspaces = await listMyWorkspacesAndBrands();
-  const brands = workspaces.flatMap((workspace) => workspace.brands);
+  const activeWorkspace = await getActiveWorkspace(workspaces);
+  const brands = activeWorkspace?.brands ?? [];
   const brandIds = brands.map((brand) => brand.id);
 
   const [{ data: accounts }, { data: contentItems }] = await Promise.all([
