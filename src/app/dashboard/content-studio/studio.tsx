@@ -54,6 +54,11 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
         const item = data.item;
         setDraftId(item.id);
         setBrandId(item.brand_id);
+        const publishMode = new URLSearchParams(window.location.search).get("action") === "publish";
+        if (publishMode) {
+          setSelectedAccounts(accounts.filter((account) => account.brand_id === item.brand_id).map((account) => account.id));
+          setStatus("Draft loaded and connected destinations selected. Review, then publish.");
+        }
         setTitle(item.title ?? "");
         setCaption(item.caption ?? "");
         setHashtags(Array.isArray(item.hashtags) ? item.hashtags.join(" ") : "");
