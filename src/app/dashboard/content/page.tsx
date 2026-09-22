@@ -246,6 +246,14 @@ export default async function ContentLibraryPage({
                         >
                           View / Edit
                         </Link>
+                        {item.status === "draft" && (
+                          <Link
+                            href={`/dashboard/content-studio?contentId=${item.id}&action=publish`}
+                            className="rounded-xl bg-zinc-950 px-3.5 py-2.5 text-sm font-bold text-white transition hover:bg-zinc-800"
+                          >
+                            Publish now
+                          </Link>
+                        )}
                         <Link
                           href={`/dashboard/content-studio?duplicateFrom=${item.id}`}
                           className="rounded-xl border px-3.5 py-2.5 text-sm font-semibold"
