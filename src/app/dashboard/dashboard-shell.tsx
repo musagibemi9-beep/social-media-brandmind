@@ -68,18 +68,23 @@ export default function DashboardShell({
   const closeMobile = () => setMobileOpen(false);
 
   return (
-    <div className="min-h-screen bg-zinc-50 text-zinc-950">
+    <div className="min-h-screen bg-[#f7f7f8] text-zinc-950">
       <div className="flex min-h-screen">
-        <aside className="hidden w-64 shrink-0 border-r border-zinc-200 bg-white lg:flex lg:flex-col">
-          <div className="border-b border-zinc-200 px-5 py-5">
+        <aside className="hidden w-[276px] shrink-0 border-r border-zinc-200 bg-white lg:flex lg:flex-col">
+          <div className="border-b border-zinc-200 px-5 py-4">
             <Link href="/dashboard" className="block">
-              <p className="text-lg font-black tracking-tight">BrandMind</p>
-              <p className="mt-0.5 text-xs text-zinc-500">Social media workspace</p>
+              <div className="flex items-center gap-3">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-950 text-sm font-black text-white shadow-sm">B</span>
+                <span>
+                  <p className="text-[17px] font-black tracking-tight">BrandMind</p>
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">Social OS</p>
+                </span>
+              </div>
             </Link>
           </div>
 
           <div className="border-b border-zinc-100 px-3 py-3">
-            <div className="rounded-xl bg-zinc-50 px-3 py-2.5">
+            <div className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5">
               <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-400">Workspace</p>
               <p className="mt-1 truncate text-sm font-semibold">{workspaceName}</p>
             </div>
@@ -146,7 +151,7 @@ export default function DashboardShell({
 
           <div className="border-t border-zinc-200 p-3">
             <div className="flex items-center gap-3 rounded-xl px-2 py-2.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-xs font-bold text-white">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-zinc-950 text-xs font-bold text-white">
                 {(email[0] || "A").toUpperCase()}
               </div>
               <div className="min-w-0 flex-1">
@@ -163,14 +168,14 @@ export default function DashboardShell({
         </aside>
 
         <div className="min-w-0 flex-1">
-          <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white/95 backdrop-blur lg:hidden">
+          <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white/95 shadow-[0_1px_8px_rgba(0,0,0,0.03)] backdrop-blur lg:hidden">
             <div className="flex h-16 items-center justify-between gap-3 px-4">
               <div className="min-w-0">
                 <Link href="/dashboard" className="text-base font-black tracking-tight">BrandMind</Link>
                 <p className="truncate text-[11px] text-zinc-500">{workspaceName}</p>
               </div>
               <div className="flex items-center gap-2">
-                <Link href="/dashboard/content-studio" className="rounded-lg bg-zinc-900 px-3 py-2 text-xs font-bold text-white">
+                <Link href="/dashboard/content-studio" className="rounded-lg bg-zinc-950 px-3 py-2 text-xs font-bold text-white shadow-sm">
                   + Create
                 </Link>
                 <button
@@ -185,12 +190,12 @@ export default function DashboardShell({
             </div>
           </header>
 
-          <header className="hidden h-16 items-center justify-between border-b border-zinc-200 bg-white px-6 lg:flex">
+          <header className="hidden h-16 items-center justify-between border-b border-zinc-200 bg-white/95 px-6 shadow-[0_1px_8px_rgba(0,0,0,0.03)] lg:flex">
             <div className="min-w-0">
               <p className="text-xs font-medium text-zinc-400">Workspace</p>
               <p className="truncate text-sm font-semibold">{workspaceName}</p>
             </div>
-            <Link href="/dashboard/content-studio" className="rounded-lg bg-zinc-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-zinc-800">
+            <Link href="/dashboard/content-studio" className="rounded-lg bg-zinc-950 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-zinc-800">
               + Create
             </Link>
           </header>
