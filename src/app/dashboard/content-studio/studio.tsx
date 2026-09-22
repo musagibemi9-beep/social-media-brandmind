@@ -25,6 +25,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
   const [sourceContent, setSourceContent] = useState("");
   const [sourceUrl, setSourceUrl] = useState("");
   const [publishedLink, setPublishedLink] = useState("");
+  const [scheduleAt, setScheduleAt] = useState("");
   const [objective, setObjective] = useState("Educate and build trust");
   const [aiPlatform, setAiPlatform] = useState<(typeof platforms)[number]>("linkedin");
   const [media, setMedia] = useState<Media[]>([]);
@@ -150,6 +151,19 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
     } finally {
       setLoading(false);
     }
+  }
+
+  async function scheduleContent() {
+    if (!brandId || !title.trim() || !caption.trim()) { setStatus("Title and caption are required."); return; }
+    if (!selectedAccounts.length) { setStatus("Select at least one destination."); return; }
+    if (!scheduleAt) { setStatus("Choose a date and time."); return; }
+    const contentResponse = await fetch("/api/content", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ brandId, title, caption, hashtags: hashtags.split(/[\s,]+/).filter(Boolean), platform: "multi-platform", format: "social-post", objective, sourceContent: sourceContent || null, sourceUrl: sourceUrl || null, mediaUrls: media.map((item) => item.url), status: "scheduled", scheduledAt: new Date(scheduleAt).toISOString() }) });
+    const contentData = await contentResponse.json();
+    if (!contentResponse.ok) throw new Error(contentData.error || "Could not create content.");
+    const targetResponse = await fetch("/api/content-targets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contentId: contentData.item.id, socialAccountIds: selectedAccounts, scheduledAt: new Date(scheduleAt).toISOString() }) });
+    const targetData = await targetResponse.json();
+    if (!targetResponse.ok) throw new Error(targetData.error || "Could not schedule content.");
+    setStatus(`Scheduled for ${new Date(scheduleAt).toLocaleString()}.`);
   }
 
   async function saveDraft() {
@@ -312,8 +326,15 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
               </div>
 
               <button onClick={publishEverywhere} disabled={loading || !selectedAccounts.length} className="mt-5 w-full rounded-xl bg-zinc-900 px-4 py-4 text-sm font-bold text-white disabled:opacity-50">
-                {loading ? "Publishing…" : "PUBLISH EVERYWHERE"}
+                {loading ? "Publishing…" : "PUBLISH NOW"}
               </button>
+              <div className="mt-3 grid gap-2">
+                <label className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Schedule</label>
+                <input type="datetime-local" value={scheduleAt} onChange={(e) => setScheduleAt(e.target.value)} className="rounded-lg border px-3 py-2.5 text-sm" />
+                <button onClick={async () => { setLoading(true); setStatus("Scheduling…"); try { await scheduleContent(); } catch (error) { setStatus(error instanceof Error ? error.message : "Scheduling failed."); } finally { setLoading(false); } }} disabled={loading || !selectedAccounts.length} className="w-full rounded-xl border px-4 py-3 text-sm font-semibold disabled:opacity-50">
+                  SCHEDULE POST
+                </button>
+              </div>
               <button onClick={saveDraft} disabled={loading} className="mt-2 w-full rounded-xl border px-4 py-3 text-sm font-semibold">Save draft</button>
             </section>
 
