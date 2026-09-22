@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { listMyWorkspacesAndBrands } from "@/lib/workspaces/workspace-service";
+import { listMyWorkspacesAndBrands, getActiveWorkspace } from "@/lib/workspaces/workspace-service";
 import DashboardShell from "./dashboard-shell";
 
 export default async function DashboardLayout({
@@ -12,7 +12,8 @@ export default async function DashboardLayout({
   const email = typeof data?.claims?.email === "string" ? data.claims.email : "Account";
 
   const workspaces = await listMyWorkspacesAndBrands();
-  const brands = workspaces.flatMap((workspace) => workspace.brands);
+  const activeWorkspace = await getActiveWorkspace(workspaces);
+  const brands = activeWorkspace?.brands ?? [];
   const brandIds = brands.map((brand) => brand.id);
 
   const { data: accounts } = brandIds.length
@@ -26,7 +27,9 @@ export default async function DashboardLayout({
 
   return (
     <DashboardShell
-      workspaceName={workspaces[0]?.name ?? "Workspace"}
+      workspaceName={activeWorkspace?.name ?? "Workspace"}
+      workspaceId={activeWorkspace?.id ?? ""}
+      workspaces={workspaces.map((workspace) => ({ id: workspace.id, name: workspace.name }))}
       email={email}
       accounts={(accounts ?? []).map((account) => ({
         id: account.id,
