@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 
 type Account = {
   id: string;
@@ -11,9 +12,13 @@ type Account = {
   username: string | null;
 };
 
+type Workspace = { id: string; name: string };
+
 type DashboardShellProps = {
   children: React.ReactNode;
   workspaceName: string;
+  workspaceId: string;
+  workspaces: Workspace[];
   email: string;
   accounts: Account[];
 };
@@ -63,7 +68,25 @@ export default function DashboardShell({
   accounts,
 }: DashboardShellProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [switching, setSwitching] = useState(false);
+
+  async function switchWorkspace(nextId: string) {
+    if (!nextId || nextId === workspaceId) return;
+    setSwitching(true);
+    try {
+      const response = await fetch("/api/workspace/switch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ workspaceId: nextId }),
+      });
+      if (!response.ok) throw new Error("Could not switch workspace.");
+      router.refresh();
+    } finally {
+      setSwitching(false);
+    }
+  }
 
   const closeMobile = () => setMobileOpen(false);
 
@@ -86,7 +109,9 @@ export default function DashboardShell({
           <div className="border-b border-zinc-100 px-3 py-3">
             <div className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5">
               <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-400">Workspace</p>
-              <p className="mt-1 truncate text-sm font-semibold">{workspaceName}</p>
+              <select value={workspaceId} disabled={switching} onChange={(event) => switchWorkspace(event.target.value)} className="mt-1 w-full bg-transparent text-sm font-semibold outline-none">
+                {workspaces.map((workspace) => <option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}
+              </select>
             </div>
           </div>
 
@@ -211,7 +236,9 @@ export default function DashboardShell({
             <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-5">
               <div>
                 <p className="text-lg font-black tracking-tight">BrandMind</p>
-                <p className="text-xs text-zinc-500">{workspaceName}</p>
+                <select value={workspaceId} disabled={switching} onChange={(event) => switchWorkspace(event.target.value)} className="mt-1 max-w-[220px] bg-transparent text-xs font-semibold text-zinc-500 outline-none">
+                  {workspaces.map((workspace) => <option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}
+                </select>
               </div>
               <button type="button" onClick={closeMobile} className="rounded-lg border border-zinc-200 px-3 py-2 text-sm">×</button>
             </div>
