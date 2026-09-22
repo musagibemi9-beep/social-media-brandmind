@@ -6,10 +6,9 @@ export default async function BrandsPage() {
   const workspaces = await listMyWorkspacesAndBrands();
 
   return (
-    <main className="min-h-screen bg-zinc-50 px-6 py-10 text-zinc-900">
+    <main className="px-4 py-6 text-zinc-900 sm:px-6 lg:px-8 lg:py-8">
       <div className="mx-auto max-w-6xl">
-        <Link href="/dashboard" className="text-sm font-medium text-zinc-600">← Dashboard</Link>
-        <div className="mt-8">
+        <div>
           <p className="text-sm font-medium text-zinc-500">Brand Brain</p>
           <h1 className="mt-1 text-3xl font-semibold">Create a brand</h1>
           <p className="mt-2 max-w-2xl text-zinc-600">Start with the approved facts BrandMind will use as the foundation for future content generation.</p>
