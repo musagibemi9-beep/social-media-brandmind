@@ -55,10 +55,10 @@ export default async function CalendarPage() {
     .select(
       "id,content_id,scheduled_at,status,published_at,provider_post_id,last_error,social_accounts(platform,account_name,username),content_items(id,title,caption,status,media_urls,brands(name))",
     )
-    .in("content_items.brand_id", brandIds)
+    .not("scheduled_at", "is", null)
     .order("scheduled_at", { ascending: true });
 
-  const items: CalendarItem[] = (targets ?? []).map((target) => {
+  const activeTargets = (targets ?? []).filter((target: any) => {\n    const content = one(target.content_items as CalendarTarget["content_items"]);\n    const brand = content ? one(content.brands) : null;\n    return !!brand && brandIds.some((id) => (activeWorkspace?.brands ?? []).some((b) => b.id === id && b.name === brand.name));\n  });\n\n  const items: CalendarItem[] = activeTargets.map((target) => {
     const account = one(target.social_accounts as CalendarTarget["social_accounts"]);
     const content = one(target.content_items as CalendarTarget["content_items"]);
     const brand = content ? one(content.brands) : null;
