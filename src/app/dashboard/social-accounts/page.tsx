@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
-import { listMyWorkspacesAndBrands } from "@/lib/workspaces/workspace-service";
+import { listMyWorkspacesAndBrands, getActiveWorkspace } from "@/lib/workspaces/workspace-service";
 
 const platformMark = (platform: string) =>
   platform === "instagram" ? "◎" : platform === "facebook" ? "f" : platform === "linkedin" ? "in" : "•";
@@ -14,7 +14,8 @@ export default async function SocialAccountsPage() {
   }
 
   const workspaces = await listMyWorkspacesAndBrands();
-  const brands = workspaces.flatMap((workspace) => workspace.brands);
+  const activeWorkspace = await getActiveWorkspace(workspaces);
+  const brands = activeWorkspace?.brands ?? [];
   const brandIds = brands.map((brand) => brand.id);
 
   const { data: accounts } = brandIds.length
