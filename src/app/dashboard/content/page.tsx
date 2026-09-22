@@ -115,6 +115,28 @@ export default async function ContentLibraryPage({
   const activeWorkspace = await getActiveWorkspace(workspaces);
   const activeBrandIds = (activeWorkspace?.brands ?? []).map((brand) => brand.id);
 
+  if (!activeWorkspace || !activeBrandIds.length) {
+    return (
+      <main className="px-4 py-6 text-zinc-900 sm:px-6 lg:px-8 lg:py-8">
+        <div className="mx-auto max-w-3xl rounded-2xl border bg-white p-8 text-center shadow-sm">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-zinc-100 text-xl">
+            ✦
+          </div>
+          <h1 className="mt-4 text-xl font-bold">No brand in this workspace</h1>
+          <p className="mt-2 text-sm text-zinc-500">
+            Create or select a brand in the active workspace before managing content.
+          </p>
+          <Link
+            href="/dashboard/brands"
+            className="mt-5 inline-flex rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white"
+          >
+            Manage brands
+          </Link>
+        </div>
+      </main>
+    );
+  }
+
   let contentQuery = supabase
     .from("content_items")
     .select(
