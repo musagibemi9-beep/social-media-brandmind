@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
+import { getActiveWorkspace, listMyWorkspacesAndBrands } from "@/lib/workspaces/workspace-service";
 import CalendarView, { type CalendarItem } from "./calendar-view";
 
 type CalendarTarget = {
@@ -45,12 +46,16 @@ export default async function CalendarPage() {
     return <main className="p-8">Authentication required.</main>;
   }
 
+  const workspaces = await listMyWorkspacesAndBrands();
+  const activeWorkspace = await getActiveWorkspace(workspaces);
+  const brandIds = (activeWorkspace?.brands ?? []).map((brand) => brand.id);
+
   const { data: targets, error } = await supabase
     .from("content_targets")
     .select(
       "id,content_id,scheduled_at,status,published_at,provider_post_id,last_error,social_accounts(platform,account_name,username),content_items(id,title,caption,status,media_urls,brands(name))",
     )
-    .not("scheduled_at", "is", null)
+    .in("content_items.brand_id", brandIds)
     .order("scheduled_at", { ascending: true });
 
   const items: CalendarItem[] = (targets ?? []).map((target) => {
