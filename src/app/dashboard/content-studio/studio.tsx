@@ -58,7 +58,6 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
     setStatus("Uploading media to Supabase Storage…");
     try {
       for (const file of Array.from(files)) {
-        const localId = `${file.name}-${file.size}-${Date.now()}-${Math.random()}`;
         setMedia((current) => [...current, { url: URL.createObjectURL(file), name: file.name, size: file.size, status: "uploading" }]);
         const form = new FormData();
         form.append("file", file);
