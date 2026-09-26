@@ -19,6 +19,18 @@ type Content = {
   media_urls: string[];
 };
 
+export class SocialPublishError extends Error {
+  status: number;
+  providerResponse: unknown;
+
+  constructor(message: string, status: number, providerResponse: unknown) {
+    super(message);
+    this.name = "SocialPublishError";
+    this.status = status;
+    this.providerResponse = providerResponse;
+  }
+}
+
 const LINKEDIN_VERSION = process.env.LINKEDIN_API_VERSION || "202608";
 const LINKEDIN_HEADERS = {
   "X-Restli-Protocol-Version": "2.0.0",
