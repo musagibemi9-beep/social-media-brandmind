@@ -156,7 +156,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
   }
 
   function removeMedia(url: string) {
-    setMedia((current) => current.filter((item) => item.url !== url));
+    setMedia((current) => current.filter((item) => item.url !== url && item.previewUrl !== url));
   }
 
   async function generate() {
@@ -201,6 +201,14 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
     }
     if (!selectedAccounts.length) {
       setStatus("Select at least one connected destination.");
+      return;
+    }
+    if (media.some((item) => item.status === "uploading")) {
+      setStatus("Wait for media upload to finish.");
+      return;
+    }
+    if (media.some((item) => item.status === "failed" || !/^https?:\/\//i.test(item.url))) {
+      setStatus("One or more media files are not stored yet. Re-upload the affected image before publishing.");
       return;
     }
 
@@ -270,7 +278,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
         objective,
         sourceContent: sourceContent || null,
         sourceUrl: sourceUrl || null,
-        mediaUrls: media.map((item) => item.url),
+        mediaUrls: media.filter((item) => item.status === "uploaded").map((item) => item.url),
         status: "draft",
       };
       const response = await fetch("/api/content", {
