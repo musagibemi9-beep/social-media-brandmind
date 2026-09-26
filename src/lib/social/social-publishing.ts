@@ -157,7 +157,7 @@ async function publishFacebook(
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || typeof data.id !== "string") {
-      throw new Error(`Facebook text publish failed (${response.status}).`);
+      throw new SocialPublishError(`Facebook text publish failed (${response.status}).`, response.status, data);
     }
     return { providerPostId: data.id, response: data };
   }
@@ -174,7 +174,7 @@ async function publishFacebook(
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || typeof data.id !== "string") {
-      throw new Error(`Facebook photo publish failed (${response.status}).`);
+      throw new SocialPublishError(`Facebook photo publish failed (${response.status}).`, response.status, data);
     }
     return { providerPostId: data.post_id || data.id, response: data };
   }
@@ -192,7 +192,7 @@ async function publishFacebook(
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || typeof data.id !== "string") {
-      throw new Error(`Facebook photo preparation failed (${response.status}).`);
+      throw new SocialPublishError(`Facebook photo preparation failed (${response.status}).`, response.status, data);
     }
     photoIds.push(data.id);
   }
@@ -211,7 +211,7 @@ async function publishFacebook(
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok || typeof data.id !== "string") {
-    throw new Error(`Facebook multi-photo publish failed (${response.status}).`);
+    throw new SocialPublishError(`Facebook multi-photo publish failed (${response.status}).`, response.status, data);
   }
 
   return { providerPostId: data.id, response: data };
