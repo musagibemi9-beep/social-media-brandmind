@@ -82,8 +82,9 @@ export async function POST(request: Request) {
         results.push({ targetId: target.id, accountId: account.id, platform: account.platform, accountName: account.account_name || account.username || "Account", status: "published", providerPostId: result.providerPostId });
       } catch (error) {
         const message = error instanceof Error ? error.message : "Publishing failed.";
+        const providerResponse = error instanceof SocialPublishError ? error.providerResponse : null;
         await supabase.from("content_targets").update({ status: "failed", last_error: message, updated_at: new Date().toISOString() }).eq("id", target.id);
-        await supabase.from("publishing_attempts").update({ status: "failed", error_message: message }).eq("content_target_id", target.id).eq("status", "started");
+        await supabase.from("publishing_attempts").update({ status: "failed", error_message: message, provider_response: providerResponse }).eq("content_target_id", target.id).eq("status", "started");
         results.push({ targetId: target.id, accountId: account.id, platform: account.platform, accountName: account.account_name || account.username || "Account", status: "failed", error: message });
       }
     }
