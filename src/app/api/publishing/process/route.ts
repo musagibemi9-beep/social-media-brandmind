@@ -27,8 +27,9 @@ export async function POST(request: Request) {
         results.push({ id: target.id, status: "published" });
       } catch (publishError) {
         const message = publishError instanceof Error ? publishError.message : "Publishing failed.";
+        const providerResponse = publishError instanceof SocialPublishError ? publishError.providerResponse : null;
         await supabase.from("content_targets").update({ status: "failed", last_error: message, updated_at: new Date().toISOString() }).eq("id", target.id);
-        await supabase.from("publishing_attempts").update({ status: "failed", error_message: message }).eq("content_target_id", target.id).eq("status", "started");
+        await supabase.from("publishing_attempts").update({ status: "failed", error_message: message, provider_response: providerResponse }).eq("content_target_id", target.id).eq("status", "started");
         results.push({ id: target.id, status: "failed", error: message });
       }
     }
