@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { publishToSocialAccount } from "@/lib/social/social-publishing";
+import { publishToSocialAccount, SocialPublishError } from "@/lib/social/social-publishing";
 
 export async function POST(request: Request) {
   try {
