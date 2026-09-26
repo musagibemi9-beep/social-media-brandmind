@@ -66,7 +66,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
         setSourceUrl(item.source_url ?? "");
         setScheduleAt(item.scheduled_at ? new Date(item.scheduled_at).toISOString().slice(0, 16) : "");
         setObjective(item.objective ?? "Educate and build trust");
-        setMedia(Array.isArray(item.media_urls) ? item.media_urls.map((url: string) => ({ url: /^https?:\\/\\//i.test(url) ? url : "", previewUrl: url, name: "Saved media", size: 0, status: /^https?:\\/\\//i.test(url) ? "uploaded" as const : "failed" as const, error: /^https?:\\/\\//i.test(url) ? undefined : "This draft contains a temporary browser media URL. Re-upload the image before publishing." })) : []);
+        setMedia(Array.isArray(item.media_urls) ? item.media_urls.map((url: string) => ({ url: /^https?:\/\//i.test(url) ? url : "", previewUrl: url, name: "Saved media", size: 0, status: /^https?:\/\//i.test(url) ? "uploaded" as const : "failed" as const, error: /^https?:\/\//i.test(url) ? undefined : "This draft contains a temporary browser media URL. Re-upload the image before publishing." })) : []);
         setStatus("Draft loaded.");
       } catch (error) {
         setStatus(error instanceof Error ? error.message : "Could not load draft.");
@@ -78,7 +78,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
 
   useEffect(() => {
     if (!hydrated.current || !brandId) return;
-    const uploadedMedia = media.filter((item) => item.status === "uploaded" && /^https?:\\/\\//i.test(item.url));\n    const hasContent = Boolean(title.trim() || caption.trim() || sourceContent.trim() || uploadedMedia.length);\n    if (media.some((item) => item.status === "uploading")) return;
+    const uploadedMedia = media.filter((item) => item.status === "uploaded" && /^https?:\/\//i.test(item.url));\n    const hasContent = Boolean(title.trim() || caption.trim() || sourceContent.trim() || uploadedMedia.length);\n    if (media.some((item) => item.status === "uploading")) return;
     if (!hasContent || loading) return;
     const timer = window.setTimeout(async () => {
       setAutoSaveState("saving");
@@ -249,7 +249,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
   async function scheduleContent() {
     if (!brandId || !title.trim() || !caption.trim()) { setStatus("Title and caption are required."); return; }
     if (!selectedAccounts.length) { setStatus("Select at least one destination."); return; }
-    if (!scheduleAt) { setStatus("Choose a date and time."); return; }\n    if (media.some((item) => item.status !== "uploaded" || !/^https?:\\/\\//i.test(item.url))) { setStatus("All media must finish uploading before scheduling."); return; }
+    if (!scheduleAt) { setStatus("Choose a date and time."); return; }\n    if (media.some((item) => item.status !== "uploaded" || !/^https?:\/\//i.test(item.url))) { setStatus("All media must finish uploading before scheduling."); return; }
     const contentResponse = await fetch("/api/content", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contentId: draftId, brandId, title, caption, hashtags: hashtags.split(/[\s,]+/).filter(Boolean), platform: "multi-platform", format: "social-post", objective, sourceContent: sourceContent || null, sourceUrl: sourceUrl || null, mediaUrls: media.filter((item) => item.status === "uploaded").map((item) => item.url), status: "scheduled", scheduledAt: new Date(scheduleAt).toISOString() }) });
     const contentData = await contentResponse.json();
     if (!contentResponse.ok) throw new Error(contentData.error || "Could not create content.");
