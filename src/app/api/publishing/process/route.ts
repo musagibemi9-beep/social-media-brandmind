@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { publishToSocialAccount } from "@/lib/social/social-publishing";
+import { publishToSocialAccount, SocialPublishError } from "@/lib/social/social-publishing";
 
 export async function POST(request: Request) {
   const cronSecret = process.env.CRON_SECRET;
