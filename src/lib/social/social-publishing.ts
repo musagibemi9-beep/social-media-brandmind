@@ -339,8 +339,8 @@ export async function publishToSocialAccount(
     }
     throw new Error(`Publishing is not implemented for ${account.platform}.`);
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Publishing failed.";
-    await markSocialAccountError(account.id, message, "error");
+    // Provider/content failures belong to the publishing target, not the account.
+    // Token lifecycle failures are handled above and can invalidate the account.
     throw error;
   }
 }
