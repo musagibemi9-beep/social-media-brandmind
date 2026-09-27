@@ -9,10 +9,10 @@
   --bm-border: rgba(255,255,255,.09);
   --bm-muted: #8b90a0;
   --bm-text: #f5f5f7;
-  --bm-violet: #a78bfa;
-  --bm-cyan: #67e8f9;
-  --bm-pink: #f0abfc;
-  --bm-green: #6ee7b7;
+  --bm-violet: #8b5cf6;
+  --bm-cyan: #22d3ee;
+  --bm-pink: #fb7185;
+  --bm-green: #a3e635;
 }
 
 @theme inline {
@@ -101,4 +101,175 @@ body {
 .bm-scrollbar::-webkit-scrollbar-thumb {
   background: rgba(255,255,255,.12);
   border-radius: 999px;
+}
+
+
+/* BrandMind visual system v2 — compact, tactile, Aurora Neon */
+.bm-app {
+  --bm-radius: 18px;
+  --bm-radius-sm: 12px;
+  --bm-ease: cubic-bezier(.2,.8,.2,1);
+}
+
+.bm-app main {
+  isolation: isolate;
+}
+
+.bm-app button,
+.bm-app a,
+.bm-app select,
+.bm-app input,
+.bm-app textarea {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.bm-app button:not(:disabled),
+.bm-app a {
+  transition:
+    transform .18s var(--bm-ease),
+    border-color .18s var(--bm-ease),
+    background-color .18s var(--bm-ease),
+    box-shadow .18s var(--bm-ease),
+    color .18s var(--bm-ease);
+}
+
+.bm-app button:not(:disabled):active,
+.bm-app a:active {
+  transform: translateY(1px) scale(.985);
+}
+
+.bm-app [class*="rounded-[28px]"] {
+  border-radius: 20px !important;
+}
+
+.bm-app [class*="rounded-[24px]"] {
+  border-radius: 18px !important;
+}
+
+.bm-app [class~="rounded-2xl"] {
+  border-radius: 16px;
+}
+
+.bm-app [class~="p-8"] {
+  padding: 1.5rem;
+}
+
+.bm-app [class~="p-6"] {
+  padding: 1.25rem;
+}
+
+.bm-app [class~="p-5"] {
+  padding: 1rem;
+}
+
+.bm-app [class~="gap-6"] {
+  gap: 1rem;
+}
+
+.bm-app [class~="gap-5"] {
+  gap: .875rem;
+}
+
+.bm-app [class~="mt-8"] {
+  margin-top: 1.5rem;
+}
+
+.bm-app [class~="mt-6"] {
+  margin-top: 1.125rem;
+}
+
+.bm-app [class~="shadow-[0_26px_80px_rgba(0,0,0,.18)]"] {
+  box-shadow: 0 18px 55px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.035) !important;
+}
+
+.bm-app [class~="shadow-[0_20px_60px_rgba(0,0,0,.13)]"] {
+  box-shadow: 0 14px 42px rgba(0,0,0,.14), inset 0 1px 0 rgba(255,255,255,.025) !important;
+}
+
+.bm-app [class*="border-white/[0.08]"] {
+  border-color: rgba(255,255,255,.075);
+}
+
+.bm-app [class*="bg-white/[0.025]"] {
+  background: linear-gradient(145deg, rgba(255,255,255,.035), rgba(255,255,255,.018));
+}
+
+.bm-app [class*="bg-white/[0.035]"] {
+  background: rgba(255,255,255,.035);
+}
+
+.bm-app [class*="bg-white/[0.04]"] {
+  background: rgba(255,255,255,.045);
+}
+
+.bm-app [class*="rounded-xl"] {
+  border-radius: var(--bm-radius-sm);
+}
+
+.bm-app input,
+.bm-app textarea,
+.bm-app select {
+  transition: border-color .18s var(--bm-ease), box-shadow .18s var(--bm-ease), background-color .18s var(--bm-ease);
+}
+
+.bm-app input:focus,
+.bm-app textarea:focus,
+.bm-app select:focus {
+  box-shadow: 0 0 0 3px rgba(139,92,246,.10), 0 0 28px rgba(34,211,238,.035);
+}
+
+.bm-app .bm-card,
+.bm-app .bm-glass {
+  position: relative;
+  overflow: hidden;
+}
+
+.bm-app .bm-card::after,
+.bm-app .bm-glass::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(120deg, transparent 25%, rgba(255,255,255,.035) 45%, transparent 65%);
+  transform: translateX(-120%);
+  transition: transform .65s var(--bm-ease);
+}
+
+.bm-app .bm-card:hover::after,
+.bm-app .bm-glass:hover::after {
+  transform: translateX(120%);
+}
+
+.bm-app .bm-card-hover:hover {
+  transform: translateY(-3px) scale(1.005);
+}
+
+.bm-app .bm-orb {
+  animation: bm-orb-drift 7s ease-in-out infinite;
+}
+
+.bm-app .bm-orb:hover {
+  animation-play-state: paused;
+  box-shadow: 0 0 42px rgba(139,92,246,.28), 0 0 70px rgba(34,211,238,.08);
+}
+
+@keyframes bm-orb-drift {
+  0%, 100% { transform: translate3d(0,0,0) rotate(0deg); }
+  50% { transform: translate3d(0,-2px,0) rotate(2deg); }
+}
+
+@media (max-width: 1023px) {
+  .bm-app [class~="p-8"] { padding: 1.125rem; }
+  .bm-app [class~="p-6"] { padding: 1rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bm-app *,
+  .bm-app *::before,
+  .bm-app *::after {
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: .001ms !important;
+  }
 }
