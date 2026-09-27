@@ -32,6 +32,13 @@ function mediaList(value: unknown): string[] {
   return value.filter((item): item is string => typeof item === "string");
 }
 
+function statusTone(status: string) {
+  if (status === "published") return "border-emerald-300/15 bg-emerald-300/[0.07] text-emerald-200";
+  if (status === "failed") return "border-red-300/15 bg-red-300/[0.07] text-red-200";
+  if (status === "scheduled") return "border-cyan-300/15 bg-cyan-300/[0.07] text-cyan-200";
+  return "border-white/[0.08] bg-white/[0.04] text-white/50";
+}
+
 function SocialPreview({ item }: { item: any }) {
   const media = mediaList(item.media_urls);
   const platform = item.platform ?? "social";
