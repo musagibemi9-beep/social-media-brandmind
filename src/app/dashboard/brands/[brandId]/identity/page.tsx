@@ -34,49 +34,49 @@ export default async function BrandIdentityPage({
   ] as const;
 
   return (
-    <main className="min-h-screen bg-zinc-50 px-6 py-10 text-zinc-900">
-      <div className="mx-auto max-w-5xl">
-        <Link href="/dashboard/brands" className="text-sm font-medium text-zinc-600">
+    <main className="min-h-[calc(100vh-4.25rem)] bg-[radial-gradient(circle_at_78%_0%,rgba(124,58,237,.12),transparent_30rem),radial-gradient(circle_at_8%_20%,rgba(34,211,238,.05),transparent_25rem)] px-4 py-6 text-white sm:px-6 lg:px-8 lg:py-8">
+      <div className="mx-auto max-w-[1180px]">
+        <Link href="/dashboard/brands" className="text-xs font-semibold text-white/35 transition hover:text-white/70">
           ← Brand portfolio
         </Link>
 
-        <div className="mt-8">
-          <p className="text-sm font-medium text-zinc-500">Brand Identity</p>
-          <h1 className="mt-1 text-3xl font-semibold">{brand.name}</h1>
-          <p className="mt-2 text-zinc-600">
+        <div className="mt-6 rounded-[28px] border border-white/[0.08] bg-[linear-gradient(135deg,rgba(124,58,237,.15),rgba(255,255,255,.025)_50%,rgba(34,211,238,.06))] p-6 shadow-[0_26px_80px_rgba(0,0,0,.18)] sm:p-8">
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-violet-200/35">Brand Identity</p>
+          <h1 className="mt-2 text-3xl font-semibold tracking-[-0.045em] sm:text-4xl">{brand.name}</h1>
+          <p className="mt-3 max-w-2xl text-sm leading-6 text-white/40">
             Define the visual system BrandMind will use in Content Studio.
           </p>
         </div>
 
         {query.saved === "1" && (
-          <div className="mt-6 rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-800">
+          <div className="mt-5 rounded-xl border border-emerald-300/15 bg-emerald-300/[0.07] p-4 text-sm text-emerald-200">
             Brand identity saved.
           </div>
         )}
 
         {query.error === "save" && (
-          <div className="mt-6 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+          <div className="mt-5 rounded-xl border border-red-300/15 bg-red-400/[0.07] p-4 text-sm text-red-200">
             Brand identity could not be saved. Check the fields and try again.
           </div>
         )}
 
         <form
           action={saveBrandIdentityAction.bind(null, brandId)}
-          className="mt-8 grid gap-6 lg:grid-cols-2"
+          className="mt-6 grid gap-5 lg:grid-cols-2"
         >
-          <section className="rounded-xl border bg-white p-6 shadow-sm">
-            <h2 className="text-lg font-semibold">Color palette</h2>
-            <p className="mt-1 text-sm text-zinc-500">Use six-digit HEX values.</p>
+          <section className="rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-6 shadow-[0_20px_60px_rgba(0,0,0,.13)]">
+            <h2 className="text-lg font-semibold text-white/90">Color palette</h2>
+            <p className="mt-1 text-sm leading-6 text-white/35">Use six-digit HEX values.</p>
 
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               {colors.map(([name, field, label]) => (
-                <label key={name} className="grid gap-2 text-sm font-medium">
+                <label key={name} className="grid gap-2 text-xs font-semibold text-white/55">
                   {label}
                   <input
                     name={name}
                     defaultValue={identity?.[field] ?? ""}
                     placeholder="#005499"
-                    className="rounded-lg border px-3 py-2 font-mono"
+                    className="rounded-xl border border-white/[0.09] bg-white/[0.035] px-3.5 py-3 font-mono text-sm font-normal text-white outline-none placeholder:text-white/20 transition focus:border-violet-300/40 focus:bg-white/[0.05]"
                   />
                 </label>
               ))}
@@ -96,7 +96,7 @@ export default async function BrandIdentityPage({
                   name="headingFont"
                   defaultValue={identity?.heading_font ?? ""}
                   placeholder="e.g. Montserrat"
-                  className="rounded-lg border px-3 py-2"
+                  className="rounded-xl border border-white/[0.09] bg-white/[0.035] px-3.5 py-3 text-sm font-normal text-white outline-none placeholder:text-white/20 transition focus:border-violet-300/40 focus:bg-white/[0.05]"
                 />
               </label>
 
@@ -132,7 +132,7 @@ export default async function BrandIdentityPage({
                   name="logoRules"
                   defaultValue={identity?.logo_rules ?? ""}
                   placeholder="Approved logo usage, restrictions, clear space, etc."
-                  className="min-h-24 rounded-lg border px-3 py-2"
+                  className="min-h-24 rounded-xl border border-white/[0.09] bg-white/[0.035] px-3.5 py-3 text-sm font-normal leading-6 text-white outline-none placeholder:text-white/20 transition focus:border-violet-300/40 focus:bg-white/[0.05]"
                 />
               </label>
 
@@ -158,13 +158,13 @@ export default async function BrandIdentityPage({
             </div>
           </section>
 
-          <div className="flex items-center justify-between lg:col-span-2">
+          <div className="flex items-center justify-between rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4 lg:col-span-2">
             <Link href="/dashboard/brands" className="text-sm font-medium text-zinc-600">
               Cancel
             </Link>
             <button
               type="submit"
-              className="rounded-lg bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white"
+              className="rounded-xl bg-white px-5 py-2.5 text-sm font-bold text-zinc-950 transition hover:bg-zinc-100"
             >
               Save brand identity
             </button>
