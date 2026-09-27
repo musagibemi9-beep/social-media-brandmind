@@ -94,23 +94,23 @@ export default function CalendarView({ items }: { items: CalendarItem[] }) {
   };
 
   return (
-    <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-      <section className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
-        <div className="flex flex-col justify-between gap-3 border-b border-zinc-200 p-4 sm:flex-row sm:items-center">
+    <div className="mt-6 grid gap-5 xl:grid-cols-[minmax(0,1fr)_370px]">
+      <section className="overflow-hidden rounded-[26px] border border-white/[0.08] bg-white/[0.025] shadow-[0_24px_70px_rgba(0,0,0,.18)]">
+        <div className="flex flex-col justify-between gap-4 border-b border-white/[0.07] p-5 sm:flex-row sm:items-center sm:p-6">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-zinc-400">Content calendar</p>
-            <h2 className="mt-1 text-xl font-bold">{monthLabel(month)}</h2>
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/30">Content calendar</p>
+            <h2 className="mt-2 text-xl font-semibold tracking-[-0.02em]">{monthLabel(month)}</h2>
           </div>
           <div className="flex items-center gap-2">
-            <button onClick={goToday} className="rounded-lg border border-zinc-200 px-3 py-2 text-xs font-semibold hover:bg-zinc-50">Today</button>
-            <button onClick={() => moveMonth(-1)} aria-label="Previous month" className="rounded-lg border border-zinc-200 px-3 py-2 text-sm font-semibold hover:bg-zinc-50">←</button>
+            <button onClick={goToday} className="rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2 text-xs font-semibold text-white/60 hover:bg-white/[0.06]">Today</button>
+            <button onClick={() => moveMonth(-1)} aria-label="Previous month" className="rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2 text-sm font-semibold text-white/60 hover:bg-white/[0.06]">←</button>
             <button onClick={() => moveMonth(1)} aria-label="Next month" className="rounded-lg border border-zinc-200 px-3 py-2 text-sm font-semibold hover:bg-zinc-50">→</button>
           </div>
         </div>
 
-        <div className="grid grid-cols-7 border-b border-zinc-200 bg-zinc-50">
+        <div className="grid grid-cols-7 border-b border-white/[0.07] bg-white/[0.02]">
           {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
-            <div key={day} className="border-r border-zinc-200 px-2 py-2 text-center text-[10px] font-bold uppercase tracking-wide text-zinc-400 last:border-r-0 sm:text-xs">
+            <div key={day} className="border-r border-white/[0.06] px-2 py-2.5 text-center text-[10px] font-bold uppercase tracking-wide text-white/25 last:border-r-0 sm:text-xs">
               {day}
             </div>
           ))}
@@ -129,19 +129,19 @@ export default function CalendarView({ items }: { items: CalendarItem[] }) {
                 type="button"
                 key={key}
                 onClick={() => setSelectedDate(date)}
-                className={`min-h-28 border-b border-r border-zinc-200 p-2 text-left align-top transition last:border-r-0 hover:bg-zinc-50 sm:min-h-32 ${isSelected ? "bg-zinc-50 ring-2 ring-inset ring-zinc-900" : ""}`}
+                className={`min-h-28 border-b border-r border-white/[0.06] p-2 text-left align-top transition last:border-r-0 hover:bg-white/[0.025] sm:min-h-32 ${isSelected ? "bg-violet-300/[0.05] ring-2 ring-inset ring-violet-300/35" : ""}`}
               >
-                <span className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold ${isToday ? "bg-zinc-900 text-white" : inMonth ? "text-zinc-900" : "text-zinc-300"}`}>
+                <span className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold ${isToday ? "bg-white text-zinc-950" : inMonth ? "text-white/65" : "text-white/15"}`}>
                   {date.getDate()}
                 </span>
                 <span className="mt-1 block space-y-1">
                   {dayItems.slice(0, 3).map((item) => (
-                    <span key={item.id} className={`block truncate rounded-md border px-1.5 py-1 text-[10px] font-semibold sm:text-xs ${statusClass(item.status)}`}>
+                    <span key={item.id} className={`block truncate rounded-lg border px-1.5 py-1 text-[10px] font-semibold sm:text-xs ${item.status === "published" ? "border-emerald-300/15 bg-emerald-300/[0.07] text-emerald-200" : item.status === "failed" ? "border-red-300/15 bg-red-300/[0.07] text-red-200" : item.status === "publishing" ? "border-amber-300/15 bg-amber-300/[0.07] text-amber-200" : "border-cyan-300/15 bg-cyan-300/[0.07] text-cyan-200"}`}>
                       <span className="mr-1">{platformMark(item.account?.platform)}</span>
                       {item.content?.title || "Untitled"}
                     </span>
                   ))}
-                  {dayItems.length > 3 && <span className="block px-1 text-[10px] font-semibold text-zinc-500">+{dayItems.length - 3} more</span>}
+                  {dayItems.length > 3 && <span className="block px-1 text-[10px] font-semibold text-white/25">+{dayItems.length - 3} more</span>}
                 </span>
               </button>
             );
@@ -149,32 +149,32 @@ export default function CalendarView({ items }: { items: CalendarItem[] }) {
         </div>
       </section>
 
-      <aside className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+      <aside className="rounded-[26px] border border-white/[0.08] bg-white/[0.025] p-5 shadow-[0_24px_70px_rgba(0,0,0,.16)] sm:p-6">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-zinc-400">Selected day</p>
-            <h2 className="mt-1 text-xl font-bold">{new Intl.DateTimeFormat("en-US", { weekday: "long", month: "short", day: "numeric" }).format(selectedDate)}</h2>
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/30">Selected day</p>
+            <h2 className="mt-2 text-xl font-semibold tracking-[-0.02em]">{new Intl.DateTimeFormat("en-US", { weekday: "long", month: "short", day: "numeric" }).format(selectedDate)}</h2>
           </div>
-          <Link href="/dashboard/content-studio" className="rounded-lg bg-zinc-900 px-3 py-2 text-xs font-bold text-white">+ Create</Link>
+          <Link href="/dashboard/content-studio" className="rounded-xl bg-white px-3 py-2 text-xs font-bold text-zinc-950">+ Create</Link>
         </div>
 
         <div className="mt-5 space-y-3">
           {!selectedItems.length ? (
-            <div className="rounded-xl bg-zinc-50 p-5 text-sm text-zinc-500">
+            <div className="rounded-2xl border border-dashed border-white/[0.08] bg-white/[0.02] p-5 text-sm text-white/30">
               No scheduled content for this day.
             </div>
           ) : selectedItems.map((item) => (
-            <Link key={item.id} href={`/dashboard/content-studio?contentId=${item.content_id}`} className="block rounded-xl border border-zinc-200 p-4 hover:border-zinc-400">
+            <Link key={item.id} href={`/dashboard/content-studio?contentId=${item.content_id}`} className="block rounded-2xl border border-white/[0.07] bg-black/10 p-4 transition hover:border-white/[0.14] hover:bg-white/[0.03]">
               <div className="flex items-center justify-between gap-3">
-                <span className="flex items-center gap-2 text-xs font-bold capitalize">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-md bg-zinc-100 text-[11px]">{platformMark(item.account?.platform)}</span>
+                <span className="flex items-center gap-2 text-xs font-semibold capitalize text-white/70">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/[0.06] text-[11px] text-white/55">{platformMark(item.account?.platform)}</span>
                   {item.account?.account_name || item.account?.username || item.account?.platform || "Destination"}
                 </span>
-                <span className="text-xs font-semibold text-zinc-500">{formatTime(item.scheduled_at!)}</span>
+                <span className="text-xs font-semibold text-white/30">{formatTime(item.scheduled_at!)}</span>
               </div>
-              <p className="mt-3 font-semibold">{item.content?.title || "Untitled content"}</p>
-              <p className="mt-1 line-clamp-2 text-xs leading-5 text-zinc-500">{item.content?.caption || "No caption"}</p>
-              <span className={`mt-3 inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold capitalize ${statusClass(item.status)}`}>{item.status}</span>
+              <p className="mt-3 font-semibold text-white/85">{item.content?.title || "Untitled content"}</p>
+              <p className="mt-1 line-clamp-2 text-xs leading-5 text-white/30">{item.content?.caption || "No caption"}</p>
+              <span className={`mt-3 inline-flex rounded-lg border px-2.5 py-1 text-[10px] font-bold capitalize ${item.status === "published" ? "border-emerald-300/15 bg-emerald-300/[0.07] text-emerald-200" : item.status === "failed" ? "border-red-300/15 bg-red-300/[0.07] text-red-200" : item.status === "publishing" ? "border-amber-300/15 bg-amber-300/[0.07] text-amber-200" : "border-cyan-300/15 bg-cyan-300/[0.07] text-cyan-200"}`}>{item.status}</span>
             </Link>
           ))}
         </div>
