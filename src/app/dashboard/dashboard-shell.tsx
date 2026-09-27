@@ -25,18 +25,15 @@ type DashboardShellProps = {
 const mainNavigation = [
   { label: "Home", href: "/dashboard", icon: "⌂" },
   { label: "Create", href: "/dashboard/content-studio", icon: "✦" },
-  { label: "Publish", href: "/dashboard/content", icon: "◫" },
-  { label: "Insights", href: "/dashboard/analytics", icon: "◒" },
-];
-
-const publishNavigation = [
-  { label: "Content Library", href: "/dashboard/content" },
-  { label: "Calendar", href: "/dashboard/calendar" },
+  { label: "Library", href: "/dashboard/content", icon: "▣" },
+  { label: "Calendar", href: "/dashboard/calendar", icon: "◷" },
+  { label: "Accounts", href: "/dashboard/social-accounts", icon: "◎" },
+  { label: "Analytics", href: "/dashboard/analytics", icon: "◒" },
 ];
 
 const workspaceNavigation = [
-  { label: "Brands", href: "/dashboard/brands" },
-  { label: "Social Accounts", href: "/dashboard/social-accounts" },
+  { label: "Brands", href: "/dashboard/brands", icon: "◇" },
+  { label: "Settings", href: "/dashboard/settings", icon: "⚙" },
 ];
 
 function platformLabel(platform: string) {
@@ -132,23 +129,20 @@ export default function DashboardShell({
               ))}
             </NavGroup>
 
-            <div className="mt-7">
-              <SectionLabel>Publish</SectionLabel>
-              <div className="mt-2 space-y-1">
-                {publishNavigation.map((item) => (
-                  <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} compact />
-                ))}
-              </div>
-            </div>
+            <NavGroup>
+              {mainNavigation.slice(1).map((item) => (
+                <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} />
+              ))}
+            </NavGroup>
 
             <div className="mt-7">
               <div className="flex items-center justify-between px-2">
-                <SectionLabel>Channels</SectionLabel>
+                <SectionLabel>Connected</SectionLabel>
                 <Link href="/dashboard/social-accounts" className="text-[10px] font-semibold text-white/35 hover:text-white/70">Manage</Link>
               </div>
               <div className="mt-2 space-y-1">
-                {accounts.length ? accounts.slice(0, 10).map((account) => (
-                  <Link key={account.id} href="/dashboard/social-accounts" className="group flex items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-sm text-white/55 transition hover:bg-white/[0.05] hover:text-white">
+                {accounts.length ? accounts.slice(0, 5).map((account) => (
+                  <Link key={account.id} href="/dashboard/social-accounts" className="group flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm text-white/55 transition hover:bg-white/[0.05] hover:text-white">
                     <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.035] text-[10px] font-bold text-white/80 transition group-hover:border-white/15">{platformMark(account.platform)}</span>
                     <span className="min-w-0">
                       <span className="block truncate text-xs font-medium">{account.account_name || account.username || platformLabel(account.platform)}</span>
@@ -157,11 +151,10 @@ export default function DashboardShell({
                   </Link>
                 )) : (
                   <Link href="/dashboard/social-accounts" className="block rounded-xl border border-dashed border-white/10 px-3 py-3 text-xs leading-5 text-white/35 hover:border-white/20 hover:text-white/55">
-                    No channels connected yet. Connect your first channel.
+                    Connect your first channel to activate publishing.
                   </Link>
                 )}
               </div>
-              <Link href="/dashboard/social-accounts" className="mt-2 block px-2.5 text-[11px] font-semibold text-white/40 hover:text-white">+ Connect more channels</Link>
             </div>
 
             <div className="mt-7">
