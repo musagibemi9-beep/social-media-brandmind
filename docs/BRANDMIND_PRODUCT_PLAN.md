@@ -160,7 +160,21 @@ Do not expand into unrelated modules while the current workflow is unstable.
 
 
 ### Milestone 03 — Create Content
-**Status:** In progress — design/implementation pending
+**Status:** In progress — design pass 1 deployed/build review pending
+**Implementation commit:** `272c619546a92dbb2510f5f4497f337a2d96b279`
+
+**Completed in this pass:**
+- Rebuilt the Content Studio around a focused composer-first workflow.
+- Replaced the old generic light UI with the BrandMind dark/luxury visual system.
+- Made “Ask BrandMind” contextual inside Create rather than a separate destination.
+- Kept manual title, caption, hashtag, source, objective and link controls.
+- Preserved Supabase media upload and stable-media publishing contracts.
+- Refined destination selection and brand context.
+- Added a clearer Now / Schedule action hierarchy.
+- Preserved Save Draft, auto-save, publishing results, scheduling and existing API behavior.
+- Added stronger empty/loading/result visual states.
+
+**Current review state:** The code is implemented and must now pass Vercel build and rendered visual review before Milestone 03 is closed.
 
 **Scope:**
 - Composer-first content creation experience.
