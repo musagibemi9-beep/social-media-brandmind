@@ -152,142 +152,66 @@ export default async function ContentLibraryPage({
   const { data: items, error } = await contentQuery;
 
   return (
-    <main className="px-4 py-6 text-zinc-900 sm:px-6 lg:px-8 lg:py-8">
-      <div className="mx-auto max-w-7xl">
-        <header className="flex flex-col gap-4 border-b pb-6 sm:flex-row sm:items-end sm:justify-between">
+    <main className="min-h-[calc(100vh-4.25rem)] bg-[radial-gradient(circle_at_80%_0%,rgba(124,58,237,.08),transparent_30rem)] px-4 py-6 text-white sm:px-6 lg:px-8 lg:py-8">
+      <div className="mx-auto max-w-[1480px]">
+        <header className="flex flex-col gap-5 border-b border-white/[0.07] pb-6 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-zinc-400">Publish</p>
-            <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">Content Library</h1>
-            <p className="mt-1 text-sm text-zinc-600">Review content before it goes live.</p>
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-violet-200/45">Content</p>
+            <h1 className="mt-2 text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">Library</h1>
+            <p className="mt-2 text-sm text-white/35">Everything you have created, scheduled, published or needs attention.</p>
           </div>
-          <Link
-            href="/dashboard/content-studio"
-            className="inline-flex justify-center rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white"
-          >
-            + Create content
-          </Link>
+          <Link href="/dashboard/content-studio" className="inline-flex justify-center rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 transition hover:bg-zinc-100">+ Create content</Link>
         </header>
 
-        <div className="mt-5 flex gap-2 overflow-x-auto pb-1">
-          {filters.map(([label, value]) => (
-            <Link
-              key={value}
-              href={value === "all" ? "/dashboard/content" : `/dashboard/content?status=${value}`}
-              className={`shrink-0 rounded-full border px-4 py-2 text-sm font-semibold ${(status ?? "all") === value ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-200 bg-white text-zinc-600"}`}
-            >
-              {label}
-            </Link>
-          ))}
+        <div className="mt-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {filters.map(([label, value]) => (
+              <Link key={value} href={value === "all" ? "/dashboard/content" : `/dashboard/content?status=${value}`} className={`shrink-0 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${(status ?? "all") === value ? "border-white/[0.12] bg-white/[0.09] text-white" : "border-white/[0.07] bg-white/[0.025] text-white/35 hover:text-white/65"}`}>{label}</Link>
+            ))}
+          </div>
+          <form className="flex w-full gap-2 lg:max-w-sm" method="get">
+            {status && <input type="hidden" name="status" value={status} />}
+            <input name="q" defaultValue={query} placeholder="Search content…" className="min-w-0 flex-1 rounded-xl border border-white/[0.08] bg-white/[0.025] px-4 py-2.5 text-xs text-white outline-none placeholder:text-white/20 focus:border-violet-300/35" />
+            <button className="rounded-xl border border-white/[0.08] bg-white/[0.05] px-4 py-2.5 text-xs font-semibold text-white/65">Search</button>
+          </form>
         </div>
 
-        <form className="mt-3 flex gap-2" method="get">
-          {status && <input type="hidden" name="status" value={status} />}
-          <input
-            name="q"
-            defaultValue={query}
-            placeholder="Search your content…"
-            className="min-w-0 flex-1 rounded-xl border border-zinc-200 bg-white px-4 py-3 text-sm outline-none focus:border-zinc-500"
-          />
-          <button className="rounded-xl bg-white px-4 py-3 text-sm font-semibold shadow-sm ring-1 ring-zinc-200">
-            Search
-          </button>
-        </form>
-
         {error ? (
-          <div className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">
-            Could not load your content.
-          </div>
+          <div className="mt-6 rounded-2xl border border-red-300/15 bg-red-300/[0.05] p-5 text-sm text-red-200">Could not load your content.</div>
         ) : !items?.length ? (
-          <div className="mt-6 rounded-2xl border bg-white p-10 text-center shadow-sm">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-zinc-100 text-xl">
-              ✦
-            </div>
+          <div className="mt-6 rounded-[26px] border border-dashed border-white/[0.10] bg-white/[0.02] p-12 text-center">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-white/[0.05] text-xl text-white/25">✦</div>
             <h2 className="mt-4 font-semibold">No content found</h2>
-            <p className="mt-1 text-sm text-zinc-500">
-              {query || status ? "Try another filter or search." : "Create your first post from Content Studio."}
-            </p>
-            {!query && !status && (
-              <Link
-                href="/dashboard/content-studio"
-                className="mt-5 inline-block rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white"
-              >
-                Create content
-              </Link>
-            )}
+            <p className="mt-1 text-sm text-white/30">{query || status ? "Try another filter or search." : "Create your first post from Create."}</p>
+            {!query && !status && <Link href="/dashboard/content-studio" className="mt-5 inline-block rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950">Create content</Link>}
           </div>
         ) : (
-          <div className="mt-6 space-y-5">
+          <div className="mt-6 space-y-3">
             {items.map((item: any) => {
               const media = mediaList(item.media_urls);
-              const statusClass =
-                item.status === "published"
-                  ? "bg-emerald-50 text-emerald-700"
-                  : item.status === "failed"
-                    ? "bg-red-50 text-red-700"
-                    : item.status === "scheduled"
-                      ? "bg-blue-50 text-blue-700"
-                      : "bg-zinc-100 text-zinc-700";
-
               return (
-                <article key={item.id} className="overflow-hidden rounded-2xl border bg-white shadow-sm">
-                  <div className="grid gap-6 p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_minmax(280px,360px)]">
+                <article key={item.id} className="rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-4 transition hover:border-white/[0.13] sm:p-5">
+                  <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-full bg-zinc-100 px-2.5 py-1 text-xs font-medium">
-                          {item.brands?.name ?? "Brand"}
-                        </span>
-                        <span className="rounded-full bg-zinc-100 px-2.5 py-1 text-xs font-medium">
-                          {platformLabel(item.platform)}
-                        </span>
-                        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${statusClass}`}>
-                          {item.status}
-                        </span>
+                        <span className="rounded-lg bg-white/[0.05] px-2.5 py-1 text-[10px] font-semibold text-white/45">{item.brands?.name ?? "Brand"}</span>
+                        <span className="rounded-lg bg-white/[0.05] px-2.5 py-1 text-[10px] font-semibold text-white/45">{platformLabel(item.platform)}</span>
+                        <span className={`rounded-lg border px-2.5 py-1 text-[10px] font-semibold capitalize ${statusTone(item.status)}`}>{item.status}</span>
                       </div>
-
-                      <h2 className="mt-3 text-lg font-semibold">{item.title}</h2>
-                      <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-zinc-600">
-                        {item.caption || "No caption yet."}
-                      </p>
-
-                      <div className="mt-5 flex flex-wrap gap-2 text-xs text-zinc-500">
+                      <h2 className="mt-4 text-base font-semibold text-white/90">{item.title}</h2>
+                      <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-white/45">{item.caption || "No caption yet."}</p>
+                      <div className="mt-5 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-white/25">
                         <span>{media.length} media {media.length === 1 ? "item" : "items"}</span>
-                        <span>•</span>
                         <span>Updated {new Date(item.updated_at).toLocaleDateString()}</span>
-                        {item.scheduled_at && (
-                          <>
-                            <span>•</span>
-                            <span>{new Date(item.scheduled_at).toLocaleString()}</span>
-                          </>
-                        )}
+                        {item.scheduled_at && <span>Scheduled {new Date(item.scheduled_at).toLocaleString()}</span>}
                       </div>
-
                       <div className="mt-5 flex flex-wrap gap-2">
-                        <Link
-                          href={`/dashboard/content-studio?contentId=${item.id}`}
-                          className="rounded-xl border px-3.5 py-2.5 text-sm font-semibold"
-                        >
-                          View / Edit
-                        </Link>
-                        {item.status === "draft" && (
-                          <Link
-                            href={`/dashboard/content-studio?contentId=${item.id}&action=publish`}
-                            className="rounded-xl bg-zinc-950 px-3.5 py-2.5 text-sm font-bold text-white transition hover:bg-zinc-800"
-                          >
-                            Publish now
-                          </Link>
-                        )}
-                        <Link
-                          href={`/dashboard/content-studio?duplicateFrom=${item.id}`}
-                          className="rounded-xl border px-3.5 py-2.5 text-sm font-semibold"
-                        >
-                          Duplicate
-                        </Link>
+                        <Link href={`/dashboard/content-studio?contentId=${item.id}`} className="rounded-xl border border-white/[0.09] bg-white/[0.025] px-3.5 py-2.5 text-xs font-semibold text-white/65 hover:bg-white/[0.06]">View / Edit</Link>
+                        {item.status === "draft" && <Link href={`/dashboard/content-studio?contentId=${item.id}&action=publish`} className="rounded-xl bg-white px-3.5 py-2.5 text-xs font-bold text-zinc-950">Publish now</Link>}
+                        <Link href={`/dashboard/content-studio?duplicateFrom=${item.id}`} className="rounded-xl border border-white/[0.09] bg-white/[0.025] px-3.5 py-2.5 text-xs font-semibold text-white/65 hover:bg-white/[0.06]">Duplicate</Link>
                       </div>
                     </div>
-
-                    <div className="flex justify-center lg:justify-end">
-                      <SocialPreview item={item} />
-                    </div>
+                    <div className="flex justify-center lg:justify-end"><SocialPreview item={item} /></div>
                   </div>
                 </article>
               );
@@ -296,5 +220,5 @@ export default async function ContentLibraryPage({
         )}
       </div>
     </main>
-  );
+  )
 }
