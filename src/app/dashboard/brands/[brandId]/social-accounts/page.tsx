@@ -109,7 +109,7 @@ export default function SocialAccountsPage({ params }: { params: Promise<{ brand
     <main className="min-h-[calc(100vh-4.25rem)] bg-[radial-gradient(circle_at_78%_0%,rgba(124,58,237,.12),transparent_30rem),radial-gradient(circle_at_10%_20%,rgba(34,211,238,.05),transparent_25rem)] px-4 py-6 text-white sm:px-6 lg:px-8 lg:py-8">
       <div>
         <h1 className="text-2xl font-semibold">Social Accounts</h1>
-        <p className="mt-3 max-w-3xl text-sm leading-6 text-white/40">Connect publishing destinations to this brand. Provider tokens remain server-side.</p>\n      </div>
+        <p className="mt-3 max-w-3xl text-sm leading-6 text-white/40">Connect publishing destinations to this brand. Provider tokens remain server-side.</p>
       </div>
       {message && <div className="mt-5 rounded-xl border border-emerald-300/15 bg-emerald-400/[0.07] p-4 text-sm text-emerald-200">{message}</div>}
       {error && <div className="mt-5 rounded-xl border border-red-300/15 bg-red-400/[0.07] p-4 text-sm text-red-200">{error}</div>}
