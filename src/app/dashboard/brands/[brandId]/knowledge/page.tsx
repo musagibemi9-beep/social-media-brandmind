@@ -21,44 +21,44 @@ export default async function BrandKnowledgePage({
   }
 
   return (
-    <main className="min-h-screen bg-zinc-50 px-6 py-10 text-zinc-900">
-      <div className="mx-auto max-w-6xl">
-        <Link href={`/dashboard/brands/${brandId}`} className="text-sm font-medium text-zinc-600">← Brand Brain</Link>
-        <header className="mt-8">
-          <p className="text-sm font-medium uppercase tracking-wide text-zinc-500">Brand Knowledge</p>
-          <h1 className="mt-1 text-3xl font-semibold">Trusted knowledge base</h1>
-          <p className="mt-2 max-w-3xl text-zinc-600">Add facts and guidance that BrandMind may use later. Only approved records are eligible for AI context.</p>
+    <main className="min-h-[calc(100vh-4.25rem)] bg-[radial-gradient(circle_at_78%_0%,rgba(124,58,237,.12),transparent_30rem),radial-gradient(circle_at_8%_20%,rgba(34,211,238,.05),transparent_25rem)] px-4 py-6 text-white sm:px-6 lg:px-8 lg:py-8">
+      <div className="mx-auto max-w-[1480px]">
+        <Link href={`/dashboard/brands/${brandId}`} className="text-xs font-semibold text-white/35 transition hover:text-white/70">← Brand Brain</Link>
+        <header className="mt-6 rounded-[28px] border border-white/[0.08] bg-[linear-gradient(135deg,rgba(124,58,237,.15),rgba(255,255,255,.025)_50%,rgba(34,211,238,.06))] p-6 shadow-[0_26px_80px_rgba(0,0,0,.18)] sm:p-8">
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-violet-200/35">Brand Knowledge</p>
+          <h1 className="mt-2 text-3xl font-semibold tracking-[-0.045em] sm:text-4xl">Trusted knowledge base</h1>
+          <p className="mt-3 max-w-3xl text-sm leading-6 text-white/40">Add facts and guidance that BrandMind may use later. Only approved records are eligible for AI context.</p>
         </header>
 
-        {query.saved === "1" && <div className="mt-6 rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-800">Knowledge saved.</div>}
-        {query.error && <div className="mt-6 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">The knowledge change could not be completed.</div>}
+        {query.saved === "1" && <div className="mt-5 rounded-xl border border-emerald-300/15 bg-emerald-400/[0.07] p-4 text-sm text-emerald-200">Knowledge saved.</div>}
+        {query.error && <div className="mt-5 rounded-xl border border-red-300/15 bg-red-400/[0.07] p-4 text-sm text-red-200">The knowledge change could not be completed.</div>}
 
-        <section className="mt-8 rounded-xl border bg-white p-6 shadow-sm">
-          <h2 className="text-lg font-semibold">Add knowledge</h2>
+        <section className="mt-6 rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-6 shadow-[0_20px_60px_rgba(0,0,0,.13)]">
+          <h2 className="text-lg font-semibold text-white/90">Add knowledge</h2>
           <form action={createKnowledgeAction.bind(null, brandId)} className="mt-5 grid gap-4 lg:grid-cols-2">
-            <label className="grid gap-2 text-sm font-medium">Title<input name="title" placeholder="e.g. About the organisation" className="rounded-lg border px-3 py-2" /></label>
+            <label className="grid gap-2 text-sm font-medium">Title<input name="title" placeholder="e.g. About the organisation" className="rounded-xl border border-white/[0.09] bg-white/[0.035] px-3.5 py-3 text-sm text-white outline-none placeholder:text-white/20 transition focus:border-violet-300/40 focus:bg-white/[0.05]" /></label>
             <label className="grid gap-2 text-sm font-medium">Knowledge type<select name="knowledgeType" defaultValue="about" className="rounded-lg border px-3 py-2"><option>mission</option><option>about</option><option>audience</option><option>product</option><option>service</option><option>voice</option><option>guideline</option><option>faq</option><option>source</option><option>other</option></select></label>
             <label className="grid gap-2 text-sm font-medium">Source type<select name="sourceType" defaultValue="manual" className="rounded-lg border px-3 py-2"><option value="manual">Manual</option><option value="website">Website</option><option value="document">Document</option><option value="asset">Asset</option><option value="research">Research</option></select></label>
             <label className="grid gap-2 text-sm font-medium">Review status<select name="reviewStatus" defaultValue="pending" className="rounded-lg border px-3 py-2"><option value="pending">Pending review</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select></label>
             <label className="grid gap-2 text-sm font-medium lg:col-span-2">Source URL<input name="sourceUrl" type="url" placeholder="https://..." className="rounded-lg border px-3 py-2" /></label>
             <label className="grid gap-2 text-sm font-medium lg:col-span-2">Content<textarea name="content" required className="min-h-32 rounded-lg border px-3 py-2" placeholder="Enter the fact, rule, or guidance exactly as it should be understood." /></label>
-            <div className="lg:col-span-2"><button type="submit" className="rounded-lg bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white">Add knowledge</button></div>
+            <div className="lg:col-span-2"><button type="submit" className="rounded-xl bg-white px-5 py-2.5 text-sm font-bold text-zinc-950 transition hover:bg-zinc-100">Add knowledge</button></div>
           </form>
         </section>
 
-        <section className="mt-8">
-          <div className="flex items-end justify-between gap-4"><div><p className="text-sm font-medium text-zinc-500">Sources</p><h2 className="mt-1 text-2xl font-semibold">Knowledge records</h2></div><p className="text-sm text-zinc-500">{knowledge.length} record{knowledge.length === 1 ? "" : "s"}</p></div>
+        <section className="mt-6">
+          <div className="flex items-end justify-between gap-4"><div><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/30">Sources</p><h2 className="mt-1 text-2xl font-semibold tracking-[-0.03em] text-white/90">Knowledge records</h2></div><p className="text-sm text-white/30">{knowledge.length} record{knowledge.length === 1 ? "" : "s"}</p></div>
           <div className="mt-5 grid gap-4">
-            {knowledge.length === 0 ? <div className="rounded-xl border bg-white p-6 text-sm text-zinc-600">No knowledge records yet.</div> : knowledge.map((item) => (
-              <article key={item.id} className="rounded-xl border bg-white p-6 shadow-sm">
+            {knowledge.length === 0 ? <div className="rounded-2xl border border-dashed border-white/10 bg-white/[0.02] p-6 text-sm text-white/30">No knowledge records yet.</div> : knowledge.map((item) => (
+              <article key={item.id} className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-6 shadow-[0_18px_50px_rgba(0,0,0,.12)]">
                 <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div><h3 className="text-lg font-semibold">{item.title || "Untitled knowledge"}</h3><p className="mt-1 text-xs uppercase tracking-wide text-zinc-500">{item.knowledge_type} · {item.source_type}</p></div>
-                  <span className={`rounded-full px-3 py-1 text-xs font-semibold ${item.review_status === "approved" ? "bg-green-100 text-green-800" : item.review_status === "rejected" ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-800"}`}>{item.review_status}</span>
+                  <div><h3 className="text-lg font-semibold text-white/85">{item.title || "Untitled knowledge"}</h3><p className="mt-1 text-[10px] uppercase tracking-[0.16em] text-white/25">{item.knowledge_type} · {item.source_type}</p></div>
+                  <span className={`rounded-full border px-3 py-1 text-[10px] font-bold uppercase tracking-wide ${item.review_status === "approved" ? "border-emerald-300/15 bg-emerald-300/[0.07] text-emerald-200" : item.review_status === "rejected" ? "border-red-300/15 bg-red-300/[0.07] text-red-200" : "border-amber-300/15 bg-amber-300/[0.07] text-amber-200"}`}>{item.review_status}</span>
                 </div>
-                <p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-zinc-700">{item.content}</p>
-                {item.source_url && <p className="mt-3 break-all text-xs text-zinc-500">Source: {item.source_url}</p>}
+                <p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-white/55">{item.content}</p>
+                {item.source_url && <p className="mt-3 break-all text-xs text-white/25">Source: {item.source_url}</p>}
                 <div className="mt-5 flex flex-wrap gap-2">
-                  {item.review_status !== "approved" && <form action={reviewKnowledgeAction.bind(null, brandId, item.id, "approved")}><button className="rounded-lg border px-3 py-2 text-xs font-semibold">Approve</button></form>}
+                  {item.review_status !== "approved" && <form action={reviewKnowledgeAction.bind(null, brandId, item.id, "approved")}><button className="rounded-lg border border-white/[0.09] bg-white/[0.03] px-3 py-2 text-xs font-semibold text-white/55 transition hover:bg-white/[0.08] hover:text-white">Approve</button></form>}
                   {item.review_status !== "pending" && <form action={reviewKnowledgeAction.bind(null, brandId, item.id, "pending")}><button className="rounded-lg border px-3 py-2 text-xs font-semibold">Mark pending</button></form>}
                   {item.review_status !== "rejected" && <form action={reviewKnowledgeAction.bind(null, brandId, item.id, "rejected")}><button className="rounded-lg border px-3 py-2 text-xs font-semibold">Reject</button></form>}
                 </div>
