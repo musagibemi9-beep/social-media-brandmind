@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type Account = {
   id: string;
@@ -69,6 +69,25 @@ export default function DashboardShell({
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [switching, setSwitching] = useState(false);
+  const [theme, setTheme] = useState<"aurora" | "obsidian" | "pearl" | "neon">("aurora");
+  const [themeOpen, setThemeOpen] = useState(false);
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem("brandmind-theme");
+    if (saved === "aurora" || saved === "obsidian" || saved === "pearl" || saved === "neon") {
+      setTheme(saved);
+    }
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.style.background = theme === "pearl" ? "#f4f6fa" : "#08090c";
+    window.localStorage.setItem("brandmind-theme", theme);
+  }, [theme]);
+
+  function selectTheme(nextTheme: typeof theme) {
+    setTheme(nextTheme);
+    setThemeOpen(false);
+  }
 
   async function switchWorkspace(nextId: string) {
     if (!nextId || nextId === workspaceId) return;
@@ -89,7 +108,7 @@ export default function DashboardShell({
   const closeMobile = () => setMobileOpen(false);
 
   return (
-    <div className="bm-app min-h-screen bg-[#08090c] text-[#f5f5f7]">
+    <div className="bm-app min-h-screen" data-theme={theme}>
       <div className="flex min-h-screen">
         <aside className="hidden w-[252px] shrink-0 border-r border-white/[0.07] bg-[#0a0b0f]/95 lg:flex lg:flex-col">
           <div className="px-5 pb-6 pt-6">
@@ -195,6 +214,36 @@ export default function DashboardShell({
                 <span className="ml-auto rounded-md border border-white/10 px-1.5 py-0.5 text-[9px] text-white/25">⌘ K</span>
               </div>
               <div className="ml-auto flex items-center gap-2.5">
+                <div className="bm-theme-control hidden sm:block">
+                  <button
+                    type="button"
+                    aria-haspopup="menu"
+                    aria-expanded={themeOpen}
+                    onClick={() => setThemeOpen((open) => !open)}
+                    className="rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2 text-sm text-white/60 hover:border-white/15 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80"
+                    title="Change appearance"
+                  >
+                    ◐ <span className="ml-1 hidden md:inline">{theme[0].toUpperCase() + theme.slice(1)}</span>
+                  </button>
+                  {themeOpen && (
+                    <div className="bm-theme-menu" role="menu" aria-label="Appearance">
+                      {(["aurora", "obsidian", "pearl", "neon"] as const).map((option) => (
+                        <button
+                          key={option}
+                          type="button"
+                          role="menuitem"
+                          data-active={theme === option}
+                          onClick={() => selectTheme(option)}
+                          className="bm-theme-option"
+                        >
+                          <span className="bm-theme-dot" />
+                          {option[0].toUpperCase() + option.slice(1)}
+                          {theme === option && <span className="ml-auto">✓</span>}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
                 <button type="button" className="hidden rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2 text-sm text-white/55 transition hover:border-white/15 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80 sm:block">⌁</button>
                 <Link href="/dashboard/content-studio" className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 shadow-[0_8px_30px_rgba(255,255,255,.08)] transition hover:-translate-y-0.5 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#08090c]">
                   + Create
