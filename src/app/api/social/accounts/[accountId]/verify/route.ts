@@ -1,0 +1,43 @@
+import { NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import { decryptSocialToken } from "@/lib/social/social-token-crypto";
+
+export async function POST(request: Request, context: { params: Promise<{ accountId: string }> }) {
+  try {
+    const { accountId } = await context.params;
+    const supabase = await createClient();
+    const { data: claims } = await supabase.auth.getClaims();
+    const userId = claims?.claims?.sub;
+    if (!userId) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+
+    const { data: account, error } = await supabase
+      .from("social_accounts")
+      .select("id,platform,provider_account_id,access_token_encrypted,brand_id")
+      .eq("id", accountId)
+      .maybeSingle();
+    if (error || !account) return NextResponse.json({ error: "Social account not found." }, { status: 404 });
+
+    const { data: brand } = await supabase.from("brands").select("workspace_id").eq("id", account.brand_id).maybeSingle();
+    const { data: membership } = await supabase.from("workspace_members").select("workspace_id").eq("workspace_id", brand?.workspace_id).eq("user_id", userId).maybeSingle();
+    if (!membership) return NextResponse.json({ error: "Access denied." }, { status: 403 });
+    if (!account.access_token_encrypted) return NextResponse.json({ error: "No stored access token." }, { status: 409 });
+
+    const token = await decryptSocialToken(account.access_token_encrypted);
+    if (account.platform === "facebook") {
+      const endpoint = "https://graph.facebook.com/v24.0/" + encodeURIComponent(account.provider_account_id) + "?fields=id,name&access_token=" + encodeURIComponent(token);
+      const response = await fetch(endpoint, { cache: "no-store" });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || data?.id !== account.provider_account_id) {
+        const message = typeof data?.error?.message === "string" ? data.error.message : "Meta returned HTTP " + response.status + ".";
+        await supabase.from("social_accounts").update({ status: "error", last_error: message, updated_at: new Date().toISOString() }).eq("id", account.id);
+        return NextResponse.json({ error: "Facebook verification failed: " + message }, { status: 502 });
+      }
+      await supabase.from("social_accounts").update({ status: "connected", last_error: null, updated_at: new Date().toISOString() }).eq("id", account.id);
+      return NextResponse.json({ ok: true, platform: "facebook", accountName: data.name ?? null });
+    }
+
+    return NextResponse.json({ error: "Verification is not implemented for " + account.platform + "." }, { status: 400 });
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Connection verification failed." }, { status: 500 });
+  }
+}
