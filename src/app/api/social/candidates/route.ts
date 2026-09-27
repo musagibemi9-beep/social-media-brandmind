@@ -35,6 +35,22 @@ export async function POST(request: Request) {
 
     for (const candidate of selected) {
       const token = await decryptSocialToken(candidate.access_token_encrypted);
+
+      if (candidate.platform === "facebook") {
+        const verifyResponse = await fetch(
+          `https://graph.facebook.com/v24.0/${encodeURIComponent(candidate.provider_account_id)}?fields=id,name&access_token=${encodeURIComponent(token)}`,
+          { cache: "no-store" },
+        );
+        const verifyData = await verifyResponse.json().catch(() => ({}));
+        if (!verifyResponse.ok || verifyData?.id !== candidate.provider_account_id) {
+          const providerMessage =
+            typeof verifyData?.error?.message === "string"
+              ? verifyData.error.message
+              : `Meta returned HTTP ${verifyResponse.status}.`;
+          throw new Error(`Facebook Page verification failed: ${providerMessage}`);
+        }
+      }
+
       await saveSocialAccount({
         brandId: candidate.brand_id,
         platform: candidate.platform as "facebook" | "instagram",
