@@ -241,3 +241,24 @@ Scope: unified content list, status filters, search, preview, edit, publish and 
 **Review state:** Build and deployed visual review pending.
 
 **Rule:** Do not move to Analytics until Social Accounts is accepted.
+
+
+### Milestone 07 — Analytics Intelligence View
+**Status:** In progress — implementation committed; build/deployed visual review pending
+**Implementation commit:** `c6367303983d57c4c026d769943b9e3aa7a3ddc9`
+
+**Completed in this pass:**
+- Redesigned Analytics around the BrandMind visual system.
+- Fixed the analytics query to scope content through the active workspace's brand IDs.
+- Preserved real content-state data only; no fabricated provider performance metrics.
+- Added workspace-scoped publishing footprint by platform.
+- Added published-this-month context.
+- Added a clear learning-layer progression: Publish → Measure → Learn → Improve.
+- Made the current analytics boundary explicit: provider performance will populate only when the relevant network data is available.
+- Preserved navigation into the Content Library.
+
+**Research basis:** Current social analytics products emphasize cross-network performance, post-level metrics, trend views, and actionable takeaways rather than an undifferentiated wall of numbers. Buffer's 2026 Insights direction and Sprout's current reporting capabilities both follow this pattern. citeturn0search9turn0search0
+
+**Review state:** Build and deployed visual review pending.
+
+**Rule:** Do not begin the next major product area until Analytics is accepted.
