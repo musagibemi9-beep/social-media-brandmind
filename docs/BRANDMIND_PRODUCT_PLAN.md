@@ -131,7 +131,7 @@ Do not expand into unrelated modules while the current workflow is unstable.
 **Note:** Visual acceptance remains based on the user's rendered review; no shell functionality was changed during verification.
 
 ### Milestone 02 — Home / Dashboard Command Center
-**Status:** In progress — build/visual review pending
+**Status:** COMPLETE — deployed and accepted by user
 **Implementation commit:** `70333d0866871ed9ab6b3acda3bbdb93d172a3f2`
 
 **Completed in this pass:**
@@ -147,11 +147,44 @@ Do not expand into unrelated modules while the current workflow is unstable.
 - Preserved existing database queries, workspace scoping, publishing counts, scheduling data, and navigation behavior.
 - Did not invent analytics/performance figures where the current dashboard has no corresponding data source.
 
-**Done when:**
-- Vercel build passes.
+**Completion verification:**
+- Vercel build passed and deployment completed.
+- User confirmed the Home screen is deployed and ready to proceed.
+- The milestone is now closed.
 - Rendered Home screen is visually reviewed.
 - Responsive behavior is checked.
 - Data states (empty, populated, failed, scheduled) remain understandable.
 - Any visual defects are refined before moving to Create.
 
 **Rule:** Do not start Create until Milestone 02 is accepted.
+
+
+### Milestone 03 — Create Content
+**Status:** In progress — design/implementation pending
+
+**Scope:**
+- Composer-first content creation experience.
+- Manual creation remains fully usable.
+- Media upload and stable storage remain intact.
+- Connected accounts appear as publishing destinations.
+- Now vs Schedule flow.
+- Contextual “Ask BrandMind” assistance, not a separate AI destination.
+- Editable AI suggestions.
+- Platform-aware preparation without overwhelming the composer.
+- Save Draft and Publish actions.
+- Preserve existing publishing/media contracts and tenant scoping.
+
+**Design principle:** BrandMind should minimize the amount of information the user has to provide while retaining full manual control.
+
+**Done when:**
+- Create screen is visually complete.
+- Manual creation works end-to-end.
+- Media handling remains stable.
+- Destination selection is clear.
+- Scheduling states are clear.
+- AI assistance is contextual and editable.
+- Empty/loading/error/success states are designed.
+- Vercel build passes.
+- User accepts the deployed screen.
+
+**Rule:** Do not begin Library until Milestone 03 is accepted.
