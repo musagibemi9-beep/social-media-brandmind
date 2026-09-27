@@ -280,3 +280,30 @@ Scope: unified content list, status filters, search, preview, edit, publish and 
 **Review state:** Build and deployed visual review pending.
 
 **Rule:** Brand administration remains part of the product foundation; do not turn it into a graphic-design module.
+
+### Milestone 03A — Composer UX & 11-Network Destination Model
+**Status:** IMPLEMENTED — build/deployed visual verification pending
+**Implementation commit:** `ac0613ac8147a209012fe4718aaebee425cd8f6d`
+
+**Completed in this pass:**
+- Reworked the Create composer toward a more compact, interaction-first layout.
+- Added an actual social-post preview inside the composer instead of relying only on generic UI cards.
+- Added preview switching based on connected destination platforms.
+- Added an 11-network destination model: TikTok, Instagram, Facebook, LinkedIn, X, Pinterest, Bluesky, Threads, YouTube, Reddit and Snapchat.
+- Kept destination selection driven by actually connected accounts; unsupported/unconnected networks are represented as available network slots rather than falsely treated as live publishing integrations.
+- Added network coverage counts so the composer can scale beyond a small fixed number of accounts.
+- Preserved manual creation, Ask BrandMind, Supabase media upload, auto-save, Save Draft, publish-now, scheduling, publishing results and existing API contracts.
+- Reduced oversized composer surfaces and tightened spacing while preserving readability and interaction targets.
+
+**Verification performed after commit:**
+- 11-network model present.
+- Social preview present.
+- Existing AI generation path preserved.
+- Existing media upload path preserved.
+- Existing auto-save/content persistence preserved.
+- Existing publish-now path preserved.
+- Existing scheduling/content-target path preserved.
+
+**Research basis:** Mature social publishing tools increasingly combine multi-channel selection with platform-specific previews/customization and fast channel selection inside the composer. Buffer documents multi-channel composer selection and per-network customization; Hootsuite documents previewing posts across networks and editing platform-specific content. citeturn0search2turn0search0
+
+**Review state:** Vercel build and rendered visual review are still required before this pass is closed.
