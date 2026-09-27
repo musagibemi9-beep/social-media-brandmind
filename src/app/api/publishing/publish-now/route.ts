@@ -22,7 +22,7 @@ export async function POST(request: Request) {
     if (!brandId || !title) return NextResponse.json({ error: "brandId and title are required." }, { status: 400 });
     if (!socialAccountIds.length) return NextResponse.json({ error: "Select at least one connected destination." }, { status: 400 });
     if (!caption.trim()) return NextResponse.json({ error: "Caption is required." }, { status: 400 });
-    if (mediaUrls.some((url) => !/^https?:\/\//i.test(url))) {
+    if (mediaUrls.some((url: string) => !/^https?:\/\//i.test(url))) {
       return NextResponse.json({ error: "Media must be uploaded to permanent storage before publishing. Temporary browser blob URLs are not publishable." }, { status: 400 });
     }
 
