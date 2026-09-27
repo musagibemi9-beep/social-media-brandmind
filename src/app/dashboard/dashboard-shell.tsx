@@ -89,7 +89,7 @@ export default function DashboardShell({
   const closeMobile = () => setMobileOpen(false);
 
   return (
-    <div className="min-h-screen bg-[#08090c] text-[#f5f5f7]">
+    <div className="bm-app min-h-screen bg-[#08090c] text-[#f5f5f7]">
       <div className="flex min-h-screen">
         <aside className="hidden w-[252px] shrink-0 border-r border-white/[0.07] bg-[#0a0b0f]/95 lg:flex lg:flex-col">
           <div className="px-5 pb-6 pt-6">
