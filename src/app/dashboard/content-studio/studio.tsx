@@ -10,13 +10,32 @@ type Media = { url: string; previewUrl?: string; name: string; size: number; sta
 
 const platforms = ["tiktok", "instagram", "facebook", "linkedin", "x", "pinterest", "bluesky"] as const;
 
+const networkOptions = [
+  { id: "tiktok", label: "TikTok" },
+  { id: "instagram", label: "Instagram" },
+  { id: "facebook", label: "Facebook" },
+  { id: "linkedin", label: "LinkedIn" },
+  { id: "x", label: "X" },
+  { id: "pinterest", label: "Pinterest" },
+  { id: "bluesky", label: "Bluesky" },
+  { id: "threads", label: "Threads" },
+  { id: "youtube", label: "YouTube" },
+  { id: "reddit", label: "Reddit" },
+  { id: "snapchat", label: "Snapchat" },
+] as const;
+
 const platformLabel: Record<string, string> = {
+  tiktok: "TikTok",
   facebook: "Facebook",
   instagram: "Instagram",
   linkedin: "LinkedIn",
   x: "X",
   pinterest: "Pinterest",
   bluesky: "Bluesky",
+  threads: "Threads",
+  youtube: "YouTube",
+  reddit: "Reddit",
+  snapchat: "Snapchat",
 };
 
 export default function ContentStudio({ brands, accounts }: { brands: Brand[]; accounts: Account[] }) {
@@ -30,6 +49,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
   const [scheduleAt, setScheduleAt] = useState("");
   const [objective, setObjective] = useState("Educate and build trust");
   const [aiPlatform, setAiPlatform] = useState<(typeof platforms)[number]>("linkedin");
+  const [previewPlatform, setPreviewPlatform] = useState("instagram");
   const [media, setMedia] = useState<Media[]>([]);
   const [selectedAccounts, setSelectedAccounts] = useState<string[]>([]);
   const [status, setStatus] = useState("");
@@ -121,6 +141,15 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
   );
 
   const allSelected = brandAccounts.length > 0 && brandAccounts.every((a) => selectedAccounts.includes(a.id));
+  const connectedPlatformCounts = useMemo(
+    () => brandAccounts.reduce<Record<string, number>>((counts, account) => {
+      counts[account.platform] = (counts[account.platform] ?? 0) + 1;
+      return counts;
+    }, {}),
+    [brandAccounts],
+  );
+  const previewAccount = brandAccounts.find((account) => account.platform === previewPlatform) ?? brandAccounts[0];
+  const previewMedia = media.find((item) => item.status === "uploaded" && (item.previewUrl || item.url));
 
   function toggleAccount(id: string) {
     setSelectedAccounts((current) => current.includes(id) ? current.filter((x) => x !== id) : [...current, id]);
@@ -338,7 +367,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
 
         <div className="mt-6 grid gap-5 xl:grid-cols-[minmax(0,1fr)_390px]">
           <section className="space-y-5">
-            <div className="rounded-[26px] border border-white/[0.08] bg-white/[0.025] p-5 shadow-[0_24px_70px_rgba(0,0,0,.18)] sm:p-7">
+            <div className="rounded-[20px] border border-white/[0.08] bg-white/[0.025] p-4 shadow-[0_18px_55px_rgba(0,0,0,.16)] sm:p-5">
               <div className="flex items-center justify-between gap-4">
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-violet-200/55">Content</p>
@@ -358,7 +387,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
                   value={caption}
                   onChange={(e) => setCaption(e.target.value)}
                   placeholder="Write your post…"
-                  className="min-h-[260px] resize-y rounded-2xl border border-white/[0.08] bg-black/10 p-5 text-[15px] leading-7 text-white outline-none placeholder:text-white/20 focus:border-violet-300/40 focus:ring-2 focus:ring-violet-300/10"
+                  className="min-h-[190px] resize-y rounded-2xl border border-white/[0.08] bg-black/10 p-5 text-[15px] leading-7 text-white outline-none placeholder:text-white/20 focus:border-violet-300/40 focus:ring-2 focus:ring-violet-300/10"
                 />
                 <input
                   value={hashtags}
@@ -368,7 +397,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
                 />
               </div>
 
-              <div className="mt-6 rounded-2xl border border-violet-300/[0.12] bg-gradient-to-br from-violet-400/[0.08] to-cyan-300/[0.025] p-4 sm:p-5">
+              <div className="mt-4 rounded-xl border border-violet-300/[0.12] bg-gradient-to-br from-violet-400/[0.08] to-cyan-300/[0.025] p-4 sm:p-5">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                   <div>
                     <div className="flex items-center gap-2">
@@ -396,7 +425,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
               </div>
             </div>
 
-            <div className="rounded-[26px] border border-white/[0.08] bg-white/[0.025] p-5 shadow-[0_24px_70px_rgba(0,0,0,.15)] sm:p-7">
+            <div className="rounded-[20px] border border-white/[0.08] bg-white/[0.025] p-4 shadow-[0_18px_55px_rgba(0,0,0,.14)] sm:p-5">
               <div className="flex items-center justify-between gap-4">
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/30">Media</p>
@@ -427,7 +456,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
               )}
             </div>
 
-            <div className="rounded-[26px] border border-white/[0.08] bg-white/[0.025] p-5 sm:p-7">
+            <div className="rounded-[20px] border border-white/[0.08] bg-white/[0.025] p-4 sm:p-5">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/30">Optional</p>
                 <h2 className="mt-2 text-xl font-semibold">Add a destination link</h2>
@@ -438,7 +467,51 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
           </section>
 
           <aside className="h-fit space-y-4 xl:sticky xl:top-24">
-            <section className="rounded-[26px] border border-white/[0.08] bg-white/[0.035] p-5 shadow-[0_24px_70px_rgba(0,0,0,.2)] sm:p-6">
+            <section className="rounded-[20px] border border-white/[0.08] bg-white/[0.035] p-4 shadow-[0_18px_55px_rgba(0,0,0,.18)] sm:p-5">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-cyan-200/45">Live preview</p>
+                  <h2 className="mt-1.5 text-base font-semibold">How it will look</h2>
+                </div>
+                <span className="rounded-full border border-white/[0.07] bg-white/[0.035] px-2 py-1 text-[9px] font-semibold text-white/35">
+                  {previewAccount ? platformLabel[previewAccount.platform] || previewAccount.platform : "Preview"}
+                </span>
+              </div>
+              <div className="mt-3 flex gap-1 overflow-x-auto pb-1">
+                {brandAccounts.map((account) => (
+                  <button
+                    key={account.id}
+                    type="button"
+                    onClick={() => setPreviewPlatform(account.platform)}
+                    className={`shrink-0 rounded-lg px-2.5 py-1.5 text-[10px] font-semibold transition ${previewPlatform === account.platform ? "bg-white/[0.1] text-white" : "text-white/30 hover:bg-white/[0.05] hover:text-white/65"}`}
+                  >
+                    {platformLabel[account.platform] || account.platform}
+                  </button>
+                ))}
+              </div>
+              <div className="mt-3 overflow-hidden rounded-[16px] border border-black/10 bg-white text-zinc-900 shadow-[0_12px_35px_rgba(0,0,0,.18)]">
+                <div className="flex items-center gap-2 border-b border-zinc-100 px-3 py-2.5">
+                  <div className="flex h-7 w-7 items-center justify-center rounded-full bg-zinc-900 text-[9px] font-bold text-white">
+                    {previewAccount ? (previewAccount.account_name || previewAccount.username || "BM").slice(0, 2).toUpperCase() : "BM"}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-[10px] font-bold">{previewAccount?.account_name || previewAccount?.username || "Your brand"}</p>
+                    <p className="text-[9px] text-zinc-400">{platformLabel[previewPlatform] || previewPlatform} · now</p>
+                  </div>
+                </div>
+                {previewMedia ? (
+                  <img src={previewMedia.previewUrl || previewMedia.url} alt="Post preview" className="aspect-[4/3] w-full object-cover" />
+                ) : (
+                  <div className="flex aspect-[4/3] items-center justify-center bg-zinc-100 text-[10px] font-semibold text-zinc-400">Add media to preview the visual</div>
+                )}
+                <div className="space-y-1.5 px-3 py-3">
+                  <p className="line-clamp-5 whitespace-pre-wrap text-[11px] leading-5 text-zinc-700">{caption || "Your caption will appear here as you write."}</p>
+                  {hashtags && <p className="line-clamp-2 text-[10px] text-violet-600">{hashtags}</p>}
+                </div>
+              </div>
+            </section>
+
+            <section className="rounded-[20px] border border-white/[0.08] bg-white/[0.035] p-4 shadow-[0_18px_55px_rgba(0,0,0,.18)] sm:p-5">
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/30">Destinations</p>
@@ -465,7 +538,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
               </div>
             </section>
 
-            <section className="rounded-[26px] border border-white/[0.08] bg-white/[0.025] p-5 sm:p-6">
+            <section className="rounded-[20px] border border-white/[0.08] bg-white/[0.025] p-4 sm:p-5">
               <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/30">When</p>
               <div className="mt-4 grid grid-cols-2 gap-2 rounded-xl bg-black/15 p-1">
                 <button type="button" className="rounded-lg bg-white/[0.08] px-3 py-2 text-xs font-semibold text-white/75">Now</button>
@@ -479,7 +552,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
               </button>
             </section>
 
-            <section id="schedule-panel" className="rounded-[26px] border border-white/[0.08] bg-white/[0.025] p-5 sm:p-6">
+            <section id="schedule-panel" className="rounded-[20px] border border-white/[0.08] bg-white/[0.025] p-4 sm:p-5">
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/30">Schedule</p>
