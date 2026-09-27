@@ -209,3 +209,16 @@ Do not expand into unrelated modules while the current workflow is unstable.
 **Implementation commit:** `da6beae8cd2fd5c8c4636657ab3e9e99274d28b3`
 
 Scope: unified content list, status filters, search, preview, edit, publish and duplicate while preserving tenant-scoped queries and existing content contracts.
+
+
+### Milestone 05 — Calendar
+**Status:** In progress — implementation deployed/build review pending
+**Implementation commits:** `9c213fcb931851c8ec5229c9082a40b435681e06`, `03cecabaea41ee2140d872b9cffc19627b81fe86`
+
+**Completed in this pass:**
+- Aligned the Calendar page with the approved BrandMind dark product shell.
+- Redesigned the month grid, day selection, controls, scheduled-item cards, and selected-day panel.
+- Preserved month navigation, Today, selected-day inspection, scheduled target data, content links, and existing tenant-scoped server query.
+- Preserved existing calendar data contracts and scheduling behavior.
+
+**Review state:** Build and deployed visual review pending. Do not begin Accounts until Calendar is accepted.
