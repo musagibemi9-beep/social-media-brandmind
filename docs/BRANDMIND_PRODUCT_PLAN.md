@@ -99,3 +99,27 @@ The AI interface must never bypass BrandMind authorization or expose another wor
 Research → benchmark → identify strengths/weaknesses → design → implement → verify → test as a user → improve.
 
 Do not expand into unrelated modules while the current workflow is unstable.
+
+## Milestone Record
+
+### Milestone 01 — Global Dashboard Shell Design Pass 1
+**Status:** In progress — visual review pending
+
+**Completed:**
+- Refined the global dark/luxury dashboard shell.
+- Reduced desktop sidebar to 252px and refined hierarchy/spacing.
+- Standardized primary navigation around Home, Create, Library, Calendar, Accounts, and Analytics.
+- Removed obsolete Publish navigation references from the shell.
+- Added/refined workspace context and connected-account presentation.
+- Refined the 68px global top bar, search surface, and Create action.
+- Improved mobile navigation alignment with the primary shell.
+- Added visible keyboard focus states to core navigation and controls.
+- Preserved workspace switching and existing navigation behavior.
+
+**Implementation commit:** `eea6b8994f63af09bf334041f214616ee196c89a`
+
+**Done when:**
+- Production/preview visual inspection confirms the shell hierarchy, spacing, responsiveness, and interaction states.
+- Any visual defects are corrected before moving to the Home/Dashboard screen.
+
+**Rule:** Do not start the next screen until this milestone is visually accepted.
