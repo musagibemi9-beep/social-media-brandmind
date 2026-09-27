@@ -262,3 +262,21 @@ Scope: unified content list, status filters, search, preview, edit, publish and 
 **Review state:** Build and deployed visual review pending.
 
 **Rule:** Do not begin the next major product area until Analytics is accepted.
+
+
+### Milestone 08 — Brand Intelligence Workspace
+**Status:** In progress — implementation committed; build/deployed visual review pending
+**Implementation commit:** `8559525ac1c00ecd75ccd4597da709777f871538`
+
+**Completed in this pass:**
+- Redesigned the Brands workspace around BrandMind's current product language.
+- Preserved the existing `createBrandAction` submission contract.
+- Preserved all existing brand intelligence fields: website, mission, vision, audience, positioning, tone of voice, values and content pillars.
+- Preserved the existing brand portfolio query.
+- Preserved existing routes for Brand Brain, Content Studio, Website Intelligence and Brand Identity.
+- Added stronger workspace hierarchy and clearer separation between brand foundation and brand portfolio.
+- Did not introduce visual identity/design-editor behavior; this remains a communication-context layer.
+
+**Review state:** Build and deployed visual review pending.
+
+**Rule:** Brand administration remains part of the product foundation; do not turn it into a graphic-design module.
