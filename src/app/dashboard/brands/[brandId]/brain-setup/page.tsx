@@ -69,18 +69,18 @@ export default function BrandBrainSetupPage({ params, searchParams }: BrandBrain
   }
 
   return (
-    <main className="mx-auto max-w-5xl p-6">
-      <h1 className="text-2xl font-semibold">AI Brand Brain Setup</h1>
-      <p className="mt-2 text-sm text-gray-600">Website Intelligence is analyzed automatically. Review and edit everything before it becomes trusted Brand Brain context.</p>
-      {loading && <div className="mt-6 rounded-xl border bg-gray-50 p-5 text-sm">{query.auto === "1" ? "Analyzing your website intelligence…" : "Loading pending Brand Brain analysis…"}</div>}
-      {error && <div className="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</div>}
+    <main className="min-h-[calc(100vh-4.25rem)] bg-[radial-gradient(circle_at_78%_0%,rgba(124,58,237,.14),transparent_30rem),radial-gradient(circle_at_10%_20%,rgba(34,211,238,.05),transparent_25rem)] px-4 py-6 text-white sm:px-6 lg:px-8 lg:py-8">
+      <div className="rounded-[28px] border border-white/[0.08] bg-[linear-gradient(135deg,rgba(124,58,237,.16),rgba(255,255,255,.025)_52%,rgba(34,211,238,.06))] p-6 shadow-[0_26px_80px_rgba(0,0,0,.18)] sm:p-8"><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-violet-200/35">Brand Brain</p><h1 className="mt-2 text-3xl font-semibold tracking-[-0.045em] sm:text-4xl">AI Brand Brain Setup</h1>
+      <p className="mt-3 max-w-3xl text-sm leading-6 text-white/40">Website Intelligence is analyzed automatically. Review and edit everything before it becomes trusted Brand Brain context.</p></div>
+      {loading && <div className="mt-5 rounded-2xl border border-white/[0.08] bg-white/[0.025] p-5 text-sm text-white/50 shadow-[0_18px_50px_rgba(0,0,0,.12)]">{query.auto === "1" ? "Analyzing your website intelligence…" : "Loading pending Brand Brain analysis…"}</div>}
+      {error && <div className="mt-5 rounded-2xl border border-red-300/15 bg-red-400/[0.07] p-4 text-sm text-red-200">{error}</div>}
       {review && <BrandBrainReview brandId={brandId} analysisId={review.analysisId} initialResult={review.result} />}
       {!loading && !review && autoStarted && (
-        <section className="mt-8 rounded-xl border bg-white p-6">
-          <h2 className="font-semibold">Manual analysis</h2>
-          <p className="mt-1 text-sm text-gray-600">Use this only when you want to analyze additional material outside the website scan.</p>
-          <textarea value={source} onChange={(e) => setSource(e.target.value)} className="mt-4 min-h-40 w-full rounded-xl border p-4" placeholder="Paste additional brand material here…" />
-          <button disabled={loading || !source.trim()} onClick={analyzeManual} className="mt-4 rounded-xl bg-black px-5 py-3 text-white disabled:opacity-50">{loading ? "Analyzing…" : "Analyze additional material"}</button>
+        <section className="mt-6 rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-6 shadow-[0_20px_60px_rgba(0,0,0,.13)]">
+          <h2 className="text-lg font-semibold text-white/90">Manual analysis</h2>
+          <p className="mt-2 text-sm leading-6 text-white/35">Use this only when you want to analyze additional material outside the website scan.</p>
+          <textarea value={source} onChange={(e) => setSource(e.target.value)} className="mt-4 min-h-40 w-full rounded-xl border border-white/[0.09] bg-white/[0.035] p-4 text-sm text-white outline-none placeholder:text-white/20 transition focus:border-violet-300/40 focus:bg-white/[0.05]" placeholder="Paste additional brand material here…" />
+          <button disabled={loading || !source.trim()} onClick={analyzeManual} className="mt-4 rounded-xl bg-white px-5 py-3 text-sm font-bold text-zinc-950 transition hover:bg-zinc-100 disabled:opacity-50">{loading ? "Analyzing…" : "Analyze additional material"}</button>
         </section>
       )}
     </main>
