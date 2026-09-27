@@ -202,3 +202,10 @@ Do not expand into unrelated modules while the current workflow is unstable.
 - User accepts the deployed screen.
 
 **Rule:** Do not begin Library until Milestone 03 is accepted.
+
+
+### Milestone 04 — Content Library
+**Status:** In progress — implementation deployed; build/visual acceptance pending
+**Implementation commit:** `da6beae8cd2fd5c8c4636657ab3e9e99274d28b3`
+
+Scope: unified content list, status filters, search, preview, edit, publish and duplicate while preserving tenant-scoped queries and existing content contracts.
