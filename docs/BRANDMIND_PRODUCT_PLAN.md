@@ -222,3 +222,22 @@ Scope: unified content list, status filters, search, preview, edit, publish and 
 - Preserved existing calendar data contracts and scheduling behavior.
 
 **Review state:** Build and deployed visual review pending. Do not begin Accounts until Calendar is accepted.
+
+
+### Milestone 06 — Social Accounts Control Center
+**Status:** In progress — implementation committed; build/deployed visual review pending
+**Implementation commit:** `0fd43af1a6e0412e8f981a01d8563b68957068f1`
+
+**Completed in this pass:**
+- Reworked the Social Accounts destination around the BrandMind shell visual language.
+- Preserved the existing workspace → brand → social account data flow.
+- Preserved tenant-scoped account querying through active workspace brand IDs.
+- Preserved per-brand management links.
+- Added clearer live connection status treatment.
+- Added a direct first-connection path when the workspace has a brand but no connected channels.
+- Kept currently supported connection surfaces explicit: Facebook, Instagram, and LinkedIn.
+- Increased visual energy with restrained gradients, platform accents, depth, and clearer hierarchy without changing publishing behavior.
+
+**Review state:** Build and deployed visual review pending.
+
+**Rule:** Do not move to Analytics until Social Accounts is accepted.
