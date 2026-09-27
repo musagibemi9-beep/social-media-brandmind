@@ -78,7 +78,9 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
 
   useEffect(() => {
     if (!hydrated.current || !brandId) return;
-    const uploadedMedia = media.filter((item) => item.status === "uploaded" && /^https?:\/\//i.test(item.url));\n    const hasContent = Boolean(title.trim() || caption.trim() || sourceContent.trim() || uploadedMedia.length);\n    if (media.some((item) => item.status === "uploading")) return;
+    const uploadedMedia = media.filter((item) => item.status === "uploaded" && /^https?:\/\//i.test(item.url));
+    const hasContent = Boolean(title.trim() || caption.trim() || sourceContent.trim() || uploadedMedia.length);
+    if (media.some((item) => item.status === "uploading")) return;
     if (!hasContent || loading) return;
     const timer = window.setTimeout(async () => {
       setAutoSaveState("saving");
@@ -249,7 +251,8 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
   async function scheduleContent() {
     if (!brandId || !title.trim() || !caption.trim()) { setStatus("Title and caption are required."); return; }
     if (!selectedAccounts.length) { setStatus("Select at least one destination."); return; }
-    if (!scheduleAt) { setStatus("Choose a date and time."); return; }\n    if (media.some((item) => item.status !== "uploaded" || !/^https?:\/\//i.test(item.url))) { setStatus("All media must finish uploading before scheduling."); return; }
+    if (!scheduleAt) { setStatus("Choose a date and time."); return; }
+    if (media.some((item) => item.status !== "uploaded" || !/^https?:\/\//i.test(item.url))) { setStatus("All media must finish uploading before scheduling."); return; }
     const contentResponse = await fetch("/api/content", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contentId: draftId, brandId, title, caption, hashtags: hashtags.split(/[\s,]+/).filter(Boolean), platform: "multi-platform", format: "social-post", objective, sourceContent: sourceContent || null, sourceUrl: sourceUrl || null, mediaUrls: media.filter((item) => item.status === "uploaded").map((item) => item.url), status: "scheduled", scheduledAt: new Date(scheduleAt).toISOString() }) });
     const contentData = await contentResponse.json();
     if (!contentResponse.ok) throw new Error(contentData.error || "Could not create content.");
@@ -425,7 +428,11 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
                 )}
               </div>
 
-              <div className="rounded-xl border bg-zinc-50 p-4">\n                <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Connected destinations</p>\n                <p className="mt-1 text-xs text-zinc-500">Only currently connected and usable accounts appear here.</p>\n              </div>\n              <button onClick={publishEverywhere} disabled={loading || !selectedAccounts.length} className="mt-5 w-full rounded-xl bg-zinc-900 px-4 py-4 text-sm font-bold text-white disabled:opacity-50">
+              <div className="rounded-xl border bg-zinc-50 p-4">
+                <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Connected destinations</p>
+                <p className="mt-1 text-xs text-zinc-500">Only currently connected and usable accounts appear here.</p>
+              </div>
+              <button onClick={publishEverywhere} disabled={loading || !selectedAccounts.length} className="mt-5 w-full rounded-xl bg-zinc-900 px-4 py-4 text-sm font-bold text-white disabled:opacity-50">
                 {loading ? "Publishing…" : "PUBLISH NOW"}
               </button>
               <div className="mt-3 grid gap-2">
