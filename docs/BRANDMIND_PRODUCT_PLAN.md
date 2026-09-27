@@ -123,3 +123,35 @@ Do not expand into unrelated modules while the current workflow is unstable.
 - Any visual defects are corrected before moving to the Home/Dashboard screen.
 
 **Rule:** Do not start the next screen until this milestone is visually accepted.
+
+
+### Milestone 01 completion — Global Shell build verification
+**Status:** Build verified
+**Verification:** Vercel production build for commit `cf987e0` completed successfully: compilation, TypeScript, static generation, page optimization, and deployment all completed.
+**Note:** Visual acceptance remains based on the user's rendered review; no shell functionality was changed during verification.
+
+### Milestone 02 — Home / Dashboard Command Center
+**Status:** In progress — build/visual review pending
+**Implementation commit:** `70333d0866871ed9ab6b3acda3bbdb93d172a3f2`
+
+**Completed in this pass:**
+- Redesigned the Home command-center hero.
+- Made workspace context explicit in the dashboard.
+- Refined operational status cards: Drafts, Scheduled, Published, Needs attention.
+- Redesigned the upcoming publishing queue.
+- Added clearer contextual channel identity to queued posts.
+- Refined Quick Actions around the core workflows.
+- Redesigned Recent Content with clearer status treatment.
+- Refined Connected Channels presentation.
+- Improved first-activation/empty states.
+- Preserved existing database queries, workspace scoping, publishing counts, scheduling data, and navigation behavior.
+- Did not invent analytics/performance figures where the current dashboard has no corresponding data source.
+
+**Done when:**
+- Vercel build passes.
+- Rendered Home screen is visually reviewed.
+- Responsive behavior is checked.
+- Data states (empty, populated, failed, scheduled) remain understandable.
+- Any visual defects are refined before moving to Create.
+
+**Rule:** Do not start Create until Milestone 02 is accepted.
