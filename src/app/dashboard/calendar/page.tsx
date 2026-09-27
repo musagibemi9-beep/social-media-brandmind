@@ -87,23 +87,18 @@ export default async function CalendarPage() {
   });
 
   return (
-    <main className="px-4 py-6 text-zinc-900 sm:px-6 lg:px-8 lg:py-8">
-      <div className="mx-auto max-w-7xl">
-        <div className="flex flex-col justify-between gap-4 border-b border-zinc-200 pb-6 sm:flex-row sm:items-end">
+    <main className="min-h-[calc(100vh-4.25rem)] bg-[radial-gradient(circle_at_80%_0%,rgba(124,58,237,.08),transparent_30rem)] px-4 py-6 text-white sm:px-6 lg:px-8 lg:py-8">
+      <div className="mx-auto max-w-[1480px]">
+        <div className="flex flex-col gap-5 border-b border-white/[0.07] pb-6 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-zinc-400">Publish</p>
-            <h1 className="mt-2 text-3xl font-bold">Calendar</h1>
-            <p className="mt-1 text-zinc-600">Plan, review, and open scheduled content by publishing destination.</p>
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-violet-200/45">Planning</p>
+            <h1 className="mt-2 text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">Calendar</h1>
+            <p className="mt-2 text-sm text-white/35">See what is scheduled, choose a day, and open content when you need to act.</p>
           </div>
-          <Link href="/dashboard/content-studio" className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-semibold text-white">
-            Create content
-          </Link>
+          <Link href="/dashboard/content-studio" className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 transition hover:bg-zinc-100">+ Create content</Link>
         </div>
-
         {error ? (
-          <div className="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-            Unable to load the publishing calendar: {error.message}
-          </div>
+          <div className="mt-6 rounded-2xl border border-red-300/15 bg-red-300/[0.05] p-5 text-sm text-red-200">Unable to load the publishing calendar: {error.message}</div>
         ) : (
           <CalendarView items={items} />
         )}
