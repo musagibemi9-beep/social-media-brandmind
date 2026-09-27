@@ -1,0 +1,101 @@
+# BrandMind Product & Implementation Plan
+
+## Product principle
+
+BrandMind is an automated social publishing operating system, not a graphic design application.
+
+Automation and AI are core infrastructure. They are not primary dashboard destinations.
+
+The user can:
+- let BrandMind handle most of the workflow;
+- or manually create, edit, schedule, and publish from start to finish.
+
+AI assists contextually through simple actions such as "Ask BrandMind" rather than a separate AI destination.
+
+## Primary navigation
+
+1. Home
+2. Create
+3. Library
+4. Calendar
+5. Accounts
+6. Analytics
+7. Settings
+
+Workspace/brand administration remains available through the workspace context and settings.
+
+## Experience principles
+
+- Minimal user input.
+- Automate repetitive work.
+- Progressive disclosure for advanced controls.
+- AI suggestions are editable and never silently replace user content.
+- Connected accounts are the only publishing destinations shown in Create.
+- Failed publishing preserves content and media and records provider results.
+- Performance data feeds future intelligence.
+- Every tenant is isolated from every other tenant.
+
+## Build sequence
+
+### Phase 1 — Experience foundation
+- Global shell/navigation
+- Workspace context and switching
+- Design tokens/components
+- Accessibility foundations
+- Dashboard command center
+
+### Phase 2 — Content workflow
+- Create Content manual path
+- Contextual BrandMind assistance
+- Stable media pipeline
+- Platform-aware content preparation
+- Draft persistence
+- Content Library
+- Calendar
+
+### Phase 3 — Publishing engine
+- Connected-account selection
+- Facebook/Instagram/LinkedIn reliability
+- Provider result auditing
+- Retry/recovery
+- Scheduling execution
+- Additional approved channels one at a time
+
+### Phase 4 — Intelligence
+- Brand communication context
+- Content classification
+- Performance analytics
+- Deterministic recommendation/rules engine
+- Selective LLM use for language reasoning
+- Contextual "Ask BrandMind"
+
+### Phase 5 — Automation
+Automation is implemented as a core engine, not a dashboard destination:
+- recurring publishing plans
+- annual scheduling
+- content queues
+- platform adaptation
+- validation before publishing
+- automatic execution
+- failure detection and recovery
+
+### Phase 6 — SaaS hardening
+- Workspace tenant isolation
+- RLS/API authorization
+- storage isolation
+- background-job tenant scoping
+- AI-context tenant scoping
+- auditability
+- roles/permissions
+- billing/subscription boundaries
+
+### Phase 7 — AI-accessible BrandMind
+Expose secure product capabilities through an authenticated API/tool layer so users can operate their authorized BrandMind workspace from compatible AI assistants.
+
+The AI interface must never bypass BrandMind authorization or expose another workspace's data.
+
+## Development loop
+
+Research → benchmark → identify strengths/weaknesses → design → implement → verify → test as a user → improve.
+
+Do not expand into unrelated modules while the current workflow is unstable.
