@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { verifyAccessToken } from "@/lib/oauth/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -45,6 +46,7 @@ const tools = [
     description: "Return the BrandMind workspace identity available to the connected user. Use this first when you need to understand which BrandMind workspace is connected.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+    securitySchemes: [{ type: "oauth2", scopes: ["brandmind:read"] }],
   },
   {
     name: "brandmind_list_accounts",
@@ -90,6 +92,7 @@ const tools = [
       additionalProperties: false,
     },
     annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
+    securitySchemes: [{ type: "oauth2", scopes: ["brandmind:write"] }],
   },
   {
     name: "brandmind_publish_now",
@@ -112,20 +115,25 @@ const tools = [
       additionalProperties: false,
     },
     annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: true },
+    securitySchemes: [{ type: "oauth2", scopes: ["brandmind:write"] }],
   },
 ];
 
-function tokenIsValid(request: Request) {
-  const configured = process.env.BRANDMIND_MCP_DEV_TOKEN;
-  if (!configured) return false;
+function authenticate(request: Request) {
   const header = request.headers.get("authorization") ?? "";
-  return header === `Bearer ${configured}`;
-}
+  const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+  const origin = new URL(request.url).origin;
 
-function configuredUserId() {
-  const value = process.env.BRANDMIND_MCP_USER_ID;
-  if (!value) throw new Error("BRANDMIND_MCP_USER_ID is not configured.");
-  return value;
+  const oauth = token ? verifyAccessToken(token, origin) : null;
+  if (oauth) return oauth;
+
+  const configured = process.env.BRANDMIND_MCP_DEV_TOKEN;
+  if (configured && token === configured) {
+    const userId = process.env.BRANDMIND_MCP_USER_ID;
+    if (userId) return { userId, scopes: new Set(["brandmind:read", "brandmind:write"]) };
+  }
+
+  return null;
 }
 
 async function workspaceSnapshot(userId: string) {
@@ -278,9 +286,12 @@ export async function POST(request: Request) {
   if (method === "tools/list") return jsonRpc(id, { tools });
 
   if (method === "tools/call") {
-    if (!tokenIsValid(request)) {
-      return errorRpc(id, -32001, "Authentication required.", {
-        "_meta": {
+    const auth = authenticate(request);
+    if (!auth) {
+      return jsonRpc(id, {
+        content: [{ type: "text", text: "Authentication required." }],
+        isError: true,
+        _meta: {
           "mcp/www_authenticate": [
             `Bearer resource_metadata="${new URL("/.well-known/oauth-protected-resource", request.url)}", error="invalid_token", error_description="Connect BrandMind with an authorized account before using private tools."`,
           ],
@@ -291,8 +302,24 @@ export async function POST(request: Request) {
     const params = body.params ?? {};
     const name = typeof params.name === "string" ? params.name : "";
     const args = params.arguments && typeof params.arguments === "object" ? params.arguments as Record<string, unknown> : {};
+    const requiredScope = name === "brandmind_profile" || name === "brandmind_list_accounts" || name === "brandmind_list_content"
+      ? "brandmind:read"
+      : "brandmind:write";
+
+    if (!auth.scopes.has(requiredScope)) {
+      return jsonRpc(id, {
+        content: [{ type: "text", text: `Missing required scope: ${requiredScope}` }],
+        isError: true,
+        _meta: {
+          "mcp/www_authenticate": [
+            `Bearer resource_metadata="${new URL("/.well-known/oauth-protected-resource", request.url)}", error="insufficient_scope", scope="${requiredScope}", error_description="Reconnect BrandMind with the required permission."`,
+          ],
+        },
+      });
+    }
+
     try {
-      const result = await handleTool(name, args, configuredUserId());
+      const result = await handleTool(name, args, auth.userId);
       return jsonRpc(id, {
         content: [{ type: "text", text: JSON.stringify(result) }],
         structuredContent: result,
