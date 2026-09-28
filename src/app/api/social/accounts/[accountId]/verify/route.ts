@@ -24,6 +24,16 @@ export async function POST(request: Request, context: { params: Promise<{ accoun
 
     const token = await decryptSocialToken(account.access_token_encrypted);
     if (account.platform === "facebook") {
+      const permissionsResponse = await fetch("https://graph.facebook.com/v24.0/me/permissions?access_token=" + encodeURIComponent(token), { cache: "no-store" });
+      const permissionsData = await permissionsResponse.json().catch(() => ({}));
+      const permissions = Array.isArray(permissionsData?.data) ? permissionsData.data : [];
+      const granted = new Set(permissions.filter((item: unknown) => item && typeof item === "object" && (item as { status?: unknown }).status === "granted").map((item: unknown) => (item as { permission?: unknown }).permission).filter((value: unknown): value is string => typeof value === "string"));
+      const missing = ["pages_read_engagement", "pages_manage_posts"].filter((permission) => !granted.has(permission));
+      if (missing.length) {
+        const message = "Facebook account connected, but publishing permissions are missing: " + missing.join(", ") + ". Reconnect Facebook after enabling these permissions in the Meta app configuration.";
+        await supabase.from("social_accounts").update({ status: "error", last_error: message, updated_at: new Date().toISOString() }).eq("id", account.id);
+        return NextResponse.json({ ok: false, platform: "facebook", error: message, permissions: [...granted] }, { status: 409 });
+      }
       const endpoint = "https://graph.facebook.com/v24.0/" + encodeURIComponent(account.provider_account_id) + "?fields=id,name&access_token=" + encodeURIComponent(token);
       const response = await fetch(endpoint, { cache: "no-store" });
       const data = await response.json().catch(() => ({}));
