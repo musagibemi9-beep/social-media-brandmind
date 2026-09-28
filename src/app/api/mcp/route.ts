@@ -74,6 +74,24 @@ const tools = [
     annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
   },
   {
+    name: "brandmind_upload_media",
+    title: "Upload BrandMind media",
+    description: "Upload an image into BrandMind media storage and return a permanent public URL that can be attached to a draft or publication. Use only for media the user explicitly wants to send to BrandMind.",
+    inputSchema: {
+      type: "object",
+      required: ["brandId", "filename", "mimeType", "dataBase64"],
+      properties: {
+        brandId: { type: "string" },
+        filename: { type: "string" },
+        mimeType: { type: "string", description: "Image MIME type such as image/png or image/jpeg." },
+        dataBase64: { type: "string", description: "Base64-encoded image bytes." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
+    securitySchemes: [{ type: "oauth2", scopes: ["brandmind:write"] }],
+  },
+  {
     name: "brandmind_create_draft",
     title: "Create a BrandMind draft",
     description: "Create an editable social post draft in BrandMind. Do not publish it. Use this when the user asks to prepare content for later review.",
@@ -187,6 +205,64 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
     const { data, error } = await query;
     if (error) throw new Error(error.message);
     return { items: data ?? [] };
+  }
+
+  if (name === "brandmind_upload_media") {
+    const brandId = typeof args.brandId === "string" ? args.brandId : "";
+    if (!brandIds.includes(brandId)) throw new Error("Brand is not in the connected BrandMind workspace.");
+
+    const filename = typeof args.filename === "string" ? args.filename.trim() : "";
+    const mimeType = typeof args.mimeType === "string" ? args.mimeType.trim().toLowerCase() : "";
+    const dataBase64 = typeof args.dataBase64 === "string" ? args.dataBase64.trim() : "";
+
+    if (!filename) throw new Error("filename is required.");
+    if (!/^image\/(png|jpe?g|webp|gif)$/i.test(mimeType)) {
+      throw new Error("Only PNG, JPEG, WebP, and GIF images are supported.");
+    }
+    if (!dataBase64) throw new Error("dataBase64 is required.");
+
+    const normalizedBase64 = dataBase64.replace(/^data:[^;]+;base64,/, "");
+    if (normalizedBase64.length > 8 * 1024 * 1024) {
+      throw new Error("Image is too large. Maximum encoded payload is 8 MB.");
+    }
+
+    let bytes: Buffer;
+    try {
+      bytes = Buffer.from(normalizedBase64, "base64");
+    } catch {
+      throw new Error("Invalid base64 image data.");
+    }
+    if (!bytes.length) throw new Error("Image data is empty.");
+
+    const safeName = filename.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "image";
+    const extension = safeName.includes(".") ? safeName.slice(safeName.lastIndexOf(".")) : (mimeType === "image/jpeg" ? ".jpg" : mimeType === "image/webp" ? ".webp" : mimeType === "image/gif" ? ".gif" : ".png");
+    const baseName = safeName.replace(/\.[^.]+$/, "");
+    const objectPath = brandId + "/" + crypto.randomUUID() + "-" + baseName + extension;
+
+    const bucket = "brandmind-media";
+    const { error: bucketError } = await admin.storage.createBucket(bucket, { public: true, fileSizeLimit: "8MB" });
+    if (bucketError && !/already exists|duplicate/i.test(bucketError.message)) {
+      throw new Error("Unable to initialize media storage: " + bucketError.message);
+    }
+
+    const { error: uploadError } = await admin.storage.from(bucket).upload(objectPath, bytes, {
+      contentType: mimeType,
+      cacheControl: "31536000",
+      upsert: false,
+    });
+    if (uploadError) throw new Error("Media upload failed: " + uploadError.message);
+
+    const { data } = admin.storage.from(bucket).getPublicUrl(objectPath);
+    return {
+      media: {
+        url: data.publicUrl,
+        filename: safeName,
+        mimeType,
+        sizeBytes: bytes.length,
+        bucket,
+        path: objectPath,
+      },
+    };
   }
 
   if (name === "brandmind_create_draft") {
