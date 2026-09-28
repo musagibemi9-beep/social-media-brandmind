@@ -228,6 +228,7 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
       headers: {
         "Content-Type": "application/json",
         "x-brandmind-mcp-user-id": userId,
+        "x-brandmind-mcp-internal-token": process.env.BRANDMIND_MCP_DEV_TOKEN ?? "",
       },
       body: JSON.stringify({
         brandId,
