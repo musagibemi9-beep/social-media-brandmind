@@ -81,12 +81,13 @@ export default function SocialAccountsPage({ params }: { params: Promise<{ brand
     }
   }
 
-  function connect(platform: SocialPlatform) {
+  function connect(platform: SocialPlatform, mode?: "direct") {
     if (platform === "bluesky") {
       setError("Bluesky connection is not enabled yet.");
       return;
     }
-    window.location.href = `/api/social/oauth/${platform}/start?brandId=${encodeURIComponent(brandId)}`;
+    const modeQuery = mode ? `&mode=${encodeURIComponent(mode)}` : "";
+    window.location.href = `/api/social/oauth/${platform}/start?brandId=${encodeURIComponent(brandId)}${modeQuery}`;
   }
 
   async function disconnect(accountId: string) {
