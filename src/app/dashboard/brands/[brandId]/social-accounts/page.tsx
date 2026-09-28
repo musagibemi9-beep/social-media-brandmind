@@ -146,7 +146,7 @@ export default function SocialAccountsPage({ params }: { params: Promise<{ brand
                   <h2 className="font-semibold text-white/90">{platform.name}</h2>
                   <p className="mt-1 text-sm text-gray-600">{platform.description}</p>
                 </div>
-                <button onClick={() => connect(platform.id)} className="rounded-xl bg-white px-4 py-2 text-sm font-bold text-zinc-950 transition hover:bg-zinc-100">Connect</button>
+                {platform.id === "instagram" ? (\n                  <div className="flex flex-wrap justify-end gap-2">\n                    <button onClick={() => connect("instagram", "direct")} className="rounded-xl bg-white px-4 py-2 text-sm font-bold text-zinc-950 transition hover:bg-zinc-100">Connect directly</button>\n                    <button onClick={() => connect("instagram")} className="rounded-xl border border-white/[0.12] bg-white/[0.04] px-4 py-2 text-sm font-semibold text-white/75 transition hover:bg-white/[0.09] hover:text-white">Via Facebook</button>\n                  </div>\n                ) : (\n                  <button onClick={() => connect(platform.id)} className="rounded-xl bg-white px-4 py-2 text-sm font-bold text-zinc-950 transition hover:bg-zinc-100">Connect</button>\n                )}
               </div>
               <div className="mt-5 space-y-3">
                 {loading ? <p className="text-sm text-white/30">Loading…</p> : connected.length === 0 ? <p className="text-sm text-gray-500">Not connected.</p> : connected.map((account) => (
