@@ -126,6 +126,9 @@ const tools = [
         caption: { type: "string" },
         hashtags: { type: "array", items: { type: "string" } },
         mediaUrls: { type: "array", items: { type: "string", format: "uri" } },
+        mediaBase64: { type: "string", description: "Optional base64-encoded image to upload automatically before publishing." },
+        mediaFilename: { type: "string", description: "Filename for mediaBase64, such as post.png." },
+        mediaMimeType: { type: "string", description: "MIME type for mediaBase64, such as image/png." },
         contentId: { type: "string" },
         objective: { type: "string" },
         sourceUrl: { type: "string", format: "uri" },
@@ -311,6 +314,20 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
 
     const baseUrl = process.env.NEXT_PUBLIC_APP_URL;
     if (!baseUrl) throw new Error("NEXT_PUBLIC_APP_URL is not configured.");
+    let mediaUrls = Array.isArray(args.mediaUrls) ? args.mediaUrls.filter((v): v is string => typeof v === "string") : [];
+    const mediaBase64 = typeof args.mediaBase64 === "string" ? args.mediaBase64.trim() : "";
+    if (mediaBase64) {
+      const uploaded = await handleTool("brandmind_upload_media", {
+        brandId,
+        filename: typeof args.mediaFilename === "string" && args.mediaFilename.trim() ? args.mediaFilename.trim() : "brandmind-post.png",
+        mimeType: typeof args.mediaMimeType === "string" && args.mediaMimeType.trim() ? args.mediaMimeType.trim() : "image/png",
+        dataBase64: mediaBase64,
+      }, userId) as { media?: { url?: string } };
+      const uploadedUrl = uploaded.media?.url;
+      if (!uploadedUrl) throw new Error("Media upload completed without a public URL.");
+      mediaUrls = [uploadedUrl, ...mediaUrls.filter((url) => url !== uploadedUrl)];
+    }
+
     const response = await fetch(new URL("/api/publishing/publish-now", baseUrl), {
       method: "POST",
       headers: {
@@ -324,7 +341,7 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
         title,
         caption,
         hashtags: Array.isArray(args.hashtags) ? args.hashtags : [],
-        mediaUrls: Array.isArray(args.mediaUrls) ? args.mediaUrls : [],
+        mediaUrls,
         contentId: typeof args.contentId === "string" ? args.contentId : undefined,
         objective: typeof args.objective === "string" ? args.objective : undefined,
         sourceUrl: typeof args.sourceUrl === "string" ? args.sourceUrl : undefined,
