@@ -320,6 +320,7 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
     const title = typeof args.title === "string" ? args.title.trim() : "";
     const caption = typeof args.caption === "string" ? args.caption.trim() : "";
     if (!title || !caption) throw new Error("title and caption are required.");
+
     let mediaUrls = Array.isArray(args.mediaUrls) ? args.mediaUrls.filter((v): v is string => typeof v === "string") : [];
     const mediaBase64 = typeof args.mediaBase64 === "string" ? args.mediaBase64.trim() : "";
     if (mediaBase64) {
@@ -333,11 +334,7 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
       if (!uploadedUrl) throw new Error("Media upload completed without a public URL.");
       mediaUrls = [uploadedUrl, ...mediaUrls.filter((url) => url !== uploadedUrl)];
     }
-    const brandId = typeof args.brandId === "string" ? args.brandId : "";
-    if (!brandIds.includes(brandId)) throw new Error("Brand is not in the connected BrandMind workspace.");
-    const title = typeof args.title === "string" ? args.title.trim() : "";
-    const caption = typeof args.caption === "string" ? args.caption.trim() : "";
-    if (!title || !caption) throw new Error("title and caption are required.");
+
     const { data, error } = await admin.from("content_items").insert({
       brand_id: brandId,
       created_by: userId,
