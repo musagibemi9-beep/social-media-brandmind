@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { requireProviderClient } from "@/lib/social/social-oauth";
+import { getInstagramDirectProviderConfig, requireInstagramDirectProvider, requireProviderClient } from "@/lib/social/social-oauth";
 import { saveSocialAccount } from "@/lib/social/social-account-persistence";
 import { encryptSocialToken } from "@/lib/social/social-token-crypto";
 import type { SocialPlatform } from "@/lib/social/social-account-types";
 
 function redirectToAccounts(request: Request, brandId: string, params: Record<string, string>) {
-  const url = new URL(`/dashboard/brands/${brandId}/social-accounts`, request.url);
+  const url = new URL("/dashboard/brands/" + brandId + "/social-accounts", request.url);
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
   return NextResponse.redirect(url);
 }
@@ -20,15 +20,67 @@ async function exchangeCode(platform: SocialPlatform, code: string, redirectUri:
   return data;
 }
 
+async function exchangeInstagramDirectCode(code: string, redirectUri: string) {
+  const config = requireInstagramDirectProvider();
+  const body = new URLSearchParams({
+    client_id: config.clientId,
+    client_secret: config.clientSecret,
+    grant_type: "authorization_code",
+    redirect_uri: redirectUri,
+    code,
+  });
+  const response = await fetch(config.tokenUrl, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body,
+    cache: "no-store",
+  });
+  const data = await response.json() as Record<string, unknown>;
+  const rawData = Array.isArray(data.data) ? data.data[0] as Record<string, unknown> | undefined : null;
+  const accessToken = typeof data.access_token === "string" ? data.access_token : typeof rawData?.access_token === "string" ? rawData.access_token : null;
+  if (!response.ok || !accessToken) throw new Error("Direct Instagram token exchange failed.");
+  return { ...data, ...(rawData ?? {}), access_token: accessToken };
+}
+
+async function exchangeInstagramLongLivedToken(shortLivedToken: string) {
+  const config = getInstagramDirectProviderConfig();
+  if (!config.clientSecret) throw new Error("Direct Instagram Login secret is not configured.");
+  const url = new URL("https://graph.instagram.com/access_token");
+  url.searchParams.set("grant_type", "ig_exchange_token");
+  url.searchParams.set("client_secret", config.clientSecret);
+  url.searchParams.set("access_token", shortLivedToken);
+  const response = await fetch(url, { cache: "no-store" });
+  const data = await response.json() as Record<string, unknown>;
+  if (!response.ok || typeof data.access_token !== "string") throw new Error("Unable to create the long-lived Instagram access token.");
+  return data;
+}
+
+async function fetchInstagramDirectProfile(accessToken: string) {
+  const url = new URL("https://graph.instagram.com/v24.0/me");
+  url.searchParams.set("fields", "user_id,username,name,account_type");
+  url.searchParams.set("access_token", accessToken);
+  const response = await fetch(url, { cache: "no-store" });
+  const data = await response.json() as Record<string, unknown>;
+  if (!response.ok) throw new Error("Unable to load the direct Instagram profile.");
+  const id = typeof data.user_id === "string" ? data.user_id : typeof data.id === "string" ? data.id : null;
+  if (!id) throw new Error("Instagram did not return an account ID.");
+  return {
+    id,
+    username: typeof data.username === "string" ? data.username : null,
+    name: typeof data.name === "string" ? data.name : null,
+    accountType: typeof data.account_type === "string" ? data.account_type : null,
+  };
+}
+
 async function fetchLinkedInProfile(accessToken: string) {
-  const response = await fetch("https://api.linkedin.com/v2/userinfo", { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
+  const response = await fetch("https://api.linkedin.com/v2/userinfo", { headers: { Authorization: "Bearer " + accessToken }, cache: "no-store" });
   const data = await response.json() as Record<string, unknown>;
   if (!response.ok || typeof data.sub !== "string") throw new Error("Unable to load LinkedIn profile.");
   return { id: data.sub, name: typeof data.name === "string" ? data.name : null, username: null, profileUrl: null };
 }
 
 async function fetchMetaPages(accessToken: string) {
-  const response = await fetch(`https://graph.facebook.com/v24.0/me/accounts?fields=id,name,access_token,category,link&access_token=${encodeURIComponent(accessToken)}`, { cache: "no-store" });
+  const response = await fetch("https://graph.facebook.com/v24.0/me/accounts?fields=id,name,access_token,category,link&access_token=" + encodeURIComponent(accessToken), { cache: "no-store" });
   const data = await response.json() as { data?: Array<Record<string, unknown>> };
   if (!response.ok || !Array.isArray(data.data)) throw new Error("Unable to load Meta Pages.");
   return data.data;
@@ -37,7 +89,7 @@ async function fetchMetaPages(accessToken: string) {
 async function fetchMetaInstagramAccounts(page: Record<string, unknown>, pageAccessToken: string) {
   const pageId = typeof page.id === "string" ? page.id : "";
   if (!pageId) return [];
-  const response = await fetch(`https://graph.facebook.com/v24.0/${pageId}?fields=instagram_business_account&access_token=${encodeURIComponent(pageAccessToken)}`, { cache: "no-store" });
+  const response = await fetch("https://graph.facebook.com/v24.0/" + pageId + "?fields=instagram_business_account&access_token=" + encodeURIComponent(pageAccessToken), { cache: "no-store" });
   const data = await response.json() as { instagram_business_account?: { id?: string } };
   const igId = data.instagram_business_account?.id;
   return igId ? [igId] : [];
@@ -47,25 +99,61 @@ export async function GET(request: Request, context: { params: Promise<{ provide
   const { provider } = await context.params;
   const platform = provider as SocialPlatform;
   if (!["facebook", "instagram", "linkedin"].includes(platform)) return NextResponse.json({ error: "Unsupported OAuth provider." }, { status: 400 });
+
   const url = new URL(request.url);
   const state = url.searchParams.get("state");
   const code = url.searchParams.get("code");
   const providerError = url.searchParams.get("error_description") ?? url.searchParams.get("error");
   if (!state) return NextResponse.json({ error: "OAuth state is required." }, { status: 400 });
 
+  const directInstagram = platform === "instagram" && state.startsWith("igdirect_");
   const supabase = await createClient();
   const { data: oauthState, error: stateError } = await supabase.from("social_oauth_states").select("id,state,brand_id,user_id,provider,redirect_uri,expires_at,consumed_at").eq("state", state).maybeSingle();
   if (stateError || !oauthState) return NextResponse.json({ error: "Invalid OAuth state." }, { status: 400 });
   if (oauthState.provider !== platform) return NextResponse.json({ error: "OAuth provider mismatch." }, { status: 400 });
   if (oauthState.consumed_at || new Date(oauthState.expires_at).getTime() < Date.now()) return redirectToAccounts(request, oauthState.brand_id, { error: "OAuth session expired." });
+
   const { data: claimsData } = await supabase.auth.getClaims();
   if (!claimsData?.claims?.sub || claimsData.claims.sub !== oauthState.user_id) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+
   const { data: consumedState, error: consumeError } = await supabase.from("social_oauth_states").update({ consumed_at: new Date().toISOString() }).eq("id", oauthState.id).is("consumed_at", null).select("id").maybeSingle();
   if (consumeError || !consumedState) return redirectToAccounts(request, oauthState.brand_id, { error: "OAuth session was already used." });
   if (providerError) return redirectToAccounts(request, oauthState.brand_id, { error: providerError });
   if (!code) return redirectToAccounts(request, oauthState.brand_id, { error: "OAuth authorization code missing." });
 
   try {
+    if (directInstagram) {
+      const shortToken = await exchangeInstagramDirectCode(code, oauthState.redirect_uri);
+      const longToken = await exchangeInstagramLongLivedToken(shortToken.access_token);
+      const accessToken = String(longToken.access_token);
+      const profile = await fetchInstagramDirectProfile(accessToken);
+      const scopes = typeof shortToken.permissions === "string"
+        ? shortToken.permissions.split(",").map((scope) => scope.trim()).filter(Boolean)
+        : ["instagram_business_basic", "instagram_business_content_publish"];
+      const tokenExpiresAt = typeof longToken.expires_in === "number" ? new Date(Date.now() + longToken.expires_in * 1000).toISOString() : null;
+
+      await saveSocialAccount({
+        brandId: oauthState.brand_id,
+        platform: "instagram",
+        providerAccountId: profile.id,
+        accountName: profile.name ?? profile.username,
+        username: profile.username,
+        profileUrl: profile.username ? "https://www.instagram.com/" + profile.username : null,
+        accessToken,
+        refreshToken: null,
+        tokenExpiresAt,
+        refreshTokenExpiresAt: null,
+        scopes,
+        metadata: {
+          provider: "meta-instagram-login",
+          connectionMethod: "instagram_login",
+          accountType: profile.accountType,
+        },
+      });
+
+      return redirectToAccounts(request, oauthState.brand_id, { connected: "instagram" });
+    }
+
     const token = await exchangeCode(platform, code, oauthState.redirect_uri);
     const accessToken = String(token.access_token);
     const refreshToken = typeof token.refresh_token === "string" ? token.refresh_token : null;
@@ -74,7 +162,7 @@ export async function GET(request: Request, context: { params: Promise<{ provide
 
     if (platform === "linkedin") {
       const profile = await fetchLinkedInProfile(accessToken);
-      await saveSocialAccount({ brandId: oauthState.brand_id, platform, providerAccountId: profile.id, accountName: profile.name, username: profile.username, profileUrl: profile.profileUrl, accessToken, refreshToken, tokenExpiresAt, refreshTokenExpiresAt, scopes: ["openid", "profile", "email", "w_member_social"], metadata: { provider: "linkedin", authorUrn: `urn:li:person:${profile.id}` } });
+      await saveSocialAccount({ brandId: oauthState.brand_id, platform, providerAccountId: profile.id, accountName: profile.name, username: profile.username, profileUrl: profile.profileUrl, accessToken, refreshToken, tokenExpiresAt, refreshTokenExpiresAt, scopes: ["openid", "profile", "email", "w_member_social"], metadata: { provider: "linkedin", authorUrn: "urn:li:person:" + profile.id } });
     } else {
       const pages = await fetchMetaPages(accessToken);
       if (!pages.length) throw new Error("No Facebook Pages were available for this account.");
@@ -115,7 +203,7 @@ export async function GET(request: Request, context: { params: Promise<{ provide
               access_token_encrypted: encrypted,
               token_expires_at: tokenExpiresAt,
               scopes: ["instagram_basic", "instagram_content_publish"],
-              metadata: { provider: "meta", facebookPageId: pageId },
+              metadata: { provider: "meta", facebookPageId: pageId, connectionMethod: "facebook_login" },
               expires_at: candidateExpiresAt,
             });
             saved += 1;
