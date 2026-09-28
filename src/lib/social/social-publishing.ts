@@ -243,7 +243,8 @@ async function createInstagramImageContainer(
   token: string,
   accountId: string,
   imageUrl: string,
-  caption?: string,
+  caption: string | undefined,
+  graphBase: string,
 ) {
   const response = await fetch(
     `${graphBase}/${encodeURIComponent(accountId)}/media`,
@@ -272,9 +273,8 @@ async function createInstagramImageContainer(
 async function waitForInstagramContainer(
   token: string,
   creationId: string,
+  graphBase: string,
 ) {
-  const directInstagram = account.metadata?.connectionMethod === "instagram_login";
-  const graphBase = directInstagram ? "https://graph.instagram.com/" + META_VERSION : "https://graph.facebook.com/" + META_VERSION;
   const endpoint = `${graphBase}/${encodeURIComponent(creationId)}`;
 
   for (let attempt = 0; attempt < 15; attempt += 1) {
@@ -333,6 +333,7 @@ async function publishInstagram(
       accountId,
       media[0],
       content.caption,
+      graphBase,
     );
   } else {
     const children = [];
@@ -341,12 +342,14 @@ async function publishInstagram(
         token,
         accountId,
         imageUrl,
+        undefined,
+        graphBase,
       );
       children.push(childId);
     }
 
     const carouselResponse = await fetch(
-      `https://graph.facebook.com/${META_VERSION}/${encodeURIComponent(accountId)}/media`,
+      `${graphBase}/${encodeURIComponent(accountId)}/media`,
       {
         method: "POST",
         body: new URLSearchParams({
@@ -369,7 +372,7 @@ async function publishInstagram(
     creationId = carousel.id;
   }
 
-  await waitForInstagramContainer(token, creationId);
+  await waitForInstagramContainer(token, creationId, graphBase);
 
   const publishResponse = await fetch(
     `${graphBase}/${encodeURIComponent(accountId)}/media_publish`,
