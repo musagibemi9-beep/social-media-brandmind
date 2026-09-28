@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 const PROTOCOL_VERSION = "2025-06-18";
 const SERVER_NAME = "brandmind";
-const SERVER_VERSION = "0.1.0";
+const SERVER_VERSION = "0.2.0";
 
 type JsonRpcRequest = {
   jsonrpc?: string;
@@ -243,6 +243,10 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
     const { error: bucketError } = await admin.storage.createBucket(bucket, { public: true, fileSizeLimit: "8MB" });
     if (bucketError && !/already exists|duplicate/i.test(bucketError.message)) {
       throw new Error("Unable to initialize media storage: " + bucketError.message);
+    }
+    const { error: bucketUpdateError } = await admin.storage.updateBucket(bucket, { public: true, fileSizeLimit: "8MB" });
+    if (bucketUpdateError && !/not found/i.test(bucketUpdateError.message)) {
+      throw new Error("Unable to configure media storage: " + bucketUpdateError.message);
     }
 
     const { error: uploadError } = await admin.storage.from(bucket).upload(objectPath, bytes, {
