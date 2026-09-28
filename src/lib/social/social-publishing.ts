@@ -38,6 +38,16 @@ const LINKEDIN_HEADERS = {
 };
 const META_VERSION = process.env.META_GRAPH_API_VERSION || "v24.0";
 
+function providerErrorMessage(provider: string, action: string, status: number, data: unknown) {
+  const record = data && typeof data === "object" ? data as Record<string, unknown> : {};
+  const error = record.error && typeof record.error === "object" ? record.error as Record<string, unknown> : null;
+  const message = typeof error?.message === "string" ? error.message : null;
+  const code = typeof error?.code === "number" ? ` code=${error.code}` : "";
+  const type = typeof error?.type === "string" ? ` type=${error.type}` : "";
+  const trace = typeof error?.fbtrace_id === "string" ? ` trace=${error.fbtrace_id}` : "";
+  return `${provider} ${action} failed (${status}).${message ? ` ${message}` : ""}${code}${type}${trace}`;
+}
+
 async function uploadLinkedInImage(token: string, owner: string, mediaUrl: string) {
   const initializeResponse = await fetch(
     "https://api.linkedin.com/rest/images?action=initializeUpload",
@@ -169,7 +179,7 @@ async function publishFacebook(
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || typeof data.id !== "string") {
-      throw new SocialPublishError(`Facebook text publish failed (${response.status}).`, response.status, data);
+      throw new SocialPublishError(providerErrorMessage("Facebook", "text publish", response.status, data), response.status, data);
     }
     return { providerPostId: data.id, response: data };
   }
@@ -186,7 +196,7 @@ async function publishFacebook(
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || typeof data.id !== "string") {
-      throw new SocialPublishError(`Facebook photo publish failed (${response.status}).`, response.status, data);
+      throw new SocialPublishError(providerErrorMessage("Facebook", "photo publish", response.status, data), response.status, data);
     }
     return { providerPostId: data.post_id || data.id, response: data };
   }
@@ -204,7 +214,7 @@ async function publishFacebook(
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || typeof data.id !== "string") {
-      throw new SocialPublishError(`Facebook photo preparation failed (${response.status}).`, response.status, data);
+      throw new SocialPublishError(providerErrorMessage("Facebook", "photo preparation", response.status, data), response.status, data);
     }
     photoIds.push(data.id);
   }
@@ -223,7 +233,7 @@ async function publishFacebook(
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok || typeof data.id !== "string") {
-    throw new SocialPublishError(`Facebook multi-photo publish failed (${response.status}).`, response.status, data);
+    throw new SocialPublishError(providerErrorMessage("Facebook", "multi-photo publish", response.status, data), response.status, data);
   }
 
   return { providerPostId: data.id, response: data };
