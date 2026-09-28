@@ -11,11 +11,28 @@ function getSiteUrl() {
   return process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || ''
 }
 
+function safeNext(value: string) {
+  if (!value) return null
+  try {
+    const siteUrl = getSiteUrl()
+    const target = new URL(value, siteUrl)
+    const base = new URL(siteUrl)
+    if (target.origin !== base.origin) return null
+    return target.toString()
+  } catch {
+    return null
+  }
+}
+
 export async function login(formData: FormData): Promise<never> {
   const email = String(formData.get('email') ?? '').trim()
   const password = String(formData.get('password') ?? '')
+  const next = safeNext(String(formData.get('next') ?? ''))
 
-  if (!email || !password) redirect(`/login?error=${encodeMessage('Enter your email and password.')}`)
+  if (!email || !password) {
+    const suffix = next ? `&next=${encodeURIComponent(next)}` : ''
+    redirect(`/login?error=${encodeMessage('Enter your email and password.')}${suffix}`)
+  }
 
   const supabase = await createClient()
   const { error } = await supabase.auth.signInWithPassword({ email, password })
@@ -24,10 +41,11 @@ export async function login(formData: FormData): Promise<never> {
     const message = error.message.toLowerCase().includes('email not confirmed')
       ? 'Please confirm your email address before signing in.'
       : error.message
-    redirect(`/login?error=${encodeMessage(message)}`)
+    const suffix = next ? `&next=${encodeURIComponent(next)}` : ''
+    redirect(`/login?error=${encodeMessage(message)}${suffix}`)
   }
 
-  redirect('/dashboard')
+  redirect(next || '/dashboard')
 }
 
 export async function signup(formData: FormData): Promise<never> {
