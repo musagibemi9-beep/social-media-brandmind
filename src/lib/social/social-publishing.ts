@@ -259,7 +259,11 @@ async function createInstagramImageContainer(
   );
   const data = await response.json().catch(() => ({}));
   if (!response.ok || typeof data.id !== "string") {
-    throw new Error(`Instagram image container failed (${response.status}).`);
+    throw new SocialPublishError(
+      providerErrorMessage("Instagram", "image container", response.status, data),
+      response.status,
+      data,
+    );
   }
   return data.id as string;
 }
@@ -310,7 +314,11 @@ async function publishInstagram(
     );
     const carousel = await carouselResponse.json().catch(() => ({}));
     if (!carouselResponse.ok || typeof carousel.id !== "string") {
-      throw new Error(`Instagram carousel creation failed (${carouselResponse.status}).`);
+      throw new SocialPublishError(
+        providerErrorMessage("Instagram", "carousel creation", carouselResponse.status, carousel),
+        carouselResponse.status,
+        carousel,
+      );
     }
     creationId = carousel.id;
   }
@@ -328,7 +336,11 @@ async function publishInstagram(
   );
   const published = await publishResponse.json().catch(() => ({}));
   if (!publishResponse.ok || typeof published.id !== "string") {
-    throw new Error(`Instagram publish failed (${publishResponse.status}).`);
+    throw new SocialPublishError(
+      providerErrorMessage("Instagram", "publish", publishResponse.status, published),
+      publishResponse.status,
+      published,
+    );
   }
 
   return { providerPostId: published.id, response: published };
