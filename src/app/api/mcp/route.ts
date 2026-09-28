@@ -92,6 +92,19 @@ const tools = [
     securitySchemes: [{ type: "oauth2", scopes: ["brandmind:write"] }],
   },
   {
+    name: "brandmind_check_account",
+    title: "Check social account health",
+    description: "Check a connected social account and report provider authorization details needed for publishing. Read-only diagnostic tool.",
+    inputSchema: {
+      type: "object",
+      required: ["socialAccountId"],
+      properties: { socialAccountId: { type: "string" } },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, openWorldHint: true, destructiveHint: false },
+    securitySchemes: [{ type: "oauth2", scopes: ["brandmind:read"] }],
+  },
+  {
     name: "brandmind_create_draft",
     title: "Create a BrandMind draft",
     description: "Create an editable social post draft in BrandMind. Do not publish it. Use this when the user asks to prepare content for later review.",
@@ -208,6 +221,32 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
     const { data, error } = await query;
     if (error) throw new Error(error.message);
     return { items: data ?? [] };
+  }
+
+  if (name === "brandmind_check_account") {
+    const socialAccountId = typeof args.socialAccountId === "string" ? args.socialAccountId : "";
+    if (!socialAccountId) throw new Error("socialAccountId is required.");
+    const { data: account, error } = await admin
+      .from("social_accounts")
+      .select("id,brand_id,platform,provider_account_id,access_token_encrypted,status,account_name,metadata")
+      .eq("id", socialAccountId)
+      .maybeSingle();
+    if (error || !account) throw new Error("Social account not found.");
+    if (!brandIds.includes(account.brand_id)) throw new Error("Social account is not in the connected BrandMind workspace.");
+    if (!account.access_token_encrypted) throw new Error("Social account has no access token.");
+
+    if (account.platform === "facebook" || account.platform === "instagram") {
+      const { decryptSocialToken } = await import("@/lib/social/social-token-crypto");
+      const token = await decryptSocialToken(account.access_token_encrypted);
+      const response = await fetch("https://graph.facebook.com/v24.0/me/permissions?access_token=" + encodeURIComponent(token), { cache: "no-store" });
+      const data = await response.json().catch(() => ({}));
+      return {
+        account: { id: account.id, platform: account.platform, accountName: account.account_name, providerAccountId: account.provider_account_id, status: account.status },
+        provider: { ok: response.ok, status: response.status, permissions: data?.data ?? [], error: data?.error ?? null },
+      };
+    }
+
+    return { account: { id: account.id, platform: account.platform, accountName: account.account_name, providerAccountId: account.provider_account_id, status: account.status }, provider: { ok: true, status: null, permissions: [], error: null } };
   }
 
   if (name === "brandmind_upload_media") {
@@ -399,7 +438,7 @@ export async function POST(request: Request) {
     const params = body.params ?? {};
     const name = typeof params.name === "string" ? params.name : "";
     const args = params.arguments && typeof params.arguments === "object" ? params.arguments as Record<string, unknown> : {};
-    const requiredScope = name === "brandmind_profile" || name === "brandmind_list_accounts" || name === "brandmind_list_content"
+    const requiredScope = name === "brandmind_profile" || name === "brandmind_list_accounts" || name === "brandmind_list_content" || name === "brandmind_check_account"
       ? "brandmind:read"
       : "brandmind:write";
 
