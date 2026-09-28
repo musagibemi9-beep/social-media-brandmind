@@ -2,17 +2,40 @@ import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
 import { decryptSocialToken, encryptSocialToken } from "./social-token-crypto";
-import { getProviderConfig } from "./social-oauth";
+import { getProviderConfig, getInstagramDirectProviderConfig } from "./social-oauth";
 
 const REFRESH_WINDOW_MS = 10 * 60 * 1000;
 
 export async function getValidSocialAccessToken(account: {
   id: string; platform: string; access_token_encrypted: string | null; refresh_token_encrypted?: string | null;
-  token_expires_at?: string | null; refresh_token_expires_at?: string | null;
+  token_expires_at?: string | null; refresh_token_expires_at?: string | null; metadata?: Record<string, unknown> | null;
 }) {
   if (!account.access_token_encrypted) throw new Error("Social account has no access token.");
   const now = Date.now();
   if (!account.token_expires_at || new Date(account.token_expires_at).getTime() > now + REFRESH_WINDOW_MS) return decryptSocialToken(account.access_token_encrypted);
+
+  if (account.platform === "instagram" && account.metadata?.connectionMethod === "instagram_login") {
+    const config = getInstagramDirectProviderConfig();
+    if (!config.clientSecret) throw new Error("Direct Instagram Login is not configured.");
+    const accessToken = await decryptSocialToken(account.access_token_encrypted);
+    const url = new URL("https://graph.instagram.com/refresh_access_token");
+    url.searchParams.set("grant_type", "ig_refresh_token");
+    url.searchParams.set("access_token", accessToken);
+    const response = await fetch(url, { cache: "no-store" });
+    const data = await response.json() as Record<string, unknown>;
+    if (!response.ok || typeof data.access_token !== "string") throw new Error("Instagram authorization refresh failed. Reconnect the account.");
+    const supabase = await createClient();
+    const tokenExpiresAt = typeof data.expires_in === "number" ? new Date(Date.now() + data.expires_in * 1000).toISOString() : null;
+    await supabase.from("social_accounts").update({
+      access_token_encrypted: await encryptSocialToken(data.access_token),
+      token_expires_at: tokenExpiresAt,
+      status: "connected",
+      last_error: null,
+      updated_at: new Date().toISOString(),
+    }).eq("id", account.id);
+    return data.access_token;
+  }
+
   if (account.platform !== "linkedin" || !account.refresh_token_encrypted) throw new Error("Social account authorization has expired. Reconnect the account.");
   if (account.refresh_token_expires_at && new Date(account.refresh_token_expires_at).getTime() <= now) throw new Error("Social account refresh authorization has expired. Reconnect the account.");
   const config = getProviderConfig("linkedin");
