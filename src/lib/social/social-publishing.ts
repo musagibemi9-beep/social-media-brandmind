@@ -246,7 +246,7 @@ async function createInstagramImageContainer(
   caption?: string,
 ) {
   const response = await fetch(
-    `https://graph.facebook.com/${META_VERSION}/${encodeURIComponent(accountId)}/media`,
+    `${graphBase}/${encodeURIComponent(accountId)}/media`,
     {
       method: "POST",
       body: new URLSearchParams({
@@ -273,7 +273,9 @@ async function waitForInstagramContainer(
   token: string,
   creationId: string,
 ) {
-  const endpoint = `https://graph.facebook.com/${META_VERSION}/${encodeURIComponent(creationId)}`;
+  const directInstagram = account.metadata?.connectionMethod === "instagram_login";
+  const graphBase = directInstagram ? "https://graph.instagram.com/" + META_VERSION : "https://graph.facebook.com/" + META_VERSION;
+  const endpoint = `${graphBase}/${encodeURIComponent(creationId)}`;
 
   for (let attempt = 0; attempt < 15; attempt += 1) {
     const response = await fetch(
@@ -321,6 +323,8 @@ async function publishInstagram(
   }
 
   const accountId = account.provider_account_id;
+  const directInstagram = account.metadata?.connectionMethod === "instagram_login";
+  const graphBase = directInstagram ? "https://graph.instagram.com/" + META_VERSION : "https://graph.facebook.com/" + META_VERSION;
   let creationId: string;
 
   if (media.length === 1) {
@@ -368,7 +372,7 @@ async function publishInstagram(
   await waitForInstagramContainer(token, creationId);
 
   const publishResponse = await fetch(
-    `https://graph.facebook.com/${META_VERSION}/${encodeURIComponent(accountId)}/media_publish`,
+    `${graphBase}/${encodeURIComponent(accountId)}/media_publish`,
     {
       method: "POST",
       body: new URLSearchParams({
