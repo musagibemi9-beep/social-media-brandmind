@@ -4,6 +4,25 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const ALLOWED = new Set(["image/jpeg", "image/png", "image/webp"]);
+const BUCKET = "brandmind-media";
+
+async function ensureMediaBucket(admin: ReturnType<typeof createAdminClient>) {
+  const { data: buckets, error: listError } = await admin.storage.listBuckets();
+  if (listError) throw new Error("Unable to check media storage: " + listError.message);
+
+  const exists = buckets?.some((bucket) => bucket.name === BUCKET);
+  if (exists) return;
+
+  const { error: createError } = await admin.storage.createBucket(BUCKET, {
+    public: true,
+    fileSizeLimit: "10MB",
+    allowedMimeTypes: ["image/jpeg", "image/png", "image/webp"],
+  });
+
+  if (createError && !/already exists|duplicate/i.test(createError.message)) {
+    throw new Error("Unable to create media storage bucket: " + createError.message);
+  }
+}
 
 export async function POST(request: Request) {
   try {
@@ -23,16 +42,18 @@ export async function POST(request: Request) {
     if (!brand) return NextResponse.json({ error: "Brand not found." }, { status: 404 });
 
     const admin = createAdminClient();
+    await ensureMediaBucket(admin);
+
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
     const path = `${brandId}/${userId}/${crypto.randomUUID()}-${safeName}`;
     const buffer = await file.arrayBuffer();
-    const { error: uploadError } = await admin.storage.from("brandmind-media").upload(path, buffer, {
+    const { error: uploadError } = await admin.storage.from(BUCKET).upload(path, buffer, {
       contentType: file.type,
       upsert: false,
       cacheControl: "31536000",
     });
     if (uploadError) throw new Error(uploadError.message);
-    const { data } = admin.storage.from("brandmind-media").getPublicUrl(path);
+    const { data } = admin.storage.from(BUCKET).getPublicUrl(path);
     return NextResponse.json({ url: data.publicUrl, path, name: file.name, type: file.type, size: file.size });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Upload failed." }, { status: 500 });
