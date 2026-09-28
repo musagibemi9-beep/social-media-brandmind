@@ -52,11 +52,28 @@ export function getProviderConfig(provider: SocialPlatform) {
   return configs[provider];
 }
 
+export function getInstagramDirectProviderConfig() {
+  return {
+    clientId: process.env.META_INSTAGRAM_CLIENT_ID,
+    clientSecret: process.env.META_INSTAGRAM_CLIENT_SECRET,
+    authorizationUrl: "https://www.instagram.com/oauth/authorize",
+    tokenUrl: "https://api.instagram.com/oauth/access_token",
+  };
+}
+
+export function requireInstagramDirectProvider() {
+  const config = getInstagramDirectProviderConfig();
+  if (!config.clientId || !config.clientSecret) {
+    throw new Error("Direct Instagram Login is not configured. Add META_INSTAGRAM_CLIENT_ID and META_INSTAGRAM_CLIENT_SECRET.");
+  }
+  return config as { clientId: string; clientSecret: string; authorizationUrl: string; tokenUrl: string };
+}
+
 export function requireProviderClient(provider: SocialPlatform) {
   const config = getProviderConfig(provider);
   if (provider === "bluesky") throw new Error("Bluesky OAuth is not enabled in this release.");
   if (!config.clientId || !config.clientSecret || !config.authorizationUrl || !config.tokenUrl) {
-    throw new Error(`${provider} OAuth is not configured.`);
+    throw new Error(provider + " OAuth is not configured.");
   }
   if ((provider === "facebook" || provider === "instagram") && !config.configId) {
     throw new Error("Meta Facebook Login for Business configuration is not configured.");
