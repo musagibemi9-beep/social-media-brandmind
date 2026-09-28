@@ -92,7 +92,7 @@ export async function POST(request: Request) {
     const published = results.filter(r => r.status === "published").length;
     const failed = results.filter(r => r.status === "failed").length;
     await supabase.from("content_items").update({
-      status: published > 0 ? "published" : "draft",
+      status: published > 0 ? (failed > 0 ? "published" : "published") : (failed > 0 ? "failed" : "draft"),
       published_at: published > 0 ? new Date().toISOString() : null,
       provider_post_ids: Object.fromEntries(results.filter(r => r.providerPostId).map(r => [r.accountId, r.providerPostId])),
     }).eq("id", content.id);
