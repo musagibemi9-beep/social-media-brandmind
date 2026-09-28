@@ -1,0 +1,318 @@
+import { NextResponse } from "next/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const PROTOCOL_VERSION = "2025-06-18";
+const SERVER_NAME = "brandmind";
+const SERVER_VERSION = "0.1.0";
+
+type JsonRpcRequest = {
+  jsonrpc?: string;
+  id?: string | number | null;
+  method?: string;
+  params?: Record<string, unknown>;
+};
+
+function jsonRpc(id: JsonRpcRequest["id"], result: unknown) {
+  return NextResponse.json({ jsonrpc: "2.0", id: id ?? null, result }, {
+    headers: {
+      "Cache-Control": "no-store",
+      "Mcp-Protocol-Version": PROTOCOL_VERSION,
+    },
+  });
+}
+
+function errorRpc(id: JsonRpcRequest["id"], code: number, message: string, data?: unknown) {
+  return NextResponse.json({
+    jsonrpc: "2.0",
+    id: id ?? null,
+    error: { code, message, ...(data === undefined ? {} : { data }) },
+  }, {
+    status: 200,
+    headers: {
+      "Cache-Control": "no-store",
+      "Mcp-Protocol-Version": PROTOCOL_VERSION,
+    },
+  });
+}
+
+const tools = [
+  {
+    name: "brandmind_profile",
+    title: "Get BrandMind profile",
+    description: "Return the BrandMind workspace identity available to the connected user. Use this first when you need to understand which BrandMind workspace is connected.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+  },
+  {
+    name: "brandmind_list_accounts",
+    title: "List connected social accounts",
+    description: "List connected publishing destinations in the user's BrandMind workspace. Use this before publishing so the user can choose the correct platform/account.",
+    inputSchema: {
+      type: "object",
+      properties: { brandId: { type: "string", description: "Optional BrandMind brand ID." } },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+  },
+  {
+    name: "brandmind_list_content",
+    title: "List BrandMind content",
+    description: "Find drafts, scheduled posts, published posts, failed posts, or recent content in the user's BrandMind workspace.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        status: { type: "string", enum: ["draft", "scheduled", "published", "failed"] },
+        limit: { type: "integer", minimum: 1, maximum: 50, default: 20 },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+  },
+  {
+    name: "brandmind_create_draft",
+    title: "Create a BrandMind draft",
+    description: "Create an editable social post draft in BrandMind. Do not publish it. Use this when the user asks to prepare content for later review.",
+    inputSchema: {
+      type: "object",
+      required: ["brandId", "title", "caption"],
+      properties: {
+        brandId: { type: "string" },
+        title: { type: "string" },
+        caption: { type: "string" },
+        hashtags: { type: "array", items: { type: "string" } },
+        mediaUrls: { type: "array", items: { type: "string", format: "uri" } },
+        objective: { type: "string" },
+        sourceUrl: { type: "string", format: "uri" },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
+  },
+  {
+    name: "brandmind_publish_now",
+    title: "Publish a BrandMind post",
+    description: "Publish an existing or newly prepared post to selected connected BrandMind social accounts. This is an external side effect and should only be called when the user clearly asks to publish now.",
+    inputSchema: {
+      type: "object",
+      required: ["brandId", "socialAccountIds", "title", "caption"],
+      properties: {
+        brandId: { type: "string" },
+        socialAccountIds: { type: "array", items: { type: "string" }, minItems: 1 },
+        title: { type: "string" },
+        caption: { type: "string" },
+        hashtags: { type: "array", items: { type: "string" } },
+        mediaUrls: { type: "array", items: { type: "string", format: "uri" } },
+        contentId: { type: "string" },
+        objective: { type: "string" },
+        sourceUrl: { type: "string", format: "uri" },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: true },
+  },
+];
+
+function tokenIsValid(request: Request) {
+  const configured = process.env.BRANDMIND_MCP_DEV_TOKEN;
+  if (!configured) return false;
+  const header = request.headers.get("authorization") ?? "";
+  return header === `Bearer ${configured}`;
+}
+
+function configuredUserId() {
+  const value = process.env.BRANDMIND_MCP_USER_ID;
+  if (!value) throw new Error("BRANDMIND_MCP_USER_ID is not configured.");
+  return value;
+}
+
+async function workspaceSnapshot(userId: string) {
+  const admin = createAdminClient();
+  const { data: workspaces, error } = await admin
+    .from("workspaces")
+    .select("id,name,slug,brands(id,name,slug,status,website_url)")
+    .eq("owner_id", userId)
+    .order("created_at", { ascending: true });
+  if (error) throw new Error(error.message);
+  return workspaces ?? [];
+}
+
+async function handleTool(name: string, args: Record<string, unknown>, userId: string) {
+  const admin = createAdminClient();
+
+  if (name === "brandmind_profile") {
+    const workspaces = await workspaceSnapshot(userId);
+    return { userId, workspaces };
+  }
+
+  const workspaces = await workspaceSnapshot(userId);
+  const workspaceIds = workspaces.map((item) => item.id);
+  const brands = workspaces.flatMap((item) => Array.isArray(item.brands) ? item.brands : []);
+  const brandIds = brands.map((brand) => brand.id);
+  if (!workspaceIds.length) throw new Error("No BrandMind workspace is available for this connection.");
+
+  if (name === "brandmind_list_accounts") {
+    const requestedBrandId = typeof args.brandId === "string" ? args.brandId : null;
+    const ids = requestedBrandId ? [requestedBrandId] : brandIds;
+    if (requestedBrandId && !brandIds.includes(requestedBrandId)) throw new Error("Brand is not in the connected BrandMind workspace.");
+    const { data, error } = await admin
+      .from("social_accounts")
+      .select("id,brand_id,platform,account_name,username,provider_account_id,status,metadata")
+      .in("brand_id", ids)
+      .order("created_at", { ascending: true });
+    if (error) throw new Error(error.message);
+    return { accounts: data ?? [] };
+  }
+
+  if (name === "brandmind_list_content") {
+    const status = typeof args.status === "string" ? args.status : null;
+    const limit = Math.min(Math.max(Number(args.limit ?? 20), 1), 50);
+    let query = admin
+      .from("content_items")
+      .select("id,brand_id,title,caption,hashtags,platform,format,status,scheduled_at,published_at,media_urls,source_url,updated_at")
+      .in("brand_id", brandIds)
+      .order("updated_at", { ascending: false })
+      .limit(limit);
+    if (status) query = query.eq("status", status);
+    const { data, error } = await query;
+    if (error) throw new Error(error.message);
+    return { items: data ?? [] };
+  }
+
+  if (name === "brandmind_create_draft") {
+    const brandId = typeof args.brandId === "string" ? args.brandId : "";
+    if (!brandIds.includes(brandId)) throw new Error("Brand is not in the connected BrandMind workspace.");
+    const title = typeof args.title === "string" ? args.title.trim() : "";
+    const caption = typeof args.caption === "string" ? args.caption.trim() : "";
+    if (!title || !caption) throw new Error("title and caption are required.");
+    const { data, error } = await admin.from("content_items").insert({
+      brand_id: brandId,
+      created_by: userId,
+      title,
+      caption,
+      hashtags: Array.isArray(args.hashtags) ? args.hashtags.filter((v): v is string => typeof v === "string") : [],
+      platform: "multi-platform",
+      format: "social-post",
+      objective: typeof args.objective === "string" ? args.objective : null,
+      source_url: typeof args.sourceUrl === "string" ? args.sourceUrl : null,
+      media_urls: Array.isArray(args.mediaUrls) ? args.mediaUrls.filter((v): v is string => typeof v === "string") : [],
+      status: "draft",
+    }).select("id,brand_id,title,caption,hashtags,status,media_urls,source_url,created_at,updated_at").single();
+    if (error || !data) throw new Error(error?.message ?? "Unable to create draft.");
+    return { item: data };
+  }
+
+  if (name === "brandmind_publish_now") {
+    const brandId = typeof args.brandId === "string" ? args.brandId : "";
+    if (!brandIds.includes(brandId)) throw new Error("Brand is not in the connected BrandMind workspace.");
+    const socialAccountIds = Array.isArray(args.socialAccountIds) ? args.socialAccountIds.filter((v): v is string => typeof v === "string") : [];
+    if (!socialAccountIds.length) throw new Error("At least one socialAccountId is required.");
+    const title = typeof args.title === "string" ? args.title.trim() : "";
+    const caption = typeof args.caption === "string" ? args.caption.trim() : "";
+    if (!title || !caption) throw new Error("title and caption are required.");
+    const { data: accounts, error: accountsError } = await admin
+      .from("social_accounts")
+      .select("id,platform,provider_account_id,access_token_encrypted,refresh_token_encrypted,token_expires_at,refresh_token_expires_at,metadata,account_name,username,status")
+      .eq("brand_id", brandId)
+      .in("id", socialAccountIds)
+      .eq("status", "connected");
+    if (accountsError) throw new Error(accountsError.message);
+    if (!accounts || accounts.length !== socialAccountIds.length) throw new Error("One or more selected social accounts are unavailable or disconnected.");
+
+    const baseUrl = process.env.NEXT_PUBLIC_APP_URL;
+    if (!baseUrl) throw new Error("NEXT_PUBLIC_APP_URL is not configured.");
+    const response = await fetch(new URL("/api/publishing/publish-now", baseUrl), {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-brandmind-mcp-user-id": userId,
+      },
+      body: JSON.stringify({
+        brandId,
+        socialAccountIds,
+        title,
+        caption,
+        hashtags: Array.isArray(args.hashtags) ? args.hashtags : [],
+        mediaUrls: Array.isArray(args.mediaUrls) ? args.mediaUrls : [],
+        contentId: typeof args.contentId === "string" ? args.contentId : undefined,
+        objective: typeof args.objective === "string" ? args.objective : undefined,
+        sourceUrl: typeof args.sourceUrl === "string" ? args.sourceUrl : undefined,
+      }),
+      cache: "no-store",
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok && !result?.results) throw new Error(result?.error ?? `Publishing failed (${response.status}).`);
+    return result;
+  }
+
+  throw new Error(`Unknown BrandMind tool: ${name}`);
+}
+
+export async function POST(request: Request) {
+  let body: JsonRpcRequest;
+  try {
+    body = await request.json() as JsonRpcRequest;
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON." }, { status: 400 });
+  }
+
+  const id = body.id ?? null;
+  const method = body.method ?? "";
+
+  if (method === "initialize") {
+    return jsonRpc(id, {
+      protocolVersion: PROTOCOL_VERSION,
+      capabilities: { tools: {} },
+      serverInfo: { name: SERVER_NAME, version: SERVER_VERSION },
+      instructions: "BrandMind is an automated social publishing operating system. Use read tools to inspect the connected workspace. Before publishing, list accounts and require the user to clearly request publication.",
+    });
+  }
+
+  if (method === "notifications/initialized") return new NextResponse(null, { status: 202 });
+
+  if (method === "ping") return jsonRpc(id, {});
+
+  if (method === "tools/list") return jsonRpc(id, { tools });
+
+  if (method === "tools/call") {
+    if (!tokenIsValid(request)) {
+      return errorRpc(id, -32001, "Authentication required.", {
+        "_meta": {
+          "mcp/www_authenticate": [
+            `Bearer resource_metadata="${new URL("/.well-known/oauth-protected-resource", request.url)}", error="invalid_token", error_description="Connect BrandMind with an authorized account before using private tools."`,
+          ],
+        },
+      });
+    }
+
+    const params = body.params ?? {};
+    const name = typeof params.name === "string" ? params.name : "";
+    const args = params.arguments && typeof params.arguments === "object" ? params.arguments as Record<string, unknown> : {};
+    try {
+      const result = await handleTool(name, args, configuredUserId());
+      return jsonRpc(id, {
+        content: [{ type: "text", text: JSON.stringify(result) }],
+        structuredContent: result,
+      });
+    } catch (error) {
+      return jsonRpc(id, {
+        content: [{ type: "text", text: error instanceof Error ? error.message : "BrandMind tool failed." }],
+        isError: true,
+      });
+    }
+  }
+
+  return errorRpc(id, -32601, `Method not found: ${method}`);
+}
+
+export async function GET() {
+  return NextResponse.json({
+    name: SERVER_NAME,
+    version: SERVER_VERSION,
+    endpoint: "/api/mcp",
+    status: "ready",
+    authentication: "OAuth integration is the production path; developer token is currently used for controlled dogfooding.",
+  }, { headers: { "Cache-Control": "no-store" } });
+}
