@@ -268,6 +268,48 @@ async function createInstagramImageContainer(
   return data.id as string;
 }
 
+
+async function waitForInstagramContainer(
+  token: string,
+  creationId: string,
+) {
+  const endpoint = `https://graph.facebook.com/${META_VERSION}/${encodeURIComponent(creationId)}`;
+
+  for (let attempt = 0; attempt < 15; attempt += 1) {
+    const response = await fetch(
+      `${endpoint}?fields=status_code,status&access_token=${encodeURIComponent(token)}`,
+      { cache: "no-store" },
+    );
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      throw new SocialPublishError(
+        providerErrorMessage("Instagram", "container status check", response.status, data),
+        response.status,
+        data,
+      );
+    }
+
+    const statusCode = typeof data?.status_code === "string" ? data.status_code : null;
+    if (statusCode === "FINISHED") return;
+    if (statusCode === "ERROR" || statusCode === "EXPIRED") {
+      throw new SocialPublishError(
+        providerErrorMessage("Instagram", "container processing", 400, data),
+        400,
+        data,
+      );
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+  }
+
+  throw new SocialPublishError(
+    "Instagram media container is still processing after 30 seconds.",
+    408,
+    { creationId },
+  );
+}
+
 async function publishInstagram(
   token: string,
   account: SocialAccount,
@@ -322,6 +364,8 @@ async function publishInstagram(
     }
     creationId = carousel.id;
   }
+
+  await waitForInstagramContainer(token, creationId);
 
   const publishResponse = await fetch(
     `https://graph.facebook.com/${META_VERSION}/${encodeURIComponent(accountId)}/media_publish`,
