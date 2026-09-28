@@ -1,16 +1,20 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { createOAuthState, getOAuthRedirectBaseUrl, requireProviderClient } from "@/lib/social/social-oauth";
+import { createOAuthState, getOAuthRedirectBaseUrl, requireInstagramDirectProvider, requireProviderClient } from "@/lib/social/social-oauth";
 import type { SocialPlatform } from "@/lib/social/social-account-types";
 
 const LINKEDIN_SCOPES = ["openid", "profile", "email", "w_member_social"];
+const INSTAGRAM_DIRECT_SCOPES = ["instagram_business_basic", "instagram_business_content_publish"];
 
 export async function GET(request: Request, context: { params: Promise<{ provider: string }> }) {
   try {
     const { provider } = await context.params;
     const platform = provider as SocialPlatform;
     if (!["facebook", "instagram", "linkedin"].includes(platform)) return NextResponse.json({ error: "Unsupported OAuth provider." }, { status: 400 });
-    const brandId = new URL(request.url).searchParams.get("brandId");
+
+    const requestUrl = new URL(request.url);
+    const brandId = requestUrl.searchParams.get("brandId");
+    const directInstagram = platform === "instagram" && requestUrl.searchParams.get("mode") === "direct";
     if (!brandId) return NextResponse.json({ error: "brandId is required." }, { status: 400 });
 
     const supabase = await createClient();
@@ -22,10 +26,11 @@ export async function GET(request: Request, context: { params: Promise<{ provide
     const { data: membership } = await supabase.from("workspace_members").select("workspace_id").eq("workspace_id", brand.workspace_id).eq("user_id", claimsData.claims.sub).maybeSingle();
     if (!membership) return NextResponse.json({ error: "Brand access denied." }, { status: 403 });
 
-    const config = requireProviderClient(platform);
-    const state = createOAuthState();
-    const redirectUri = `${getOAuthRedirectBaseUrl(request)}/api/social/oauth/${platform}/callback`;
+    const config = directInstagram ? requireInstagramDirectProvider() : requireProviderClient(platform);
+    const state = directInstagram ? "igdirect_" + createOAuthState() : createOAuthState();
+    const redirectUri = getOAuthRedirectBaseUrl(request) + "/api/social/oauth/" + platform + "/callback";
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+
     const { error: stateError } = await supabase.from("social_oauth_states").insert({
       state,
       brand_id: brandId,
@@ -42,11 +47,10 @@ export async function GET(request: Request, context: { params: Promise<{ provide
     url.searchParams.set("response_type", "code");
     url.searchParams.set("state", state);
 
-    if (platform === "facebook" || platform === "instagram") {
+    if (directInstagram) {
+      url.searchParams.set("scope", INSTAGRAM_DIRECT_SCOPES.join(","));
+    } else if (platform === "facebook" || platform === "instagram") {
       if (!config.configId) throw new Error("Meta Facebook Login for Business configuration is not configured.");
-      // Facebook Login for Business uses the saved configuration to define
-      // assets and permissions. Sending a scope list here can cause Meta to
-      // reject permissions that are valid but not configured for this flow.
       url.searchParams.set("config_id", config.configId);
     } else {
       url.searchParams.set("scope", LINKEDIN_SCOPES.join(" "));
