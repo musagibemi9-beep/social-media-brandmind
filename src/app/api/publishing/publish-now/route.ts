@@ -6,9 +6,26 @@ import { publishToSocialAccount, SocialPublishError } from "@/lib/social/social-
 export async function POST(request: Request) {
   try {
     const supabase = await createClient();
-    const { data: claims, error: authError } = await supabase.auth.getClaims();
-    const userId = claims?.claims?.sub;
-    if (authError || !userId) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+    const mcpUserId = request.headers.get("x-brandmind-mcp-user-id");
+    const mcpToken = request.headers.get("x-brandmind-mcp-internal-token");
+    const isMcpRequest =
+      Boolean(mcpUserId) &&
+      Boolean(mcpToken) &&
+      Boolean(process.env.BRANDMIND_MCP_DEV_TOKEN) &&
+      mcpToken === process.env.BRANDMIND_MCP_DEV_TOKEN &&
+      mcpUserId === process.env.BRANDMIND_MCP_USER_ID;
+
+    let userId: string | null = null;
+    let db = supabase;
+
+    if (isMcpRequest) {
+      userId = mcpUserId;
+      db = createAdminClient();
+    } else {
+      const { data: claims, error: authError } = await supabase.auth.getClaims();
+      userId = claims?.claims?.sub ?? null;
+      if (authError || !userId) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+    }
 
     const body = await request.json();
     const brandId = typeof body.brandId === "string" ? body.brandId : "";
@@ -26,14 +43,21 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Media must be uploaded to permanent storage before publishing. Temporary browser blob URLs are not publishable." }, { status: 400 });
     }
 
-    const { data: brand } = await supabase.from("brands").select("id").eq("id", brandId).maybeSingle();
-    if (!brand) return NextResponse.json({ error: "Brand not found or access denied." }, { status: 404 });
+    const { data: brand } = await db
+      .from("brands")
+      .select("id,workspace_id,workspaces!inner(owner_id)")
+      .eq("id", brandId)
+      .maybeSingle();
+    const ownerId = brand?.workspaces && typeof brand.workspaces === "object" && !Array.isArray(brand.workspaces)
+      ? (brand.workspaces as { owner_id?: string }).owner_id
+      : undefined;
+    if (!brand || ownerId !== userId) return NextResponse.json({ error: "Brand not found or access denied." }, { status: 404 });
 
     const fullCaption = publishedLink && !caption.includes(publishedLink) ? `${caption.trim()}\n\n${publishedLink}` : caption.trim();
     const contentId = typeof body.contentId === "string" ? body.contentId : null;
     let content;
     if (contentId) {
-      const { data, error } = await supabase.from("content_items").update({
+      const { data, error } = await db.from("content_items").update({
         brand_id: brandId, title, caption: fullCaption, hashtags, platform: "multi-platform", format: "social-post",
         objective: body.objective ?? null, source_content: body.sourceContent ?? null, source_url: body.sourceUrl ?? null,
         ai_rationale: body.rationale ?? null, media_urls: mediaUrls, status: "draft", published_at: null,
@@ -41,7 +65,7 @@ export async function POST(request: Request) {
       if (error || !data) throw new Error(error?.message || "Unable to update content.");
       content = data;
     } else {
-      const { data, error } = await supabase.from("content_items").insert({
+      const { data, error } = await db.from("content_items").insert({
         brand_id: brandId, created_by: userId, title, caption: fullCaption, hashtags, platform: "multi-platform", format: "social-post",
         objective: body.objective ?? null, source_content: body.sourceContent ?? null, source_url: body.sourceUrl ?? null,
         ai_rationale: body.rationale ?? null, media_urls: mediaUrls, status: "draft",
@@ -50,7 +74,7 @@ export async function POST(request: Request) {
       content = data;
     }
 
-    const { data: accounts, error: accountsError } = await supabase.from("social_accounts")
+    const { data: accounts, error: accountsError } = await db.from("social_accounts")
       .select("id,platform,provider_account_id,access_token_encrypted,refresh_token_encrypted,token_expires_at,refresh_token_expires_at,metadata,account_name,username,status")
       .eq("brand_id", brandId).in("id", socialAccountIds).eq("status", "connected");
     if (accountsError) throw new Error(accountsError.message);
@@ -66,32 +90,32 @@ export async function POST(request: Request) {
       scheduled_at: null,
       attempt_count: 1,
     }));
-    const { data: targetRows, error: targetError } = await supabase.from("content_targets").upsert(targets, { onConflict: "content_id,social_account_id" }).select("*");
+    const { data: targetRows, error: targetError } = await db.from("content_targets").upsert(targets, { onConflict: "content_id,social_account_id" }).select("*");
     if (targetError) throw new Error(targetError.message);
 
     const results: Array<{ targetId: string; accountId: string; platform: string; accountName: string; status: "published" | "failed"; providerPostId?: string | null; error?: string }> = [];
     for (const account of accounts) {
       const target = targetRows?.find(t => t.social_account_id === account.id);
       if (!target || !allowedIds.has(account.id)) continue;
-      await supabase.from("publishing_attempts").insert({ content_target_id: target.id, status: "started" });
+      await db.from("publishing_attempts").insert({ content_target_id: target.id, status: "started" });
       try {
         const result = await publishToSocialAccount(account, { title: content.title, caption: content.caption, media_urls: mediaUrls });
         const publishedAt = new Date().toISOString();
-        await supabase.from("content_targets").update({ status: "published", published_at: publishedAt, provider_post_id: result.providerPostId, last_error: null, updated_at: publishedAt }).eq("id", target.id);
-        await supabase.from("publishing_attempts").update({ status: "succeeded", provider_response: result.response }).eq("content_target_id", target.id).eq("status", "started");
+        await db.from("content_targets").update({ status: "published", published_at: publishedAt, provider_post_id: result.providerPostId, last_error: null, updated_at: publishedAt }).eq("id", target.id);
+        await db.from("publishing_attempts").update({ status: "succeeded", provider_response: result.response }).eq("content_target_id", target.id).eq("status", "started");
         results.push({ targetId: target.id, accountId: account.id, platform: account.platform, accountName: account.account_name || account.username || "Account", status: "published", providerPostId: result.providerPostId });
       } catch (error) {
         const message = error instanceof Error ? error.message : "Publishing failed.";
         const providerResponse = error instanceof SocialPublishError ? error.providerResponse : null;
-        await supabase.from("content_targets").update({ status: "failed", last_error: message, updated_at: new Date().toISOString() }).eq("id", target.id);
-        await supabase.from("publishing_attempts").update({ status: "failed", error_message: message, provider_response: providerResponse }).eq("content_target_id", target.id).eq("status", "started");
+        await db.from("content_targets").update({ status: "failed", last_error: message, updated_at: new Date().toISOString() }).eq("id", target.id);
+        await db.from("publishing_attempts").update({ status: "failed", error_message: message, provider_response: providerResponse }).eq("content_target_id", target.id).eq("status", "started");
         results.push({ targetId: target.id, accountId: account.id, platform: account.platform, accountName: account.account_name || account.username || "Account", status: "failed", error: message });
       }
     }
 
     const published = results.filter(r => r.status === "published").length;
     const failed = results.filter(r => r.status === "failed").length;
-    await supabase.from("content_items").update({
+    await db.from("content_items").update({
       status: published > 0 ? (failed > 0 ? "published" : "published") : (failed > 0 ? "failed" : "draft"),
       published_at: published > 0 ? new Date().toISOString() : null,
       provider_post_ids: Object.fromEntries(results.filter(r => r.providerPostId).map(r => [r.accountId, r.providerPostId])),
