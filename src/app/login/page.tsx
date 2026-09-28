@@ -5,6 +5,7 @@ type LoginPageProps = {
   searchParams: Promise<{
     error?: string
     message?: string
+    next?: string
   }>
 }
 
@@ -33,6 +34,8 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         )}
 
         <form action={login} className="space-y-5">
+          <input type="hidden" name="next" value={params.next ?? ''} />
+
           <div>
             <label htmlFor="email" className="mb-2 block text-sm font-medium">
               Email
