@@ -8,12 +8,12 @@ export const dynamic = "force-dynamic";
 
 const ALLOWED_SCOPES = new Set(["brandmind:read", "brandmind:write"]);
 
-function errorRedirect(uri: string, error: string, description: string, state?: string) {
+function errorRedirect(uri: string, error: string, description: string, state: string | undefined, issuer: string) {
   const url = new URL(uri);
   url.searchParams.set("error", error);
   url.searchParams.set("error_description", description);
   if (state) url.searchParams.set("state", state);
-  url.searchParams.set("iss", url.origin);
+  url.searchParams.set("iss", issuer);
   return NextResponse.redirect(url);
 }
 
@@ -40,16 +40,16 @@ export async function GET(request: Request) {
   }
 
   if (responseType !== "code" || !codeChallenge || codeChallengeMethod !== "S256") {
-    return errorRedirect(redirectUri, "invalid_request", "Authorization code + PKCE with S256 is required.", state);
+    return errorRedirect(redirectUri, "invalid_request", "Authorization code + PKCE with S256 is required.", state, url.origin);
   }
 
   if (resource !== url.origin) {
-    return errorRedirect(redirectUri, "invalid_target", "The resource must be the BrandMind MCP server.", state);
+    return errorRedirect(redirectUri, "invalid_target", "The resource must be the BrandMind MCP server.", state, url.origin);
   }
 
   const requestedScopes = scope.split(" ").filter(Boolean);
   if (requestedScopes.some((value) => !ALLOWED_SCOPES.has(value))) {
-    return errorRedirect(redirectUri, "invalid_scope", "One or more requested scopes are not supported.", state);
+    return errorRedirect(redirectUri, "invalid_scope", "One or more requested scopes are not supported.", state, url.origin);
   }
 
   const supabase = await createClient();
@@ -73,7 +73,7 @@ export async function GET(request: Request) {
     ...record,
   });
 
-  if (error) return errorRedirect(redirectUri, "server_error", "Unable to create the authorization code.", state);
+  if (error) return errorRedirect(redirectUri, "server_error", "Unable to create the authorization code.", state, url.origin);
 
   const callback = new URL(redirectUri);
   callback.searchParams.set("code", code);
