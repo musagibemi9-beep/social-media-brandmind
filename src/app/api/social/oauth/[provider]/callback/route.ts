@@ -127,9 +127,7 @@ export async function GET(request: Request, context: { params: Promise<{ provide
       const longToken = await exchangeInstagramLongLivedToken(shortToken.access_token);
       const accessToken = String(longToken.access_token);
       const profile = await fetchInstagramDirectProfile(accessToken);
-      const scopes = typeof shortToken.permissions === "string"
-        ? shortToken.permissions.split(",").map((scope) => scope.trim()).filter(Boolean)
-        : ["instagram_business_basic", "instagram_business_content_publish"];
+      const scopes = ["instagram_business_basic", "instagram_business_content_publish"];
       const tokenExpiresAt = typeof longToken.expires_in === "number" ? new Date(Date.now() + longToken.expires_in * 1000).toISOString() : null;
 
       await saveSocialAccount({
