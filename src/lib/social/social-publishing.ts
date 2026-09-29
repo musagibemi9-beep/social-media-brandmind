@@ -159,6 +159,19 @@ async function publishLinkedIn(
   return { providerPostId: response.headers.get("x-restli-id"), response: data };
 }
 
+async function publishX(token: string, content: Content) {
+  if (content.media_urls.length > 0) throw new Error("X image publishing is not enabled yet; text publishing is ready.");
+  const response = await fetch("https://api.x.com/2/tweets", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ text: content.caption }),
+    cache: "no-store",
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || typeof data?.data?.id !== "string") throw new SocialPublishError(`X publish failed (${response.status}).`, response.status, data);
+  return { providerPostId: data.data.id, response: data };
+}
+
 async function publishFacebook(
   token: string,
   account: SocialAccount,
@@ -413,6 +426,7 @@ export async function publishToSocialAccount(
   const media = Array.isArray(content.media_urls) ? content.media_urls.filter(Boolean) : [];
 
   try {
+    if (account.platform === "x") return await publishX(token, content);
     if (account.platform === "linkedin") {
       return await publishLinkedIn(token, account, content, media);
     }
