@@ -1,16 +1,17 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { createOAuthState, getOAuthRedirectBaseUrl, requireInstagramDirectProvider, requireProviderClient } from "@/lib/social/social-oauth";
+import { createOAuthState, createPKCEChallenge, createPKCEVerifier, getOAuthRedirectBaseUrl, requireInstagramDirectProvider, requireProviderClient } from "@/lib/social/social-oauth";
 import type { SocialPlatform } from "@/lib/social/social-account-types";
 
 const LINKEDIN_SCOPES = ["openid", "profile", "email", "w_member_social"];
 const INSTAGRAM_DIRECT_SCOPES = ["instagram_business_basic", "instagram_business_content_publish"];
+const X_SCOPES = ["tweet.read", "tweet.write", "users.read", "offline.access"];
 
 export async function GET(request: Request, context: { params: Promise<{ provider: string }> }) {
   try {
     const { provider } = await context.params;
     const platform = provider as SocialPlatform;
-    if (!["facebook", "instagram", "linkedin"].includes(platform)) return NextResponse.json({ error: "Unsupported OAuth provider." }, { status: 400 });
+    if (!["facebook", "instagram", "linkedin", "x"].includes(platform)) return NextResponse.json({ error: "Unsupported OAuth provider." }, { status: 400 });
 
     const requestUrl = new URL(request.url);
     const brandId = requestUrl.searchParams.get("brandId");
@@ -28,6 +29,7 @@ export async function GET(request: Request, context: { params: Promise<{ provide
 
     const config = directInstagram ? requireInstagramDirectProvider() : requireProviderClient(platform);
     const state = directInstagram ? "igdirect_" + createOAuthState() : createOAuthState();
+    const xPKCEVerifier = platform === "x" ? createPKCEVerifier() : null;
     const redirectUri = getOAuthRedirectBaseUrl(request) + "/api/social/oauth/" + platform + "/callback";
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
 
@@ -37,6 +39,7 @@ export async function GET(request: Request, context: { params: Promise<{ provide
       user_id: claimsData.claims.sub,
       provider: platform,
       redirect_uri: redirectUri,
+      code_verifier: xPKCEVerifier,
       expires_at: expiresAt,
     });
     if (stateError) throw new Error("Unable to create OAuth session.");
@@ -52,6 +55,10 @@ export async function GET(request: Request, context: { params: Promise<{ provide
     } else if (platform === "facebook" || platform === "instagram") {
       if (!("configId" in config) || !config.configId) throw new Error("Meta Facebook Login for Business configuration is not configured.");
       url.searchParams.set("config_id", String(config.configId));
+    } else if (platform === "x") {
+      url.searchParams.set("scope", X_SCOPES.join(" "));
+      url.searchParams.set("code_challenge", createPKCEChallenge(xPKCEVerifier!));
+      url.searchParams.set("code_challenge_method", "S256");
     } else {
       url.searchParams.set("scope", LINKEDIN_SCOPES.join(" "));
     }
