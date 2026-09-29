@@ -162,29 +162,82 @@ async function publishLinkedIn(
 async function uploadXImage(token: string, mediaUrl: string) {
   const source = await fetch(mediaUrl, { cache: "no-store" });
   if (!source.ok) throw new Error(`Unable to fetch media for X (${source.status}).`);
+
   const bytes = Buffer.from(await source.arrayBuffer());
   const mediaType = source.headers.get("content-type")?.split(";")[0] || "image/jpeg";
-  if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(mediaType)) {
+  if (!["image/jpeg", "image/png", "image/gif"].includes(mediaType)) {
     throw new Error(`X image type is not supported: ${mediaType}.`);
   }
+  if (bytes.byteLength > 5 * 1024 * 1024) {
+    throw new Error("X images must be 5 MB or smaller.");
+  }
 
-  const form = new URLSearchParams();
-  form.set("media_data", bytes.toString("base64"));
+  const endpoint = "https://api.x.com/2/media/upload";
+  const init = new URLSearchParams({
+    command: "INIT",
+    total_bytes: String(bytes.byteLength),
+    media_type: mediaType,
+    media_category: "tweet_image",
+  });
 
-  const response = await fetch("https://upload.x.com/1.1/media/upload.json", {
+  const initResponse = await fetch(endpoint, {
     method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/x-www-form-urlencoded",
-    },
-    body: form,
+    headers: { Authorization: `Bearer ${token}` },
+    body: init,
     cache: "no-store",
   });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok || typeof data?.media_id_string !== "string") {
-    throw new SocialPublishError(`X image upload failed (${response.status}).`, response.status, data);
+  const initData = await initResponse.json().catch(() => ({}));
+  if (!initResponse.ok || typeof initData?.data?.id !== "string") {
+    throw new SocialPublishError(
+      providerErrorMessage("X", "media initialize", initResponse.status, initData),
+      initResponse.status,
+      initData,
+    );
   }
-  return data.media_id_string as string;
+
+  const mediaId = initData.data.id as string;
+  const chunkSize = 4 * 1024 * 1024;
+
+  for (let offset = 0, segment = 0; offset < bytes.length; offset += chunkSize, segment += 1) {
+    const chunk = bytes.subarray(offset, Math.min(offset + chunkSize, bytes.length));
+    const form = new FormData();
+    form.append("command", "APPEND");
+    form.append("media_id", mediaId);
+    form.append("segment_index", String(segment));
+    form.append("media", new Blob([chunk]), "image");
+
+    const appendResponse = await fetch(endpoint, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: form,
+      cache: "no-store",
+    });
+    const appendData = await appendResponse.json().catch(() => ({}));
+    if (!appendResponse.ok) {
+      throw new SocialPublishError(
+        providerErrorMessage("X", "media append", appendResponse.status, appendData),
+        appendResponse.status,
+        appendData,
+      );
+    }
+  }
+
+  const finalizeResponse = await fetch(endpoint, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: new URLSearchParams({ command: "FINALIZE", media_id: mediaId }),
+    cache: "no-store",
+  });
+  const finalizeData = await finalizeResponse.json().catch(() => ({}));
+  if (!finalizeResponse.ok || typeof finalizeData?.data?.id !== "string") {
+    throw new SocialPublishError(
+      providerErrorMessage("X", "media finalize", finalizeResponse.status, finalizeData),
+      finalizeResponse.status,
+      finalizeData,
+    );
+  }
+
+  return mediaId;
 }
 
 async function publishX(token: string, content: Content) {
