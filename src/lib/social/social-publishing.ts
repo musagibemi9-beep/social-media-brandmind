@@ -172,22 +172,17 @@ async function uploadXImage(token: string, mediaUrl: string) {
     throw new Error("X images must be 5 MB or smaller.");
   }
 
-  // X's official current image sample uses this endpoint for photo uploads.
-  // It returns a media_id_string which is then attached to POST /2/tweets.
-  const form = new URLSearchParams();
-  form.set("media_data", bytes.toString("base64"));
-
   const response = await fetch("https://upload.x.com/1.1/media/upload.json", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/x-www-form-urlencoded",
     },
-    body: form,
+    body: new URLSearchParams({ media_data: bytes.toString("base64") }),
     cache: "no-store",
   });
-
   const data = await response.json().catch(() => ({}));
+
   if (!response.ok || typeof data?.media_id_string !== "string") {
     throw new SocialPublishError(
       providerErrorMessage("X", "image upload", response.status, data),
@@ -195,7 +190,6 @@ async function uploadXImage(token: string, mediaUrl: string) {
       data,
     );
   }
-
   return data.media_id_string as string;
 }
 
