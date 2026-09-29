@@ -77,8 +77,12 @@ async function fetchInstagramDirectProfile(accessToken: string) {
 async function exchangeXCode(code: string, redirectUri: string, codeVerifier: string) {
   const config = requireProviderClient("x");
   const body = new URLSearchParams({ client_id: config.clientId, code, redirect_uri: redirectUri, grant_type: "authorization_code", code_verifier: codeVerifier });
-  if (config.clientSecret) body.set("client_secret", config.clientSecret);
-  const response = await fetch(config.tokenUrl, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body, cache: "no-store" });
+  const headers: Record<string, string> = { "content-type": "application/x-www-form-urlencoded" };
+  if (config.clientSecret) {
+    headers.Authorization = "Basic " + Buffer.from(config.clientId + ":" + config.clientSecret).toString("base64");
+    body.delete("client_secret");
+  }
+  const response = await fetch(config.tokenUrl, { method: "POST", headers, body, cache: "no-store" });
   const data = await response.json() as Record<string, unknown>;
   if (!response.ok || typeof data.access_token !== "string") {
     const detail = typeof data.error_description === "string" ? data.error_description : typeof data.error === "string" ? data.error : null;
