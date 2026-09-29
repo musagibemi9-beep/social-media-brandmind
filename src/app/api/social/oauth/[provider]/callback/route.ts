@@ -11,9 +11,11 @@ function redirectToAccounts(request: Request, brandId: string, params: Record<st
   return NextResponse.redirect(url);
 }
 
-async function exchangeCode(platform: SocialPlatform, code: string, redirectUri: string) {
+async function exchangeCode(platform: SocialPlatform, code: string, redirectUri: string, codeVerifier?: string | null) {
   const config = requireProviderClient(platform);
-  const body = new URLSearchParams({ client_id: config.clientId, client_secret: config.clientSecret, code, redirect_uri: redirectUri, grant_type: "authorization_code" });
+  const body = new URLSearchParams({ client_id: config.clientId, code, redirect_uri: redirectUri, grant_type: "authorization_code" });
+  if (config.clientSecret) body.set("client_secret", config.clientSecret);
+  if (codeVerifier) body.set("code_verifier", codeVerifier);
   const response = await fetch(config.tokenUrl, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body, cache: "no-store" });
   const data = await response.json() as Record<string, unknown>;
   if (!response.ok || typeof data.access_token !== "string") throw new Error("Provider token exchange failed.");
@@ -72,6 +74,22 @@ async function fetchInstagramDirectProfile(accessToken: string) {
   };
 }
 
+async function exchangeXCode(code: string, redirectUri: string, codeVerifier: string) {
+  const config = requireProviderClient("x");
+  const body = new URLSearchParams({ client_id: config.clientId, code, redirect_uri: redirectUri, grant_type: "authorization_code", code_verifier: codeVerifier });
+  const response = await fetch(config.tokenUrl, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body, cache: "no-store" });
+  const data = await response.json() as Record<string, unknown>;
+  if (!response.ok || typeof data.access_token !== "string") throw new Error("X token exchange failed.");
+  return data;
+}
+
+async function fetchXProfile(accessToken: string) {
+  const response = await fetch("https://api.x.com/2/users/me?user.fields=name,username,profile_image_url", { headers: { Authorization: "Bearer " + accessToken }, cache: "no-store" });
+  const data = await response.json() as { data?: Record<string, unknown> };
+  if (!response.ok || typeof data.data?.id !== "string") throw new Error("Unable to load X profile.");
+  return { id: data.data.id, name: typeof data.data.name === "string" ? data.data.name : null, username: typeof data.data.username === "string" ? data.data.username : null, profileUrl: typeof data.data.username === "string" ? "https://x.com/" + data.data.username : null };
+}
+
 async function fetchLinkedInProfile(accessToken: string) {
   const response = await fetch("https://api.linkedin.com/v2/userinfo", { headers: { Authorization: "Bearer " + accessToken }, cache: "no-store" });
   const data = await response.json() as Record<string, unknown>;
@@ -98,7 +116,7 @@ async function fetchMetaInstagramAccounts(page: Record<string, unknown>, pageAcc
 export async function GET(request: Request, context: { params: Promise<{ provider: string }> }) {
   const { provider } = await context.params;
   const platform = provider as SocialPlatform;
-  if (!["facebook", "instagram", "linkedin"].includes(platform)) return NextResponse.json({ error: "Unsupported OAuth provider." }, { status: 400 });
+  if (!["facebook", "instagram", "linkedin", "x"].includes(platform)) return NextResponse.json({ error: "Unsupported OAuth provider." }, { status: 400 });
 
   const url = new URL(request.url);
   const state = url.searchParams.get("state");
@@ -152,13 +170,16 @@ export async function GET(request: Request, context: { params: Promise<{ provide
       return redirectToAccounts(request, oauthState.brand_id, { connected: "instagram" });
     }
 
-    const token = await exchangeCode(platform, code, oauthState.redirect_uri);
+    const token = platform === "x" ? await exchangeXCode(code, oauthState.redirect_uri, oauthState.code_verifier ?? "") : await exchangeCode(platform, code, oauthState.redirect_uri, oauthState.code_verifier);
     const accessToken = String(token.access_token);
     const refreshToken = typeof token.refresh_token === "string" ? token.refresh_token : null;
     const tokenExpiresAt = typeof token.expires_in === "number" ? new Date(Date.now() + token.expires_in * 1000).toISOString() : null;
     const refreshTokenExpiresAt = typeof token.refresh_token_expires_in === "number" ? new Date(Date.now() + token.refresh_token_expires_in * 1000).toISOString() : null;
 
-    if (platform === "linkedin") {
+    if (platform === "x") {
+      const profile = await fetchXProfile(accessToken);
+      await saveSocialAccount({ brandId: oauthState.brand_id, platform, providerAccountId: profile.id, accountName: profile.name, username: profile.username, profileUrl: profile.profileUrl, accessToken, refreshToken, tokenExpiresAt, refreshTokenExpiresAt, scopes: ["tweet.read", "tweet.write", "users.read", "offline.access"], metadata: { provider: "x" } });
+    } else if (platform === "linkedin") {
       const profile = await fetchLinkedInProfile(accessToken);
       await saveSocialAccount({ brandId: oauthState.brand_id, platform, providerAccountId: profile.id, accountName: profile.name, username: profile.username, profileUrl: profile.profileUrl, accessToken, refreshToken, tokenExpiresAt, refreshTokenExpiresAt, scopes: ["openid", "profile", "email", "w_member_social"], metadata: { provider: "linkedin", authorUrn: "urn:li:person:" + profile.id } });
     } else {
