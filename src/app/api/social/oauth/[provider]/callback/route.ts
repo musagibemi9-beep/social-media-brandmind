@@ -77,6 +77,7 @@ async function fetchInstagramDirectProfile(accessToken: string) {
 async function exchangeXCode(code: string, redirectUri: string, codeVerifier: string) {
   const config = requireProviderClient("x");
   const body = new URLSearchParams({ client_id: config.clientId, code, redirect_uri: redirectUri, grant_type: "authorization_code", code_verifier: codeVerifier });
+  if (config.clientSecret) body.set("client_secret", config.clientSecret);
   const response = await fetch(config.tokenUrl, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body, cache: "no-store" });
   const data = await response.json() as Record<string, unknown>;
   if (!response.ok || typeof data.access_token !== "string") throw new Error("X token exchange failed.");
@@ -126,7 +127,7 @@ export async function GET(request: Request, context: { params: Promise<{ provide
 
   const directInstagram = platform === "instagram" && state.startsWith("igdirect_");
   const supabase = await createClient();
-  const { data: oauthState, error: stateError } = await supabase.from("social_oauth_states").select("id,state,brand_id,user_id,provider,redirect_uri,expires_at,consumed_at").eq("state", state).maybeSingle();
+  const { data: oauthState, error: stateError } = await supabase.from("social_oauth_states").select("id,state,brand_id,user_id,provider,redirect_uri,code_verifier,expires_at,consumed_at").eq("state", state).maybeSingle();
   if (stateError || !oauthState) return NextResponse.json({ error: "Invalid OAuth state." }, { status: 400 });
   if (oauthState.provider !== platform) return NextResponse.json({ error: "OAuth provider mismatch." }, { status: 400 });
   if (oauthState.consumed_at || new Date(oauthState.expires_at).getTime() < Date.now()) return redirectToAccounts(request, oauthState.brand_id, { error: "OAuth session expired." });
