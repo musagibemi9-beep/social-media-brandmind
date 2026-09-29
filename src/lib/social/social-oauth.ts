@@ -1,6 +1,6 @@
 import "server-only";
 
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { SocialPlatform } from "./social-account-types";
 
 export interface SocialOAuthState {
@@ -20,6 +20,14 @@ export function createOAuthState(): string {
 
 export function createOAuthStateId(): string {
   return randomUUID();
+}
+
+export function createPKCEVerifier(): string {
+  return randomBytes(48).toString("base64url");
+}
+
+export function createPKCEChallenge(verifier: string): string {
+  return createHash("sha256").update(verifier).digest("base64url");
 }
 
 export function getProviderConfig(provider: SocialPlatform) {
@@ -43,6 +51,12 @@ export function getProviderConfig(provider: SocialPlatform) {
       clientSecret: process.env.LINKEDIN_CLIENT_SECRET,
       authorizationUrl: "https://www.linkedin.com/oauth/v2/authorization",
       tokenUrl: "https://www.linkedin.com/oauth/v2/accessToken",
+    },
+    x: {
+      clientId: process.env.X_CLIENT_ID,
+      clientSecret: process.env.X_CLIENT_SECRET,
+      authorizationUrl: "https://x.com/i/oauth2/authorize",
+      tokenUrl: "https://api.x.com/2/oauth2/token",
     },
     bluesky: {
       clientId: process.env.BLUESKY_CLIENT_ID,
