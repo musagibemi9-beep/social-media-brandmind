@@ -226,10 +226,11 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
   }
 
   async function publishEverywhere() {
-    if (!brandId || !title.trim() || !caption.trim()) {
-      setStatus("Title and caption are required.");
+    if (!brandId || !caption.trim()) {
+      setStatus("Write something for your post first.");
       return;
     }
+    const postTitle = title.trim() || caption.trim().slice(0, 80) || "Social post";
     if (!selectedAccounts.length) {
       setStatus("Select at least one connected destination.");
       return;
@@ -253,7 +254,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
         body: JSON.stringify({
           contentId: draftId,
           brandId,
-          title,
+          title: postTitle,
           caption,
           hashtags: hashtags.split(/[\s,]+/).map((tag) => tag.trim()).filter(Boolean),
           mediaUrls: media.filter((item) => item.status === "uploaded").map((item) => item.url),
@@ -278,11 +279,12 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
   }
 
   async function scheduleContent() {
-    if (!brandId || !title.trim() || !caption.trim()) { setStatus("Title and caption are required."); return; }
+    if (!brandId || !caption.trim()) { setStatus("Write something for your post first."); return; }
+    const postTitle = title.trim() || caption.trim().slice(0, 80) || "Social post";
     if (!selectedAccounts.length) { setStatus("Select at least one destination."); return; }
     if (!scheduleAt) { setStatus("Choose a date and time."); return; }
     if (media.some((item) => item.status !== "uploaded" || !/^https?:\/\//i.test(item.url))) { setStatus("All media must finish uploading before scheduling."); return; }
-    const contentResponse = await fetch("/api/content", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contentId: draftId, brandId, title, caption, hashtags: hashtags.split(/[\s,]+/).filter(Boolean), platform: "multi-platform", format: "social-post", objective, sourceContent: sourceContent || null, sourceUrl: sourceUrl || null, mediaUrls: media.filter((item) => item.status === "uploaded").map((item) => item.url), status: "scheduled", scheduledAt: new Date(scheduleAt).toISOString() }) });
+    const contentResponse = await fetch("/api/content", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contentId: draftId, brandId, title: postTitle, caption, hashtags: hashtags.split(/[\s,]+/).filter(Boolean), platform: "multi-platform", format: "social-post", objective, sourceContent: sourceContent || null, sourceUrl: sourceUrl || null, mediaUrls: media.filter((item) => item.status === "uploaded").map((item) => item.url), status: "scheduled", scheduledAt: new Date(scheduleAt).toISOString() }) });
     const contentData = await contentResponse.json();
     if (!contentResponse.ok) throw new Error(contentData.error || "Could not create content.");
     const targetResponse = await fetch("/api/content-targets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contentId: contentData.item.id, socialAccountIds: selectedAccounts, scheduledAt: new Date(scheduleAt).toISOString() }) });
@@ -345,252 +347,150 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
 
   return (
     <main className="min-h-[calc(100vh-4.25rem)] bg-[radial-gradient(circle_at_82%_0%,rgba(124,58,237,.08),transparent_30rem)] px-4 py-6 text-white sm:px-6 lg:px-8 lg:py-8">
-      <div className="mx-auto max-w-[1480px]">
-        <div className="flex flex-col gap-5 border-b border-white/[0.07] pb-6 lg:flex-row lg:items-end lg:justify-between">
+      <div className="mx-auto max-w-4xl">
+        <header className="flex items-center justify-between gap-4 border-b border-white/[0.07] pb-5">
           <div>
-            <Link href="/dashboard" className="text-xs font-semibold text-white/35 transition hover:text-white">← Home</Link>
-            <div className="mt-3 flex items-center gap-3">
-              <h1 className="text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">Create content</h1>
-              <span className="rounded-full border border-white/[0.08] bg-white/[0.035] px-2.5 py-1 text-[10px] font-semibold text-white/40">
-                {autoSaveState === "saving" ? "Saving…" : autoSaveState === "saved" ? "Saved" : autoSaveState === "error" ? "Save error" : "Draft"}
-              </span>
-            </div>
-            <p className="mt-2 max-w-2xl text-sm text-white/40">Create manually, ask BrandMind for help, then choose where and when to publish.</p>
+            <Link href="/dashboard" className="text-xs font-semibold text-white/35 hover:text-white">← Home</Link>
+            <h1 className="mt-2 text-3xl font-semibold tracking-tight">Create a post</h1>
+            <p className="mt-1 text-sm text-white/35">Write it once. Choose where it goes. BrandMind does the rest.</p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <select value={brandId} onChange={(e) => { setBrandId(e.target.value); setSelectedAccounts([]); }} className="rounded-xl border border-white/[0.09] bg-white/[0.035] px-3.5 py-2.5 text-sm font-semibold text-white outline-none focus-visible:ring-2 focus-visible:ring-violet-300/70">
+          <div className="flex items-center gap-2">
+            <select value={brandId} onChange={(e) => { setBrandId(e.target.value); setSelectedAccounts([]); }} className="max-w-[170px] rounded-xl border border-white/[0.09] bg-white/[0.035] px-3 py-2.5 text-sm font-semibold text-white outline-none">
               {brands.map((brand) => <option key={brand.id} value={brand.id} className="bg-[#11131a]">{brand.name}</option>)}
             </select>
-            <Link href="/dashboard/content" className="rounded-xl border border-white/[0.09] bg-white/[0.035] px-4 py-2.5 text-sm font-semibold text-white/65 transition hover:bg-white/[0.07]">Library</Link>
+            <Link href="/dashboard/content" className="rounded-xl border border-white/[0.09] bg-white/[0.035] px-3.5 py-2.5 text-xs font-semibold text-white/65 hover:bg-white/[0.07]">Library</Link>
           </div>
-        </div>
+        </header>
 
-        <div className="mt-6 grid gap-5 xl:grid-cols-[minmax(0,1fr)_390px]">
-          <section className="space-y-5">
-            <div className="rounded-[20px] border border-white/[0.08] bg-white/[0.025] p-4 shadow-[0_18px_55px_rgba(0,0,0,.16)] sm:p-5">
-              <div className="flex items-center justify-between gap-4">
-                <div>
-                  <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-violet-200/55">Content</p>
-                  <h2 className="mt-2 text-xl font-semibold">What do you want to publish?</h2>
-                </div>
-                <span className="text-[11px] text-white/25">Manual control</span>
+        <div className="mt-6 space-y-4">
+          <section className="rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-5 shadow-[0_18px_55px_rgba(0,0,0,.14)] sm:p-7">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-violet-200/50">1 · Your message</p>
+                <h2 className="mt-1.5 text-xl font-semibold">What do you want to say?</h2>
               </div>
-
-              <div className="mt-6 grid gap-4">
-                <input
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Internal title"
-                  className="rounded-2xl border border-white/[0.08] bg-black/10 px-4 py-3.5 text-sm font-medium text-white outline-none placeholder:text-white/20 focus:border-violet-300/40 focus:ring-2 focus:ring-violet-300/10"
-                />
-                <textarea
-                  value={caption}
-                  onChange={(e) => setCaption(e.target.value)}
-                  placeholder="Write your post…"
-                  className="min-h-[190px] resize-y rounded-2xl border border-white/[0.08] bg-black/10 p-5 text-[15px] leading-7 text-white outline-none placeholder:text-white/20 focus:border-violet-300/40 focus:ring-2 focus:ring-violet-300/10"
-                />
-                <input
-                  value={hashtags}
-                  onChange={(e) => setHashtags(e.target.value)}
-                  placeholder="#hashtags"
-                  className="rounded-2xl border border-white/[0.08] bg-black/10 px-4 py-3.5 text-sm text-white outline-none placeholder:text-white/20 focus:border-violet-300/40"
-                />
-              </div>
-
-              <div className="mt-4 rounded-xl border border-violet-300/[0.12] bg-gradient-to-br from-violet-400/[0.08] to-cyan-300/[0.025] p-4 sm:p-5">
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-300/10 text-violet-200">✦</span>
-                      <div>
-                        <p className="text-sm font-semibold">Ask BrandMind</p>
-                        <p className="text-[11px] text-white/35">Turn your idea or source material into a draft.</p>
-                      </div>
-                    </div>
-                  </div>
-                  <select value={aiPlatform} onChange={(e) => setAiPlatform(e.target.value as typeof aiPlatform)} className="rounded-xl border border-white/[0.09] bg-black/20 px-3 py-2 text-xs font-semibold text-white/70 outline-none">
-                    {platforms.map((platform) => <option key={platform} value={platform} className="bg-[#11131a]">{platformLabel[platform] || platform}</option>)}
-                  </select>
-                </div>
-                <textarea value={sourceContent} onChange={(e) => setSourceContent(e.target.value)} placeholder="Give BrandMind the facts, idea, talking points or source material…" className="mt-4 min-h-28 w-full resize-y rounded-xl border border-white/[0.07] bg-black/15 p-3.5 text-sm leading-6 text-white outline-none placeholder:text-white/20 focus:border-violet-300/35" />
-                <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_180px]">
-                  <input value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} placeholder="Source URL (optional)" className="rounded-xl border border-white/[0.07] bg-black/15 px-3 py-2.5 text-xs text-white outline-none placeholder:text-white/20" />
-                  <input value={objective} onChange={(e) => setObjective(e.target.value)} placeholder="Objective" className="rounded-xl border border-white/[0.07] bg-black/15 px-3 py-2.5 text-xs text-white outline-none placeholder:text-white/20" />
-                </div>
-                <div className="mt-3 flex justify-end">
-                  <button onClick={generate} disabled={loading || !sourceContent.trim()} className="rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-zinc-950 transition hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40">
-                    {loading ? "Working…" : "Generate suggestion"}
-                  </button>
-                </div>
-              </div>
+              <span className="text-[10px] text-white/25">{autoSaveState === "saving" ? "Saving…" : autoSaveState === "saved" ? "Saved" : ""}</span>
             </div>
-
-            <div className="rounded-[20px] border border-white/[0.08] bg-white/[0.025] p-4 shadow-[0_18px_55px_rgba(0,0,0,.14)] sm:p-5">
-              <div className="flex items-center justify-between gap-4">
-                <div>
-                  <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/30">Media</p>
-                  <h2 className="mt-2 text-xl font-semibold">Add your artwork</h2>
-                  <p className="mt-1 text-xs text-white/30">JPG, PNG or WebP · up to 10 MB each</p>
-                </div>
-                <button type="button" onClick={() => fileInput.current?.click()} disabled={loading} className="rounded-xl border border-white/[0.09] bg-white/[0.035] px-4 py-2.5 text-xs font-bold text-white/70 transition hover:bg-white/[0.07] disabled:opacity-40">+ Add media</button>
-                <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => uploadFiles(e.target.files)} />
-              </div>
-              {media.length ? (
-                <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            <textarea
+              value={caption}
+              onChange={(e) => setCaption(e.target.value)}
+              placeholder="Write your message here…"
+              className="mt-5 min-h-[190px] w-full resize-y rounded-2xl border border-white/[0.08] bg-black/10 p-5 text-[15px] leading-7 text-white outline-none placeholder:text-white/20 focus:border-violet-300/40 focus:ring-2 focus:ring-violet-300/10"
+            />
+            <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]">
+              <button type="button" onClick={() => fileInput.current?.click()} disabled={loading} className="flex min-h-20 items-center justify-center rounded-2xl border border-dashed border-white/[0.10] bg-black/10 px-4 text-sm font-semibold text-white/55 hover:border-violet-300/30 hover:text-white/80 disabled:opacity-40">
+                {media.length ? `📷 ${media.length} photo${media.length === 1 ? "" : "s"} added · Add more` : "＋ Add a photo"}
+              </button>
+              <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => uploadFiles(e.target.files)} />
+              {media.length > 0 && (
+                <div className="flex gap-2 overflow-x-auto rounded-2xl border border-white/[0.08] bg-black/10 p-2">
                   {media.map((item, index) => (
-                    <div key={item.url || item.previewUrl || item.name + index} className="group relative overflow-hidden rounded-2xl border border-white/[0.08] bg-black/20">
-                      <img src={item.previewUrl || item.url} alt={item.name} className="aspect-square w-full object-cover" />
-                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-3 pt-8">
-                        <p className="truncate text-[10px] text-white/65">{item.status === "uploading" ? "Uploading…" : item.status === "failed" ? "Upload failed" : item.name}</p>
-                      </div>
-                      <button type="button" onClick={() => removeMedia(item.url || item.previewUrl || "")} className="absolute right-2 top-2 rounded-lg bg-black/70 px-2 py-1 text-[10px] font-semibold text-white/80 opacity-0 transition group-hover:opacity-100 focus:opacity-100">Remove</button>
+                    <div key={item.url || item.previewUrl || item.name + index} className="group relative h-16 w-16 shrink-0 overflow-hidden rounded-xl">
+                      <img src={item.previewUrl || item.url} alt="" className="h-full w-full object-cover" />
+                      <button type="button" onClick={() => removeMedia(item.url || item.previewUrl || "")} className="absolute right-1 top-1 rounded-md bg-black/70 px-1.5 py-0.5 text-[9px] text-white">×</button>
                     </div>
                   ))}
                 </div>
-              ) : (
-                <button type="button" onClick={() => fileInput.current?.click()} className="mt-5 flex min-h-32 w-full flex-col items-center justify-center rounded-2xl border border-dashed border-white/[0.10] bg-black/10 text-center transition hover:border-violet-300/30 hover:bg-violet-300/[0.025]">
-                  <span className="text-2xl text-white/25">＋</span>
-                  <span className="mt-2 text-sm font-semibold text-white/55">Drop or choose media</span>
-                  <span className="mt-1 text-xs text-white/25">Your original artwork is preserved in storage.</span>
-                </button>
               )}
-            </div>
-
-            <div className="rounded-[20px] border border-white/[0.08] bg-white/[0.025] p-4 sm:p-5">
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/30">Optional</p>
-                <h2 className="mt-2 text-xl font-semibold">Add a destination link</h2>
-              </div>
-              <input value={publishedLink} onChange={(e) => setPublishedLink(e.target.value)} placeholder="https://example.com/story" className="mt-5 w-full rounded-2xl border border-white/[0.08] bg-black/10 px-4 py-3.5 text-sm text-white outline-none placeholder:text-white/20 focus:border-violet-300/40" />
-              <p className="mt-2 text-xs text-white/25">This link is included in the published post. It is separate from your source material.</p>
             </div>
           </section>
 
-          <aside className="h-fit space-y-4 xl:sticky xl:top-24">
-            <section className="rounded-[20px] border border-white/[0.08] bg-white/[0.035] p-4 shadow-[0_18px_55px_rgba(0,0,0,.18)] sm:p-5">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-cyan-200/45">Live preview</p>
-                  <h2 className="mt-1.5 text-base font-semibold">How it will look</h2>
+          <section className="rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-5 shadow-[0_18px_55px_rgba(0,0,0,.12)] sm:p-7">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-cyan-200/50">2 · Where should it go?</p>
+              <h2 className="mt-1.5 text-xl font-semibold">Choose your accounts</h2>
+              <p className="mt-1 text-xs text-white/30">Tick the places where you want this post to appear.</p>
+            </div>
+            <div className="mt-5 grid gap-2 sm:grid-cols-2">
+              {brandAccounts.length ? brandAccounts.map((account) => (
+                <label key={account.id} className="flex cursor-pointer items-center gap-3 rounded-2xl border border-white/[0.07] bg-black/10 p-3.5 hover:border-white/[0.14]">
+                  <input type="checkbox" checked={selectedAccounts.includes(account.id)} onChange={() => toggleAccount(account.id)} className="h-4 w-4 accent-violet-400" />
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/[0.07] text-xs font-bold text-white/70">{platformLabel[account.platform]?.slice(0, 2) || "SM"}</span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold text-white/80">{platformLabel[account.platform] || account.platform}</span>
+                    <span className="block truncate text-[11px] text-white/30">{account.account_name || account.username || "Connected account"}</span>
+                  </span>
+                </label>
+              )) : (
+                <div className="rounded-2xl border border-dashed border-white/10 p-5 sm:col-span-2">
+                  <p className="text-sm text-white/45">No social accounts are connected yet.</p>
+                  <Link href="/dashboard/social-accounts" className="mt-2 inline-block text-xs font-semibold text-white/75 hover:text-white">Connect an account →</Link>
                 </div>
-                <span className="rounded-full border border-white/[0.07] bg-white/[0.035] px-2 py-1 text-[9px] font-semibold text-white/35">
-                  {previewAccount ? platformLabel[previewAccount.platform] || previewAccount.platform : "Preview"}
-                </span>
+              )}
+            </div>
+          </section>
+
+          <details className="rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-5 sm:p-7">
+            <summary className="cursor-pointer list-none text-sm font-semibold text-white/75">✨ Let BrandMind help me write it</summary>
+            <div className="mt-5 space-y-3">
+              <textarea value={sourceContent} onChange={(e) => setSourceContent(e.target.value)} placeholder="Tell BrandMind what the post is about…" className="min-h-28 w-full rounded-2xl border border-white/[0.08] bg-black/10 p-4 text-sm leading-6 text-white outline-none placeholder:text-white/20" />
+              <div className="grid gap-2 sm:grid-cols-2">
+                <select value={aiPlatform} onChange={(e) => setAiPlatform(e.target.value as typeof aiPlatform)} className="rounded-xl border border-white/[0.08] bg-black/10 px-3 py-3 text-xs text-white outline-none">
+                  {platforms.map((platform) => <option key={platform} value={platform} className="bg-[#11131a]">{platformLabel[platform] || platform}</option>)}
+                </select>
+                <input value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} placeholder="Source link (optional)" className="rounded-xl border border-white/[0.08] bg-black/10 px-3 py-3 text-xs text-white outline-none" />
               </div>
-              <div className="mt-3 flex gap-1 overflow-x-auto pb-1">
-                {brandAccounts.map((account) => (
-                  <button
-                    key={account.id}
-                    type="button"
-                    onClick={() => setPreviewPlatform(account.platform)}
-                    className={`shrink-0 rounded-lg px-2.5 py-1.5 text-[10px] font-semibold transition ${previewPlatform === account.platform ? "bg-white/[0.1] text-white" : "text-white/30 hover:bg-white/[0.05] hover:text-white/65"}`}
-                  >
-                    {platformLabel[account.platform] || account.platform}
-                  </button>
+              <button onClick={generate} disabled={loading || !sourceContent.trim()} className="rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-zinc-950 disabled:opacity-40">{loading ? "Writing…" : "Create a suggestion"}</button>
+            </div>
+          </details>
+
+          <details className="rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-5 sm:p-7">
+            <summary className="cursor-pointer list-none text-sm font-semibold text-white/75">More options</summary>
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              <input value={hashtags} onChange={(e) => setHashtags(e.target.value)} placeholder="#hashtags (optional)" className="rounded-xl border border-white/[0.08] bg-black/10 px-3 py-3 text-xs text-white outline-none" />
+              <input value={publishedLink} onChange={(e) => setPublishedLink(e.target.value)} placeholder="Link to share (optional)" className="rounded-xl border border-white/[0.08] bg-black/10 px-3 py-3 text-xs text-white outline-none" />
+              <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Internal title (optional)" className="rounded-xl border border-white/[0.08] bg-black/10 px-3 py-3 text-xs text-white outline-none" />
+              <input value={objective} onChange={(e) => setObjective(e.target.value)} placeholder="Goal (optional)" className="rounded-xl border border-white/[0.08] bg-black/10 px-3 py-3 text-xs text-white outline-none" />
+            </div>
+          </details>
+
+          <section className="rounded-[24px] border border-violet-300/[0.12] bg-violet-300/[0.04] p-5 sm:p-7">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-violet-200/50">3 · Publish</p>
+                <h2 className="mt-1.5 text-xl font-semibold">Ready?</h2>
+                <p className="mt-1 text-xs text-white/30">{selectedAccounts.length ? `${selectedAccounts.length} account${selectedAccounts.length === 1 ? "" : "s"} selected` : "Choose at least one account above."}</p>
+              </div>
+              <div className="flex w-full flex-col gap-2 sm:w-auto sm:min-w-56">
+                <button onClick={publishEverywhere} disabled={loading || !selectedAccounts.length} className="w-full rounded-2xl bg-white px-6 py-3.5 text-sm font-bold text-zinc-950 shadow-[0_10px_35px_rgba(255,255,255,.07)] disabled:cursor-not-allowed disabled:opacity-40">
+                  {loading ? "Publishing…" : "Publish now"}
+                </button>
+                <button onClick={saveDraft} disabled={loading} className="w-full rounded-xl border border-white/[0.09] bg-white/[0.025] px-4 py-2.5 text-xs font-semibold text-white/65 disabled:opacity-40">Save for later</button>
+              </div>
+            </div>
+          </section>
+
+          <details className="rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-5 sm:p-7">
+            <summary className="cursor-pointer list-none text-sm font-semibold text-white/75">🕒 Schedule for later</summary>
+            <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+              <input id="schedule-panel" type="datetime-local" value={scheduleAt} onChange={(e) => setScheduleAt(e.target.value)} className="flex-1 rounded-xl border border-white/[0.08] bg-black/10 px-3 py-3 text-sm text-white outline-none [color-scheme:dark]" />
+              <button onClick={async () => { setLoading(true); setStatus("Scheduling…"); try { await scheduleContent(); } catch (error) { setStatus(error instanceof Error ? error.message : "Scheduling failed."); } finally { setLoading(false); } }} disabled={loading || !selectedAccounts.length} className="rounded-xl border border-white/[0.09] bg-white/[0.035] px-5 py-3 text-sm font-semibold text-white/75 disabled:opacity-40">Schedule</button>
+            </div>
+          </details>
+
+          {publishingResults && (
+            <section className="rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-5 sm:p-7">
+              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/30">Result</p>
+              <h2 className="mt-1.5 text-lg font-semibold">{publishingResults.every((item) => item.status === "published") ? "Published successfully" : "Publishing results"}</h2>
+              <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                {publishingResults.map((item, index) => (
+                  <div key={index} className="rounded-xl border border-white/[0.07] bg-black/10 p-3">
+                    <div className="flex justify-between gap-3 text-xs">
+                      <span className="font-semibold text-white/75">{platformLabel[item.platform] || item.platform}</span>
+                      <span className={item.status === "published" ? "font-semibold text-emerald-300" : "font-semibold text-red-300"}>{item.status === "published" ? "✓ Published" : "✕ Failed"}</span>
+                    </div>
+                    <p className="mt-1 text-[10px] text-white/30">{item.accountName}</p>
+                    {item.error && <p className="mt-2 text-[10px] text-red-300/80">{item.error}</p>}
+                  </div>
                 ))}
               </div>
-              <div className="mt-3 overflow-hidden rounded-[16px] border border-black/10 bg-white text-zinc-900 shadow-[0_12px_35px_rgba(0,0,0,.18)]">
-                <div className="flex items-center gap-2 border-b border-zinc-100 px-3 py-2.5">
-                  <div className="flex h-7 w-7 items-center justify-center rounded-full bg-zinc-900 text-[9px] font-bold text-white">
-                    {previewAccount ? (previewAccount.account_name || previewAccount.username || "BM").slice(0, 2).toUpperCase() : "BM"}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="truncate text-[10px] font-bold">{previewAccount?.account_name || previewAccount?.username || "Your brand"}</p>
-                    <p className="text-[9px] text-zinc-400">{platformLabel[previewPlatform] || previewPlatform} · now</p>
-                  </div>
-                </div>
-                {previewMedia ? (
-                  <img src={previewMedia.previewUrl || previewMedia.url} alt="Post preview" className="aspect-[4/3] w-full object-cover" />
-                ) : (
-                  <div className="flex aspect-[4/3] items-center justify-center bg-zinc-100 text-[10px] font-semibold text-zinc-400">Add media to preview the visual</div>
-                )}
-                <div className="space-y-1.5 px-3 py-3">
-                  <p className="line-clamp-5 whitespace-pre-wrap text-[11px] leading-5 text-zinc-700">{caption || "Your caption will appear here as you write."}</p>
-                  {hashtags && <p className="line-clamp-2 text-[10px] text-violet-600">{hashtags}</p>}
-                </div>
-              </div>
+              <Link href="/dashboard/content?status=published" className="mt-4 inline-flex rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-zinc-950">View published posts</Link>
             </section>
+          )}
 
-            <section className="rounded-[20px] border border-white/[0.08] bg-white/[0.035] p-4 shadow-[0_18px_55px_rgba(0,0,0,.18)] sm:p-5">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/30">Destinations</p>
-                  <h2 className="mt-2 text-xl font-semibold">Publish to</h2>
-                </div>
-                <button type="button" onClick={selectAll} disabled={!brandAccounts.length} className="text-[11px] font-semibold text-white/35 transition hover:text-white disabled:opacity-30">{allSelected ? "Clear" : "Select all"}</button>
-              </div>
-              <div className="mt-5 grid gap-2">
-                {brandAccounts.length ? brandAccounts.map((account) => (
-                  <label key={account.id} className="group flex cursor-pointer items-center gap-3 rounded-2xl border border-white/[0.07] bg-black/10 p-3 transition hover:border-white/[0.13] hover:bg-white/[0.035]">
-                    <input type="checkbox" checked={selectedAccounts.includes(account.id)} onChange={() => toggleAccount(account.id)} className="h-4 w-4 accent-violet-400" />
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.07] text-[10px] font-bold text-white/70">{platformLabel[account.platform]?.slice(0, 2) || "SM"}</span>
-                    <span className="min-w-0">
-                      <span className="block truncate text-xs font-semibold text-white/80">{platformLabel[account.platform] || account.platform}</span>
-                      <span className="block truncate text-[10px] text-white/30">{account.account_name || account.username || "Connected account"}</span>
-                    </span>
-                  </label>
-                )) : (
-                  <div className="rounded-2xl border border-dashed border-white/10 p-4">
-                    <p className="text-xs leading-5 text-white/35">No connected accounts for this brand.</p>
-                    <Link href="/dashboard/social-accounts" className="mt-2 inline-block text-xs font-semibold text-white/70">Connect accounts →</Link>
-                  </div>
-                )}
-              </div>
-            </section>
-
-            <section className="rounded-[20px] border border-white/[0.08] bg-white/[0.025] p-4 sm:p-5">
-              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/30">When</p>
-              <div className="mt-4 grid grid-cols-2 gap-2 rounded-xl bg-black/15 p-1">
-                <button type="button" className="rounded-lg bg-white/[0.08] px-3 py-2 text-xs font-semibold text-white/75">Now</button>
-                <button type="button" onClick={() => document.getElementById("schedule-panel")?.scrollIntoView({ behavior: "smooth", block: "center" })} className="rounded-lg px-3 py-2 text-xs font-semibold text-white/35 transition hover:text-white/70">Schedule</button>
-              </div>
-              <button onClick={publishEverywhere} disabled={loading || !selectedAccounts.length} className="mt-4 w-full rounded-2xl bg-white px-4 py-3.5 text-sm font-bold text-zinc-950 shadow-[0_10px_35px_rgba(255,255,255,.07)] transition hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40">
-                {loading ? "Publishing…" : "Publish now"}
-              </button>
-              <button onClick={saveDraft} disabled={loading} className="mt-2 w-full rounded-2xl border border-white/[0.09] bg-white/[0.025] px-4 py-3 text-sm font-semibold text-white/70 transition hover:bg-white/[0.06] disabled:opacity-40">
-                {draftId ? "Save draft" : "Save draft"}
-              </button>
-            </section>
-
-            <section id="schedule-panel" className="rounded-[20px] border border-white/[0.08] bg-white/[0.025] p-4 sm:p-5">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/30">Schedule</p>
-                  <h2 className="mt-2 text-lg font-semibold">Choose when</h2>
-                </div>
-                <span className="text-[10px] text-white/25">Local time</span>
-              </div>
-              <input type="datetime-local" value={scheduleAt} onChange={(e) => setScheduleAt(e.target.value)} className="mt-4 w-full rounded-xl border border-white/[0.08] bg-black/15 px-3 py-3 text-sm text-white outline-none [color-scheme:dark]" />
-              <button onClick={async () => { setLoading(true); setStatus("Scheduling…"); try { await scheduleContent(); } catch (error) { setStatus(error instanceof Error ? error.message : "Scheduling failed."); } finally { setLoading(false); } }} disabled={loading || !selectedAccounts.length} className="mt-3 w-full rounded-xl border border-white/[0.09] bg-white/[0.035] px-4 py-3 text-sm font-semibold text-white/75 transition hover:bg-white/[0.07] disabled:opacity-40">
-                Schedule post
-              </button>
-            </section>
-
-            {publishingResults && (
-              <section className="rounded-[26px] border border-white/[0.08] bg-white/[0.025] p-5 sm:p-6">
-                <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/30">Result</p>
-                <h2 className="mt-2 text-lg font-semibold">Publishing results</h2>
-                <div className="mt-4 grid gap-2">
-                  {publishingResults.map((item, index) => (
-                    <div key={index} className="rounded-xl border border-white/[0.07] bg-black/10 p-3">
-                      <div className="flex justify-between gap-3 text-xs">
-                        <span className="font-semibold text-white/75">{platformLabel[item.platform] || item.platform}</span>
-                        <span className={item.status === "published" ? "font-semibold text-emerald-300" : "font-semibold text-red-300"}>{item.status === "published" ? "✓ Published" : "✕ Failed"}</span>
-                      </div>
-                      <p className="mt-1 text-[10px] text-white/30">{item.accountName}</p>
-                      {item.error && <p className="mt-2 text-[10px] text-red-300/80">{item.error}</p>}
-                    </div>
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {status && (
-              <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-4 text-xs leading-5 text-white/55">
-                {status}
-              </div>
-            )}
-          </aside>
+          {status && (
+            <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-4 text-xs leading-5 text-white/55">{status}</div>
+          )}
         </div>
       </div>
     </main>
