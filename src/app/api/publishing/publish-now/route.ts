@@ -115,11 +115,34 @@ export async function POST(request: Request) {
 
     const published = results.filter(r => r.status === "published").length;
     const failed = results.filter(r => r.status === "failed").length;
-    await db.from("content_items").update({
-      status: published > 0 ? (failed > 0 ? "published" : "published") : (failed > 0 ? "failed" : "draft"),
+    const finalStatus = published > 0 ? "published" : failed > 0 ? "failed" : "draft";
+    const finalUpdate = {
+      status: finalStatus,
       published_at: published > 0 ? new Date().toISOString() : null,
       provider_post_ids: Object.fromEntries(results.filter(r => r.providerPostId).map(r => [r.accountId, r.providerPostId])),
-    }).eq("id", content.id);
+    };
+    const { error: contentStatusError } = await db
+      .from("content_items")
+      .update(finalUpdate)
+      .eq("id", content.id);
+
+    // The post may already be published even if the user's RLS session cannot
+    // persist the final library status. Ownership was verified above, so use
+    // the service client only as a persistence fallback.
+    if (contentStatusError) {
+      const adminDb = createAdminClient();
+      const { error: adminStatusError } = await adminDb
+        .from("content_items")
+        .update(finalUpdate)
+        .eq("id", content.id)
+        .eq("created_by", userId);
+      if (adminStatusError) {
+        return NextResponse.json(
+          { contentId: content.id, published, failed, results, libraryStatusError: adminStatusError.message },
+          { status: published > 0 ? 200 : 502 },
+        );
+      }
+    }
 
     return NextResponse.json({ contentId: content.id, published, failed, results }, { status: published > 0 ? 200 : 502 });
   } catch (error) {
