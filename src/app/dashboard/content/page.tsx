@@ -153,7 +153,21 @@ export default async function ContentLibraryPage({
 
   if (activeBrandIds.length) contentQuery = contentQuery.in("brand_id", activeBrandIds);
 
-  if (status) contentQuery = contentQuery.eq("status", status);
+  // Needs attention is a target-level state: one channel can fail while another succeeds.
+  if (status === "failed") {
+    const { data: failedTargets } = await supabase
+      .from("content_targets")
+      .select("content_id")
+      .eq("status", "failed");
+    const failedContentIds = Array.from(new Set((failedTargets ?? []).map((target) => target.content_id)));
+    contentQuery = contentQuery.in(
+      "id",
+      failedContentIds.length ? failedContentIds : ["00000000-0000-0000-0000-000000000000"],
+    );
+  } else if (status) {
+    contentQuery = contentQuery.eq("status", status);
+  }
+
   if (query) contentQuery = contentQuery.or(`title.ilike.%${query}%,caption.ilike.%${query}%`);
 
   const { data: items, error } = await contentQuery;
