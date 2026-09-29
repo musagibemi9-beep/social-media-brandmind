@@ -36,6 +36,42 @@ export async function getValidSocialAccessToken(account: {
     return data.access_token;
   }
 
+  if (account.platform === "x" && account.refresh_token_encrypted) {
+    const config = getProviderConfig("x");
+    if (!config.clientId || !config.clientSecret || !config.tokenUrl) throw new Error("X OAuth is not configured.");
+    const refreshToken = await decryptSocialToken(account.refresh_token_encrypted);
+    const body = new URLSearchParams({
+      refresh_token: refreshToken,
+      grant_type: "refresh_token",
+      client_id: config.clientId,
+    });
+    const response = await fetch(config.tokenUrl, {
+      method: "POST",
+      headers: {
+        "content-type": "application/x-www-form-urlencoded",
+        Authorization: "Basic " + Buffer.from(config.clientId + ":" + config.clientSecret).toString("base64"),
+      },
+      body,
+      cache: "no-store",
+    });
+    const data = await response.json() as Record<string, unknown>;
+    if (!response.ok || typeof data.access_token !== "string") throw new Error("X authorization refresh failed. Reconnect the account.");
+    const supabase = await createClient();
+    const tokenExpiresAt = typeof data.expires_in === "number"
+      ? new Date(Date.now() + data.expires_in * 1000).toISOString()
+      : null;
+    const nextRefreshToken = typeof data.refresh_token === "string" ? data.refresh_token : refreshToken;
+    await supabase.from("social_accounts").update({
+      access_token_encrypted: await encryptSocialToken(data.access_token),
+      refresh_token_encrypted: await encryptSocialToken(nextRefreshToken),
+      token_expires_at: tokenExpiresAt,
+      status: "connected",
+      last_error: null,
+      updated_at: new Date().toISOString(),
+    }).eq("id", account.id);
+    return data.access_token;
+  }
+
   if (account.platform !== "linkedin" || !account.refresh_token_encrypted) throw new Error("Social account authorization has expired. Reconnect the account.");
   if (account.refresh_token_expires_at && new Date(account.refresh_token_expires_at).getTime() <= now) throw new Error("Social account refresh authorization has expired. Reconnect the account.");
   const config = getProviderConfig("linkedin");
