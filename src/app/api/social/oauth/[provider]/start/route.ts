@@ -5,7 +5,7 @@ import type { SocialPlatform } from "@/lib/social/social-account-types";
 
 const LINKEDIN_SCOPES = ["openid", "profile", "email", "w_member_social"];
 const INSTAGRAM_DIRECT_SCOPES = ["instagram_business_basic", "instagram_business_content_publish"];
-const X_SCOPES = ["tweet.read", "tweet.write", "users.read", "offline.access"];
+const X_SCOPES = ["tweet.read", "tweet.write", "users.read", "offline.access", "media.write"];
 
 export async function GET(request: Request, context: { params: Promise<{ provider: string }> }) {
   try {
