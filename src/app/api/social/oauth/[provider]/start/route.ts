@@ -51,7 +51,7 @@ export async function GET(request: Request, context: { params: Promise<{ provide
       url.searchParams.set("scope", INSTAGRAM_DIRECT_SCOPES.join(","));
     } else if (platform === "facebook" || platform === "instagram") {
       if (!("configId" in config) || !config.configId) throw new Error("Meta Facebook Login for Business configuration is not configured.");
-      url.searchParams.set("config_id", config.configId);
+      url.searchParams.set("config_id", String(config.configId));
     } else {
       url.searchParams.set("scope", LINKEDIN_SCOPES.join(" "));
     }
