@@ -80,7 +80,11 @@ async function exchangeXCode(code: string, redirectUri: string, codeVerifier: st
   if (config.clientSecret) body.set("client_secret", config.clientSecret);
   const response = await fetch(config.tokenUrl, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body, cache: "no-store" });
   const data = await response.json() as Record<string, unknown>;
-  if (!response.ok || typeof data.access_token !== "string") throw new Error("X token exchange failed.");
+  if (!response.ok || typeof data.access_token !== "string") {
+    const detail = typeof data.error_description === "string" ? data.error_description : typeof data.error === "string" ? data.error : null;
+    console.error("X OAuth token exchange failed", { status: response.status, error: data.error, error_description: data.error_description });
+    throw new Error(detail ? "X token exchange failed: " + detail : "X token exchange failed.");
+  }
   return data;
 }
 
