@@ -162,41 +162,29 @@ async function publishLinkedIn(
 async function uploadXImage(token: string, mediaUrl: string) {
   const source = await fetch(mediaUrl, { cache: "no-store" });
   if (!source.ok) throw new Error(`Unable to fetch media for X (${source.status}).`);
-  const bytes = await source.arrayBuffer();
+  const bytes = Buffer.from(await source.arrayBuffer());
   const mediaType = source.headers.get("content-type")?.split(";")[0] || "image/jpeg";
-  if (!["image/jpeg", "image/png", "image/webp"].includes(mediaType)) throw new Error(`X image type is not supported: ${mediaType}.`);
+  if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(mediaType)) {
+    throw new Error(`X image type is not supported: ${mediaType}.`);
+  }
 
-  const init = await fetch("https://api.x.com/2/media/upload/initialize", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ total_bytes: bytes.byteLength, media_type: mediaType, media_category: "tweet_image" }),
-    cache: "no-store",
-  });
-  const initData = await init.json().catch(() => ({}));
-  if (!init.ok || typeof initData?.data?.id !== "string") throw new SocialPublishError(`X media initialization failed (${init.status}).`, init.status, initData);
-  const mediaId = initData.data.id as string;
+  const form = new URLSearchParams();
+  form.set("media_data", bytes.toString("base64"));
 
-  const form = new FormData();
-  form.append("media", new Blob([bytes], { type: mediaType }), "brandmind-image");
-  form.append("segment_index", "0");
-  const append = await fetch(`https://api.x.com/2/media/upload/${encodeURIComponent(mediaId)}/append`, {
+  const response = await fetch("https://upload.x.com/1.1/media/upload.json", {
     method: "POST",
-    headers: { Authorization: `Bearer ${token}` },
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
     body: form,
     cache: "no-store",
   });
-  const appendData = await append.json().catch(() => ({}));
-  if (!append.ok) throw new SocialPublishError(`X media upload failed (${append.status}).`, append.status, appendData);
-
-  const finalize = await fetch(`https://api.x.com/2/media/upload/${encodeURIComponent(mediaId)}/finalize`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}` },
-    cache: "no-store",
-  });
-  const finalizeData = await finalize.json().catch(() => ({}));
-  if (!finalize.ok) throw new SocialPublishError(`X media finalize failed (${finalize.status}).`, finalize.status, finalizeData);
-
-  return mediaId;
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || typeof data?.media_id_string !== "string") {
+    throw new SocialPublishError(`X image upload failed (${response.status}).`, response.status, data);
+  }
+  return data.media_id_string as string;
 }
 
 async function publishX(token: string, content: Content) {
