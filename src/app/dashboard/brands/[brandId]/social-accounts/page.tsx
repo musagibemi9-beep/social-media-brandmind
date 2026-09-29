@@ -7,6 +7,7 @@ const platforms: Array<{ id: SocialPlatform; name: string; description: string }
   { id: "facebook", name: "Facebook", description: "Connect Facebook Pages for publishing." },
   { id: "instagram", name: "Instagram", description: "Connect an Instagram professional account through Meta." },
   { id: "linkedin", name: "LinkedIn", description: "Connect a LinkedIn account for publishing." },
+  { id: "x", name: "X", description: "Connect X for publishing." },
   { id: "bluesky", name: "Bluesky", description: "Credential-based connection will be added separately." },
 ];
 
