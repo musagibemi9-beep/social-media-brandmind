@@ -172,25 +172,47 @@ async function uploadXImage(token: string, mediaUrl: string) {
     throw new Error("X images must be 5 MB or smaller.");
   }
 
-  const response = await fetch("https://upload.x.com/1.1/media/upload.json", {
+  // X API v2 media upload: OAuth 2.0 User Context + media.write.
+  // The v1.1 upload host is not used because it is not the correct
+  // OAuth 2.0 path for current self-serve X API integrations.
+  const form = new FormData();
+  form.append("media", new Blob([bytes], { type: mediaType }), "brandmind-media");
+  form.append("media_type", mediaType);
+  form.append("media_category", "tweet_image");
+
+  const response = await fetch("https://api.x.com/2/media/upload", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
-      "Content-Type": "application/x-www-form-urlencoded",
     },
-    body: new URLSearchParams({ media_data: bytes.toString("base64") }),
+    body: form,
     cache: "no-store",
   });
-  const data = await response.json().catch(() => ({}));
 
-  if (!response.ok || typeof data?.media_id_string !== "string") {
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
     throw new SocialPublishError(
       providerErrorMessage("X", "image upload", response.status, data),
       response.status,
       data,
     );
   }
-  return data.media_id_string as string;
+
+  const mediaId = typeof data?.data?.id === "string"
+    ? data.data.id
+    : typeof data?.id === "string"
+      ? data.id
+      : null;
+
+  if (!mediaId) {
+    throw new SocialPublishError(
+      "X image upload returned no media ID.",
+      response.status,
+      data,
+    );
+  }
+
+  return mediaId;
 }
 
 async function publishX(token: string, content: Content) {
