@@ -59,6 +59,7 @@ export async function GET(request: Request, context: { params: Promise<{ provide
       url.searchParams.set("scope", X_SCOPES.join(" "));
       url.searchParams.set("code_challenge", createPKCEChallenge(xPKCEVerifier!));
       url.searchParams.set("code_challenge_method", "S256");
+      url.searchParams.set("prompt", "consent");
     } else {
       url.searchParams.set("scope", LINKEDIN_SCOPES.join(" "));
     }
