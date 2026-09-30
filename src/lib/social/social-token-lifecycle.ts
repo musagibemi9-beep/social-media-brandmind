@@ -36,6 +36,23 @@ export async function getValidSocialAccessToken(account: {
     return data.access_token;
   }
 
+  if (account.platform === "bluesky" && account.refresh_token_encrypted) {
+    const service = typeof account.metadata?.service === "string" ? account.metadata.service : "https://bsky.social";
+    const refreshToken = await decryptSocialToken(account.refresh_token_encrypted);
+    const response = await fetch(service + "/xrpc/com.atproto.server.refreshSession", { method: "POST", headers: { Authorization: "Bearer " + refreshToken }, cache: "no-store" });
+    const data = await response.json().catch(() => ({})) as Record<string, unknown>;
+    if (!response.ok || typeof data.accessJwt !== "string") throw new Error("Bluesky authorization refresh failed. Reconnect the account.");
+    const supabase = await createClient();
+    await supabase.from("social_accounts").update({
+      access_token_encrypted: await encryptSocialToken(data.accessJwt),
+      refresh_token_encrypted: typeof data.refreshJwt === "string" ? await encryptSocialToken(data.refreshJwt) : account.refresh_token_encrypted,
+      status: "connected",
+      last_error: null,
+      updated_at: new Date().toISOString(),
+    }).eq("id", account.id);
+    return data.accessJwt;
+  }
+
   if (account.platform === "x" && account.refresh_token_encrypted) {
     const config = getProviderConfig("x");
     if (!config.clientId || !config.clientSecret || !config.tokenUrl) throw new Error("X OAuth is not configured.");
