@@ -6,7 +6,7 @@ export async function GET(request: Request) {
   try {
     const url = new URL(request.url);
     const brandId = url.searchParams.get("brandId");
-    const handle = url.searchParams.get("handle")?.trim();
+    const handle = url.searchParams.get("handle")?.trim().replace(/^@+/, "");
     if (!brandId || !handle) return NextResponse.json({ error: "brandId and Bluesky handle are required." }, { status: 400 });
 
     const supabase = await createClient();
