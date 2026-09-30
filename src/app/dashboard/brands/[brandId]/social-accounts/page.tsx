@@ -4,8 +4,6 @@ import { use, useEffect, useState } from "react";
 import type { SocialAccountSummary, SocialPlatform } from "@/lib/social/social-account-types";
 
 const platforms: Array<{ id: SocialPlatform; name: string; description: string }> = [
-  { id: "facebook", name: "Facebook", description: "Connect Facebook Pages for publishing." },
-  { id: "instagram", name: "Instagram", description: "Connect an Instagram professional account through Meta." },
   { id: "linkedin", name: "LinkedIn", description: "Connect a LinkedIn account for publishing." },
   { id: "x", name: "X", description: "Connect X for publishing." },
   { id: "bluesky", name: "Bluesky", description: "Credential-based connection will be added separately." },
@@ -43,9 +41,8 @@ export default function SocialAccountsPage({ params }: { params: Promise<{ brand
     const connectionError = query.get("error");
     if (connected) setMessage(`${connected} connected successfully.`);
     if (connectionError) setError(connectionError);
-    const select = query.get("select");
-    if (select) void loadCandidates();
-    if (connected || connectionError || select) window.history.replaceState({}, "", `/dashboard/brands/${brandId}/social-accounts`);
+    if (query.get("select")) void loadCandidates();
+    if (connected || connectionError || query.get("select")) window.history.replaceState({}, "", `/dashboard/brands/${brandId}/social-accounts`);
   }, [brandId]);
 
   async function loadCandidates() {
@@ -82,13 +79,12 @@ export default function SocialAccountsPage({ params }: { params: Promise<{ brand
     }
   }
 
-  function connect(platform: SocialPlatform, mode?: "direct") {
+  function connect(platform: SocialPlatform) {
     if (platform === "bluesky") {
       setError("Bluesky connection is not enabled yet.");
       return;
     }
-    const modeQuery = mode ? `&mode=${encodeURIComponent(mode)}` : "";
-    window.location.href = `/api/social/oauth/${platform}/start?brandId=${encodeURIComponent(brandId)}${modeQuery}`;
+    window.location.href = `/api/social/oauth/${platform}/start?brandId=${encodeURIComponent(brandId)}`;
   }
 
   async function disconnect(accountId: string) {
@@ -107,20 +103,24 @@ export default function SocialAccountsPage({ params }: { params: Promise<{ brand
     }
   }
 
+  const metaAccounts = accounts.filter((account) => account.platform === "facebook" || account.platform === "instagram");
+
   return (
     <main className="min-h-[calc(100vh-4.25rem)] bg-[radial-gradient(circle_at_78%_0%,rgba(124,58,237,.12),transparent_30rem),radial-gradient(circle_at_10%_20%,rgba(34,211,238,.05),transparent_25rem)] px-4 py-6 text-white sm:px-6 lg:px-8 lg:py-8">
       <div>
         <h1 className="text-2xl font-semibold">Social Accounts</h1>
-        <p className="mt-3 max-w-3xl text-sm leading-6 text-white/40">Connect publishing destinations to this brand. Provider tokens remain server-side.</p>
+        <p className="mt-3 max-w-3xl text-sm leading-6 text-white/40">Connect your social platforms. For Facebook and Instagram, one Meta connection brings your business Pages and Instagram accounts into BrandMind.</p>
       </div>
+
       {message && <div className="mt-5 rounded-xl border border-emerald-300/15 bg-emerald-400/[0.07] p-4 text-sm text-emerald-200">{message}</div>}
       {error && <div className="mt-5 rounded-xl border border-red-300/15 bg-red-400/[0.07] p-4 text-sm text-red-200">{error}</div>}
+
       {candidates.length > 0 && (
-        <section className="mt-6 rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-5 shadow-[0_20px_60px_rgba(0,0,0,.13)]">
+        <section className="mt-6 rounded-[24px] border border-violet-300/15 bg-violet-400/[0.04] p-5 shadow-[0_20px_60px_rgba(0,0,0,.13)]">
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
             <div>
-              <h2 className="font-semibold text-white/90">Choose accounts to connect</h2>
-              <p className="mt-2 text-sm leading-6 text-white/35">Meta returned these publishing destinations. Select only the Pages or Instagram accounts you want BrandMind to manage.</p>
+              <h2 className="font-semibold text-white/90">Choose your Meta accounts</h2>
+              <p className="mt-2 text-sm leading-6 text-white/35">Select the Facebook Pages and Instagram accounts you want BrandMind to manage.</p>
             </div>
             <button onClick={confirmCandidates} disabled={selecting || !selectedCandidates.length} className="rounded-xl bg-white px-4 py-2 text-sm font-bold text-zinc-950 transition hover:bg-zinc-100 disabled:opacity-50">{selecting ? "Connecting…" : "Connect selected"}</button>
           </div>
@@ -139,6 +139,27 @@ export default function SocialAccountsPage({ params }: { params: Promise<{ brand
       )}
 
       <section className="mt-6 grid gap-4 md:grid-cols-2">
+        <article className="rounded-[24px] border border-violet-300/15 bg-violet-400/[0.04] p-5 shadow-[0_20px_60px_rgba(0,0,0,.13)] md:col-span-2">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <div>
+              <h2 className="font-semibold text-white/90">Meta Business</h2>
+              <p className="mt-1 text-sm text-white/40">Connect once to bring your Facebook Pages and Instagram accounts into BrandMind.</p>
+            </div>
+            <button onClick={() => connect("facebook")} className="rounded-xl bg-white px-5 py-2.5 text-sm font-bold text-zinc-950 transition hover:bg-zinc-100">Connect Meta Business</button>
+          </div>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            {loading ? <p className="text-sm text-white/30">Loading…</p> : metaAccounts.length === 0 ? <p className="text-sm text-white/30">No Meta accounts connected.</p> : metaAccounts.map((account) => (
+              <div key={account.id} className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.02] p-3">
+                <div>
+                  <p className="text-sm font-medium text-white/75">{account.accountName ?? account.username ?? account.providerAccountId}</p>
+                  <p className="text-xs text-white/35">{account.platform === "facebook" ? "Facebook Page" : "Instagram account"} · {account.status}</p>
+                </div>
+                <button disabled={busy === account.id} onClick={() => disconnect(account.id)} className="rounded-lg border border-white/[0.09] bg-white/[0.03] px-3 py-1.5 text-xs text-white/50 transition hover:bg-white/[0.08] hover:text-white disabled:opacity-50">{busy === account.id ? "Disconnecting…" : "Disconnect"}</button>
+              </div>
+            ))}
+          </div>
+        </article>
+
         {platforms.map((platform) => {
           const connected = accounts.filter((account) => account.platform === platform.id);
           return (
@@ -146,23 +167,16 @@ export default function SocialAccountsPage({ params }: { params: Promise<{ brand
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <h2 className="font-semibold text-white/90">{platform.name}</h2>
-                  <p className="mt-1 text-sm text-gray-600">{platform.description}</p>
+                  <p className="mt-1 text-sm text-white/40">{platform.description}</p>
                 </div>
-                {platform.id === "instagram" ? (
-                  <div className="flex flex-wrap justify-end gap-2">
-                    <button onClick={() => connect("instagram", "direct")} className="rounded-xl bg-white px-4 py-2 text-sm font-bold text-zinc-950 transition hover:bg-zinc-100">Connect directly</button>
-                    <button onClick={() => connect("instagram")} className="rounded-xl border border-white/[0.12] bg-white/[0.04] px-4 py-2 text-sm font-semibold text-white/75 transition hover:bg-white/[0.09] hover:text-white">Via Facebook</button>
-                  </div>
-                ) : (
-                  <button onClick={() => connect(platform.id)} className="rounded-xl bg-white px-4 py-2 text-sm font-bold text-zinc-950 transition hover:bg-zinc-100">Connect</button>
-                )}
+                <button onClick={() => connect(platform.id)} className="rounded-xl bg-white px-4 py-2 text-sm font-bold text-zinc-950 transition hover:bg-zinc-100">Connect</button>
               </div>
               <div className="mt-5 space-y-3">
-                {loading ? <p className="text-sm text-white/30">Loading…</p> : connected.length === 0 ? <p className="text-sm text-gray-500">Not connected.</p> : connected.map((account) => (
+                {loading ? <p className="text-sm text-white/30">Loading…</p> : connected.length === 0 ? <p className="text-sm text-white/30">Not connected.</p> : connected.map((account) => (
                   <div key={account.id} className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.02] p-3">
                     <div>
                       <p className="text-sm font-medium text-white/75">{account.accountName ?? account.username ?? account.providerAccountId}</p>
-                      <p className="text-xs text-gray-500">{account.status}</p>
+                      <p className="text-xs text-white/35">{account.status}</p>
                     </div>
                     <button disabled={busy === account.id} onClick={() => disconnect(account.id)} className="rounded-lg border border-white/[0.09] bg-white/[0.03] px-3 py-1.5 text-xs text-white/50 transition hover:bg-white/[0.08] hover:text-white disabled:opacity-50">{busy === account.id ? "Disconnecting…" : "Disconnect"}</button>
                   </div>
