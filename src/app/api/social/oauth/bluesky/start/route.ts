@@ -23,9 +23,21 @@ export async function GET(request: Request) {
     await supabase.from("bluesky_oauth_states").insert({ id: stateId, brand_id: brandId, user_id: userId, expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(), state: {} });
 
     const client = await getBlueskyOAuthClient();
-    const authUrl = await client.authorize(handle, { state: stateId });
+    let authUrl: URL;
+    try {
+      authUrl = await client.authorize(handle, { state: stateId, scope: "atproto" });
+    } catch (error) {
+      console.error("Bluesky OAuth authorize failed", {
+        handle,
+        brandId,
+        error: error instanceof Error ? { name: error.name, message: error.message, stack: error.stack } : error,
+      });
+      const message = error instanceof Error ? error.message : "Unable to authorize with Bluesky.";
+      return NextResponse.json({ error: message, stage: "authorize", handle }, { status: 400 });
+    }
     return NextResponse.redirect(authUrl);
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Unable to start Bluesky OAuth." }, { status: 400 });
+    console.error("Bluesky OAuth start failed", error);
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Unable to start Bluesky OAuth.", stage: "start" }, { status: 400 });
   }
 }
