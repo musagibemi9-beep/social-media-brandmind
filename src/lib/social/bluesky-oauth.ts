@@ -27,7 +27,7 @@ export function getBlueskyClientMetadata() {
     client_uri: url,
     redirect_uris: [url + "/api/social/oauth/bluesky/callback"] as [string, ...string[]],
     scope: BLUESKY_OAUTH_SCOPE,
-    grant_types: ["authorization_code", "refresh_token"],
+    grant_types: ["authorization_code", "refresh_token"] as ["authorization_code", "refresh_token"],
     response_types: ["code"] as ["code"],
     application_type: "web",
     token_endpoint_auth_method: "private_key_jwt",
