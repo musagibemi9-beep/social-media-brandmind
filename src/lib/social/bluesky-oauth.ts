@@ -41,7 +41,10 @@ export function getBlueskyClientMetadata() {
 
 export async function getBlueskyOAuthClient() {
   const supabase = await createClient();
-  const rawKey = requirePrivateKey();\n  const privateKey = rawKey.trim().startsWith("{") ? await JoseKey.fromJWK(JSON.parse(rawKey)) : await JoseKey.fromImportable(rawKey, "brandmind-1");
+  const rawKey = requirePrivateKey();
+  const privateKey = rawKey.trim().startsWith("{")
+    ? await JoseKey.fromJWK(JSON.parse(rawKey))
+    : await JoseKey.fromImportable(rawKey, "brandmind-1");
 
   return new NodeOAuthClient({
     clientMetadata: getBlueskyClientMetadata(),
