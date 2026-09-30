@@ -20,7 +20,7 @@ function requirePrivateKey() {
   return value;
 }
 
-export const BLUESKY_OAUTH_SCOPE = "atproto";
+export const BLUESKY_OAUTH_SCOPE = "atproto transition:generic";
 
 export function getBlueskyClientMetadata() {
   const url = requireBaseUrl();
