@@ -19,6 +19,10 @@ export default function SocialAccountsPage({ params }: { params: Promise<{ brand
   const [candidates, setCandidates] = useState<Array<{ id: string; platform: string; account_name: string | null; username: string | null; provider_account_id: string; profile_url: string | null }>>([]);
   const [selectedCandidates, setSelectedCandidates] = useState<string[]>([]);
   const [selecting, setSelecting] = useState(false);
+  const [blueskyOpen, setBlueskyOpen] = useState(false);
+  const [blueskyIdentifier, setBlueskyIdentifier] = useState("");
+  const [blueskyPassword, setBlueskyPassword] = useState("");
+  const [blueskyBusy, setBlueskyBusy] = useState(false);
 
   async function loadAccounts() {
     setLoading(true);
@@ -85,6 +89,17 @@ export default function SocialAccountsPage({ params }: { params: Promise<{ brand
       return;
     }
     window.location.href = `/api/social/oauth/${platform}/start?brandId=${encodeURIComponent(brandId)}`;
+  }
+
+  async function connectBluesky() {
+    setBlueskyBusy(true); setError("");
+    try {
+      const response = await fetch("/api/social/bluesky/connect", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ brandId, identifier: blueskyIdentifier, appPassword: blueskyPassword }) });
+      const data = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(data.error ?? "Unable to connect Bluesky.");
+      setBlueskyIdentifier(""); setBlueskyPassword(""); setBlueskyOpen(false); setMessage("Bluesky connected successfully."); await loadAccounts();
+    } catch (e) { setError(e instanceof Error ? e.message : "Unable to connect Bluesky."); }
+    finally { setBlueskyBusy(false); }
   }
 
   async function disconnect(accountId: string) {
@@ -169,8 +184,9 @@ export default function SocialAccountsPage({ params }: { params: Promise<{ brand
                   <h2 className="font-semibold text-white/90">{platform.name}</h2>
                   <p className="mt-1 text-sm text-white/40">{platform.description}</p>
                 </div>
-                <button onClick={() => connect(platform.id)} className="rounded-xl bg-white px-4 py-2 text-sm font-bold text-zinc-950 transition hover:bg-zinc-100">Connect</button>
+                {platform.id === "bluesky" ? <button onClick={() => setBlueskyOpen((v) => !v)} className="rounded-xl bg-white px-4 py-2 text-sm font-bold text-zinc-950 transition hover:bg-zinc-100">{blueskyOpen ? "Close" : "Connect"}</button> : <button onClick={() => connect(platform.id)} className="rounded-xl bg-white px-4 py-2 text-sm font-bold text-zinc-950 transition hover:bg-zinc-100">Connect</button>}
               </div>
+              {platform.id === "bluesky" && blueskyOpen && <div className="mt-5 rounded-xl border border-white/[0.08] bg-white/[0.03] p-4"><p className="text-xs text-white/40">Use your Bluesky handle/email and an app password. BrandMind stores the session tokens encrypted.</p><input value={blueskyIdentifier} onChange={(e) => setBlueskyIdentifier(e.target.value)} placeholder="Bluesky handle or email" className="mt-3 w-full rounded-lg border border-white/[0.1] bg-black/20 px-3 py-2 text-sm text-white outline-none" /><input type="password" value={blueskyPassword} onChange={(e) => setBlueskyPassword(e.target.value)} placeholder="App password" className="mt-2 w-full rounded-lg border border-white/[0.1] bg-black/20 px-3 py-2 text-sm text-white outline-none" /><button onClick={connectBluesky} disabled={blueskyBusy || !blueskyIdentifier || !blueskyPassword} className="mt-3 rounded-lg bg-white px-4 py-2 text-sm font-bold text-zinc-950 disabled:opacity-50">{blueskyBusy ? "Connecting…" : "Connect Bluesky"}</button></div>}
               <div className="mt-5 space-y-3">
                 {loading ? <p className="text-sm text-white/30">Loading…</p> : connected.length === 0 ? <p className="text-sm text-white/30">Not connected.</p> : connected.map((account) => (
                   <div key={account.id} className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.02] p-3">
