@@ -4,7 +4,10 @@ import { JoseKey } from "@atproto/jwk-jose";
 import { NodeOAuthClient, type NodeSavedSession, type NodeSavedState } from "@atproto/oauth-client-node";
 import { createClient } from "@/lib/supabase/server";
 
-const baseUrl = (process.env.NEXT_PUBLIC_APP_URL ?? "").replace(/\/$/, "");
+const CANONICAL_PRODUCTION_URL = "https://social-media-brandmind.vercel.app";
+const baseUrl = process.env.NODE_ENV === "production"
+  ? CANONICAL_PRODUCTION_URL
+  : (process.env.NEXT_PUBLIC_APP_URL ?? "").replace(/\/$/, "");
 
 function requireBaseUrl() {
   if (!baseUrl) throw new Error("NEXT_PUBLIC_APP_URL is required for Bluesky OAuth.");
@@ -36,7 +39,6 @@ export function getBlueskyClientMetadata() {
     jwks_uri: url + "/api/social/oauth/bluesky/jwks.json",
   } as const;
 }
-
 
 
 export async function getBlueskyOAuthClient() {
