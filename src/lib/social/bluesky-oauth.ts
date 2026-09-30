@@ -3,6 +3,7 @@ import "server-only";
 import { JoseKey } from "@atproto/jwk-jose";
 import { NodeOAuthClient, type NodeSavedSession, type NodeSavedState } from "@atproto/oauth-client-node";
 import { createClient } from "@/lib/supabase/server";
+import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 
 const CANONICAL_PRODUCTION_URL = "https://social-media-brandmind.vercel.app";
 const baseUrl = process.env.NODE_ENV === "production"
@@ -41,8 +42,19 @@ export function getBlueskyClientMetadata() {
 }
 
 
+function createOAuthStoreClient() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !serviceRoleKey) {
+    throw new Error("Supabase service role configuration is required for Bluesky OAuth.");
+  }
+  return createSupabaseClient(url, serviceRoleKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+}
+
 export async function getBlueskyOAuthClient() {
-  const supabase = await createClient();
+  const supabase = createOAuthStoreClient();
   const rawKey = requirePrivateKey();
   const privateKey = rawKey.trim().startsWith("{")
     ? await JoseKey.fromJWK(JSON.parse(rawKey))
