@@ -1,7 +1,7 @@
 import "server-only";
 
 import { JoseKey } from "@atproto/jwk-jose";
-import { NodeOAuthClient, type Session } from "@atproto/oauth-client-node";
+import { NodeOAuthClient, type NodeSavedSession, type NodeSavedState } from "@atproto/oauth-client-node";
 import { createClient } from "@/lib/supabase/server";
 
 const baseUrl = (process.env.NEXT_PUBLIC_APP_URL ?? "").replace(/\/$/, "");
@@ -28,7 +28,7 @@ export function getBlueskyClientMetadata() {
     redirect_uris: [url + "/api/social/oauth/bluesky/callback"] as [string, ...string[]],
     scope: BLUESKY_OAUTH_SCOPE,
     grant_types: ["authorization_code", "refresh_token"],
-    response_types: ["code"],
+    response_types: ["code"] as ["code"],
     application_type: "web",
     token_endpoint_auth_method: "private_key_jwt",
     token_endpoint_auth_signing_alg: "ES256",
