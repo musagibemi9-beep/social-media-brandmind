@@ -18,7 +18,28 @@ function requireBaseUrl() {
 function requirePrivateKey() {
   const value = process.env.BLUESKY_OAUTH_PRIVATE_KEY;
   if (!value) throw new Error("BLUESKY_OAUTH_PRIVATE_KEY is not configured.");
-  return value;
+  return value.trim();
+}
+
+async function loadPrivateKey(rawKey: string) {
+  const normalized = rawKey
+    .replace(/^["']|["']$/g, "")
+    .replace(/\\n/g, "\n")
+    .trim();
+
+  try {
+    if (normalized.startsWith("{")) {
+      const jwk = JSON.parse(normalized) as Record<string, unknown>;
+      return await JoseKey.fromJWK(jwk);
+    }
+
+    return await JoseKey.fromImportable(normalized, "brandmind-1");
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown key parsing error.";
+    throw new Error(
+      `BLUESKY_OAUTH_PRIVATE_KEY could not be parsed. Use an ES256 private JWK or PKCS#8 PEM. SDK error: ${message}`,
+    );
+  }
 }
 
 export const BLUESKY_OAUTH_SCOPE = "atproto";
@@ -56,9 +77,7 @@ function createOAuthStoreClient() {
 export async function getBlueskyOAuthClient() {
   const supabase = createOAuthStoreClient();
   const rawKey = requirePrivateKey();
-  const privateKey = rawKey.trim().startsWith("{")
-    ? await JoseKey.fromJWK(JSON.parse(rawKey))
-    : await JoseKey.fromImportable(rawKey, "brandmind-1");
+  const privateKey = await loadPrivateKey(rawKey);
 
   return new NodeOAuthClient({
     clientMetadata: getBlueskyClientMetadata(),
