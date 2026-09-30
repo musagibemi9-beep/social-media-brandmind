@@ -187,7 +187,7 @@ export async function GET(request: Request, context: { params: Promise<{ provide
 
     if (platform === "x") {
       const profile = await fetchXProfile(accessToken);
-      await saveSocialAccount({ brandId: oauthState.brand_id, platform, providerAccountId: profile.id, accountName: profile.name, username: profile.username, profileUrl: profile.profileUrl, accessToken, refreshToken, tokenExpiresAt, refreshTokenExpiresAt, scopes: ["tweet.read", "tweet.write", "users.read", "offline.access", "media.write"], metadata: { provider: "x" } });
+      await saveSocialAccount({ brandId: oauthState.brand_id, platform, providerAccountId: profile.id, accountName: profile.name, username: profile.username, profileUrl: profile.profileUrl, accessToken, refreshToken, tokenExpiresAt, refreshTokenExpiresAt, scopes: typeof token.scope === "string" ? token.scope.split(" ").filter(Boolean) : ["tweet.read", "tweet.write", "users.read", "offline.access", "media.write"], metadata: { provider: "x" } });
     } else if (platform === "linkedin") {
       const profile = await fetchLinkedInProfile(accessToken);
       await saveSocialAccount({ brandId: oauthState.brand_id, platform, providerAccountId: profile.id, accountName: profile.name, username: profile.username, profileUrl: profile.profileUrl, accessToken, refreshToken, tokenExpiresAt, refreshTokenExpiresAt, scopes: ["openid", "profile", "email", "w_member_social"], metadata: { provider: "linkedin", authorUrn: "urn:li:person:" + profile.id } });
