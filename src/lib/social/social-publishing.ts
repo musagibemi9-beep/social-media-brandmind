@@ -230,6 +230,32 @@ async function publishX(token: string, content: Content) {
   return { providerPostId: data.data.id, response: data };
 }
 
+async function publishBluesky(token: string, account: SocialAccount, content: Content, media: string[]) {
+  const service = typeof account.metadata?.service === "string" ? account.metadata.service : "https://bsky.social";
+  const session = await fetch(service + "/xrpc/com.atproto.server.getSession", { headers: { Authorization: "Bearer " + token }, cache: "no-store" });
+  if (!session.ok) throw new SocialPublishError("Bluesky session is invalid. Reconnect the account.", session.status, await session.json().catch(() => ({})));
+
+  const embeds: Array<{ alt: string; image: unknown }> = [];
+  for (const mediaUrl of media.slice(0, 4)) {
+    const source = await fetch(mediaUrl, { cache: "no-store" });
+    if (!source.ok) throw new Error(`Unable to fetch media for Bluesky (${source.status}).`);
+    const bytes = new Uint8Array(await source.arrayBuffer());
+    if (bytes.byteLength > 2 * 1024 * 1024) throw new Error("Bluesky images must be 2 MB or smaller.");
+    const mimeType = source.headers.get("content-type")?.split(";")[0] || "image/jpeg";
+    if (!["image/jpeg", "image/png", "image/webp"].includes(mimeType)) throw new Error(`Bluesky image type is not supported: ${mimeType}.`);
+    const upload = await fetch(service + "/xrpc/com.atproto.repo.uploadBlob", { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": mimeType }, body: bytes, cache: "no-store" });
+    const uploadData = await upload.json().catch(() => ({})) as Record<string, unknown>;
+    if (!upload.ok || !uploadData.blob) throw new SocialPublishError(`Bluesky image upload failed (${upload.status}).`, upload.status, uploadData);
+    embeds.push({ alt: content.title || "Image", image: uploadData.blob });
+  }
+  const record: Record<string, unknown> = { "$type": "app.bsky.feed.post", text: content.caption, createdAt: new Date().toISOString() };
+  if (embeds.length) record.embed = { "$type": "app.bsky.embed.images", images: embeds };
+  const response = await fetch(service + "/xrpc/com.atproto.repo.createRecord", { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify({ repo: account.provider_account_id, collection: "app.bsky.feed.post", record }), cache: "no-store" });
+  const data = await response.json().catch(() => ({})) as Record<string, unknown>;
+  if (!response.ok || typeof data.uri !== "string") throw new SocialPublishError(providerErrorMessage("Bluesky", "publish", response.status, data), response.status, data);
+  return { providerPostId: data.uri, response: data };
+}
+
 async function publishFacebook(
   token: string,
   account: SocialAccount,
@@ -485,6 +511,7 @@ export async function publishToSocialAccount(
 
   try {
     if (account.platform === "x") return await publishX(token, content);
+    if (account.platform === "bluesky") return await publishBluesky(token, account, content, media);
     if (account.platform === "linkedin") {
       return await publishLinkedIn(token, account, content, media);
     }
