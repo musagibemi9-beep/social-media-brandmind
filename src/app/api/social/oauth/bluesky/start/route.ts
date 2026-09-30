@@ -20,9 +20,28 @@ export async function GET(request: Request) {
     if (!member) return NextResponse.json({ error: "Brand access denied." }, { status: 403 });
 
     const stateId = crypto.randomUUID();
-    await supabase.from("bluesky_oauth_states").insert({ id: stateId, brand_id: brandId, user_id: userId, expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(), state: {} });
+    const { error: stateError } = await supabase.from("bluesky_oauth_states").insert({
+      id: stateId,
+      brand_id: brandId,
+      user_id: userId,
+      expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+      state: {},
+    });
+    if (stateError) {
+      console.error("Bluesky OAuth state insert failed", stateError);
+      return NextResponse.json({ error: stateError.message, stage: "state" }, { status: 400 });
+    }
 
-    const client = await getBlueskyOAuthClient();
+    let client;
+    try {
+      client = await getBlueskyOAuthClient();
+    } catch (error) {
+      console.error("Bluesky OAuth client initialization failed", error);
+      return NextResponse.json({
+        error: error instanceof Error ? error.message : "Unable to initialize Bluesky OAuth client.",
+        stage: "client",
+      }, { status: 400 });
+    }
     let authUrl: URL;
     try {
       authUrl = await client.authorize(handle, { state: stateId, scope: "atproto" });
