@@ -25,7 +25,7 @@ export function getBlueskyClientMetadata() {
     client_id: url + "/api/social/oauth/bluesky/client-metadata.json",
     client_name: "BrandMind",
     client_uri: url,
-    redirect_uris: [url + "/api/social/oauth/bluesky/callback"],
+    redirect_uris: [url + "/api/social/oauth/bluesky/callback"] as [string, ...string[]],
     scope: BLUESKY_OAUTH_SCOPE,
     grant_types: ["authorization_code", "refresh_token"],
     response_types: ["code"],
@@ -37,34 +37,23 @@ export function getBlueskyClientMetadata() {
   } as const;
 }
 
-type StoredState = Record<string, unknown> & { dpopKey?: Record<string, unknown> };
-type StoredSession = Record<string, unknown> & { dpopKey?: Record<string, unknown> };
 
-async function restoreState(value: StoredState) {
-  if (!value.dpopKey) return undefined;
-  return { ...value, dpopKey: await JoseKey.fromJWK(value.dpopKey) } as never;
-}
-
-async function restoreSession(value: StoredSession) {
-  if (!value.dpopKey) return undefined;
-  return { ...value, dpopKey: await JoseKey.fromJWK(value.dpopKey) } as unknown as Session;
-}
 
 export async function getBlueskyOAuthClient() {
   const supabase = await createClient();
-  const privateKey = await JoseKey.fromImportable(requirePrivateKey(), "brandmind-1");
+  const rawKey = requirePrivateKey();\n  const privateKey = rawKey.trim().startsWith("{") ? await JoseKey.fromJWK(JSON.parse(rawKey)) : await JoseKey.fromImportable(rawKey, "brandmind-1");
 
   return new NodeOAuthClient({
     clientMetadata: getBlueskyClientMetadata(),
     keyset: [privateKey],
     stateStore: {
       async set(key, state) {
-        const serialized = { ...state, dpopKey: state.dpopKey.privateJwk };
-        await supabase.from("bluesky_oauth_states").upsert({ id: key, state: serialized }, { onConflict: "id" });
+        const serialized = state;
+        await supabase.from("bluesky_oauth_states").upsert({ id: key, state: serialized as unknown as Record<string, unknown> }, { onConflict: "id" });
       },
       async get(key) {
         const { data } = await supabase.from("bluesky_oauth_states").select("state").eq("id", key).maybeSingle();
-        return data?.state ? await restoreState(data.state as StoredState) : undefined;
+        return data?.state ? (data.state as unknown as NodeSavedState) : undefined;
       },
       async del(key) {
         await supabase.from("bluesky_oauth_states").delete().eq("id", key);
@@ -72,12 +61,12 @@ export async function getBlueskyOAuthClient() {
     },
     sessionStore: {
       async set(sub, session) {
-        const serialized = { ...session, dpopKey: session.dpopKey.privateJwk };
-        await supabase.from("bluesky_oauth_sessions").upsert({ did: sub, session: serialized, updated_at: new Date().toISOString() }, { onConflict: "did" });
+        const serialized = session;
+        await supabase.from("bluesky_oauth_sessions").upsert({ did: sub, session: serialized as unknown as Record<string, unknown>, updated_at: new Date().toISOString() }, { onConflict: "did" });
       },
       async get(sub) {
         const { data } = await supabase.from("bluesky_oauth_sessions").select("session").eq("did", sub).maybeSingle();
-        return data?.session ? await restoreSession(data.session as StoredSession) : undefined;
+        return data?.session ? (data.session as unknown as NodeSavedSession) : undefined;
       },
       async del(sub) {
         await supabase.from("bluesky_oauth_sessions").delete().eq("did", sub);
