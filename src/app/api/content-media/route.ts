@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-const MAX_BYTES = 10 * 1024 * 1024;
-const ALLOWED = new Set(["image/jpeg", "image/png", "image/webp"]);
+const MAX_BYTES = 512 * 1024 * 1024;
+const ALLOWED = new Set(["image/jpeg", "image/png", "image/webp", "video/mp4", "video/quicktime", "video/webm"]);
 const BUCKET = "brandmind-media";
 
 async function ensureMediaBucket(admin: ReturnType<typeof createAdminClient>) {
@@ -15,8 +15,8 @@ async function ensureMediaBucket(admin: ReturnType<typeof createAdminClient>) {
 
   const { error: createError } = await admin.storage.createBucket(BUCKET, {
     public: true,
-    fileSizeLimit: "10MB",
-    allowedMimeTypes: ["image/jpeg", "image/png", "image/webp"],
+    fileSizeLimit: "512MB",
+    allowedMimeTypes: ["image/jpeg", "image/png", "image/webp", "video/mp4", "video/quicktime", "video/webm"],
   });
 
   if (createError && !/already exists|duplicate/i.test(createError.message)) {
@@ -35,8 +35,8 @@ export async function POST(request: Request) {
     const file = form.get("file");
     const brandId = String(form.get("brandId") || "");
     if (!(file instanceof File) || !brandId) return NextResponse.json({ error: "file and brandId are required." }, { status: 400 });
-    if (!ALLOWED.has(file.type)) return NextResponse.json({ error: "Only JPG, PNG and WebP images are supported." }, { status: 400 });
-    if (file.size > MAX_BYTES) return NextResponse.json({ error: "Images must be 10 MB or smaller." }, { status: 400 });
+    if (!ALLOWED.has(file.type)) return NextResponse.json({ error: "Supported media: JPG, PNG, WebP, MP4, MOV and WebM." }, { status: 400 });
+    if (file.size > MAX_BYTES) return NextResponse.json({ error: "Media files must be 512 MB or smaller." }, { status: 400 });
 
     const { data: brand } = await supabase.from("brands").select("id").eq("id", brandId).maybeSingle();
     if (!brand) return NextResponse.json({ error: "Brand not found." }, { status: 404 });
