@@ -2,13 +2,13 @@ import "server-only";
 
 import { JoseKey } from "@atproto/jwk-jose";
 import { NodeOAuthClient, type NodeSavedSession, type NodeSavedState } from "@atproto/oauth-client-node";
-import { createClient } from "@/lib/supabase/server";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 
 const CANONICAL_PRODUCTION_URL = "https://social-media-brandmind.vercel.app";
-const baseUrl = process.env.NODE_ENV === "production"
-  ? CANONICAL_PRODUCTION_URL
-  : (process.env.NEXT_PUBLIC_APP_URL ?? "").replace(/\/$/, "");
+const baseUrl =
+  process.env.NODE_ENV === "production"
+    ? CANONICAL_PRODUCTION_URL
+    : (process.env.NEXT_PUBLIC_APP_URL ?? "").replace(/\/$/, "");
 
 function requireBaseUrl() {
   if (!baseUrl) throw new Error("NEXT_PUBLIC_APP_URL is required for Bluesky OAuth.");
@@ -62,50 +62,103 @@ export function getBlueskyClientMetadata() {
   } as const;
 }
 
-
-export function createBlueskyOAuthStore() {
+function requireSupabaseAdmin() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !serviceRoleKey) {
     throw new Error("Supabase service role configuration is required for Bluesky OAuth.");
   }
+
   return createSupabaseClient(url, serviceRoleKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
 }
 
+function formatStoreError(operation: string, error: { message: string; code?: string | null }) {
+  return new Error(
+    `Bluesky OAuth ${operation} store failed: ${error.message}${error.code ? ` (code ${error.code})` : ""}`,
+  );
+}
+
 export async function getBlueskyOAuthClient() {
-  const supabase = createBlueskyOAuthStore();
-  const rawKey = requirePrivateKey();
-  const privateKey = await loadPrivateKey(rawKey);
+  const supabase = requireSupabaseAdmin();
+  const privateKey = await loadPrivateKey(requirePrivateKey());
 
   return new NodeOAuthClient({
     clientMetadata: getBlueskyClientMetadata(),
     keyset: [privateKey],
+
     stateStore: {
       async set(key, state) {
-        const serialized = state;
-        await supabase.from("bluesky_oauth_states").upsert({ id: key, state: serialized as unknown as Record<string, unknown> }, { onConflict: "id" });
+        const { error } = await supabase
+          .from("bluesky_oauth_states")
+          .upsert(
+            {
+              id: key,
+              state: state as unknown as Record<string, unknown>,
+              expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+            },
+            { onConflict: "id" },
+          );
+
+        if (error) throw formatStoreError("state write", error);
       },
-      async get(key) {
-        const { data } = await supabase.from("bluesky_oauth_states").select("state").eq("id", key).maybeSingle();
+
+      async get(key): Promise<NodeSavedState | undefined> {
+        const { data, error } = await supabase
+          .from("bluesky_oauth_states")
+          .select("state")
+          .eq("id", key)
+          .maybeSingle();
+
+        if (error) throw formatStoreError("state read", error);
         return data?.state ? (data.state as unknown as NodeSavedState) : undefined;
       },
+
       async del(key) {
-        await supabase.from("bluesky_oauth_states").delete().eq("id", key);
+        const { error } = await supabase
+          .from("bluesky_oauth_states")
+          .delete()
+          .eq("id", key);
+
+        if (error) throw formatStoreError("state delete", error);
       },
     },
+
     sessionStore: {
       async set(sub, session) {
-        const serialized = session;
-        await supabase.from("bluesky_oauth_sessions").upsert({ did: sub, session: serialized as unknown as Record<string, unknown>, updated_at: new Date().toISOString() }, { onConflict: "did" });
+        const { error } = await supabase
+          .from("bluesky_oauth_sessions")
+          .upsert(
+            {
+              did: sub,
+              session: session as unknown as Record<string, unknown>,
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: "did" },
+          );
+
+        if (error) throw formatStoreError("session write", error);
       },
-      async get(sub) {
-        const { data } = await supabase.from("bluesky_oauth_sessions").select("session").eq("did", sub).maybeSingle();
+
+      async get(sub): Promise<NodeSavedSession | undefined> {
+        const { data, error } = await supabase
+          .from("bluesky_oauth_sessions")
+          .select("session")
+          .eq("did", sub)
+          .maybeSingle();
+
+        if (error) throw formatStoreError("session read", error);
         return data?.session ? (data.session as unknown as NodeSavedSession) : undefined;
       },
+
       async del(sub) {
-        await supabase.from("bluesky_oauth_sessions").delete().eq("did", sub);
+        const { error } = await supabase
+          .from("bluesky_oauth_sessions")
+          .delete()
+          .eq("did", sub);
+
+        if (error) throw formatStoreError("session delete", error);
       },
     },
   });
