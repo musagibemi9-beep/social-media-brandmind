@@ -8,15 +8,34 @@ export async function GET(request: Request) {
   const stateId = url.searchParams.get("state");
   if (!stateId) return NextResponse.json({ error: "OAuth state is required." }, { status: 400 });
 
-  const supabase = await createClient();
-  const oauthStore = createBlueskyOAuthStore();
-  const { data: state } = await oauthStore.from("bluesky_oauth_states").select("id,brand_id,user_id,expires_at").eq("id", stateId).maybeSingle();
-  if (!state || !state.brand_id || !state.user_id) return NextResponse.json({ error: "Invalid Bluesky OAuth state." }, { status: 400 });
-  if (new Date(state.expires_at).getTime() < Date.now()) return NextResponse.redirect(new URL("/dashboard/brands/" + state.brand_id + "/social-accounts?error=Bluesky%20OAuth%20session%20expired.", request.url));
-
   try {
     const client = await getBlueskyOAuthClient();
     const result = await client.callback(url.searchParams);
+
+    let oauthState: { brandId?: string; userId?: string; createdAt?: number };
+    try {
+      oauthState = JSON.parse(result.state);
+    } catch {
+      return NextResponse.json({ error: "Invalid Bluesky OAuth application state." }, { status: 400 });
+    }
+
+    const { brandId, userId, createdAt } = oauthState;
+    if (!brandId || !userId || !createdAt || Date.now() - createdAt > 10 * 60 * 1000) {
+      return NextResponse.json({ error: "Invalid or expired Bluesky OAuth application state." }, { status: 400 });
+    }
+
+    const supabase = await createClient();
+    const { data: claims } = await supabase.auth.getClaims();
+    if (claims?.claims?.sub !== userId) {
+      return NextResponse.json({ error: "Bluesky OAuth user validation failed." }, { status: 403 });
+    }
+
+    const { data: brand } = await supabase.from("brands").select("id,workspace_id").eq("id", brandId).maybeSingle();
+    if (!brand) return NextResponse.json({ error: "Brand not found." }, { status: 404 });
+
+    const { data: member } = await supabase.from("workspace_members").select("workspace_id").eq("workspace_id", brand.workspace_id).eq("user_id", userId).maybeSingle();
+    if (!member) return NextResponse.json({ error: "Brand access denied." }, { status: 403 });
+
     const session = result.session;
     const agent = new (await import("@atproto/api")).Agent(session);
     const profile = await agent.getProfile({ actor: session.did });
