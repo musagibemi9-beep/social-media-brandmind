@@ -3,68 +3,57 @@ import { createClient } from "@/lib/supabase/server";
 import { getBlueskyOAuthClient } from "@/lib/social/bluesky-oauth";
 import { saveSocialAccount } from "@/lib/social/social-account-persistence";
 
-const OAUTH_CONTEXT_COOKIE = "brandmind_bluesky_oauth_context";
-
 type OAuthContext = {
-  state?: string;
   brandId?: string;
-  userId?: string;
   createdAt?: number;
 };
+
+function decodeOAuthContext(value: string): OAuthContext {
+  return JSON.parse(Buffer.from(value, "base64url").toString("utf8")) as OAuthContext;
+}
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const stateParam = url.searchParams.get("state");
-  const contextCookie = request.headers.get("cookie")?.match(
-    new RegExp("(?:^|;\\s*)" + OAUTH_CONTEXT_COOKIE.replace(/[.*+?^{}()|[\\]\\\\]/g, "\\$&") + "=([^;]*)"),
-  )?.[1];
-
-  let context: OAuthContext | null = null;
-  if (contextCookie) {
-    try {
-      context = JSON.parse(decodeURIComponent(contextCookie)) as OAuthContext;
-    } catch {
-      context = null;
-    }
-  }
-
-  let brandIdForRedirect = context?.brandId ?? null;
+  let brandIdForRedirect: string | null = null;
 
   if (!stateParam) {
     return NextResponse.redirect(
-      new URL(
-        brandIdForRedirect
-          ? "/dashboard/brands/" + brandIdForRedirect + "/social-accounts?error=" + encodeURIComponent("OAuth state is required.")
-          : "/dashboard/brands",
-        request.url,
-      ),
+      new URL("/dashboard/brands?error=" + encodeURIComponent("OAuth state is required."), request.url),
     );
   }
 
   try {
     const client = await getBlueskyOAuthClient();
+
+    // client.callback() validates and consumes ATProto's own random
+    // authorization state, then returns the application state supplied to
+    // authorize(). This avoids relying on a cross-site browser cookie.
     const result = await client.callback(url.searchParams);
 
-    const applicationState = result.state;
-    if (typeof applicationState !== "string") {
+    if (typeof result.state !== "string" || !result.state) {
       throw new Error("Invalid Bluesky OAuth application state.");
     }
 
-    if (!context || context.state !== applicationState) {
-      throw new Error("Bluesky OAuth context validation failed. Please try connecting again.");
+    let context: OAuthContext;
+    try {
+      context = decodeOAuthContext(result.state);
+    } catch {
+      throw new Error("Invalid Bluesky OAuth application state.");
     }
 
-    const { brandId, userId, createdAt } = context;
+    const { brandId, createdAt } = context;
     brandIdForRedirect = brandId ?? null;
 
-    if (!brandId || !userId || !createdAt || Date.now() - createdAt > 10 * 60 * 1000) {
+    if (!brandId || !createdAt || Date.now() - createdAt > 10 * 60 * 1000) {
       throw new Error("Invalid or expired Bluesky OAuth application state.");
     }
 
     const supabase = await createClient();
     const { data: claims } = await supabase.auth.getClaims();
-    if (claims?.claims?.sub !== userId) {
-      throw new Error("Bluesky OAuth user validation failed.");
+    const userId = claims?.claims?.sub;
+    if (!userId) {
+      throw new Error("Authentication required.");
     }
 
     const { data: brand } = await supabase
@@ -105,11 +94,9 @@ export async function GET(request: Request) {
       },
     });
 
-    const response = NextResponse.redirect(
+    return NextResponse.redirect(
       new URL("/dashboard/brands/" + brandId + "/social-accounts?connected=bluesky", request.url),
     );
-    response.cookies.delete(OAUTH_CONTEXT_COOKIE);
-    return response;
   } catch (error) {
     const message = error instanceof Error ? error.message : "Bluesky OAuth failed.";
     console.error("Bluesky OAuth callback failed", {
@@ -122,8 +109,6 @@ export async function GET(request: Request) {
       ? "/dashboard/brands/" + brandIdForRedirect + "/social-accounts?error=" + encodeURIComponent(message)
       : "/dashboard/brands?error=" + encodeURIComponent(message);
 
-    const response = NextResponse.redirect(new URL(destination, request.url));
-    response.cookies.delete(OAUTH_CONTEXT_COOKIE);
-    return response;
+    return NextResponse.redirect(new URL(destination, request.url));
   }
 }
