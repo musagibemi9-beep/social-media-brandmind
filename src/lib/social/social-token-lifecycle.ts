@@ -53,6 +53,46 @@ export async function getValidSocialAccessToken(account: {
     return data.accessJwt;
   }
 
+  if (account.platform === "tiktok" && account.refresh_token_encrypted) {
+    const clientKey = process.env.TIKTOK_CLIENT_KEY;
+    const clientSecret = process.env.TIKTOK_CLIENT_SECRET;
+    if (!clientKey || !clientSecret) throw new Error("TikTok OAuth is not configured.");
+    const refreshToken = await decryptSocialToken(account.refresh_token_encrypted);
+    const response = await fetch("https://open.tiktokapis.com/v2/oauth/token/", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_key: clientKey,
+        client_secret: clientSecret,
+        grant_type: "refresh_token",
+        refresh_token: refreshToken,
+      }),
+      cache: "no-store",
+    });
+    const data = await response.json().catch(() => ({})) as Record<string, unknown>;
+    if (!response.ok || typeof data.access_token !== "string") {
+      throw new Error("TikTok authorization refresh failed. Reconnect the account.");
+    }
+    const supabase = await createClient();
+    const tokenExpiresAt = typeof data.expires_in === "number"
+      ? new Date(Date.now() + data.expires_in * 1000).toISOString()
+      : null;
+    const refreshTokenExpiresAt = typeof data.refresh_expires_in === "number"
+      ? new Date(Date.now() + data.refresh_expires_in * 1000).toISOString()
+      : account.refresh_token_expires_at ?? null;
+    const nextRefreshToken = typeof data.refresh_token === "string" ? data.refresh_token : refreshToken;
+    await supabase.from("social_accounts").update({
+      access_token_encrypted: await encryptSocialToken(data.access_token),
+      refresh_token_encrypted: await encryptSocialToken(nextRefreshToken),
+      token_expires_at: tokenExpiresAt,
+      refresh_token_expires_at: refreshTokenExpiresAt,
+      status: "connected",
+      last_error: null,
+      updated_at: new Date().toISOString(),
+    }).eq("id", account.id);
+    return data.access_token;
+  }
+
   if (account.platform === "x" && account.refresh_token_encrypted) {
     const config = getProviderConfig("x");
     if (!config.clientId || !config.clientSecret || !config.tokenUrl) throw new Error("X OAuth is not configured.");
