@@ -42,7 +42,17 @@ async function loadPrivateKey(rawKey: string) {
   }
 }
 
-export const BLUESKY_OAUTH_SCOPE = "atproto";
+export const BLUESKY_PROFILE_SCOPE =
+  "rpc:app.bsky.actor.getProfile?aud=did:web:api.bsky.app#bsky_appview";
+export const BLUESKY_POST_SCOPE =
+  "repo:app.bsky.feed.post?action=create";
+export const BLUESKY_BLOB_SCOPE = "blob:*/*";
+export const BLUESKY_OAUTH_SCOPE = [
+  "atproto",
+  BLUESKY_PROFILE_SCOPE,
+  BLUESKY_POST_SCOPE,
+  BLUESKY_BLOB_SCOPE,
+].join(" ");
 
 export function getBlueskyClientMetadata() {
   const url = requireBaseUrl();
