@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { getBlueskyOAuthClient } from "@/lib/social/bluesky-oauth";
+import { BLUESKY_OAUTH_SCOPE, getBlueskyOAuthClient } from "@/lib/social/bluesky-oauth";
 
 function encodeOAuthContext(context: { brandId: string; createdAt: number }) {
   return Buffer.from(JSON.stringify(context), "utf8").toString("base64url");
@@ -56,7 +56,7 @@ export async function GET(request: Request) {
 
     let authUrl: URL;
     try {
-      authUrl = await client.authorize(handle, { state: oauthState, scope: "atproto" });
+      authUrl = await client.authorize(handle, { state: oauthState, scope: BLUESKY_OAUTH_SCOPE });
     } catch (error) {
       console.error("Bluesky OAuth authorize failed", {
         handle,
