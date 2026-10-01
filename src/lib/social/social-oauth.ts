@@ -62,6 +62,12 @@ export function getProviderConfig(provider: SocialPlatform) {
       clientId: process.env.BLUESKY_CLIENT_ID,
       clientSecret: process.env.BLUESKY_CLIENT_SECRET,
     },
+    tiktok: {
+      clientId: process.env.TIKTOK_CLIENT_KEY,
+      clientSecret: process.env.TIKTOK_CLIENT_SECRET,
+      authorizationUrl: "https://www.tiktok.com/v2/auth/authorize/",
+      tokenUrl: "https://open.tiktokapis.com/v2/oauth/token/",
+    },
   };
   return configs[provider];
 }
