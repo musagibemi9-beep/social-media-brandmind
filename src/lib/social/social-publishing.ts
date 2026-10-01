@@ -39,6 +39,32 @@ const LINKEDIN_HEADERS = {
 };
 const META_VERSION = process.env.META_GRAPH_API_VERSION || "v24.0";
 
+const BLUESKY_MAX_GRAPHEMES = 300;
+
+function countGraphemes(value: string) {
+  if (typeof Intl !== "undefined" && "Segmenter" in Intl) {
+    const Segmenter = Intl.Segmenter;
+    const segmenter = new Segmenter(undefined, { granularity: "grapheme" });
+    return Array.from(segmenter.segment(value)).length;
+  }
+  return Array.from(value).length;
+}
+
+function validateBlueskyText(text: string) {
+  const graphemes = countGraphemes(text);
+  if (graphemes > BLUESKY_MAX_GRAPHEMES) {
+    throw new SocialPublishError(
+      `Bluesky posts can contain at most ${BLUESKY_MAX_GRAPHEMES} characters. Your caption has ${graphemes}.`,
+      400,
+      {
+        code: "BLUESKY_TEXT_TOO_LONG",
+        graphemes,
+        maxGraphemes: BLUESKY_MAX_GRAPHEMES,
+      },
+    );
+  }
+}
+
 function providerErrorMessage(provider: string, action: string, status: number, data: unknown) {
   const record = data && typeof data === "object" ? data as Record<string, unknown> : {};
   const error = record.error && typeof record.error === "object" ? record.error as Record<string, unknown> : null;
@@ -232,6 +258,9 @@ async function publishX(token: string, content: Content) {
 }
 
 async function publishBluesky(account: SocialAccount, content: Content, media: string[]) {
+  // Validate before uploading blobs so an invalid caption cannot create orphaned media.
+  validateBlueskyText(content.caption);
+
   // Bluesky OAuth sessions are DPoP-bound and must be used through the
   // ATProto OAuthSession/Agent rather than the generic bearer-token path.
   const oauthClient = await getBlueskyOAuthClient();
