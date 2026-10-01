@@ -65,17 +65,9 @@ export async function GET(request: Request) {
       accountName: profile.data.displayName ?? profile.data.handle,
       username: profile.data.handle,
       profileUrl: "https://bsky.app/profile/" + profile.data.handle,
-      accessToken: String((session as any).accessToken ?? (session as any).tokenSet?.access_token ?? ""),
-      refreshToken: typeof (session as any).refreshToken === "string"
-        ? session.refreshToken
-        : typeof (session as any).tokenSet?.refresh_token === "string"
-          ? session.tokenSet.refresh_token
-          : null,
-      tokenExpiresAt: typeof (session as any).expiresAt === "number"
-        ? new Date(session.expiresAt).toISOString()
-        : typeof (session as any).tokenSet?.expires_at === "number"
-          ? new Date(session.tokenSet.expires_at).toISOString()
-          : null,
+      accessToken: "",
+      refreshToken: null,
+      tokenExpiresAt: null,
       scopes: ["atproto"],
       metadata: {
         provider: "bluesky",
