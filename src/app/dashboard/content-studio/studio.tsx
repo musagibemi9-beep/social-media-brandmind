@@ -24,6 +24,25 @@ const networkOptions = [
   { id: "snapchat", label: "Snapchat" },
 ] as const;
 
+const BLUESKY_MAX_GRAPHEMES = 300;
+
+function countGraphemes(value: string) {
+  if (typeof Intl !== "undefined" && "Segmenter" in Intl) {
+    const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+    return Array.from(segmenter.segment(value)).length;
+  }
+  return Array.from(value).length;
+}
+
+function truncateGraphemes(value: string, max: number) {
+  if (countGraphemes(value) <= max) return value;
+  if (typeof Intl !== "undefined" && "Segmenter" in Intl) {
+    const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+    return Array.from(segmenter.segment(value)).slice(0, max).map((part) => part.segment).join("");
+  }
+  return Array.from(value).slice(0, max).join("");
+}
+
 const platformLabel: Record<string, string> = {
   tiktok: "TikTok",
   facebook: "Facebook",
@@ -150,6 +169,11 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
   );
   const previewAccount = brandAccounts.find((account) => account.platform === previewPlatform) ?? brandAccounts[0];
   const previewMedia = media.find((item) => item.status === "uploaded" && (item.previewUrl || item.url));
+  const blueskySelected = selectedAccounts.some(
+    (id) => brandAccounts.find((account) => account.id === id)?.platform === "bluesky",
+  );
+  const captionGraphemes = countGraphemes(caption);
+  const blueskyCaptionTooLong = blueskySelected && captionGraphemes > BLUESKY_MAX_GRAPHEMES;
 
   function toggleAccount(id: string) {
     setSelectedAccounts((current) => current.includes(id) ? current.filter((x) => x !== id) : [...current, id]);
@@ -226,6 +250,10 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
   }
 
   async function publishEverywhere() {
+    if (blueskyCaptionTooLong) {
+      setStatus(`Bluesky posts are limited to ${BLUESKY_MAX_GRAPHEMES} characters. Shorten the caption before publishing.`);
+      return;
+    }
     if (!brandId || !caption.trim()) {
       setStatus("Write something for your post first.");
       return;
@@ -373,10 +401,25 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
             </div>
             <textarea
               value={caption}
-              onChange={(e) => setCaption(e.target.value)}
+              onChange={(e) => {
+                const value = blueskySelected
+                  ? truncateGraphemes(e.target.value, BLUESKY_MAX_GRAPHEMES)
+                  : e.target.value;
+                setCaption(value);
+              }}
               placeholder="Write your message here…"
               className="mt-5 min-h-[190px] w-full resize-y rounded-2xl border border-white/[0.08] bg-black/10 p-5 text-[15px] leading-7 text-white outline-none placeholder:text-white/20 focus:border-violet-300/40 focus:ring-2 focus:ring-violet-300/10"
             />
+            <div className="mt-2 flex items-center justify-between gap-3 text-[11px]">
+              <span className={blueskyCaptionTooLong ? "text-red-300" : "text-white/25"}>
+                {blueskySelected
+                  ? `Bluesky: ${captionGraphemes}/${BLUESKY_MAX_GRAPHEMES}`
+                  : `${captionGraphemes} characters`}
+              </span>
+              {blueskyCaptionTooLong && (
+                <span className="font-semibold text-red-300">Caption is too long for Bluesky.</span>
+              )}
+            </div>
             <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]">
               <button type="button" onClick={() => fileInput.current?.click()} disabled={loading} className="flex min-h-20 items-center justify-center rounded-2xl border border-dashed border-white/[0.10] bg-black/10 px-4 text-sm font-semibold text-white/55 hover:border-violet-300/30 hover:text-white/80 disabled:opacity-40">
                 {media.length ? `📷 ${media.length} photo${media.length === 1 ? "" : "s"} added · Add more` : "＋ Add a photo"}
@@ -452,7 +495,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
                 <p className="mt-1 text-xs text-white/30">{selectedAccounts.length ? `${selectedAccounts.length} account${selectedAccounts.length === 1 ? "" : "s"} selected` : "Choose at least one account above."}</p>
               </div>
               <div className="flex w-full flex-col gap-2 sm:w-auto sm:min-w-56">
-                <button onClick={publishEverywhere} disabled={loading || !selectedAccounts.length} className="w-full rounded-2xl bg-white px-6 py-3.5 text-sm font-bold text-zinc-950 shadow-[0_10px_35px_rgba(255,255,255,.07)] disabled:cursor-not-allowed disabled:opacity-40">
+                <button onClick={publishEverywhere} disabled={loading || !selectedAccounts.length || blueskyCaptionTooLong} className="w-full rounded-2xl bg-white px-6 py-3.5 text-sm font-bold text-zinc-950 shadow-[0_10px_35px_rgba(255,255,255,.07)] disabled:cursor-not-allowed disabled:opacity-40">
                   {loading ? "Publishing…" : "Publish now"}
                 </button>
                 <button onClick={saveDraft} disabled={loading} className="w-full rounded-xl border border-white/[0.09] bg-white/[0.025] px-4 py-2.5 text-xs font-semibold text-white/65 disabled:opacity-40">Save for later</button>
