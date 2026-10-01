@@ -424,7 +424,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
               <button type="button" onClick={() => fileInput.current?.click()} disabled={loading} className="flex min-h-20 items-center justify-center rounded-2xl border border-dashed border-white/[0.10] bg-black/10 px-4 text-sm font-semibold text-white/55 hover:border-violet-300/30 hover:text-white/80 disabled:opacity-40">
                 {media.length ? `📷 ${media.length} photo${media.length === 1 ? "" : "s"} added · Add more` : "＋ Add a photo"}
               </button>
-              <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => uploadFiles(e.target.files)} />
+              <input ref={fileInput} type="file" accept="image/*,video/*" multiple hidden onChange={(e) => uploadFiles(e.target.files)} />
               {media.length > 0 && (
                 <div className="flex gap-2 overflow-x-auto rounded-2xl border border-white/[0.08] bg-black/10 p-2">
                   {media.map((item, index) => (
