@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { BLUESKY_BLOB_SCOPE, BLUESKY_OAUTH_SCOPE, BLUESKY_POST_SCOPE, BLUESKY_PROFILE_SCOPE, getBlueskyOAuthClient } from "@/lib/social/bluesky-oauth";
+import { BLUESKY_OAUTH_SCOPE, getBlueskyOAuthClient } from "@/lib/social/bluesky-oauth";
 import { saveSocialAccount } from "@/lib/social/social-account-persistence";
 
 type OAuthContext = {
