@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { getBlueskyOAuthClient } from "@/lib/social/bluesky-oauth";
+import { BLUESKY_BLOB_SCOPE, BLUESKY_OAUTH_SCOPE, BLUESKY_POST_SCOPE, BLUESKY_PROFILE_SCOPE, getBlueskyOAuthClient } from "@/lib/social/bluesky-oauth";
 import { saveSocialAccount } from "@/lib/social/social-account-persistence";
 
 type OAuthContext = {
@@ -85,7 +85,7 @@ export async function GET(request: Request) {
       accessToken: "",
       refreshToken: null,
       tokenExpiresAt: null,
-      scopes: ["atproto"],
+      scopes: BLUESKY_OAUTH_SCOPE.split(" "),
       metadata: {
         provider: "bluesky",
         authMethod: "oauth",
