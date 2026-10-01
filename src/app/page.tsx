@@ -97,9 +97,11 @@ export default function Home() {
       <footer className="border-t border-zinc-100 bg-white">
         <div className="mx-auto flex max-w-7xl flex-col gap-3 px-6 py-8 text-sm text-zinc-500 sm:flex-row sm:items-center sm:justify-between lg:px-8">
           <p>© {new Date().getFullYear()} BrandMind. All rights reserved.</p>
-          <div className="flex gap-5">
+          <div className="flex flex-wrap gap-5">
             <Link href="/login" className="hover:text-zinc-900">Sign in</Link>
             <Link href="/signup" className="hover:text-zinc-900">Get started</Link>
+            <Link href="/terms" className="hover:text-zinc-900">Terms of Service</Link>
+            <Link href="/privacy" className="hover:text-zinc-900">Privacy Policy</Link>
           </div>
         </div>
       </footer>
