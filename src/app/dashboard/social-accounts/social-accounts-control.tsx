@@ -18,7 +18,7 @@ const networks = [
   { id: "facebook", name: "Facebook", mark: "f", category: "Meta", live: true },
   { id: "instagram", name: "Instagram", mark: "◎", category: "Meta", live: true },
   { id: "linkedin", name: "LinkedIn", mark: "in", category: "Professional", live: true },
-  { id: "tiktok", name: "TikTok", mark: "♪", category: "Video", live: false },
+  { id: "tiktok", name: "TikTok", mark: "♪", category: "Video", live: true },
   { id: "x", name: "X", mark: "𝕏", category: "Conversation", live: true },
   { id: "pinterest", name: "Pinterest", mark: "P", category: "Discovery", live: false },
   { id: "bluesky", name: "Bluesky", mark: "✦", category: "Conversation", live: false },
