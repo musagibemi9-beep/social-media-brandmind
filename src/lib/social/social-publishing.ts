@@ -294,6 +294,162 @@ async function publishBluesky(account: SocialAccount, content: Content, media: s
   return { providerPostId: data.uri, response: data };
 }
 
+
+async function fetchTikTokVideo(mediaUrl: string) {
+  const response = await fetch(mediaUrl, { cache: "no-store" });
+  if (!response.ok) throw new SocialPublishError(`Unable to fetch video for TikTok (${response.status}).`, response.status, null);
+  const contentType = response.headers.get("content-type")?.split(";")[0] || "video/mp4";
+  if (!["video/mp4", "video/quicktime", "video/webm"].includes(contentType)) {
+    throw new SocialPublishError(`TikTok video type is not supported: ${contentType}.`, 400, { contentType });
+  }
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (bytes.byteLength === 0) throw new SocialPublishError("TikTok video is empty.", 400, null);
+  if (bytes.byteLength > 4 * 1024 * 1024 * 1024) throw new SocialPublishError("TikTok videos must be 4 GB or smaller.", 400, null);
+  return { bytes, contentType };
+}
+
+async function publishTikTok(token: string, content: Content) {
+  const mediaUrl = content.media_urls.find(Boolean);
+  if (!mediaUrl) throw new SocialPublishError("TikTok publishing requires a video.", 400, null);
+
+  const creatorResponse = await fetch("https://open.tiktokapis.com/v2/post/publish/creator_info/query/", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + token,
+      "Content-Type": "application/json; charset=UTF-8",
+    },
+    body: "{}",
+    cache: "no-store",
+  });
+  const creatorPayload = await creatorResponse.json().catch(() => ({})) as Record<string, any>;
+  if (!creatorResponse.ok || creatorPayload?.error?.code !== "ok" || !creatorPayload?.data) {
+    throw new SocialPublishError(
+      `TikTok creator info failed (${creatorResponse.status}). ${creatorPayload?.error?.message || "Unable to read creator settings."}`,
+      creatorResponse.status,
+      creatorPayload,
+    );
+  }
+
+  const creator = creatorPayload.data as {
+    privacy_level_options?: string[];
+    max_video_post_duration_sec?: number;
+    comment_disabled?: boolean;
+    duet_disabled?: boolean;
+    stitch_disabled?: boolean;
+  };
+  const privacyOptions = Array.isArray(creator.privacy_level_options) ? creator.privacy_level_options : [];
+  const privacyLevel = privacyOptions.includes("PUBLIC_TO_EVERYONE")
+    ? "PUBLIC_TO_EVERYONE"
+    : privacyOptions[0];
+  if (!privacyLevel) throw new SocialPublishError("TikTok returned no available privacy level.", 400, creatorPayload);
+
+  const { bytes, contentType } = await fetchTikTokVideo(mediaUrl);
+  const chunkSize = bytes.byteLength < 5 * 1024 * 1024 ? bytes.byteLength : 10 * 1024 * 1024;
+  const totalChunkCount = Math.floor(bytes.byteLength / chunkSize);
+
+  const initResponse = await fetch("https://open.tiktokapis.com/v2/post/publish/video/init/", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + token,
+      "Content-Type": "application/json; charset=UTF-8",
+    },
+    body: JSON.stringify({
+      post_info: {
+        title: content.caption.slice(0, 2200),
+        privacy_level: privacyLevel,
+        disable_duet: Boolean(creator.duet_disabled),
+        disable_comment: Boolean(creator.comment_disabled),
+        disable_stitch: Boolean(creator.stitch_disabled),
+        brand_content_toggle: false,
+        brand_organic_toggle: false,
+        is_aigc: false,
+      },
+      source_info: {
+        source: "FILE_UPLOAD",
+        video_size: bytes.byteLength,
+        chunk_size: chunkSize,
+        total_chunk_count: totalChunkCount,
+      },
+    }),
+    cache: "no-store",
+  });
+  const initPayload = await initResponse.json().catch(() => ({})) as Record<string, any>;
+  if (!initResponse.ok || initPayload?.error?.code !== "ok" || typeof initPayload?.data?.publish_id !== "string" || typeof initPayload?.data?.upload_url !== "string") {
+    throw new SocialPublishError(
+      `TikTok video initialization failed (${initResponse.status}). ${initPayload?.error?.message || "Unable to initialize upload."}`,
+      initResponse.status,
+      initPayload,
+    );
+  }
+
+  const { publish_id: publishId, upload_url: uploadUrl } = initPayload.data as { publish_id: string; upload_url: string };
+
+  for (let offset = 0; offset < bytes.byteLength; offset += chunkSize) {
+    const end = Math.min(offset + chunkSize, bytes.byteLength);
+    const chunk = bytes.subarray(offset, end);
+    const uploadResponse = await fetch(uploadUrl, {
+      method: "PUT",
+      headers: {
+        "Content-Type": contentType,
+        "Content-Length": String(chunk.byteLength),
+        "Content-Range": `bytes ${offset}-${end - 1}/${bytes.byteLength}`,
+      },
+      body: chunk,
+      cache: "no-store",
+    });
+    if (!uploadResponse.ok) {
+      const uploadError = await uploadResponse.text().catch(() => "");
+      throw new SocialPublishError(
+        `TikTok video upload failed (${uploadResponse.status}). ${uploadError.slice(0, 500)}`,
+        uploadResponse.status,
+        uploadError,
+      );
+    }
+  }
+
+  for (let attempt = 0; attempt < 15; attempt += 1) {
+    const statusResponse = await fetch("https://open.tiktokapis.com/v2/post/publish/status/fetch/", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json; charset=UTF-8",
+      },
+      body: JSON.stringify({ publish_id: publishId }),
+      cache: "no-store",
+    });
+    const statusPayload = await statusResponse.json().catch(() => ({})) as Record<string, any>;
+    if (!statusResponse.ok || statusPayload?.error?.code !== "ok") {
+      throw new SocialPublishError(
+        `TikTok publish status failed (${statusResponse.status}). ${statusPayload?.error?.message || "Unable to read publish status."}`,
+        statusResponse.status,
+        statusPayload,
+      );
+    }
+
+    const status = statusPayload?.data?.status;
+    if (status === "PUBLISH_COMPLETE") {
+      const postId = Array.isArray(statusPayload?.data?.publicaly_available_post_id)
+        ? statusPayload.data.publicaly_available_post_id[0]
+        : null;
+      return { providerPostId: postId ? String(postId) : publishId, response: statusPayload };
+    }
+    if (status === "FAILED") {
+      throw new SocialPublishError(
+        `TikTok publish failed: ${statusPayload?.data?.fail_reason || "unknown failure"}`,
+        400,
+        statusPayload,
+      );
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+  }
+
+  return {
+    providerPostId: publishId,
+    response: { publish_id: publishId, status: "PROCESSING" },
+  };
+}
+
 async function publishFacebook(
   token: string,
   account: SocialAccount,
@@ -568,6 +724,7 @@ export async function publishToSocialAccount(
     if (account.platform === "instagram") {
       return await publishInstagram(token, account, content, media);
     }
+    if (account.platform === "tiktok") return await publishTikTok(token, content);
     throw new Error(`Publishing is not implemented for ${account.platform}.`);
   } catch (error) {
     // Provider/content failures belong to the publishing target, not the account.
