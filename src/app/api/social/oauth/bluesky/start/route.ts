@@ -20,26 +20,11 @@ export async function GET(request: Request) {
     const { data: member } = await supabase.from("workspace_members").select("workspace_id").eq("workspace_id", brand.workspace_id).eq("user_id", userId).maybeSingle();
     if (!member) return NextResponse.json({ error: "Brand access denied." }, { status: 403 });
 
-    const stateId = crypto.randomUUID();
-    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    if (!serviceRoleKey || !supabaseUrl) {
-      return NextResponse.json({ error: "Supabase service role configuration is missing.", stage: "state" }, { status: 500 });
-    }
-    const oauthStore = createSupabaseClient(supabaseUrl, serviceRoleKey, {
-      auth: { autoRefreshToken: false, persistSession: false },
+    const oauthState = JSON.stringify({
+      brandId,
+      userId,
+      createdAt: Date.now(),
     });
-    const { error: stateError } = await oauthStore.from("bluesky_oauth_states").insert({
-      id: stateId,
-      brand_id: brandId,
-      user_id: userId,
-      expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
-      state: {},
-    });
-    if (stateError) {
-      console.error("Bluesky OAuth state insert failed", stateError);
-      return NextResponse.json({ error: stateError.message, stage: "state" }, { status: 400 });
-    }
 
     let client;
     try {
@@ -53,7 +38,7 @@ export async function GET(request: Request) {
     }
     let authUrl: URL;
     try {
-      authUrl = await client.authorize(handle, { state: stateId, scope: "atproto" });
+      authUrl = await client.authorize(handle, { state: oauthState, scope: "atproto" });
     } catch (error) {
       console.error("Bluesky OAuth authorize failed", {
         handle,
