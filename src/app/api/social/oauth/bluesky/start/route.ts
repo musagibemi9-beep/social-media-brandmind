@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getBlueskyOAuthClient } from "@/lib/social/bluesky-oauth";
 
-const OAUTH_CONTEXT_COOKIE = "brandmind_bluesky_oauth_context";
+function encodeOAuthContext(context: { brandId: string; createdAt: number }) {
+  return Buffer.from(JSON.stringify(context), "utf8").toString("base64url");
+}
 
 export async function GET(request: Request) {
   try {
@@ -33,13 +35,11 @@ export async function GET(request: Request) {
       .maybeSingle();
     if (!member) return NextResponse.json({ error: "Brand access denied." }, { status: 403 });
 
-    // Keep application state opaque/random. The browser cookie carries the
-    // short-lived context needed to return to the correct BrandMind brand.
-    const oauthState = crypto.randomUUID();
-    const oauthContext = JSON.stringify({
-      state: oauthState,
+    // ATProto's OAuth client stores this application state inside its
+    // server-side stateStore and returns it from callback(). Keep it
+    // non-secret: the callback independently verifies the signed-in user.
+    const oauthState = encodeOAuthContext({
       brandId,
-      userId,
       createdAt: Date.now(),
     });
 
@@ -67,15 +67,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: message, stage: "authorize", handle }, { status: 400 });
     }
 
-    const response = NextResponse.redirect(authUrl);
-    response.cookies.set(OAUTH_CONTEXT_COOKIE, oauthContext, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: 10 * 60,
-      path: "/",
-    });
-    return response;
+    return NextResponse.redirect(authUrl);
   } catch (error) {
     console.error("Bluesky OAuth start failed", error);
     return NextResponse.json({
