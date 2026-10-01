@@ -63,7 +63,7 @@ export function getBlueskyClientMetadata() {
 }
 
 
-function createOAuthStoreClient() {
+export function createBlueskyOAuthStore() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !serviceRoleKey) {
@@ -75,7 +75,7 @@ function createOAuthStoreClient() {
 }
 
 export async function getBlueskyOAuthClient() {
-  const supabase = createOAuthStoreClient();
+  const supabase = createBlueskyOAuthStore();
   const rawKey = requirePrivateKey();
   const privateKey = await loadPrivateKey(rawKey);
 
