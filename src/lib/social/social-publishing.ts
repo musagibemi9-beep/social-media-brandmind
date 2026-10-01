@@ -258,7 +258,7 @@ async function publishBluesky(account: SocialAccount, content: Content, media: s
     collection: "app.bsky.feed.post",
     record,
   });
-  const data = response.data as Record<string, unknown>;
+  const data = response.data as unknown as Record<string, unknown>;
   if (typeof data.uri !== "string") {
     throw new SocialPublishError("Bluesky publish returned no post URI.", 502, data);
   }
