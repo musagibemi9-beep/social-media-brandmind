@@ -3,6 +3,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { publishToSocialAccount, SocialPublishError } from "@/lib/social/social-publishing";
 
+export const maxDuration = 60;
+
 async function isAuthorizedScheduler(request: Request) {
   const authorization = request.headers.get("authorization") ?? "";
   const cronSecret = process.env.CRON_SECRET;
@@ -29,7 +31,7 @@ async function processScheduledPosts(request: Request) {
   try {
     const supabase = createAdminClient();
     const now = new Date().toISOString();
-    const { data: targets, error } = await supabase.from("content_targets").select("id,content_id,social_account_id,attempt_count").eq("status", "queued").lte("scheduled_at", now).order("scheduled_at", { ascending: true }).limit(20);
+    const { data: targets, error } = await supabase.from("content_targets").select("id,content_id,social_account_id,attempt_count").eq("status", "queued").lte("scheduled_at", now).order("scheduled_at", { ascending: true }).limit(1);
     if (error) throw new Error(error.message);
     const results: Array<{ id: string; status: string; error?: string }> = [];
     for (const target of targets ?? []) {
