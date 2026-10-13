@@ -42,6 +42,7 @@ function compactContext(context: BrandContext): string {
       content: item.content,
       sourceUrl: item.sourceUrl,
     })),
+    learningProfile: context.learningProfile,
   });
 }
 
@@ -68,6 +69,8 @@ export class GeminiProvider implements AiProvider {
       "Use only the supplied approved Brand Brain context and source material.",
       "Do not invent facts, claims, statistics, services, partnerships, or brand rules.",
       "Respect prohibited vocabulary and identity rules.",
+      "Use learning-profile counts only to pay extra attention to frequently reviewed areas; counts do not prove a preference or outcome.",
+      "Never treat aggregate learning counts as approved brand facts. Approved Brand Brain knowledge remains authoritative.",
       "Create platform-appropriate content while preserving the approved brand voice.",
       `Approved Brand Brain context: ${compactContext(context)}`,
       `Source material: ${JSON.stringify(input)}`,
