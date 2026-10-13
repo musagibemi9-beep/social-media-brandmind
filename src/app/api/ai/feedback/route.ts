@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
-import { recordLearningEvent } from "@/lib/ai/learning-events";
+import { recordLearningEvent, validateLearningEventInput } from "@/lib/ai/learning-events";
 import { createClient } from "@/lib/supabase/server";
-import { validateLearningEventInput } from "@/lib/ai/learning-events";
 
 export async function POST(request: Request) {
   try {
