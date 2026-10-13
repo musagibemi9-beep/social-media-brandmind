@@ -1,0 +1,39 @@
+name: Process scheduled social posts
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: brandmind-scheduled-publishing
+  cancel-in-progress: false
+
+jobs:
+  process-due-posts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Trigger production publishing processor
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${CRON_SECRET}" ]]; then
+            echo "::error::Add the CRON_SECRET repository secret and set the same value in Vercel Production environment variables."
+            exit 1
+          fi
+
+          response_file="$(mktemp)"
+          status_code="$(curl --silent --show-error --output "${response_file}" --write-out "%{http_code}" --max-time 240 \
+            --request GET \
+            --header "Authorization: Bearer ${CRON_SECRET}" \
+            "https://social-media-brandmind.vercel.app/api/publishing/process")"
+          cat "${response_file}"
+          rm -f "${response_file}"
+
+          if [[ "${status_code}" -lt 200 || "${status_code}" -ge 300 ]]; then
+            echo "::error::Publishing processor returned HTTP ${status_code}."
+            exit 1
+          fi
