@@ -90,7 +90,7 @@ export default async function DashboardPage() {
           <section className="mt-5 grid gap-5 lg:grid-cols-[1.4fr_.7fr]">
             <div className="rounded-[26px] border border-white/[0.08] bg-white/[0.025] p-7 shadow-[0_20px_60px_rgba(0,0,0,.16)] sm:p-8">
               <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-violet-300/10 text-violet-200">◎</div>
-              <p className="mt-6 text-[10px] font-bold uppercase tracking-[0.2em] text-white/30">First activation</p>
+              <p className="mt-6 text-[10px] font-bold uppercase tracking-[0.2em] text-white/30">Step 2 of 3</p>
               <h2 className="mt-2 text-2xl font-semibold tracking-tight text-white">Connect your publishing channels.</h2>
               <p className="mt-3 max-w-xl text-sm leading-6 text-white/40">
                 Your workspace is ready. Connect the social accounts this team manages and BrandMind can start preparing and publishing content.
