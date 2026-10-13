@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
 import { publishToSocialAccount, SocialPublishError } from "@/lib/social/social-publishing";
 
 async function isAuthorizedScheduler(request: Request) {
