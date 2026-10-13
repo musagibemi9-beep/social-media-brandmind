@@ -67,6 +67,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
   const [publishedLink, setPublishedLink] = useState("");
   const [scheduleAt, setScheduleAt] = useState("");
   const [objective, setObjective] = useState("Educate and build trust");
+  const [aiOpen, setAiOpen] = useState(false);
   const [aiPlatform, setAiPlatform] = useState<(typeof platforms)[number]>("linkedin");
   const [previewPlatform, setPreviewPlatform] = useState("instagram");
   const [media, setMedia] = useState<Media[]>([]);
@@ -392,13 +393,35 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
 
         <div className="mt-6 space-y-4">
           <section className="rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-5 shadow-[0_18px_55px_rgba(0,0,0,.14)] sm:p-7">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-violet-200/50">1 · Your message</p>
                 <h2 className="mt-1.5 text-xl font-semibold">What do you want to say?</h2>
+                <p className="mt-1 text-xs text-white/35">Write your own caption or let BrandMind help you create one.</p>
               </div>
-              <span className="text-[10px] text-white/25">{autoSaveState === "saving" ? "Saving…" : autoSaveState === "saved" ? "Saved" : ""}</span>
+              <div className="flex items-center gap-3">
+                <span className="text-[10px] text-white/25">{autoSaveState === "saving" ? "Saving…" : autoSaveState === "saved" ? "Saved" : ""}</span>
+                <button type="button" onClick={() => setAiOpen((open) => !open)} aria-expanded={aiOpen} className="rounded-xl border border-violet-300/20 bg-violet-300/[0.07] px-3 py-2 text-xs font-semibold text-violet-100/80 hover:bg-violet-300/[0.12]">{aiOpen ? "Close AI helper" : "✨ Write with AI"}</button>
+              </div>
             </div>
+            {aiOpen && (
+              <div className="mt-5 rounded-2xl border border-violet-300/[0.14] bg-violet-300/[0.035] p-4 sm:p-5">
+                <label className="block text-xs font-semibold text-white/65" htmlFor="ai-source-content">What should the post be about?</label>
+                <textarea id="ai-source-content" value={sourceContent} onChange={(e) => setSourceContent(e.target.value)} placeholder="Share an idea, announcement, lesson, or story…" className="mt-2 min-h-24 w-full rounded-xl border border-white/[0.08] bg-black/10 p-3 text-sm leading-6 text-white outline-none placeholder:text-white/20" />
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  <label className="text-[11px] text-white/40">Write for
+                    <select value={aiPlatform} onChange={(e) => setAiPlatform(e.target.value as typeof aiPlatform)} className="mt-1 block w-full rounded-xl border border-white/[0.08] bg-[#11131a] px-3 py-3 text-xs text-white outline-none">
+                      {platforms.map((platform) => <option key={platform} value={platform}>{platformLabel[platform] || platform}</option>)}
+                    </select>
+                  </label>
+                  <label className="text-[11px] text-white/40">Source link (optional)
+                    <input value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} placeholder="https://…" className="mt-1 block w-full rounded-xl border border-white/[0.08] bg-black/10 px-3 py-3 text-xs text-white outline-none placeholder:text-white/20" />
+                  </label>
+                </div>
+                <button type="button" onClick={generate} disabled={loading || !sourceContent.trim()} className="mt-3 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-zinc-950 disabled:opacity-40">{loading ? "Writing…" : "Generate a caption"}</button>
+                <p className="mt-2 text-[10px] leading-4 text-white/30">BrandMind fills in the message above. Review and edit it before publishing.</p>
+              </div>
+            )}
             <textarea
               value={caption}
               onChange={(e) => {
@@ -462,20 +485,6 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
               )}
             </div>
           </section>
-
-          <details className="rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-5 sm:p-7">
-            <summary className="cursor-pointer list-none text-sm font-semibold text-white/75">✨ Let BrandMind help me write it</summary>
-            <div className="mt-5 space-y-3">
-              <textarea value={sourceContent} onChange={(e) => setSourceContent(e.target.value)} placeholder="Tell BrandMind what the post is about…" className="min-h-28 w-full rounded-2xl border border-white/[0.08] bg-black/10 p-4 text-sm leading-6 text-white outline-none placeholder:text-white/20" />
-              <div className="grid gap-2 sm:grid-cols-2">
-                <select value={aiPlatform} onChange={(e) => setAiPlatform(e.target.value as typeof aiPlatform)} className="rounded-xl border border-white/[0.08] bg-black/10 px-3 py-3 text-xs text-white outline-none">
-                  {platforms.map((platform) => <option key={platform} value={platform} className="bg-[#11131a]">{platformLabel[platform] || platform}</option>)}
-                </select>
-                <input value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} placeholder="Source link (optional)" className="rounded-xl border border-white/[0.08] bg-black/10 px-3 py-3 text-xs text-white outline-none" />
-              </div>
-              <button onClick={generate} disabled={loading || !sourceContent.trim()} className="rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-zinc-950 disabled:opacity-40">{loading ? "Writing…" : "Create a suggestion"}</button>
-            </div>
-          </details>
 
           <details className="rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-5 sm:p-7">
             <summary className="cursor-pointer list-none text-sm font-semibold text-white/75">More options</summary>
