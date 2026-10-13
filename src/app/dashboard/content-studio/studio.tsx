@@ -328,9 +328,9 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
       setStatus("Choose a future date and time. Scheduled posts cannot be queued in the past.");
       return;
     }
-    if (media.some((item) => item.status !== "uploaded" || !/^https?:\\/\\//i.test(item.url))) { setStatus("All media must finish uploading before scheduling."); return; }
+    if (media.some((item) => item.status !== "uploaded" || !/^https?:\/\//i.test(item.url))) { setStatus("All media must finish uploading before scheduling."); return; }
     const scheduledAtIso = scheduledDate.toISOString();
-    const payload = { contentId: draftId, brandId, title: postTitle, caption, hashtags: hashtags.split(/[\\s,]+/).filter(Boolean), platform: "multi-platform", format: "social-post", objective, sourceContent: sourceContent || null, sourceUrl: sourceUrl || null, mediaUrls: media.filter((item) => item.status === "uploaded").map((item) => item.url), status: "scheduled", scheduledAt: scheduledAtIso };
+    const payload = { contentId: draftId, brandId, title: postTitle, caption, hashtags: hashtags.split(/[\s,]+/).filter(Boolean), platform: "multi-platform", format: "social-post", objective, sourceContent: sourceContent || null, sourceUrl: sourceUrl || null, mediaUrls: media.filter((item) => item.status === "uploaded").map((item) => item.url), status: "scheduled", scheduledAt: scheduledAtIso };
     const contentResponse = await fetch("/api/content", { method: draftId ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(draftId ? payload : { ...payload, contentId: undefined }) });
     const contentData = await contentResponse.json();
     if (!contentResponse.ok) throw new Error(contentData.error || "Could not save scheduled content.");
