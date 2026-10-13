@@ -144,6 +144,25 @@ export async function POST(request: Request) {
       }
     }
 
+    if (published > 0 && userId) {
+      // Publishing is a strong outcome signal. Keep logging best-effort so analytics
+      // instrumentation can never turn a successful social publish into a failed request.
+      await db.from("brandmind_learning_events").insert({
+        brand_id: brandId,
+        content_item_id: content.id,
+        created_by: userId,
+        event_type: "published",
+        event_source: "publishing",
+        metadata: {
+          platform: "multi-platform",
+          objective: typeof body.objective === "string" ? body.objective.slice(0, 120) : "unspecified",
+          format: "social-post",
+          publishedDestinations: published,
+          failedDestinations: failed,
+        },
+      });
+    }
+
     return NextResponse.json({ contentId: content.id, published, failed, results }, { status: published > 0 ? 200 : 502 });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Publish failed." }, { status: 500 });
