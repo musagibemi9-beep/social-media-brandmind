@@ -312,6 +312,11 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
     const postTitle = title.trim() || caption.trim().slice(0, 80) || "Social post";
     if (!selectedAccounts.length) { setStatus("Select at least one destination."); return; }
     if (!scheduleAt) { setStatus("Choose a date and time."); return; }
+    const scheduledDate = new Date(scheduleAt);
+    if (Number.isNaN(scheduledDate.getTime()) || scheduledDate.getTime() <= Date.now()) {
+      setStatus("Choose a future date and time. Scheduled posts cannot be queued in the past.");
+      return;
+    }
     if (media.some((item) => item.status !== "uploaded" || !/^https?:\/\//i.test(item.url))) { setStatus("All media must finish uploading before scheduling."); return; }
     const contentResponse = await fetch("/api/content", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contentId: draftId, brandId, title: postTitle, caption, hashtags: hashtags.split(/[\s,]+/).filter(Boolean), platform: "multi-platform", format: "social-post", objective, sourceContent: sourceContent || null, sourceUrl: sourceUrl || null, mediaUrls: media.filter((item) => item.status === "uploaded").map((item) => item.url), status: "scheduled", scheduledAt: new Date(scheduleAt).toISOString() }) });
     const contentData = await contentResponse.json();
@@ -462,10 +467,17 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
           </section>
 
           <section className="rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-5 shadow-[0_18px_55px_rgba(0,0,0,.12)] sm:p-7">
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-cyan-200/50">2 · Where should it go?</p>
-              <h2 className="mt-1.5 text-xl font-semibold">Choose your accounts</h2>
-              <p className="mt-1 text-xs text-white/30">Tick the places where you want this post to appear.</p>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-cyan-200/50">2 · Where should it go?</p>
+                <h2 className="mt-1.5 text-xl font-semibold">Choose your accounts</h2>
+                <p className="mt-1 text-xs text-white/30">Tick the places where you want this post to appear.</p>
+              </div>
+              {brandAccounts.length > 0 && (
+                <button type="button" onClick={selectAll} className="self-start rounded-xl border border-white/[0.09] bg-white/[0.035] px-3 py-2 text-xs font-semibold text-white/65 hover:bg-white/[0.07] sm:self-auto">
+                  {allSelected ? "Clear selection" : "Select all accounts"}
+                </button>
+              )}
             </div>
             <div className="mt-5 grid gap-2 sm:grid-cols-2">
               {brandAccounts.length ? brandAccounts.map((account) => (
@@ -515,8 +527,12 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
           <details className="rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-5 sm:p-7">
             <summary className="cursor-pointer list-none text-sm font-semibold text-white/75">🕒 Schedule for later</summary>
             <div className="mt-5 flex flex-col gap-3 sm:flex-row">
-              <input id="schedule-panel" type="datetime-local" value={scheduleAt} onChange={(e) => setScheduleAt(e.target.value)} className="flex-1 rounded-xl border border-white/[0.08] bg-black/10 px-3 py-3 text-sm text-white outline-none [color-scheme:dark]" />
-              <button onClick={async () => { setLoading(true); setStatus("Scheduling…"); try { await scheduleContent(); } catch (error) { setStatus(error instanceof Error ? error.message : "Scheduling failed."); } finally { setLoading(false); } }} disabled={loading || !selectedAccounts.length} className="rounded-xl border border-white/[0.09] bg-white/[0.035] px-5 py-3 text-sm font-semibold text-white/75 disabled:opacity-40">Schedule</button>
+              <div className="flex-1">
+                <label htmlFor="schedule-panel" className="mb-1.5 block text-xs text-white/45">Date and time (your local time)</label>
+                <input id="schedule-panel" type="datetime-local" min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)} value={scheduleAt} onChange={(e) => setScheduleAt(e.target.value)} className="w-full rounded-xl border border-white/[0.08] bg-black/10 px-3 py-3 text-sm text-white outline-none [color-scheme:dark]" />
+                <p className="mt-2 text-[11px] text-white/30">{selectedAccounts.length ? `Will publish to ${selectedAccounts.length} selected account${selectedAccounts.length === 1 ? "" : "s"}.` : "Select at least one account before scheduling."}</p>
+              </div>
+              <button onClick={async () => { setLoading(true); setStatus("Scheduling…"); try { await scheduleContent(); } catch (error) { setStatus(error instanceof Error ? error.message : "Scheduling failed."); } finally { setLoading(false); } }} disabled={loading || !selectedAccounts.length} className="rounded-xl border border-white/[0.09] bg-white/[0.035] px-5 py-3 text-sm font-semibold text-white/75 disabled:opacity-40">Schedule post</button>
             </div>
           </details>
 
