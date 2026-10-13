@@ -26,6 +26,11 @@ const networkOptions = [
 
 const BLUESKY_MAX_GRAPHEMES = 300;
 
+function toLocalDateTimeInput(value: string | Date) {
+  const date = new Date(value);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+
 function countGraphemes(value: string) {
   if (typeof Intl !== "undefined" && "Segmenter" in Intl) {
     const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
@@ -66,6 +71,8 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
   const [sourceUrl, setSourceUrl] = useState("");
   const [publishedLink, setPublishedLink] = useState("");
   const [scheduleAt, setScheduleAt] = useState("");
+  const [savedScheduleAt, setSavedScheduleAt] = useState("");
+  const [isScheduled, setIsScheduled] = useState(false);
   const [objective, setObjective] = useState("Educate and build trust");
   const [aiOpen, setAiOpen] = useState(false);
   const [aiPlatform, setAiPlatform] = useState<(typeof platforms)[number]>("linkedin");
@@ -104,7 +111,10 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
         setHashtags(Array.isArray(item.hashtags) ? item.hashtags.join(" ") : "");
         setSourceContent(item.source_content ?? "");
         setSourceUrl(item.source_url ?? "");
-        setScheduleAt(item.scheduled_at ? new Date(item.scheduled_at).toISOString().slice(0, 16) : "");
+        const loadedScheduleAt = item.scheduled_at ? toLocalDateTimeInput(item.scheduled_at) : "";
+        setScheduleAt(loadedScheduleAt);
+        setSavedScheduleAt(loadedScheduleAt);
+        setIsScheduled(item.status === "scheduled" && Boolean(loadedScheduleAt));
         setObjective(item.objective ?? "Educate and build trust");
         setMedia(Array.isArray(item.media_urls) ? item.media_urls.map((url: string) => ({ url: /^https?:\/\//i.test(url) ? url : "", previewUrl: url, name: "Saved media", size: 0, status: /^https?:\/\//i.test(url) ? "uploaded" as const : "failed" as const, error: /^https?:\/\//i.test(url) ? undefined : "This draft contains a temporary browser media URL. Re-upload the image before publishing." })) : []);
         setStatus("Draft loaded.");
@@ -137,7 +147,8 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
           sourceContent: sourceContent || null,
           sourceUrl: sourceUrl || null,
           mediaUrls: uploadedMedia.map((item) => item.url),
-          status: "draft",
+          status: isScheduled ? "scheduled" : "draft",
+          scheduledAt: isScheduled && savedScheduleAt ? new Date(savedScheduleAt).toISOString() : null,
         };
         const response = await fetch("/api/content", {
           method: draftId ? "PUT" : "POST",
@@ -153,7 +164,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
       }
     }, 1200);
     return () => window.clearTimeout(timer);
-  }, [brandId, title, caption, hashtags, sourceContent, sourceUrl, objective, media, draftId, loading]);
+  }, [brandId, title, caption, hashtags, sourceContent, sourceUrl, objective, media, draftId, loading, isScheduled, savedScheduleAt]);
 
   const brandAccounts = useMemo(
     () => accounts.filter((a) => a.brand_id === brandId),
@@ -317,18 +328,26 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
       setStatus("Choose a future date and time. Scheduled posts cannot be queued in the past.");
       return;
     }
-    if (media.some((item) => item.status !== "uploaded" || !/^https?:\/\//i.test(item.url))) { setStatus("All media must finish uploading before scheduling."); return; }
-    const contentResponse = await fetch("/api/content", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contentId: draftId, brandId, title: postTitle, caption, hashtags: hashtags.split(/[\s,]+/).filter(Boolean), platform: "multi-platform", format: "social-post", objective, sourceContent: sourceContent || null, sourceUrl: sourceUrl || null, mediaUrls: media.filter((item) => item.status === "uploaded").map((item) => item.url), status: "scheduled", scheduledAt: new Date(scheduleAt).toISOString() }) });
+    if (media.some((item) => item.status !== "uploaded" || !/^https?:\\/\\//i.test(item.url))) { setStatus("All media must finish uploading before scheduling."); return; }
+    const scheduledAtIso = scheduledDate.toISOString();
+    const payload = { contentId: draftId, brandId, title: postTitle, caption, hashtags: hashtags.split(/[\\s,]+/).filter(Boolean), platform: "multi-platform", format: "social-post", objective, sourceContent: sourceContent || null, sourceUrl: sourceUrl || null, mediaUrls: media.filter((item) => item.status === "uploaded").map((item) => item.url), status: "scheduled", scheduledAt: scheduledAtIso };
+    const contentResponse = await fetch("/api/content", { method: draftId ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(draftId ? payload : { ...payload, contentId: undefined }) });
     const contentData = await contentResponse.json();
-    if (!contentResponse.ok) throw new Error(contentData.error || "Could not create content.");
-    const targetResponse = await fetch("/api/content-targets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contentId: contentData.item.id, socialAccountIds: selectedAccounts, scheduledAt: new Date(scheduleAt).toISOString() }) });
+    if (!contentResponse.ok) throw new Error(contentData.error || "Could not save scheduled content.");
+    const targetResponse = await fetch("/api/content-targets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contentId: contentData.item.id, socialAccountIds: selectedAccounts, scheduledAt: scheduledAtIso }) });
     const targetData = await targetResponse.json();
     if (!targetResponse.ok) throw new Error(targetData.error || "Could not schedule content.");
+    setDraftId(contentData.item.id);
+    setIsScheduled(true);
+    setSavedScheduleAt(scheduleAt);
     setAutoSaveState("saved");
-    setStatus(`Scheduled for ${new Date(scheduleAt).toLocaleString()}.`);
+    setStatus(`Scheduled for ${new Date(scheduleAt).toLocaleString()}. This post will publish automatically when the scheduler runs.`);
   }
-
   async function saveDraft() {
+    if (isScheduled) {
+      setStatus("This post is already scheduled. Use Schedule for later to update its publishing time.");
+      return;
+    }
     if (!title.trim() && !caption.trim() && !sourceContent.trim() && !media.length) {
       setStatus("Add some content before saving.");
       return;
@@ -519,7 +538,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
                 <button onClick={publishEverywhere} disabled={loading || !selectedAccounts.length || blueskyCaptionTooLong} className="w-full rounded-2xl bg-white px-6 py-3.5 text-sm font-bold text-zinc-950 shadow-[0_10px_35px_rgba(255,255,255,.07)] disabled:cursor-not-allowed disabled:opacity-40">
                   {loading ? "Publishing…" : "Publish now"}
                 </button>
-                <button onClick={saveDraft} disabled={loading} className="w-full rounded-xl border border-white/[0.09] bg-white/[0.025] px-4 py-2.5 text-xs font-semibold text-white/65 disabled:opacity-40">Save for later</button>
+                <button onClick={saveDraft} disabled={loading || isScheduled} className="w-full rounded-xl border border-white/[0.09] bg-white/[0.025] px-4 py-2.5 text-xs font-semibold text-white/65 disabled:opacity-40">{isScheduled ? "Already scheduled" : "Save for later"}</button>
               </div>
             </div>
           </section>
