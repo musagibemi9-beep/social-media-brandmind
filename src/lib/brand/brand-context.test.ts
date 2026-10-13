@@ -58,10 +58,13 @@ describe("buildBrandContext", () => {
     mocks.from.mockReturnValueOnce({ select: vi.fn().mockReturnValue(brandQuery) });
     mocks.from.mockReturnValueOnce({ select: vi.fn().mockReturnValue(identityQuery) });
     mocks.from.mockReturnValueOnce({ select: vi.fn().mockReturnValue(knowledgeQuery) });
+    mocks.from.mockReturnValueOnce({ select: vi.fn().mockReturnValue({ eq: vi.fn().mockReturnThis(), maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }) }) });
+    mocks.from.mockReturnValueOnce({ select: vi.fn().mockReturnValue({ eq: vi.fn().mockReturnThis(), not: vi.fn().mockReturnThis(), order: vi.fn().mockReturnThis(), limit: vi.fn().mockResolvedValue({ data: [{ feedback_text: "Use a direct opening.", metadata: { platform: "linkedin" }, created_at: "2026-10-13T00:00:00Z" }], error: null }) }) });
 
     const context = await buildBrandContext("brand-1");
 
     expect(knowledgeQuery.eq).toHaveBeenCalledWith("review_status", "approved");
     expect(context.knowledge).toEqual([{ id: "k1", title: "Fact", knowledge_type: "about", content: "Fact", source_url: "https://example.com", source_type: "website", review_status: "approved" }]);
+    expect(context.recentFeedback).toEqual([{ text: "Use a direct opening.", platform: "linkedin", objective: null, format: null, createdAt: "2026-10-13T00:00:00Z" }]);
   });
 });
