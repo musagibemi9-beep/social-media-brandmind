@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { buildBrandContext } from "@/lib/brand/brand-context";
 import { getAiProvider, type ContentGenerationInput } from "@/lib/ai/ai-provider";
+import { recordLearningEvent } from "@/lib/ai/learning-events";
 
 export async function POST(request: Request) {
   try {
@@ -19,6 +20,18 @@ export async function POST(request: Request) {
       objective: body.objective,
       format: body.format,
     }, context);
+
+    // Store only compact task metadata. Do not duplicate source text or generated captions in the learning log.
+    await recordLearningEvent({
+      brandId: context.brand.id,
+      eventType: "generation",
+      eventSource: "ai_workflow",
+      metadata: {
+        platform: body.platform ?? "unspecified",
+        objective: body.objective ?? "unspecified",
+        format: body.format ?? "unspecified",
+      },
+    });
 
     return NextResponse.json({ result });
   } catch (error) {
