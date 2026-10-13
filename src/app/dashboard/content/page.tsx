@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
+import RetryPublishingButton from "./retry-publishing-button";
 import { getActiveWorkspace, listMyWorkspacesAndBrands } from "@/lib/workspaces/workspace-service";
 
 const filters = [
@@ -31,6 +32,16 @@ function mediaList(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   return value.filter((item): item is string => typeof item === "string");
 }
+
+type FailedTarget = {
+  id: string;
+  content_id: string;
+  last_error: string | null;
+  social_accounts:
+    | { platform: string; account_name: string | null; username: string | null }
+    | { platform: string; account_name: string | null; username: string | null }[]
+    | null;
+};
 
 function statusTone(status: string) {
   if (status === "published") return "border-emerald-300/15 bg-emerald-300/[0.07] text-emerald-200";
@@ -154,12 +165,14 @@ export default async function ContentLibraryPage({
   if (activeBrandIds.length) contentQuery = contentQuery.in("brand_id", activeBrandIds);
 
   // Needs attention is a target-level state: one channel can fail while another succeeds.
+  let failedTargetsForDisplay: FailedTarget[] = [];
   if (status === "failed") {
     const { data: failedTargets } = await supabase
       .from("content_targets")
-      .select("content_id")
+      .select("id,content_id,last_error,social_accounts(platform,account_name,username)")
       .eq("status", "failed");
-    const failedContentIds = Array.from(new Set((failedTargets ?? []).map((target) => target.content_id)));
+    failedTargetsForDisplay = (failedTargets ?? []) as FailedTarget[];
+    const failedContentIds = Array.from(new Set(failedTargetsForDisplay.map((target) => target.content_id)));
     contentQuery = contentQuery.in(
       "id",
       failedContentIds.length ? failedContentIds : ["00000000-0000-0000-0000-000000000000"],
@@ -221,6 +234,19 @@ export default async function ContentLibraryPage({
                       </div>
                       <h2 className="mt-4 text-base font-semibold text-white/90">{item.title}</h2>
                       <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-white/45">{item.caption || "No caption yet."}</p>
+                      {status === "failed" && failedTargetsForDisplay.filter((target) => target.content_id === item.id).map((target) => {
+                        const account = Array.isArray(target.social_accounts) ? target.social_accounts[0] : target.social_accounts;
+                        return (
+                          <div key={target.id} className="mt-4 rounded-2xl border border-red-300/15 bg-red-300/[0.045] p-4">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <p className="text-xs font-semibold text-red-100">{platformLabel(account?.platform ?? null)} · {account?.account_name || account?.username || "Connected account"}</p>
+                              <span className="rounded-lg border border-red-300/15 bg-red-300/[0.06] px-2 py-1 text-[10px] font-semibold text-red-200">Needs attention</span>
+                            </div>
+                            <p className="mt-2 break-words text-xs leading-5 text-red-100/65">{target.last_error || "The platform did not complete publishing. Retry or reconnect the account if the problem continues."}</p>
+                            <RetryPublishingButton targetId={target.id} />
+                          </div>
+                        );
+                      })}
                       <div className="mt-5 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-white/25">
                         <span>{media.length} media {media.length === 1 ? "item" : "items"}</span>
                         <span>Updated {new Date(item.updated_at).toLocaleDateString()}</span>
