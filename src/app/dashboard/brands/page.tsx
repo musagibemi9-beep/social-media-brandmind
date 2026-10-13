@@ -29,15 +29,26 @@ export default async function BrandsPage() {
             </div>
 
             <form action={createBrandAction} className="mt-6 grid gap-4">
-              <Field label="Brand name *"><input name="name" required className={inputClass} /></Field>
-              <Field label="Website"><input name="websiteUrl" type="url" className={inputClass} /></Field>
-              <TextAreaField label="Mission" name="mission" />
-              <TextAreaField label="Vision" name="vision" />
-              <TextAreaField label="Audience" name="audience" />
-              <TextAreaField label="Positioning" name="positioning" />
-              <TextAreaField label="Tone of voice" name="toneOfVoice" />
-              <Field label="Values"><input name="values" placeholder="Value 1, Value 2" className={inputClass} /></Field>
-              <Field label="Content pillars"><input name="contentPillars" placeholder="Pillar 1, Pillar 2" className={inputClass} /></Field>
+              <Field label="Brand name *"><input name="name" required autoFocus className={inputClass} placeholder="e.g. Photex Media" /></Field>
+              <Field label="Website (optional)"><input name="websiteUrl" type="url" className={inputClass} placeholder="https://example.com" /></Field>
+              <details className="group rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4">
+                <summary className="cursor-pointer list-none text-sm font-semibold text-white/75 marker:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300">
+                  <span className="flex items-center justify-between gap-3">
+                    Add brand details <span className="text-xs font-medium text-white/35">Optional · can be added later</span>
+                    <span className="text-white/45 transition group-open:rotate-180">⌄</span>
+                  </span>
+                </summary>
+                <p className="mt-3 text-xs leading-5 text-white/35">These details help BrandMind write in your brand’s voice. Skip them for now if you’re not sure.</p>
+                <div className="mt-4 grid gap-4">
+                  <TextAreaField label="Mission" name="mission" />
+                  <TextAreaField label="Vision" name="vision" />
+                  <TextAreaField label="Audience" name="audience" />
+                  <TextAreaField label="Positioning" name="positioning" />
+                  <TextAreaField label="Tone of voice" name="toneOfVoice" />
+                  <Field label="Values"><input name="values" placeholder="e.g. Trust, creativity" className={inputClass} /></Field>
+                  <Field label="Content pillars"><input name="contentPillars" placeholder="e.g. Education, stories" className={inputClass} /></Field>
+                </div>
+              </details>
               <button type="submit" className="mt-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-zinc-950 shadow-[0_10px_30px_rgba(255,255,255,.07)] transition hover:-translate-y-0.5 hover:bg-zinc-100">
                 Create brand
               </button>
