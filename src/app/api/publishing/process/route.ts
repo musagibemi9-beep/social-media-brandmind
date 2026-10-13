@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { publishToSocialAccount, SocialPublishError } from "@/lib/social/social-publishing";
 
-export async function POST(request: Request) {
+async function processScheduledPosts(request: Request) {
   const cronSecret = process.env.CRON_SECRET;
   if (!cronSecret || request.headers.get("authorization") !== `Bearer ${cronSecret}`) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   try {
@@ -37,4 +37,15 @@ export async function POST(request: Request) {
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Publishing processor failed." }, { status: 500 });
   }
+}
+
+
+// Vercel Cron and external schedulers invoke GET endpoints.
+export async function GET(request: Request) {
+  return processScheduledPosts(request);
+}
+
+// Keep POST available for authenticated manual checks and existing callers.
+export async function POST(request: Request) {
+  return processScheduledPosts(request);
 }
