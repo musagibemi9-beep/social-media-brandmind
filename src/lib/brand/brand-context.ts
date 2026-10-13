@@ -37,7 +37,7 @@ export interface BrandContext {
     sourceType: string;
     reviewStatus: "approved";
   }>;
-  learningProfile: {
+  learningProfile?: {
     eventCounts: Record<string, number>;
     feedbackCategoryCounts: Record<string, number>;
     platformCounts: Record<string, number>;
