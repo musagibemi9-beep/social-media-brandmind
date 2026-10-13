@@ -43,6 +43,13 @@ export interface BrandContext {
     platformCounts: Record<string, number>;
     lastEventAt: string | null;
   } | null;
+  recentFeedback?: Array<{
+    text: string;
+    platform: string | null;
+    objective: string | null;
+    format: string | null;
+    createdAt: string;
+  }>;
 }
 
 export async function buildBrandContext(brandId: string): Promise<BrandContext> {
@@ -81,6 +88,31 @@ export async function buildBrandContext(brandId: string): Promise<BrandContext> 
     .select("event_counts, feedback_category_counts, platform_counts, last_event_at")
     .eq("brand_id", brandId)
     .maybeSingle();
+
+  // Recent explicit feedback guides style only; it is never promoted to approved brand knowledge.
+  const { data: feedbackEvents } = await supabase
+    .from("brandmind_learning_events")
+    .select("feedback_text, metadata, created_at")
+    .eq("brand_id", brandId)
+    .eq("event_type", "feedback")
+    .not("feedback_text", "is", null)
+    .order("created_at", { ascending: false })
+    .limit(8);
+
+  const recentFeedback = (feedbackEvents ?? [])
+    .filter((event) => typeof event.feedback_text === "string" && event.feedback_text.trim().length > 0)
+    .map((event) => {
+      const metadata = event.metadata && typeof event.metadata === "object" && !Array.isArray(event.metadata)
+        ? event.metadata as Record<string, unknown>
+        : {};
+      return {
+        text: event.feedback_text.trim().slice(0, 2000),
+        platform: typeof metadata.platform === "string" ? metadata.platform.slice(0, 120) : null,
+        objective: typeof metadata.objective === "string" ? metadata.objective.slice(0, 120) : null,
+        format: typeof metadata.format === "string" ? metadata.format.slice(0, 120) : null,
+        createdAt: event.created_at,
+      };
+    });
 
   const normalizeCounts = (value: unknown): Record<string, number> => {
     if (!value || typeof value !== "object" || Array.isArray(value)) return {};
@@ -133,5 +165,6 @@ export async function buildBrandContext(brandId: string): Promise<BrandContext> 
       platformCounts: normalizeCounts(learningProfile.platform_counts),
       lastEventAt: learningProfile.last_event_at,
     } : null,
+    recentFeedback,
   };
 }
