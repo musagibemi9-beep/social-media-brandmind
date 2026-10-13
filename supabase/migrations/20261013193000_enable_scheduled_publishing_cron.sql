@@ -65,7 +65,7 @@ select cron.schedule(
         )
       ),
       body := jsonb_build_object('source', 'supabase-cron', 'requested_at', now()),
-      timeout_milliseconds := 10000
+      timeout_milliseconds := 60000
     ) as request_id;
   $job$
 );
