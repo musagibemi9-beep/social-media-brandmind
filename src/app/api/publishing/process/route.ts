@@ -2,9 +2,29 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { publishToSocialAccount, SocialPublishError } from "@/lib/social/social-publishing";
 
-async function processScheduledPosts(request: Request) {
+async function isAuthorizedScheduler(request: Request) {
+  const authorization = request.headers.get("authorization") ?? "";
   const cronSecret = process.env.CRON_SECRET;
-  if (!cronSecret || request.headers.get("authorization") !== `Bearer ${cronSecret}`) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+  if (cronSecret && authorization === `Bearer ${cronSecret}`) return true;
+
+  // Supabase Cron keeps its random bearer token in Vault. Verify it through
+  // a narrowly scoped RPC so no Vercel environment-variable update is needed.
+  const candidateToken = authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : "";
+  if (!candidateToken) return false;
+
+  try {
+    const client = await createClient();
+    const { data, error } = await client.rpc("verify_brandmind_publishing_cron_token", {
+      candidate_token: candidateToken,
+    });
+    return !error && data === true;
+  } catch {
+    return false;
+  }
+}
+
+async function processScheduledPosts(request: Request) {
+  if (!(await isAuthorizedScheduler(request))) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   try {
     const supabase = createAdminClient();
     const now = new Date().toISOString();
