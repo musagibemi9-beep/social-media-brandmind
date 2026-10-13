@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { recordLearningEvent } from "@/lib/ai/learning-events";
 
 async function userId() {
   const supabase = await createClient();
@@ -34,6 +35,14 @@ export async function PUT(request: Request) {
     const { supabase } = await userId();
     const body = await request.json();
     if (!body.contentId) return NextResponse.json({ error: "contentId is required." }, { status: 400 });
+
+    const { data: previous, error: previousError } = await supabase
+      .from("content_items")
+      .select("id, brand_id, title, caption, hashtags, platform, format, objective, status")
+      .eq("id", body.contentId)
+      .maybeSingle();
+    if (previousError) throw new Error(previousError.message);
+
     const updates = {
       brand_id: body.brandId,
       title: body.title ?? "Untitled post",
@@ -51,6 +60,33 @@ export async function PUT(request: Request) {
     };
     const { data, error } = await supabase.from("content_items").update(updates).eq("id", body.contentId).select("*").single();
     if (error) throw new Error(error.message);
+
+    if (previous) {
+      const changedFields: string[] = [];
+      if (previous.caption !== updates.caption) changedFields.push("caption");
+      if (JSON.stringify(previous.hashtags ?? []) !== JSON.stringify(updates.hashtags ?? [])) changedFields.push("hashtags");
+      if (previous.title !== updates.title) changedFields.push("title");
+
+      for (const feedbackCategory of changedFields) {
+        await recordLearningEvent({
+          brandId: data.brand_id,
+          contentItemId: data.id,
+          eventType: "edited",
+          eventSource: "user_action",
+          metadata: { feedbackCategory, platform: data.platform, objective: data.objective ?? "unspecified", format: data.format },
+        });
+      }
+      if (previous.status !== "approved" && data.status === "approved") {
+        await recordLearningEvent({
+          brandId: data.brand_id,
+          contentItemId: data.id,
+          eventType: "approved",
+          eventSource: "user_action",
+          metadata: { platform: data.platform, objective: data.objective ?? "unspecified", format: data.format },
+        });
+      }
+    }
+
     return NextResponse.json({ item: data });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to update content.";
