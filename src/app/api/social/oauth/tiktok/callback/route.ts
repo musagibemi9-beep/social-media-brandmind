@@ -10,7 +10,17 @@ export async function GET(request: Request) {
   try {
     const state = url.searchParams.get("state");
     const code = url.searchParams.get("code");
-    if (!state || !code) throw new Error(url.searchParams.get("error_description") || "TikTok authorization was not completed.");
+    const providerError = url.searchParams.get("error");
+    const providerDescription = url.searchParams.get("error_description");
+    const providerLogId = url.searchParams.get("log_id");
+
+    if (providerError || providerDescription) {
+      const details = [providerError, providerDescription, providerLogId ? "TikTok log ID: " + providerLogId : null]
+        .filter(Boolean)
+        .join(" — ");
+      throw new Error(details || "TikTok authorization was not completed.");
+    }
+    if (!state || !code) throw new Error("TikTok returned to BrandMind without an authorization code or state. Check the Login Kit redirect URI and app status.");
 
     ({ brandId } = verifyTikTokState(state));
 
