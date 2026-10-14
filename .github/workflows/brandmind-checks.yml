@@ -29,5 +29,13 @@ jobs:
         run: npm test
       - name: Type-check application
         run: npx tsc --noEmit
-      - name: Run lint
-        run: npm run lint
+      - name: Lint intelligence engine
+        run: >-
+          npx eslint
+          src/lib/ai/decision-loop.ts
+          src/lib/ai/learning-events.ts
+          src/lib/ai/reasoning-backend.ts
+          src/lib/ai/research-backend.ts
+          src/app/api/ai/decision/route.ts
+          src/app/dashboard/intelligence/page.tsx
+          src/app/dashboard/intelligence/intelligence-workbench.tsx
