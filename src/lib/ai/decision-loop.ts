@@ -57,7 +57,7 @@ export interface DecisionCycleResult {
   assessment: IntelligenceAssessment;
   evidence: ResearchSource[];
   assessments: IntelligenceAssessment[];
-  status: "needs_clarification" | "ready_for_action" | "stopped" | "research_unavailable";
+  status: "needs_clarification" | "ready_for_action" | "stopped" | "research_unavailable" | "research_limit_reached";
   researchPerformed: boolean;
 }
 
@@ -192,7 +192,9 @@ export async function runDecisionCycle(
       ? "needs_clarification"
       : assessment.nextAction === "stop"
         ? "stopped"
-        : "ready_for_action",
+        : assessment.researchRequired && assessment.nextAction === "research"
+          ? "research_limit_reached"
+          : "ready_for_action",
     researchPerformed: true,
   };
 }

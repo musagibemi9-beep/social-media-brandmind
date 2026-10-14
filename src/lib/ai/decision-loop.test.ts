@@ -81,6 +81,20 @@ describe("BrandMind intelligence decision cycle", () => {
     expect(result.researchPerformed).toBe(true);
   });
 
+  it("does not claim readiness when reassessment still requires more research", async () => {
+    const backend: ReasoningBackend = {
+      assess: vi.fn()
+        .mockResolvedValueOnce(assessment())
+        .mockResolvedValueOnce(assessment({ researchRequired: true, nextAction: "research", researchQueries: ["another question"] })),
+    };
+    const search = vi.fn().mockResolvedValue([]);
+
+    const result = await runDecisionCycle({ userRequest: "Research this", knownContext: {} }, backend, { search });
+
+    expect(result.status).toBe("research_limit_reached");
+    expect(result.assessment.nextAction).toBe("research");
+  });
+
   it("does not pretend research happened when no research backend exists", async () => {
     const backend: ReasoningBackend = { assess: vi.fn().mockResolvedValue(assessment()) };
     const result = await runDecisionCycle({ userRequest: "Research this", knownContext: {} }, backend);
