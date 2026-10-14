@@ -27,5 +27,7 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Run tests
         run: npm test
+      - name: Type-check application
+        run: npx tsc --noEmit
       - name: Run lint
         run: npm run lint
