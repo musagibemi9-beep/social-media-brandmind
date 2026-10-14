@@ -64,7 +64,7 @@ describe("buildBrandContext", () => {
     const context = await buildBrandContext("brand-1");
 
     expect(knowledgeQuery.eq).toHaveBeenCalledWith("review_status", "approved");
-    expect(context.knowledge).toEqual([{ id: "k1", title: "Fact", knowledge_type: "about", content: "Fact", source_url: "https://example.com", source_type: "website", review_status: "approved" }]);
+    expect(context.knowledge).toEqual([{ id: "k1", title: "Fact", knowledgeType: "about", content: "Fact", sourceUrl: "https://example.com", sourceType: "website", reviewStatus: "approved" }]);
     expect(context.recentFeedback).toEqual([{ text: "Use a direct opening.", platform: "linkedin", objective: null, format: null, createdAt: "2026-10-13T00:00:00Z" }]);
   });
 });
