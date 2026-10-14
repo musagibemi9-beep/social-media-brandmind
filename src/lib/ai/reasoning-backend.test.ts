@@ -43,6 +43,7 @@ describe("CompatibleApiReasoningBackend", () => {
   it("falls back to the next configured provider when one fails", async () => {
     vi.stubEnv("GROQ_API_KEY", "test-groq-key");
     vi.stubEnv("OPENROUTER_API_KEY", "test-router-key");
+    vi.stubEnv("BRANDMIND_ALLOW_PAID_REASONING_FALLBACK", "true");
     vi.stubEnv("BRANDMIND_REASONING_PROVIDER_ORDER", "groq,openrouter");
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response("unavailable", { status: 503 }))
@@ -86,6 +87,6 @@ describe("CompatibleApiReasoningBackend", () => {
       knownContext: {},
       evidence: [],
       previousAssessments: [],
-    })).rejects.toThrow("No reasoning provider is configured");
+    })).rejects.toThrow("No eligible reasoning provider is configured");
   });
 });
