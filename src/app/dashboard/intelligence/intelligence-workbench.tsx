@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
 type BrandOption = { id: string; name: string };
@@ -74,7 +75,7 @@ export default function IntelligenceWorkbench({ brands, workspaceName }: { brand
           <section className="mt-6 rounded-[26px] border border-white/[0.08] bg-white/[0.025] p-6">
             <h2 className="text-lg font-semibold">Add a brand first</h2>
             <p className="mt-2 text-sm text-white/50">BrandMind needs brand context to make useful, specific assessments.</p>
-            <a href="/dashboard/brands" className="mt-4 inline-flex rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950">Open brands</a>
+            <Link href="/dashboard/brands" className="mt-4 inline-flex rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950">Open brands</Link>
           </section>
         ) : (
           <section className="mt-6 rounded-[26px] border border-white/[0.08] bg-white/[0.025] p-5 sm:p-7">
