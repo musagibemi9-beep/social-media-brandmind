@@ -12,9 +12,11 @@ type ProviderConfig = {
   extraHeaders?: Record<string, string>;
 };
 
-const PROVIDER_ORDER = ["groq", "openrouter", "cerebras", "openai"] as const;
+const PROVIDER_ORDER = ["groq", "cerebras", "openrouter", "openai"] as const;
 
 function providerConfigs(): ProviderConfig[] {
+  // Paid providers are opt-in so configured keys cannot silently trigger billable fallback calls.
+  const allowPaidFallback = process.env.BRANDMIND_ALLOW_PAID_REASONING_FALLBACK === "true";
   const configs: Record<(typeof PROVIDER_ORDER)[number], ProviderConfig | null> = {
     groq: process.env.GROQ_API_KEY ? {
       name: "groq",
@@ -22,7 +24,7 @@ function providerConfigs(): ProviderConfig[] {
       baseUrl: "https://api.groq.com/openai/v1",
       model: process.env.GROQ_MODEL || "llama-3.3-70b-versatile",
     } : null,
-    openrouter: process.env.OPENROUTER_API_KEY ? {
+    openrouter: allowPaidFallback && process.env.OPENROUTER_API_KEY ? {
       name: "openrouter",
       apiKey: process.env.OPENROUTER_API_KEY,
       baseUrl: "https://openrouter.ai/api/v1",
@@ -35,7 +37,7 @@ function providerConfigs(): ProviderConfig[] {
       baseUrl: "https://api.cerebras.ai/v1",
       model: process.env.CEREBRAS_MODEL || "llama-3.3-70b",
     } : null,
-    openai: process.env.OPENAI_API_KEY ? {
+    openai: allowPaidFallback && process.env.OPENAI_API_KEY ? {
       name: "openai",
       apiKey: process.env.OPENAI_API_KEY,
       baseUrl: "https://api.openai.com/v1",
@@ -105,7 +107,7 @@ export class CompatibleApiReasoningBackend implements ReasoningBackend {
 
   async assess(context: IntelligenceContext): Promise<IntelligenceAssessment> {
     if (this.providers.length === 0) {
-      throw new Error("No reasoning provider is configured. Add a supported provider API key to the server environment.");
+      throw new Error("No eligible reasoning provider is configured. Add a Groq or Cerebras API key, or explicitly enable paid fallback before configuring a paid provider.");
     }
 
     const prompt = [
@@ -125,7 +127,7 @@ export class CompatibleApiReasoningBackend implements ReasoningBackend {
     ].join("\n\n");
 
     const failures: string[] = [];
-    for (const provider of this.providers) {
+    for (const provider of this.providers.slice(0, 2)) {
       try {
         const response = await fetch(`${provider.baseUrl}/chat/completions`, {
           method: "POST",
@@ -144,7 +146,7 @@ export class CompatibleApiReasoningBackend implements ReasoningBackend {
               { role: "user", content: prompt },
             ],
           }),
-          signal: AbortSignal.timeout(20_000),
+          signal: AbortSignal.timeout(8_000),
         });
 
         if (!response.ok) {
