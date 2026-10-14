@@ -22,7 +22,8 @@ function providerConfigs(): ProviderConfig[] {
       name: "groq",
       apiKey: process.env.GROQ_API_KEY,
       baseUrl: "https://api.groq.com/openai/v1",
-      model: process.env.GROQ_MODEL || "llama-3.3-70b-versatile",
+      // The previous default was retired for free/developer accounts in August 2026.
+      model: process.env.GROQ_MODEL || "openai/gpt-oss-120b",
     } : null,
     openrouter: allowPaidFallback && process.env.OPENROUTER_API_KEY ? {
       name: "openrouter",
