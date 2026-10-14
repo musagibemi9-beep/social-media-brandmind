@@ -30,9 +30,11 @@ describe("AI provider", () => {
         },
         identity: null,
         knowledge: [],
+        recentFeedback: [{ text: "Use a direct opening.", platform: "linkedin", objective: "educate", format: "post", createdAt: "2026-10-13T00:00:00Z" }],
       },
     );
 
+    expect(String(fetchMock.mock.calls[0][1]?.body)).toContain("Use a direct opening.");
     expect(result.title).toBe("A useful post");
     expect(result.hashtags).toEqual(["#BrandMind"]);
     expect(fetchMock).toHaveBeenCalledOnce();

@@ -37,6 +37,19 @@ export interface BrandContext {
     sourceType: string;
     reviewStatus: "approved";
   }>;
+  learningProfile?: {
+    eventCounts: Record<string, number>;
+    feedbackCategoryCounts: Record<string, number>;
+    platformCounts: Record<string, number>;
+    lastEventAt: string | null;
+  } | null;
+  recentFeedback?: Array<{
+    text: string;
+    platform: string | null;
+    objective: string | null;
+    format: string | null;
+    createdAt: string;
+  }>;
 }
 
 export async function buildBrandContext(brandId: string): Promise<BrandContext> {
@@ -67,6 +80,47 @@ export async function buildBrandContext(brandId: string): Promise<BrandContext> 
     .order("created_at", { ascending: true })
     .order("id", { ascending: true });
   if (knowledgeError) throw new Error("Unable to load brand context.");
+
+  // Learning data is an optional enhancement. If the migration or worker is not ready,
+  // generation continues using the existing approved Brand Brain context.
+  const { data: learningProfile } = await supabase
+    .from("brandmind_learning_profiles")
+    .select("event_counts, feedback_category_counts, platform_counts, last_event_at")
+    .eq("brand_id", brandId)
+    .maybeSingle();
+
+  // Recent explicit feedback guides style only; it is never promoted to approved brand knowledge.
+  const { data: feedbackEvents } = await supabase
+    .from("brandmind_learning_events")
+    .select("feedback_text, metadata, created_at")
+    .eq("brand_id", brandId)
+    .eq("event_type", "feedback")
+    .not("feedback_text", "is", null)
+    .order("created_at", { ascending: false })
+    .limit(8);
+
+  const recentFeedback = (feedbackEvents ?? [])
+    .filter((event) => typeof event.feedback_text === "string" && event.feedback_text.trim().length > 0)
+    .map((event) => {
+      const metadata = event.metadata && typeof event.metadata === "object" && !Array.isArray(event.metadata)
+        ? event.metadata as Record<string, unknown>
+        : {};
+      return {
+        text: event.feedback_text.trim().slice(0, 2000),
+        platform: typeof metadata.platform === "string" ? metadata.platform.slice(0, 120) : null,
+        objective: typeof metadata.objective === "string" ? metadata.objective.slice(0, 120) : null,
+        format: typeof metadata.format === "string" ? metadata.format.slice(0, 120) : null,
+        createdAt: event.created_at,
+      };
+    });
+
+  const normalizeCounts = (value: unknown): Record<string, number> => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>)
+        .filter((entry): entry is [string, number] => typeof entry[1] === "number" && Number.isFinite(entry[1])),
+    );
+  };
 
   return {
     brand: {
@@ -105,5 +159,12 @@ export async function buildBrandContext(brandId: string): Promise<BrandContext> 
       sourceType: item.source_type,
       reviewStatus: "approved" as const,
     })),
+    learningProfile: learningProfile ? {
+      eventCounts: normalizeCounts(learningProfile.event_counts),
+      feedbackCategoryCounts: normalizeCounts(learningProfile.feedback_category_counts),
+      platformCounts: normalizeCounts(learningProfile.platform_counts),
+      lastEventAt: learningProfile.last_event_at,
+    } : null,
+    recentFeedback,
   };
 }

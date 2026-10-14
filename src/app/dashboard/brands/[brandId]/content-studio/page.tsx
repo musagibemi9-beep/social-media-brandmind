@@ -22,6 +22,9 @@ export default function BrandContentStudioPage() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [feedbackText, setFeedbackText] = useState("");
+  const [feedbackSubmitting, setFeedbackSubmitting] = useState(false);
+  const [feedbackMessage, setFeedbackMessage] = useState("");
 
   async function loadDrafts() {
     const response = await fetch(`/api/content-drafts?brandId=${encodeURIComponent(brandId)}`);
@@ -44,6 +47,33 @@ export default function BrandContentStudioPage() {
       setGenerated(data.result);
     } catch (e) { setError(e instanceof Error ? e.message : "Generation failed."); }
     finally { setLoading(false); }
+  }
+
+  async function submitFeedback() {
+    const trimmedFeedback = feedbackText.trim();
+    if (!trimmedFeedback) return;
+    setFeedbackSubmitting(true);
+    setFeedbackMessage("");
+    try {
+      const response = await fetch("/api/ai/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          brandId,
+          eventType: "feedback",
+          feedbackText: trimmedFeedback,
+          metadata: { platform, objective: topic || "unspecified", format: contentType },
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Unable to save feedback.");
+      setFeedbackText("");
+      setFeedbackMessage("Feedback saved and will guide future generations for this brand.");
+    } catch (e) {
+      setFeedbackMessage(e instanceof Error ? e.message : "Unable to save feedback.");
+    } finally {
+      setFeedbackSubmitting(false);
+    }
   }
 
   async function saveDraft() {
@@ -86,7 +116,7 @@ export default function BrandContentStudioPage() {
 
           <section className="rounded-2xl border bg-white p-6 shadow-sm">
             <div className="flex items-center justify-between"><h2 className="text-lg font-semibold">Generated draft</h2>{generated && <button onClick={saveDraft} disabled={saving} className="rounded-xl border border-white/[0.09] bg-white/[0.04] px-4 py-2 text-sm font-semibold text-white/70 transition hover:bg-white/[0.08] hover:text-white disabled:opacity-50">{saving ? "Saving…" : "Save draft"}</button>}</div>
-            {!generated ? <div className="mt-8 rounded-2xl border border-dashed border-white/10 bg-white/[0.02] p-8 text-center text-sm text-white/30">Your generated content will appear here.</div> : <div className="mt-5 space-y-5"><input value={generated.title} onChange={e => setGenerated({ ...generated, title: e.target.value })} className="w-full rounded-xl border border-white/[0.09] bg-white/[0.035] px-3.5 py-3 text-lg font-semibold text-white outline-none transition focus:border-violet-300/40" /><textarea value={generated.caption} onChange={e => setGenerated({ ...generated, caption: e.target.value })} className="min-h-64 w-full rounded-xl border border-white/[0.09] bg-white/[0.035] px-3.5 py-3 leading-7 text-white outline-none transition focus:border-violet-300/40" /> <div><p className="text-sm font-semibold text-white/60">Hashtags</p><input value={generated.hashtags.join(" ")} onChange={e => setGenerated({ ...generated, hashtags: e.target.value.split(/\s+/).filter(Boolean) })} className="mt-2 w-full rounded-xl border border-white/[0.09] bg-white/[0.035] px-3.5 py-3 text-sm text-white outline-none focus:border-violet-300/40" /></div><div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-4 text-sm leading-6 text-white/40"><span className="font-semibold">AI rationale:</span> {generated.rationale}</div></div>}
+            {!generated ? <div className="mt-8 rounded-2xl border border-dashed border-white/10 bg-white/[0.02] p-8 text-center text-sm text-white/30">Your generated content will appear here.</div> : <div className="mt-5 space-y-5"><input value={generated.title} onChange={e => setGenerated({ ...generated, title: e.target.value })} className="w-full rounded-xl border border-white/[0.09] bg-white/[0.035] px-3.5 py-3 text-lg font-semibold text-white outline-none transition focus:border-violet-300/40" /><textarea value={generated.caption} onChange={e => setGenerated({ ...generated, caption: e.target.value })} className="min-h-64 w-full rounded-xl border border-white/[0.09] bg-white/[0.035] px-3.5 py-3 leading-7 text-white outline-none transition focus:border-violet-300/40" /> <div><p className="text-sm font-semibold text-white/60">Hashtags</p><input value={generated.hashtags.join(" ")} onChange={e => setGenerated({ ...generated, hashtags: e.target.value.split(/\s+/).filter(Boolean) })} className="mt-2 w-full rounded-xl border border-white/[0.09] bg-white/[0.035] px-3.5 py-3 text-sm text-white outline-none focus:border-violet-300/40" /></div><div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-4 text-sm leading-6 text-white/40"><span className="font-semibold">AI rationale:</span> {generated.rationale}</div><div className="rounded-xl border border-violet-300/15 bg-violet-300/[0.04] p-4"><h3 className="text-sm font-semibold text-white/80">Teach BrandMind</h3><p className="mt-1 text-xs leading-5 text-white/40">Tell BrandMind what to improve. Feedback guides style; approved Brand Brain facts remain authoritative.</p><textarea value={feedbackText} onChange={e => setFeedbackText(e.target.value)} maxLength={2000} placeholder="Example: Make the opening more direct and use fewer hashtags." className="mt-3 min-h-24 w-full rounded-xl border border-white/[0.09] bg-white/[0.035] px-3.5 py-3 text-sm leading-6 text-white outline-none focus:border-violet-300/40" /><div className="mt-3 flex flex-wrap items-center justify-between gap-3"><span className="text-xs text-white/30">{feedbackText.length}/2000 characters</span><button onClick={submitFeedback} disabled={feedbackSubmitting || !feedbackText.trim()} className="rounded-xl bg-violet-300 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-violet-200 disabled:opacity-50">{feedbackSubmitting ? "Saving feedback…" : "Save feedback"}</button></div>{feedbackMessage && <p role="status" className="mt-3 text-sm text-white/60">{feedbackMessage}</p>}</div></div>}
           </section>
         </div>
 
