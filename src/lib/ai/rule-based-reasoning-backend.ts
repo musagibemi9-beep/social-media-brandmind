@@ -17,7 +17,7 @@ export class RuleBasedReasoningBackend implements ReasoningBackend {
       : {};
     const brandName = typeof brand.name === "string" ? brand.name : "the selected brand";
     const hasBrandContext = Object.keys(brand).length > 0;
-    const hasConstraints = /\b(no budget|zero budget|ugx\s*0|no money|free tools|without spending|don't spend|do not spend)\b/i.test(goal);
+    const hasConstraints = /\b(no budget|zero budget|zero spend|ugx\s*0|no money|free tools|without spending|don't spend|do not spend|not spending a penny|not spend a penny|spend nothing|without spending a penny|no spending)\b/i.test(goal);
     const vaguePatterns = [
       /^help me\.?$/i,
       /^help my brand\.?$/i,
