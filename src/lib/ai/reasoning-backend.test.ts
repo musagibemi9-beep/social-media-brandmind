@@ -73,6 +73,7 @@ describe("CompatibleApiReasoningBackend", () => {
     vi.stubEnv("OPENROUTER_API_KEY", "test-router-key");
     vi.stubEnv("OPENAI_API_KEY", "test-openai-key");
     vi.stubEnv("BRANDMIND_ALLOW_PAID_REASONING_FALLBACK", "true");
+    vi.stubEnv("BRANDMIND_ENABLE_FREE_HOSTED_REASONING", "true");
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
 
