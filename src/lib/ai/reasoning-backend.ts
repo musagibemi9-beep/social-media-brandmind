@@ -3,6 +3,7 @@ import type {
   IntelligenceContext,
   ReasoningBackend,
 } from "@/lib/ai/decision-loop";
+import { RuleBasedReasoningBackend } from "@/lib/ai/rule-based-reasoning-backend";
 
 type ProviderConfig = {
   name: string;
@@ -12,37 +13,22 @@ type ProviderConfig = {
   extraHeaders?: Record<string, string>;
 };
 
-const PROVIDER_ORDER = ["groq", "cerebras", "openrouter", "openai"] as const;
+const PROVIDER_ORDER = ["groq", "cerebras"] as const;
 
 function providerConfigs(): ProviderConfig[] {
-  // Paid providers are opt-in so configured keys cannot silently trigger billable fallback calls.
-  const allowPaidFallback = process.env.BRANDMIND_ALLOW_PAID_REASONING_FALLBACK === "true";
+  // This product is configured for zero-cost operation: only free-tier providers are eligible.
   const configs: Record<(typeof PROVIDER_ORDER)[number], ProviderConfig | null> = {
     groq: process.env.GROQ_API_KEY ? {
       name: "groq",
       apiKey: process.env.GROQ_API_KEY,
       baseUrl: "https://api.groq.com/openai/v1",
-      // The previous default was retired for free/developer accounts in August 2026.
       model: process.env.GROQ_MODEL || "openai/gpt-oss-120b",
-    } : null,
-    openrouter: allowPaidFallback && process.env.OPENROUTER_API_KEY ? {
-      name: "openrouter",
-      apiKey: process.env.OPENROUTER_API_KEY,
-      baseUrl: "https://openrouter.ai/api/v1",
-      model: process.env.OPENROUTER_MODEL || "openai/gpt-4o-mini",
-      extraHeaders: { "X-Title": "BrandMind Intelligence Engine" },
     } : null,
     cerebras: process.env.CEREBRAS_API_KEY ? {
       name: "cerebras",
       apiKey: process.env.CEREBRAS_API_KEY,
       baseUrl: "https://api.cerebras.ai/v1",
       model: process.env.CEREBRAS_MODEL || "llama-3.3-70b",
-    } : null,
-    openai: allowPaidFallback && process.env.OPENAI_API_KEY ? {
-      name: "openai",
-      apiKey: process.env.OPENAI_API_KEY,
-      baseUrl: "https://api.openai.com/v1",
-      model: process.env.OPENAI_REASONING_MODEL || "gpt-4o-mini",
     } : null,
   };
 
@@ -108,7 +94,7 @@ export class CompatibleApiReasoningBackend implements ReasoningBackend {
 
   async assess(context: IntelligenceContext): Promise<IntelligenceAssessment> {
     if (this.providers.length === 0) {
-      throw new Error("No eligible reasoning provider is configured. Add a Groq or Cerebras API key, or explicitly enable paid fallback before configuring a paid provider.");
+      return new RuleBasedReasoningBackend().assess(context);
     }
 
     const prompt = [
@@ -168,7 +154,15 @@ export class CompatibleApiReasoningBackend implements ReasoningBackend {
       }
     }
 
-    throw new Error(`All configured reasoning providers failed. ${failures.join("; ")}`);
+    // Never fall back to a billable provider. Use transparent deterministic rules instead.
+    // Keep the failure details out of the user response; the assessment identifies its method.
+    return new RuleBasedReasoningBackend().assess({
+      ...context,
+      knownContext: {
+        ...context.knownContext,
+        _providerFallbackReason: failures,
+      },
+    });
   }
 }
 
