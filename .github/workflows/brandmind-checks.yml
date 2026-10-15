@@ -39,6 +39,7 @@ jobs:
           src/lib/ai/rule-based-reasoning-backend.test.ts
           src/lib/ai/reasoning-backend.test.ts
           src/lib/ai/research-backend.ts
+          src/lib/ai/research-backend.test.ts
           src/app/api/ai/decision/route.ts
           src/app/dashboard/intelligence/page.tsx
           src/app/dashboard/intelligence/intelligence-workbench.tsx
