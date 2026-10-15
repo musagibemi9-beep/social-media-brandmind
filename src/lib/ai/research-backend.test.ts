@@ -25,8 +25,21 @@ describe("BraveResearchBackend", () => {
     expect(fetchMock.mock.calls[0][0].toString()).toContain("brand+audience+research");
   });
 
+  it("does not call hosted search by default, even if a key exists", () => {
+    vi.stubEnv("BRAVE_SEARCH_API_KEY", "test-key");
+    vi.stubEnv("BRANDMIND_ENABLE_FREE_WEB_RESEARCH", "false");
+    expect(getResearchBackend()).toBeUndefined();
+  });
+
+  it("requires explicit opt-in before configuring hosted search", () => {
+    vi.stubEnv("BRAVE_SEARCH_API_KEY", "test-key");
+    vi.stubEnv("BRANDMIND_ENABLE_FREE_WEB_RESEARCH", "true");
+    expect(getResearchBackend()).toBeInstanceOf(BraveResearchBackend);
+  });
+
   it("does not configure research without a key", () => {
     vi.stubEnv("BRAVE_SEARCH_API_KEY", "");
+    vi.stubEnv("BRANDMIND_ENABLE_FREE_WEB_RESEARCH", "true");
     expect(getResearchBackend()).toBeUndefined();
   });
 });
