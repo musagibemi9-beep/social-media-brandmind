@@ -27,7 +27,7 @@ export class RuleBasedReasoningBackend implements ReasoningBackend {
     ];
     const ambiguous = goal.length < 12 || vaguePatterns.some((pattern) => pattern.test(goal));
     const researchSignals = /\b(current|latest|today|market|competitor|competitors|industry|audience|customer|customers|pricing|price|trend|trends|benchmark|research|evidence|compare|202[5-9])\b/i.test(goal);
-    const actionSignals = /\b(create|draft|write|plan|schedule|publish|generate|design|outline|organize|track|improve|grow|attract|increase|launch|sell|sales|client|clients)\b/i.test(goal);
+    const actionSignals = /\b(create|draft|write|plan|schedule|publish|generate|design|outline|organize|track|improve|grow|attract|increase|launch|sell|sales|client|clients|research|analyze|analyse|assess|evaluate|identify|understand)\b/i.test(goal);
     const previousResearch = context.previousAssessments.some((assessment) =>
       assessment.nextAction === "research" && assessment.researchRequired);
 
