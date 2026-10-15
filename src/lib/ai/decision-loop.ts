@@ -22,6 +22,8 @@ export interface KnowledgeGap {
 }
 
 export interface IntelligenceAssessment {
+  /** Reports whether this assessment came from a hosted free-tier model or deterministic local code. */
+  reasoningMethod?: "hosted_free_model" | "built_in_rules";
   goal: string;
   currentUnderstanding: string;
   missingKnowledge: KnowledgeGap[];
