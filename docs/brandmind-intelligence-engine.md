@@ -41,8 +41,9 @@ OpenAI and OpenRouter are deliberately not eligible for this engine. Their envir
 
 ### Web research
 
-- `BRAVE_SEARCH_API_KEY` — enables live web search through Brave Search API.
-- Without this key, the reasoning backend can still identify knowledge gaps and propose queries, but live retrieval may return `research_unavailable`.
+- `BRANDMIND_ENABLE_FREE_WEB_RESEARCH=true` — explicit opt-in for hosted search; omit or set false to guarantee the engine will not call a search API.
+- `BRAVE_SEARCH_API_KEY` — required only after explicit opt-in, and only if the account usage is confirmed to be free.
+- Without both settings, the engine identifies knowledge gaps and proposes queries but does not retrieve live results; it reports research as unavailable rather than pretending it searched.
 
 ## Operational safeguards
 
@@ -50,7 +51,7 @@ OpenAI and OpenRouter are deliberately not eligible for this engine. Their envir
 - Research is bounded and each result is treated as untrusted data.
 - Source links are preserved so users can inspect evidence.
 - The reasoning endpoint returns a clear configuration error when no eligible provider is available.
-- Provider and search credentials stay server-side.
+- Provider and search credentials stay server-side. Both hosted model inference and hosted web search are disabled by default so configured keys alone cannot initiate external usage.
 - A user-visible confidence score is heuristic and is not a statistically calibrated guarantee. Built-in assessments disclose that they use deterministic rules.
 
 ## Production rollout notes
