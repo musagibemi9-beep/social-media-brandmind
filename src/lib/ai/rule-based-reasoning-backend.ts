@@ -51,7 +51,7 @@ function buildResearchQueries(goal: string): string[] {
       ? `photographers photography studios competitors services${locationSuffix}`
       : `${terms.slice(0, 5).join(" ")} competitors providers alternatives${locationSuffix}`);
   }
-  if (audienceIntent || (!priceIntent && !competitorIntent)) {
+  if (audienceIntent || (!priceIntent && !competitorIntent) || photography) {
     queries.push(photography
       ? `photography customers demand event portrait wedding commercial${locationSuffix}`
       : `${terms.slice(0, 5).join(" ")} customer demand audience evidence${locationSuffix}`);
