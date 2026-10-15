@@ -65,6 +65,7 @@ describe("RuleBasedReasoningBackend", () => {
 
     expect(result.researchRequired).toBe(false);
     expect(result.researchQueries).toEqual([]);
+    expect(result.nextAction).toBe("act");
   });
 
   it("does not claim to have live evidence or calibrated certainty", async () => {
