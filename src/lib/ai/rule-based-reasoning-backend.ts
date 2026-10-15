@@ -34,6 +34,7 @@ export class RuleBasedReasoningBackend implements ReasoningBackend {
 
     if (ambiguous) {
       return {
+        reasoningMethod: "built_in_rules",
         goal,
         currentUnderstanding: "The request is too broad for a reliable decision using deterministic rules alone.",
         missingKnowledge: [{
@@ -85,6 +86,7 @@ export class RuleBasedReasoningBackend implements ReasoningBackend {
     ].join(" ");
 
     return {
+      reasoningMethod: "built_in_rules",
       goal,
       currentUnderstanding: currentUnderstanding + constraintsNote,
       missingKnowledge,
