@@ -81,6 +81,7 @@ export class RuleBasedReasoningBackend implements ReasoningBackend {
       hasBrandContext ? `Brand context is available for ${brandName}.` : "Brand-specific context is incomplete.",
       hasConstraints ? "The request explicitly signals a no-spend constraint." : "The request does not clearly specify a budget constraint.",
       researchSignals ? "The request includes topics where current evidence may affect the decision." : "No strong current-evidence trigger was detected by the built-in rules.",
+      context.evidence.length > 0 ? `${context.evidence.length} retrieved source(s) were supplied for consideration; the rules do not independently verify their factual accuracy.` : "No retrieved sources were supplied to this assessment.",
       "This assessment was produced by deterministic rules, not a language model.",
     ].join(" ");
 
