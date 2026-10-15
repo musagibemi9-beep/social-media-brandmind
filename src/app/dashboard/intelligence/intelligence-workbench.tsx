@@ -115,7 +115,7 @@ export default function IntelligenceWorkbench({ brands, workspaceName }: { brand
               <p className="mt-3 text-sm leading-6 text-white/45">{result.assessment.researchRationale}</p>
               <p className="mt-2 text-xs text-white/40">Reasoning: {result.assessment.reasoningMethod === "built_in_rules" ? "Built-in algorithms (no model API call)" : "Free-tier hosted model"}</p>
               <div className="mt-5 flex flex-wrap gap-2 text-xs">
-                <span className="rounded-lg bg-white/[0.06] px-3 py-2 text-white/65">Confidence estimate: {Math.round(result.assessment.confidence * 100)}%</span>
+                <span className="rounded-lg bg-white/[0.06] px-3 py-2 text-white/65">{result.assessment.reasoningMethod === "built_in_rules" ? "Heuristic confidence" : "Model confidence estimate"}: {Math.round(result.assessment.confidence * 100)}%</span>
                 <span className="rounded-lg bg-white/[0.06] px-3 py-2 text-white/65">Research performed: {result.researchPerformed ? "Yes" : "No"}</span>
                 <span className="rounded-lg bg-white/[0.06] px-3 py-2 text-white/65">Research required: {result.assessment.researchRequired ? "Yes" : "No"}</span>
               </div>
