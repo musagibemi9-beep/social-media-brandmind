@@ -85,7 +85,7 @@ export class RuleBasedReasoningBackend implements ReasoningBackend {
     const researchSignals = /\b(current|latest|today|market|competitor|competitors|industry|audience|customer|customers|pricing|price|trend|trends|benchmark|research|evidence|compare|202[5-9])\b/i.test(goal);
     const actionSignals = /\b(create|draft|write|plan|schedule|publish|generate|design|outline|organize|track|improve|grow|attract|increase|launch|sell|sales|client|clients|customer|customers|research|analyze|analyse|assess|evaluate|identify|understand)\b/i.test(goal);
     const ambitiousTarget = /\b\d[\d,]*\s+(?:new\s+)?(?:customers|clients|sales|signups|users)\b/i.test(goal);
-    const shortDeadline = /\b(?:in|within|over|for)\s+\d+\s+(?:days?|weeks?)\b/i.test(goal);
+    const shortDeadline = /\b(?:in|within|over|for)\s+(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty)\s+(?:days?|weeks?)\b/i.test(goal);
     const feasibilityConflict = ambitiousTarget && shortDeadline && hasConstraints && noAudience && noOutreach;
     const previousResearchForSameTopic = context.previousAssessments.some((assessment) =>
       assessment.nextAction === "research"
