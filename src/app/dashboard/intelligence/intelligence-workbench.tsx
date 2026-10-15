@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 
 type BrandOption = { id: string; name: string };
 type Assessment = {
+  reasoningMethod?: "hosted_free_model" | "built_in_rules";
   goal: string;
   currentUnderstanding: string;
   missingKnowledge: Array<{ question: string; whyItMatters: string; decisionImpact: string }>;
@@ -112,6 +113,7 @@ export default function IntelligenceWorkbench({ brands, workspaceName }: { brand
               <h2 className="mt-3 text-xl font-semibold">{result.assessment.goal}</h2>
               <p className="mt-3 text-sm leading-6 text-white/60">{result.assessment.currentUnderstanding}</p>
               <p className="mt-3 text-sm leading-6 text-white/45">{result.assessment.researchRationale}</p>
+              <p className="mt-2 text-xs text-white/40">Reasoning: {result.assessment.reasoningMethod === "built_in_rules" ? "Built-in algorithms (no model API call)" : "Free-tier hosted model"}</p>
               <div className="mt-5 flex flex-wrap gap-2 text-xs">
                 <span className="rounded-lg bg-white/[0.06] px-3 py-2 text-white/65">Confidence estimate: {Math.round(result.assessment.confidence * 100)}%</span>
                 <span className="rounded-lg bg-white/[0.06] px-3 py-2 text-white/65">Research performed: {result.researchPerformed ? "Yes" : "No"}</span>
