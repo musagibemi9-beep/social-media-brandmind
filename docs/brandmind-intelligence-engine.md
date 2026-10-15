@@ -3,7 +3,7 @@
 ## What is implemented
 
 - A bounded decision cycle that asks a reasoning backend to identify the goal, important knowledge gaps, whether research can change the decision, and the next step.
-- A reasoning adapter that uses only configured free-tier Groq/Cerebras endpoints, then falls back to deterministic built-in rules if no free provider is available or a request fails.
+- A deterministic built-in reasoning algorithm that works without model API calls. Optional hosted free-tier Groq/Cerebras reasoning is disabled by default and requires explicit opt-in; failures fall back to built-in rules.
 - An explicit `reasoningMethod` field so the UI distinguishes a hosted free-tier model assessment from a built-in rule assessment.
 - Paid model providers are not eligible in the Intelligence Engine; model keys for OpenAI/OpenRouter are ignored.
 - A Brave Search adapter for web retrieval. Search results retain source URLs, snippets, and retrieval timestamps.
@@ -19,11 +19,12 @@ Set these only in the server-side environment for the deployment. Never expose p
 
 ### Reasoning provider
 
-Hosted free-tier models are optional; built-in deterministic reasoning works without any model API key. BrandMind does not use local hosting.
+Built-in deterministic reasoning is the default and does not call a model API. BrandMind does not use local hosting. To explicitly opt into hosted free-tier model requests, set `BRANDMIND_ENABLE_FREE_HOSTED_REASONING=true`; without this flag, API keys alone never trigger a request.
 
 Configure a hosted free-tier provider if desired:
 
-- `GROQ_API_KEY` — first default provider.
+- `BRANDMIND_ENABLE_FREE_HOSTED_REASONING=true` — explicit opt-in; omit or set false to guarantee the reasoning engine does not call a hosted model.
+- `GROQ_API_KEY` — first optional provider.
 - `CEREBRAS_API_KEY` — second default provider.
 
 Optional model overrides:
@@ -50,7 +51,7 @@ OpenAI and OpenRouter are deliberately not eligible for this engine. Their envir
 - Source links are preserved so users can inspect evidence.
 - The reasoning endpoint returns a clear configuration error when no eligible provider is available.
 - Provider and search credentials stay server-side.
-- A user-visible confidence score is an estimate from the model, not a calibrated guarantee.
+- A user-visible confidence score is heuristic and is not a statistically calibrated guarantee. Built-in assessments disclose that they use deterministic rules.
 
 ## Production rollout notes
 
