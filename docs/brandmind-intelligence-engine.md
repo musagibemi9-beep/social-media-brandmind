@@ -3,7 +3,9 @@
 ## What is implemented
 
 - A bounded decision cycle that asks a reasoning backend to identify the goal, important knowledge gaps, whether research can change the decision, and the next step.
-- A reasoning adapter for OpenAI-compatible APIs with ordered fallback across configured providers.
+- A reasoning adapter that uses only configured free-tier Groq/Cerebras endpoints, then falls back to deterministic built-in rules if no free provider is available or a request fails.
+- An explicit `reasoningMethod` field so the UI distinguishes a hosted free-tier model assessment from a built-in rule assessment.
+- Paid model providers are not eligible in the Intelligence Engine; model keys for OpenAI/OpenRouter are ignored.
 - A Brave Search adapter for web retrieval. Search results retain source URLs, snippets, and retrieval timestamps.
 - An authenticated, brand-context-aware API endpoint at `POST /api/ai/decision`.
 - A dashboard workbench at `/dashboard/intelligence` that displays assessments, clarification questions, research plans, and retrieved sources.
@@ -17,7 +19,9 @@ Set these only in the server-side environment for the deployment. Never expose p
 
 ### Reasoning provider
 
-Configure at least one provider:
+Hosted free-tier models are optional; built-in deterministic reasoning works without any model API key. BrandMind does not use local hosting.
+
+Configure a hosted free-tier provider if desired:
 
 - `GROQ_API_KEY` — first default provider.
 - `CEREBRAS_API_KEY` — second default provider.
@@ -26,18 +30,13 @@ Optional model overrides:
 
 - `GROQ_MODEL`
 - `CEREBRAS_MODEL`
-- `BRANDMIND_REASONING_PROVIDER_ORDER` — comma-separated order using `groq,cerebras,openrouter,openai`.
+- `BRANDMIND_REASONING_PROVIDER_ORDER` — comma-separated order using `groq,cerebras` only.
 
 The engine attempts at most two configured providers per assessment and uses request timeouts to bound latency.
 
-### Optional paid fallback providers
+### Paid model providers
 
-OpenRouter and OpenAI are excluded unless `BRANDMIND_ALLOW_PAID_REASONING_FALLBACK=true` is explicitly set. If enabled, configure the corresponding key:
-
-- `OPENROUTER_API_KEY`, optionally `OPENROUTER_MODEL`
-- `OPENAI_API_KEY`, optionally `OPENAI_REASONING_MODEL`
-
-These services may incur charges. Enabling the flag is an explicit operator decision; it should not be enabled unless billing and usage limits are understood. Free-tier availability, quotas, and model names can change.
+OpenAI and OpenRouter are deliberately not eligible for this engine. Their environment variables are ignored. No paid-provider fallback is performed. Free hosted-provider quotas can change; if all configured free providers fail or are unavailable, BrandMind uses its built-in deterministic rules.
 
 ### Web research
 
