@@ -155,14 +155,8 @@ export class CompatibleApiReasoningBackend implements ReasoningBackend {
     }
 
     // Never fall back to a billable provider. Use transparent deterministic rules instead.
-    // Keep the failure details out of the user response; the assessment identifies its method.
-    return new RuleBasedReasoningBackend().assess({
-      ...context,
-      knownContext: {
-        ...context.knownContext,
-        _providerFallbackReason: failures,
-      },
-    });
+    // Provider failure details are intentionally not injected into brand context.
+    return new RuleBasedReasoningBackend().assess(context);
   }
 }
 
