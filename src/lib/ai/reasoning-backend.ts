@@ -16,7 +16,9 @@ type ProviderConfig = {
 const PROVIDER_ORDER = ["groq", "cerebras"] as const;
 
 function providerConfigs(): ProviderConfig[] {
-  // This product is configured for zero-cost operation: only free-tier providers are eligible.
+  // Zero-cost by default: hosted inference is disabled unless explicitly opted in.
+  if (process.env.BRANDMIND_ENABLE_FREE_HOSTED_REASONING !== "true") return [];
+  // Only the configured free-tier provider endpoints are eligible; no paid-provider fallback.
   const configs: Record<(typeof PROVIDER_ORDER)[number], ProviderConfig | null> = {
     groq: process.env.GROQ_API_KEY ? {
       name: "groq",
