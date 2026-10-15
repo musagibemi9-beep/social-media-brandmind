@@ -21,6 +21,7 @@ describe("CompatibleApiReasoningBackend", () => {
 
   it("asks a reasoning provider for a structured assessment", async () => {
     vi.stubEnv("GROQ_API_KEY", "test-key");
+    vi.stubEnv("BRANDMIND_ENABLE_FREE_HOSTED_REASONING", "true");
     vi.stubEnv("BRANDMIND_REASONING_PROVIDER_ORDER", "groq");
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
       choices: [{ message: { content: JSON.stringify(validAssessment) } }],
@@ -43,6 +44,7 @@ describe("CompatibleApiReasoningBackend", () => {
 
   it("falls back to the next configured provider when one fails", async () => {
     vi.stubEnv("GROQ_API_KEY", "test-groq-key");
+    vi.stubEnv("BRANDMIND_ENABLE_FREE_HOSTED_REASONING", "true");
     vi.stubEnv("CEREBRAS_API_KEY", "test-cerebras-key");
     vi.stubEnv("BRANDMIND_REASONING_PROVIDER_ORDER", "groq,cerebras");
     const fetchMock = vi.fn()
@@ -65,7 +67,7 @@ describe("CompatibleApiReasoningBackend", () => {
     expect(fetchMock.mock.calls[1][0]).toBe("https://api.cerebras.ai/v1/chat/completions");
   });
 
-  it("uses built-in rules and never calls paid providers when free providers are absent", async () => {
+  it("does not call any hosted provider by default, even when keys exist", async () => {\n    vi.stubEnv("GROQ_API_KEY", "test-groq-key");\n    vi.stubEnv("OPENAI_API_KEY", "test-openai-key");\n    const fetchMock = vi.fn();\n    vi.stubGlobal("fetch", fetchMock);\n\n    const result = await new CompatibleApiReasoningBackend().assess({\n      userRequest: "Create a 30-day plan to grow Photex Media clients without spending a penny",\n      knownContext: {},\n      evidence: [],\n      previousAssessments: [],\n    });\n\n    expect(result.reasoningMethod).toBe("built_in_rules");\n    expect(result.currentUnderstanding).toContain("zero-spend constraint");\n    expect(fetchMock).not.toHaveBeenCalled();\n  });\n\n  it("uses built-in rules and never calls paid providers when free providers are absent", async () => {
     vi.stubEnv("GROQ_API_KEY", "");
     vi.stubEnv("CEREBRAS_API_KEY", "");
     vi.stubEnv("OPENROUTER_API_KEY", "test-router-key");
@@ -88,6 +90,7 @@ describe("CompatibleApiReasoningBackend", () => {
 
   it("falls back to built-in rules when a free provider returns an HTTP error", async () => {
     vi.stubEnv("GROQ_API_KEY", "test-groq-key");
+    vi.stubEnv("BRANDMIND_ENABLE_FREE_HOSTED_REASONING", "true");
     vi.stubEnv("BRANDMIND_REASONING_PROVIDER_ORDER", "groq");
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("model not found", { status: 404 })));
 
