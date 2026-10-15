@@ -36,6 +36,7 @@ jobs:
           src/lib/ai/learning-events.ts
           src/lib/ai/reasoning-backend.ts
           src/lib/ai/rule-based-reasoning-backend.ts
+          src/lib/ai/rule-based-reasoning-backend.test.ts
           src/lib/ai/reasoning-backend.test.ts
           src/lib/ai/research-backend.ts
           src/app/api/ai/decision/route.ts
