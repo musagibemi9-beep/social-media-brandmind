@@ -86,7 +86,7 @@ function parseAssessment(text: string): IntelligenceAssessment {
   ) {
     throw new Error("Reasoning provider returned an invalid assessment.");
   }
-  return parsed as IntelligenceAssessment;
+  return { ...parsed, reasoningMethod: "hosted_free_model" } as IntelligenceAssessment;
 }
 
 export class CompatibleApiReasoningBackend implements ReasoningBackend {
