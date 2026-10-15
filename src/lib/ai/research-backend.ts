@@ -39,6 +39,8 @@ export class BraveResearchBackend implements ResearchBackend {
 }
 
 export function getResearchBackend(): ResearchBackend | undefined {
+  // Zero-cost by default: an API key alone must never trigger a potentially billable search.
+  if (process.env.BRANDMIND_ENABLE_FREE_WEB_RESEARCH !== "true") return undefined;
   const apiKey = process.env.BRAVE_SEARCH_API_KEY;
   return apiKey ? new BraveResearchBackend(apiKey) : undefined;
 }
