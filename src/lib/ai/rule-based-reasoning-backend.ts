@@ -11,7 +11,6 @@ import type {
 export class RuleBasedReasoningBackend implements ReasoningBackend {
   async assess(context: IntelligenceContext): Promise<IntelligenceAssessment> {
     const goal = context.userRequest.trim();
-    const normalized = goal.toLowerCase();
     const known = context.knownContext ?? {};
     const brand = known.brand && typeof known.brand === "object"
       ? known.brand as Record<string, unknown>
