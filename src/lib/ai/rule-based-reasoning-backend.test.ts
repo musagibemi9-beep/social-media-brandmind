@@ -73,7 +73,7 @@ describe("RuleBasedReasoningBackend", () => {
     ));
 
     expect(result.currentUnderstanding).toContain("deterministic rules");
-    expect(result.researchPerformed).toBeUndefined();
+    expect(result.researchRequired).toBe(false);
     expect(result.confidence).toBeGreaterThanOrEqual(0);
     expect(result.confidence).toBeLessThanOrEqual(1);
   });
