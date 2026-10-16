@@ -1,6 +1,6 @@
 -- BrandMind tenant authorization hardening.
--- Keep workspace membership checks private to PostgreSQL and prevent users
--- from editing their own role or moving membership rows between workspaces.
+-- Keep workspace membership checks private to PostgreSQL and ensure RLS
+-- policies are evaluated against the row being inserted/updated/deleted.
 
 create schema if not exists private;
 revoke all on schema private from public, anon, authenticated;
@@ -24,8 +24,6 @@ $function$;
 revoke all on function private.is_workspace_member(uuid) from public, anon, authenticated;
 grant execute on function private.is_workspace_member(uuid) to authenticated;
 
--- The exposed public function previously used by application policies is no
--- longer a public API. Replace policies first, then revoke and remove it.
 drop policy if exists workspaces_select_member on public.workspaces;
 create policy workspaces_select_member
   on public.workspaces for select to authenticated
@@ -68,9 +66,6 @@ create policy workspace_members_update_owner_admin
     )
   )
   with check (
-    -- Updates cannot move a membership to another workspace, change the
-    -- target user, or change anyone's role to/from owner. Admins may manage
-    -- member records, but only an owner may grant/revoke admin or owner.
     private.is_workspace_member(workspace_members.workspace_id)
     and exists (
       select 1
@@ -79,10 +74,7 @@ create policy workspace_members_update_owner_admin
         and actor.user_id = (select auth.uid())
         and (
           actor.role = 'owner'
-          or (
-            actor.role = 'admin'
-            and workspace_members.role = 'member'
-          )
+          or (actor.role = 'admin' and workspace_members.role = 'member')
         )
     )
     and (
@@ -203,9 +195,12 @@ create policy brand_assets_delete_member on public.brand_assets
         and private.is_workspace_member(b.workspace_id))
   );
 
--- Move the helper out of the exposed schema, removing default PUBLIC EXECUTE.
+-- Keep only explicit trusted invocation of the auth trigger function.
 revoke all on function public.is_workspace_member(uuid) from public, anon, authenticated;
 drop function public.is_workspace_member(uuid);
-
--- This trigger function is called by a trusted auth.users trigger only.
 revoke all on function public.handle_new_user() from public, anon, authenticated;
+
+-- Keep cron token verification on a fixed empty search_path and accessible
+-- only to service_role; the publishing endpoint verifies via a server client.
+revoke all on function public.verify_brandmind_publishing_cron_token(text) from public, anon, authenticated;
+grant execute on function public.verify_brandmind_publishing_cron_token(text) to service_role;
