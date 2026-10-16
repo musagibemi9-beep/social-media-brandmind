@@ -177,8 +177,8 @@ async function workspaceSnapshot(userId: string) {
   const admin = createAdminClient();
   const { data: workspaces, error } = await admin
     .from("workspaces")
-    .select("id,name,slug,owner_id,brands(id,name,slug,status,website_url),workspace_members!inner(user_id)")
-    .eq("workspace_members.user_id", userId)
+    .select("id,name,slug,owner_id,brands(id,name,slug,status,website_url),membership:workspace_members!inner(user_id)")
+    .eq("membership.user_id", userId)
     .order("created_at", { ascending: true });
   if (error) throw new Error(error.message);
   return workspaces ?? [];
@@ -390,7 +390,7 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
       headers: {
         "Content-Type": "application/json",
         "x-brandmind-mcp-user-id": userId,
-        "x-brandmind-mcp-internal-token": process.env.BRANDMIND_MCP_DEV_TOKEN ?? "",
+        "x-brandmind-mcp-internal-token": process.env.BRANDMIND_MCP_INTERNAL_TOKEN ?? "",
       },
       body: JSON.stringify({
         brandId,
