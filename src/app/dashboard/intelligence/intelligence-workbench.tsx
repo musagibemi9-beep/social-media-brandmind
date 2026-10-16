@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 type BrandOption = { id: string; name: string };
 type Assessment = {
-  reasoningMethod?: "hosted_free_model" | "built_in_rules";
+  reasoningMethod?: "on_device_language_model" | "hosted_free_model" | "built_in_rules";
   goal: string;
   currentUnderstanding: string;
   missingKnowledge: Array<{ question: string; whyItMatters: string; decisionImpact: string }>;
@@ -21,6 +21,8 @@ type Result = {
   assessment: Assessment;
   evidence: Array<{ title: string; url: string; snippet: string; retrievedAt: string }>;
   researchPerformed: boolean;
+  researchStatus?: "not_required" | "not_configured" | "completed" | "failed" | "no_results";
+  researchMessage?: string;
 };
 
 export default function IntelligenceWorkbench({ brands, workspaceName }: { brands: BrandOption[]; workspaceName: string }) {
@@ -29,23 +31,56 @@ export default function IntelligenceWorkbench({ brands, workspaceName }: { brand
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [modelStatus, setModelStatus] = useState("");
+  const workerRef = useRef<Worker | null>(null);
+
+  useEffect(() => () => { workerRef.current?.terminate(); workerRef.current = null; }, []);
 
   async function assessGoal(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     setResult(null);
     setLoading(true);
+    setModelStatus("Loading authenticated brand context…");
     try {
       const response = await fetch("/api/ai/decision", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ brandId, goal }),
+        body: JSON.stringify({ brandId, mode: "context" }),
       });
-      const payload = await response.json() as { result?: Result; error?: string };
-      if (!response.ok || !payload.result) throw new Error(payload.error || "The intelligence assessment could not be completed.");
-      setResult(payload.result);
+      const payload = await response.json() as { knownContext?: Record<string, unknown>; error?: string };
+      if (!response.ok || !payload.knownContext) {
+        throw new Error(payload.error || "Brand context could not be loaded.");
+      }
+
+      if (!workerRef.current) {
+        workerRef.current = new Worker("/ai/local-reasoner.worker.js", { type: "module" });
+      }
+      const worker = workerRef.current;
+      setModelStatus("Preparing the on-device AI model…");
+      const localResult = await new Promise<Result>((resolve, reject) => {
+        worker.onmessage = (messageEvent: MessageEvent<{
+          type: "progress" | "result" | "error";
+          message?: string;
+          result?: Result;
+        }>) => {
+          const message = messageEvent.data;
+          if (message.type === "progress") {
+            setModelStatus(message.message || "The local model is working…");
+          } else if (message.type === "result" && message.result) {
+            resolve(message.result);
+          } else if (message.type === "error") {
+            reject(new Error(message.message || "The on-device model failed."));
+          }
+        };
+        worker.onerror = () => reject(new Error("The local AI worker failed to load. Check that this browser can load the model runtime, then reload."));
+        worker.postMessage({ goal: goal.trim(), knownContext: payload.knownContext });
+      });
+      setResult(localResult);
+      setModelStatus("");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The intelligence assessment failed.");
+      setError(cause instanceof Error ? cause.message : "The on-device AI assessment failed.");
+      setModelStatus("");
     } finally {
       setLoading(false);
     }
@@ -95,13 +130,13 @@ export default function IntelligenceWorkbench({ brands, workspaceName }: { brand
                 <button type="submit" disabled={loading || !brandId || goal.trim().length < 3} className="rounded-xl bg-white px-5 py-3 text-sm font-bold text-zinc-950 transition hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-50">
                   {loading ? "Assessing the goal…" : "Assess and decide"}
                 </button>
-                <span className="text-xs text-white/35">Research is bounded. No publishing actions are available here.</span>
+                <span className="text-xs text-white/35">AI inference runs on this device. No model API is called; first use downloads model files to your browser.</span>
               </div>
             </form>
           </section>
         )}
 
-        {error ? <div role="alert" className="mt-5 rounded-2xl border border-rose-300/20 bg-rose-400/[0.07] p-4 text-sm leading-6 text-rose-100">{error}</div> : null}
+        {modelStatus ? <div aria-live="polite" className="mt-5 rounded-2xl border border-violet-200/15 bg-violet-300/[0.05] p-4 text-sm leading-6 text-violet-100/80">{modelStatus}</div> : null}\n\n        {error ? <div role="alert" className="mt-5 rounded-2xl border border-rose-300/20 bg-rose-400/[0.07] p-4 text-sm leading-6 text-rose-100">{error}</div> : null}
 
         {result ? (
           <section aria-live="polite" className="mt-6 grid gap-5">
@@ -113,9 +148,9 @@ export default function IntelligenceWorkbench({ brands, workspaceName }: { brand
               <h2 className="mt-3 text-xl font-semibold">{result.assessment.goal}</h2>
               <p className="mt-3 text-sm leading-6 text-white/60">{result.assessment.currentUnderstanding}</p>
               <p className="mt-3 text-sm leading-6 text-white/45">{result.assessment.researchRationale}</p>
-              <p className="mt-2 text-xs text-white/40">Reasoning: {result.assessment.reasoningMethod === "built_in_rules" ? "Built-in algorithms (no model API call)" : "Free-tier hosted model"}</p>
+              <p className="mt-2 text-xs text-white/40">Reasoning: {result.assessment.reasoningMethod === "on_device_language_model" ? "On-device language model" : result.assessment.reasoningMethod === "built_in_rules" ? "Legacy deterministic rules" : "Hosted model"}</p>
               <div className="mt-5 flex flex-wrap gap-2 text-xs">
-                <span className="rounded-lg bg-white/[0.06] px-3 py-2 text-white/65">{result.assessment.reasoningMethod === "built_in_rules" ? "Heuristic confidence" : "Model confidence estimate"}: {Math.round(result.assessment.confidence * 100)}%</span>
+                <span className="rounded-lg bg-white/[0.06] px-3 py-2 text-white/65">{result.assessment.reasoningMethod === "on_device_language_model" ? "Model confidence estimate" : result.assessment.reasoningMethod === "built_in_rules" ? "Heuristic confidence" : "Model confidence estimate"}: {Math.round(result.assessment.confidence * 100)}%</span>
                 <span className="rounded-lg bg-white/[0.06] px-3 py-2 text-white/65">Research performed: {result.researchPerformed ? "Yes" : "No"}</span>
                 <span className="rounded-lg bg-white/[0.06] px-3 py-2 text-white/65">Research required: {result.assessment.researchRequired ? "Yes" : "No"}</span>
               </div>
@@ -154,7 +189,7 @@ export default function IntelligenceWorkbench({ brands, workspaceName }: { brand
               </article>
             ) : null}
 
-            {result.evidence.length ? (
+            {result.researchMessage ? <article className="rounded-[24px] border border-amber-200/15 bg-amber-200/[0.04] p-5"><h3 className="font-semibold text-amber-100">Research status</h3><p className="mt-2 text-sm leading-6 text-white/65">{result.researchMessage}</p></article> : null}\n\n            {result.evidence.length ? (
               <article className="rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-5">
                 <h3 className="font-semibold">Retrieved evidence</h3>
                 <div className="mt-4 grid gap-3">
