@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -129,7 +130,7 @@ export default function DashboardShell({
         <aside className="hidden w-[252px] shrink-0 border-r border-white/[0.07] bg-[#0a0b0f]/95 lg:flex lg:flex-col">
           <div className="px-5 pb-6 pt-6">
             <Link href="/dashboard" className="group flex items-center gap-3 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a0b0f]">
-              <span className="bm-orb flex h-10 w-10 items-center justify-center rounded-[14px] text-lg font-black text-white shadow-[0_0_35px_rgba(167,139,250,.18)]">✦</span>
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[14px] border border-white/10 bg-white p-1 shadow-[0_0_35px_rgba(167,139,250,.18)]"><Image src="/brandmind-logo.webp" alt="BrandMind logo" width={36} height={36} priority className="h-full w-full object-contain" /></span>
               <span>
                 <p className="text-[17px] font-bold tracking-[-0.03em]">BrandMind</p>
                 <p className="mt-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-white/35">Social Intelligence OS</p>
@@ -278,7 +279,7 @@ export default function DashboardShell({
           <aside className="relative flex h-full w-[min(88vw,340px)] flex-col border-r border-white/10 bg-[#0a0b0f] shadow-2xl">
             <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-5">
               <div>
-                <p className="text-lg font-bold">BrandMind</p>
+                <div className="flex items-center gap-2.5"><span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-lg bg-white p-0.5"><Image src="/brandmind-logo.webp" alt="" width={30} height={30} className="h-full w-full object-contain" /></span><p className="text-lg font-bold">BrandMind</p></div>
                 <select value={workspaceId} disabled={switching} onChange={(event) => switchWorkspace(event.target.value)} className="mt-1 max-w-[220px] rounded-lg bg-transparent text-xs font-semibold text-white/55 outline-none focus-visible:ring-2 focus-visible:ring-violet-300/70">
                   {workspaces.map((workspace) => <option key={workspace.id} value={workspace.id} className="bg-[#11131a] text-white">{workspace.name}</option>)}
                 </select>
