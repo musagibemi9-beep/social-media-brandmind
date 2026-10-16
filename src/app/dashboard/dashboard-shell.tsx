@@ -74,6 +74,7 @@ export default function DashboardShell({
   const [themeOpen, setThemeOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
 
   useEffect(() => {
     const saved = window.localStorage.getItem("brandmind-theme");
@@ -259,7 +260,7 @@ export default function DashboardShell({
                     </div>
                   )}
                 </div>
-                <button type="button" className="hidden rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2 text-sm text-white/55 transition hover:border-white/15 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80 sm:block">⌁</button>
+                <div className="relative hidden sm:block">\n                  <button type="button" aria-expanded={notificationsOpen} aria-haspopup="dialog" onClick={() => setNotificationsOpen((open) => !open)} className="relative rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2 text-sm text-white/55 transition hover:border-white/15 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80" aria-label="Notifications">⌁<span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-cyan-300" /></button>\n                  {notificationsOpen && <div role="dialog" aria-label="Workspace status" className="absolute right-0 top-[calc(100%+10px)] z-[80] w-[min(88vw,320px)] rounded-2xl border border-white/10 bg-[#101219] p-4 shadow-[0_24px_70px_rgba(0,0,0,.45)]"><div className="flex items-center justify-between"><p className="text-sm font-semibold text-white">Workspace status</p><button type="button" onClick={() => setNotificationsOpen(false)} className="rounded-md px-2 py-1 text-white/40 hover:bg-white/5" aria-label="Close notifications">×</button></div><div className="mt-3 flex gap-3 rounded-xl border border-white/[0.07] bg-white/[0.025] p-3"><span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-cyan-300" /><div><p className="text-xs font-semibold text-white/80">{accounts.length} connected channel{accounts.length===1?"":"s"}</p><p className="mt-1 text-[11px] leading-5 text-white/40">{accounts.length ? "Review account health and publishing permissions before scheduling." : "Connect a social account to unlock publishing and channel-level status."}</p><Link href="/dashboard/social-accounts" onClick={() => setNotificationsOpen(false)} className="mt-2 inline-flex text-[11px] font-semibold text-cyan-200 hover:text-white">Review accounts →</Link></div></div><p className="mt-3 text-[10px] leading-4 text-white/25">This panel shows account setup status only; it does not claim to monitor live provider incidents.</p></div>}\n                </div>
                 <Link href="/dashboard/content-studio" className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 shadow-[0_8px_30px_rgba(255,255,255,.08)] transition hover:-translate-y-0.5 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#08090c]">
                   + Create
                 </Link>
