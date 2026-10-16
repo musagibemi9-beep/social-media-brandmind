@@ -90,6 +90,13 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
   useEffect(() => {
     const contentId = new URLSearchParams(window.location.search).get("contentId");
     if (!contentId) {
+      const requestedSchedule = new URLSearchParams(window.location.search).get("scheduleAt");
+      if (requestedSchedule) {
+        setScheduleAt(requestedSchedule);
+        setSavedScheduleAt("");
+        setIsScheduled(false);
+        setStatus("Calendar date selected. Add your content and destinations, then schedule the post.");
+      }
       hydrated.current = true;
       return;
     }

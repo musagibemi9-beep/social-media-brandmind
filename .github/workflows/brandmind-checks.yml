@@ -8,6 +8,7 @@ on:
       - main
       - feature/brandmind-intelligence-core
       - fix/tenant-rls-hardening
+      - feat/brandmind-ui-foundation
 
 permissions:
   contents: read
