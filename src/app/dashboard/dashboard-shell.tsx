@@ -72,6 +72,8 @@ export default function DashboardShell({
   const [switching, setSwitching] = useState(false);
   const [theme, setTheme] = useState<"aurora" | "obsidian" | "pearl" | "neon">("aurora");
   const [themeOpen, setThemeOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
     const saved = window.localStorage.getItem("brandmind-theme");
@@ -107,6 +109,18 @@ export default function DashboardShell({
   }
 
   const closeMobile = () => setMobileOpen(false);
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") { event.preventDefault(); setSearchOpen(true); }
+      if (event.key === "Escape") { setSearchOpen(false); setSearchQuery(""); }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const searchableItems = [...mainNavigation, ...workspaceNavigation];
+  const filteredItems = searchableItems.filter((item) => `${item.label} ${item.href}`.toLowerCase().includes(searchQuery.toLowerCase()));
 
   return (
     <div className="bm-app min-h-screen" data-theme={theme}>
@@ -257,7 +271,7 @@ export default function DashboardShell({
         </div>
       </div>
 
-      {mobileOpen && (
+      {searchOpen && (\n        <div className="fixed inset-0 z-[90] flex items-start justify-center bg-black/70 px-4 pt-[12vh] backdrop-blur-md" role="dialog" aria-modal="true" aria-label="Search BrandMind">\n          <button type="button" aria-label="Close search" className="absolute inset-0 cursor-default" onClick={() => { setSearchOpen(false); setSearchQuery(""); }} />\n          <div className="relative w-full max-w-xl overflow-hidden rounded-2xl border border-white/10 bg-[#101219] shadow-[0_30px_100px_rgba(0,0,0,.55)]">\n            <div className="flex items-center gap-3 border-b border-white/[0.08] px-5 py-4"><span className="text-xl text-violet-200">⌕</span><input autoFocus value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search pages…" className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/30" /><kbd className="rounded-md border border-white/10 px-2 py-1 text-[10px] text-white/35">ESC</kbd></div>\n            <div className="max-h-[50vh] overflow-y-auto p-2">\n              {filteredItems.length ? filteredItems.map((item) => <Link key={item.href} href={item.href} onClick={() => { setSearchOpen(false); setSearchQuery(""); }} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-white/70 hover:bg-white/[0.06] hover:text-white"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/[0.05] text-white/55">{item.icon}</span><span>{item.label}</span><span className="ml-auto text-xs text-white/25">Open →</span></Link>) : <p className="px-4 py-8 text-center text-sm text-white/35">No matching pages. Try “calendar”, “brands”, or “analytics”.</p>}\n            </div>\n            <div className="border-t border-white/[0.07] px-5 py-3 text-[10px] text-white/25">Navigate to a workspace area · Search is limited to available pages</div>\n          </div>\n        </div>\n      )}\n\n      {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <button aria-label="Close navigation" onClick={closeMobile} className="absolute inset-0 bg-black/75 backdrop-blur-md" />
           <aside className="relative flex h-full w-[min(88vw,340px)] flex-col border-r border-white/10 bg-[#0a0b0f] shadow-2xl">
