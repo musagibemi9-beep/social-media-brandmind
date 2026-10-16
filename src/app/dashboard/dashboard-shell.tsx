@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -72,6 +73,9 @@ export default function DashboardShell({
   const [switching, setSwitching] = useState(false);
   const [theme, setTheme] = useState<"aurora" | "obsidian" | "pearl" | "neon">("aurora");
   const [themeOpen, setThemeOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
 
   useEffect(() => {
     const saved = window.localStorage.getItem("brandmind-theme");
@@ -108,13 +112,25 @@ export default function DashboardShell({
 
   const closeMobile = () => setMobileOpen(false);
 
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") { event.preventDefault(); setSearchOpen(true); }
+      if (event.key === "Escape") { setSearchOpen(false); setSearchQuery(""); }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const searchableItems = [...mainNavigation, ...workspaceNavigation];
+  const filteredItems = searchableItems.filter((item) => `${item.label} ${item.href}`.toLowerCase().includes(searchQuery.toLowerCase()));
+
   return (
     <div className="bm-app min-h-screen" data-theme={theme}>
       <div className="flex min-h-screen">
         <aside className="hidden w-[252px] shrink-0 border-r border-white/[0.07] bg-[#0a0b0f]/95 lg:flex lg:flex-col">
           <div className="px-5 pb-6 pt-6">
             <Link href="/dashboard" className="group flex items-center gap-3 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a0b0f]">
-              <span className="bm-orb flex h-10 w-10 items-center justify-center rounded-[14px] text-lg font-black text-white shadow-[0_0_35px_rgba(167,139,250,.18)]">✦</span>
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[14px] border border-white/10 bg-white p-1 shadow-[0_0_35px_rgba(167,139,250,.18)]"><Image src="/brandmind-logo.webp" alt="BrandMind logo" width={36} height={36} priority className="h-full w-full object-contain" /></span>
               <span>
                 <p className="text-[17px] font-bold tracking-[-0.03em]">BrandMind</p>
                 <p className="mt-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-white/35">Social Intelligence OS</p>
@@ -245,7 +261,7 @@ export default function DashboardShell({
                     </div>
                   )}
                 </div>
-                <button type="button" className="hidden rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2 text-sm text-white/55 transition hover:border-white/15 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80 sm:block">⌁</button>
+                <div className="relative hidden sm:block">\n                  <button type="button" aria-expanded={notificationsOpen} aria-haspopup="dialog" onClick={() => setNotificationsOpen((open) => !open)} className="relative rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2 text-sm text-white/55 transition hover:border-white/15 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80" aria-label="Notifications">⌁<span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-cyan-300" /></button>\n                  {notificationsOpen && <div role="dialog" aria-label="Workspace status" className="absolute right-0 top-[calc(100%+10px)] z-[80] w-[min(88vw,320px)] rounded-2xl border border-white/10 bg-[#101219] p-4 shadow-[0_24px_70px_rgba(0,0,0,.45)]"><div className="flex items-center justify-between"><p className="text-sm font-semibold text-white">Workspace status</p><button type="button" onClick={() => setNotificationsOpen(false)} className="rounded-md px-2 py-1 text-white/40 hover:bg-white/5" aria-label="Close notifications">×</button></div><div className="mt-3 flex gap-3 rounded-xl border border-white/[0.07] bg-white/[0.025] p-3"><span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-cyan-300" /><div><p className="text-xs font-semibold text-white/80">{accounts.length} connected channel{accounts.length===1?"":"s"}</p><p className="mt-1 text-[11px] leading-5 text-white/40">{accounts.length ? "Review account health and publishing permissions before scheduling." : "Connect a social account to unlock publishing and channel-level status."}</p><Link href="/dashboard/social-accounts" onClick={() => setNotificationsOpen(false)} className="mt-2 inline-flex text-[11px] font-semibold text-cyan-200 hover:text-white">Review accounts →</Link></div></div><p className="mt-3 text-[10px] leading-4 text-white/25">This panel shows account setup status only; it does not claim to monitor live provider incidents.</p></div>}\n                </div>
                 <Link href="/dashboard/content-studio" className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 shadow-[0_8px_30px_rgba(255,255,255,.08)] transition hover:-translate-y-0.5 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#08090c]">
                   + Create
                 </Link>
@@ -257,13 +273,13 @@ export default function DashboardShell({
         </div>
       </div>
 
-      {mobileOpen && (
+      {searchOpen && (\n        <div className="fixed inset-0 z-[90] flex items-start justify-center bg-black/70 px-4 pt-[12vh] backdrop-blur-md" role="dialog" aria-modal="true" aria-label="Search BrandMind">\n          <button type="button" aria-label="Close search" className="absolute inset-0 cursor-default" onClick={() => { setSearchOpen(false); setSearchQuery(""); }} />\n          <div className="relative w-full max-w-xl overflow-hidden rounded-2xl border border-white/10 bg-[#101219] shadow-[0_30px_100px_rgba(0,0,0,.55)]">\n            <div className="flex items-center gap-3 border-b border-white/[0.08] px-5 py-4"><span className="text-xl text-violet-200">⌕</span><input autoFocus value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search pages…" className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/30" /><kbd className="rounded-md border border-white/10 px-2 py-1 text-[10px] text-white/35">ESC</kbd></div>\n            <div className="max-h-[50vh] overflow-y-auto p-2">\n              {filteredItems.length ? filteredItems.map((item) => <Link key={item.href} href={item.href} onClick={() => { setSearchOpen(false); setSearchQuery(""); }} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-white/70 hover:bg-white/[0.06] hover:text-white"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/[0.05] text-white/55">{item.icon}</span><span>{item.label}</span><span className="ml-auto text-xs text-white/25">Open →</span></Link>) : <p className="px-4 py-8 text-center text-sm text-white/35">No matching pages. Try “calendar”, “brands”, or “analytics”.</p>}\n            </div>\n            <div className="border-t border-white/[0.07] px-5 py-3 text-[10px] text-white/25">Navigate to a workspace area · Search is limited to available pages</div>\n          </div>\n        </div>\n      )}\n\n      {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <button aria-label="Close navigation" onClick={closeMobile} className="absolute inset-0 bg-black/75 backdrop-blur-md" />
           <aside className="relative flex h-full w-[min(88vw,340px)] flex-col border-r border-white/10 bg-[#0a0b0f] shadow-2xl">
             <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-5">
               <div>
-                <p className="text-lg font-bold">BrandMind</p>
+                <div className="flex items-center gap-2.5"><span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-lg bg-white p-0.5"><Image src="/brandmind-logo.webp" alt="" width={30} height={30} className="h-full w-full object-contain" /></span><p className="text-lg font-bold">BrandMind</p></div>
                 <select value={workspaceId} disabled={switching} onChange={(event) => switchWorkspace(event.target.value)} className="mt-1 max-w-[220px] rounded-lg bg-transparent text-xs font-semibold text-white/55 outline-none focus-visible:ring-2 focus-visible:ring-violet-300/70">
                   {workspaces.map((workspace) => <option key={workspace.id} value={workspace.id} className="bg-[#11131a] text-white">{workspace.name}</option>)}
                 </select>

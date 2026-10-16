@@ -10,6 +10,7 @@ on:
       - fix/tenant-rls-hardening
       - feat/brandmind-ui-foundation
       - feat/campaign-attribution-foundation
+      - feat/brandmind-full-ui
 
 permissions:
   contents: read
