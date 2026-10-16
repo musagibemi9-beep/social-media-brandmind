@@ -86,6 +86,34 @@ create policy workspace_members_delete_owner_admin
     )
   );
 
+-- A separate owner guard ensures workspace ownership cannot be orphaned even
+-- if the owner is removed from workspace_members by a privileged server path.
+create or replace function private.prevent_workspace_owner_membership_delete()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+begin
+  if exists (
+    select 1 from public.workspaces as w
+    where w.id = old.workspace_id
+      and w.owner_id = old.user_id
+  ) then
+    raise exception 'Workspace owner membership cannot be deleted'
+      using errcode = '42501';
+  end if;
+  return old;
+end;
+$function$;
+
+revoke all on function private.prevent_workspace_owner_membership_delete() from public, anon, authenticated;
+
+drop trigger if exists workspace_owner_membership_delete_guard on public.workspace_members;
+create trigger workspace_owner_membership_delete_guard
+  before delete on public.workspace_members
+  for each row execute function private.prevent_workspace_owner_membership_delete();
+
 drop policy if exists brands_select_member on public.brands;
 create policy brands_select_member on public.brands
   for select to authenticated using (private.is_workspace_member(workspace_id));
