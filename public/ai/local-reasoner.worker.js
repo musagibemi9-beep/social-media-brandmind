@@ -44,6 +44,31 @@ async function getGenerator(post) {
   return generatorPromise;
 }
 
+function compactContext(context) {
+  const value = context && typeof context === "object" ? context : {};
+  const knowledge = Array.isArray(value.approvedKnowledge) ? value.approvedKnowledge : [];
+  const compact = {
+    brand: value.brand,
+    identity: value.identity,
+    approvedKnowledge: knowledge.slice(0, 8).map((item) => ({
+      title: typeof item?.title === "string" ? item.title.slice(0, 160) : "",
+      type: typeof item?.type === "string" ? item.type.slice(0, 60) : "",
+      content: typeof item?.content === "string" ? item.content.slice(0, 900) : "",
+      sourceUrl: typeof item?.sourceUrl === "string" ? item.sourceUrl.slice(0, 300) : "",
+    })),
+    learningProfile: value.learningProfile,
+    recentFeedback: Array.isArray(value.recentFeedback) ? value.recentFeedback.slice(0, 4) : [],
+  };
+  let serialized = JSON.stringify(compact);
+  if (serialized.length > 14000) {
+    compact.identity = undefined;
+    compact.learningProfile = undefined;
+    compact.recentFeedback = [];
+    serialized = JSON.stringify(compact);
+  }
+  return serialized.length > 14000 ? serialized.slice(0, 14000) : serialized;
+}
+
 function assessmentPrompt(goal, context) {
   const system = [
     "You are BrandMind, an AI strategist running locally on the user's device. Think independently about the actual request; do not reuse generic templates or claim to have searched the web.",
@@ -96,14 +121,25 @@ self.onmessage = async (event) => {
     const model = await getGenerator((message) => self.postMessage(message));
     self.postMessage({ type: "progress", message: "Reasoning locally about your goal and brand context…" });
     const prompt = assessmentPrompt(goal.trim(), knownContext || {});
-    const output = await model(prompt, {
-      max_new_tokens: 650,
-      do_sample: false,
-      temperature: 0.15,
-      return_full_text: false,
-    });
-    const generated = Array.isArray(output) ? output[0]?.generated_text : output?.generated_text;
-    const assessment = parseAssessment(generated, goal.trim());
+    const generate = async (input) => {
+      const output = await model(input, {
+        max_new_tokens: 650,
+        do_sample: false,
+        temperature: 0.15,
+        return_full_text: false,
+      });
+      return Array.isArray(output) ? output[0]?.generated_text : output?.generated_text;
+    };
+    let assessment;
+    try {
+      assessment = parseAssessment(await generate(prompt), goal.trim());
+    } catch {
+      // One model-generated repair attempt; never substitute canned or rule-based output.
+      self.postMessage({ type: "progress", message: "Validating the model's structured output and retrying once…" });
+      const repairPrompt = prompt +
+        "<|im_end|>\\n<|im_start|>user\\nReturn only a valid JSON object matching the requested fields. No markdown, explanation, or trailing text.<|im_end|>\\n<|im_start|>assistant\\n";
+      assessment = parseAssessment(await generate(repairPrompt), goal.trim());
+    }
     self.postMessage({
       type: "result",
       result: {
