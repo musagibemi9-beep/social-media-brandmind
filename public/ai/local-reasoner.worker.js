@@ -15,7 +15,7 @@ async function getGenerator(post) {
     generatorPromise = (async () => {
       post({ type: "progress", message: "Loading the on-device language model. First use downloads model files to this browser." });
       try {
-        return await pipeline("text-generation", "onnx-community/SmolLM2-360M-Instruct", {
+        return await pipeline("text-generation", "onnx-community/SmolLM2-360M-ONNX", {
           dtype: "q4",
           device: "webgpu",
           progress_callback: (progress) => {
@@ -26,7 +26,7 @@ async function getGenerator(post) {
         });
       } catch (webgpuError) {
         post({ type: "progress", message: "WebGPU is unavailable; switching to the slower local CPU/WASM runtime." });
-        return await pipeline("text-generation", "onnx-community/SmolLM2-360M-Instruct", {
+        return await pipeline("text-generation", "onnx-community/SmolLM2-360M-ONNX", {
           dtype: "q4",
           device: "wasm",
           progress_callback: (progress) => {
