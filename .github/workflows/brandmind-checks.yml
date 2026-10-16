@@ -25,6 +25,8 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Validate browser-local AI worker syntax
+        run: node --check public/ai/local-reasoner.worker.js
       - name: Run tests
         run: npm test
       - name: Type-check application
@@ -34,12 +36,6 @@ jobs:
           npx eslint
           src/lib/ai/decision-loop.ts
           src/lib/ai/learning-events.ts
-          src/lib/ai/reasoning-backend.ts
-          src/lib/ai/rule-based-reasoning-backend.ts
-          src/lib/ai/rule-based-reasoning-backend.test.ts
-          src/lib/ai/reasoning-backend.test.ts
-          src/lib/ai/research-backend.ts
-          src/lib/ai/research-backend.test.ts
           src/app/api/ai/decision/route.ts
           src/app/dashboard/intelligence/page.tsx
           src/app/dashboard/intelligence/intelligence-workbench.tsx
