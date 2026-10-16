@@ -177,8 +177,8 @@ async function workspaceSnapshot(userId: string) {
   const admin = createAdminClient();
   const { data: workspaces, error } = await admin
     .from("workspaces")
-    .select("id,name,slug,brands(id,name,slug,status,website_url)")
-    .eq("owner_id", userId)
+    .select("id,name,slug,owner_id,workspace_members!inner(user_id),brands(id,name,slug,status,website_url)")
+    .eq("workspace_members.user_id", userId)
     .order("created_at", { ascending: true });
   if (error) throw new Error(error.message);
   return workspaces ?? [];
