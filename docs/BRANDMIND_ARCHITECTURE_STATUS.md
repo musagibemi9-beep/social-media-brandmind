@@ -59,13 +59,13 @@ Implemented, pending test and review:
 - MCP workspace discovery is membership-scoped, not owner-only.
 - Internal MCP publishing uses a dedicated `BRANDMIND_MCP_INTERNAL_TOKEN` instead of reusing the developer token; publishing also checks workspace membership.
 - AI decision responses use private/no-store cache headers.
-- CI uses `npm ci` and includes the hardening branch in its push checks.
+- CI includes the hardening branch in its push checks. An attempted change to `npm ci` revealed that the checked-in lockfile omits the declared AT Protocol/Bluesky package dependency tree; that attempt was reverted to `npm install` so the existing test/type/lint gates can run while lockfile synchronization remains a separate open defect.
 - A source-level SQL policy invariant test was added; it is not a substitute for authenticated database integration tests.
 
 ## Explicitly not done / remaining verification
 
 - No live Supabase migration has been applied.
-- No code test, TypeScript check, lint command or production build has been run within this session. CI status must be checked after commits settle.
+- The first PR CI runs failed at dependency installation before Vitest, TypeScript checking or ESLint ran. They identified existing lockfile drift (missing @atproto dependency nodes). The workflow install command was returned to `npm install` so the other gates can execute; lockfile synchronization remains unresolved and must be fixed in a follow-up with a clean npm-generated lockfile.
 - PR #10 is a draft and has not been merged.
 - No Vercel deployment has been created or promoted.
 - `BRANDMIND_MCP_INTERNAL_TOKEN` has not been provisioned in Vercel because the project environment is not accessible through the current Vercel connection. The new MCP publish bridge will fail closed until the same strong secret is set in Production (and any desired Preview environment). Never place that value in source control.
