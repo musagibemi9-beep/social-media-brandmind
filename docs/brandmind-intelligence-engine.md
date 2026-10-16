@@ -2,7 +2,7 @@
 
 ## Current implementation
 
-- The Intelligence workbench runs a quantized SmolLM2-360M-Instruct language model in the user's browser through Transformers.js and ONNX Runtime Web.
+- The Intelligence workbench runs the public `onnx-community/SmolLM2-360M-ONNX` language-model export in the user's browser through Transformers.js and ONNX Runtime Web.
 - The inference path does not call a hosted AI inference API, use API keys, or fall back to deterministic/rule-based reasoning.
 - The model is initialized in a Web Worker so inference does not block the dashboard UI. It attempts WebGPU first and falls back to WASM on devices where WebGPU initialization fails.
 - Model assets and the JavaScript runtime are downloaded from public model/package hosting on first use and may be cached by the browser. This is local inference, not fully offline-first distribution: the first model load requires network access.
@@ -16,7 +16,7 @@ Live web search is deliberately not connected to this local-model path. The mode
 
 ## Model and runtime
 
-- Model: `onnx-community/SmolLM2-360M-Instruct`
+- Model: `onnx-community/SmolLM2-360M-ONNX` (public ONNX export; the selected q4 weights are downloaded on demand).
 - Runtime: `@huggingface/transformers` loaded in the browser worker from the pinned `esm.sh` package URL.
 - Quantization: `q4`
 - Execution preference: WebGPU, with WASM fallback.
