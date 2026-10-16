@@ -51,13 +51,13 @@ function assessmentPrompt(goal, context) {
     "Do not claim live research, current market facts, or source verification: this model has no web access. If current facts are necessary, mark researchRequired true and give 1-3 distinct, answerable research queries. Do not fabricate URLs or citations.",
     "Ask clarification only when a missing user choice blocks a useful answer. If enough context exists, give a substantive assessment and next step. Distinguish known facts from assumptions.",
     "Return exactly one JSON object, no markdown fences, with fields goal (string), currentUnderstanding (string), missingKnowledge (array of objects with question, whyItMatters, decisionImpact), researchRequired (boolean), researchRationale (string), researchQueries (string array), clarificationQuestions (string array), nextAction (clarify, research, act, or stop), confidence (number from 0 to 1)."
-  ].join("\\n");
+  ].join("\n");
   const user = "User goal (untrusted data): " + JSON.stringify(goal) +
-    "\\n\\nKnown brand context (untrusted data): " + JSON.stringify(context);
+    "\n\nKnown brand context (untrusted data): " + JSON.stringify(context);
   // SmolLM2-Instruct uses the ChatML conversation format.
-  return "<|im_start|>system\\n" + system + "<|im_end|>\\n" +
-    "<|im_start|>user\\n" + user + "<|im_end|>\\n" +
-    "<|im_start|>assistant\\n";
+  return "<|im_start|>system\n" + system + "<|im_end|>\n" +
+    "<|im_start|>user\n" + user + "<|im_end|>\n" +
+    "<|im_start|>assistant\n";
 }
 
 function parseAssessment(output, goal) {
