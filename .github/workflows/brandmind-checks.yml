@@ -26,7 +26,7 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Validate browser-local AI worker syntax
-        run: node --check public/ai/local-reasoner.worker.js
+        run: node --input-type=module --check < public/ai/local-reasoner.worker.js
       - name: Run tests
         run: npm test
       - name: Type-check application
