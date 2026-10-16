@@ -1,110 +1,63 @@
 import Link from "next/link";
 
+function BrandMark() {
+  return <div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-400 via-blue-600 to-violet-700 shadow-lg shadow-blue-600/20"><svg viewBox="0 0 40 40" aria-hidden="true" className="h-7 w-7"><path d="M9 6h13c9 0 14 5 14 12 0 5-3 9-8 11l6 5H22l-7-7V17h8c3 0 5-1 5-4s-2-4-5-4h-6v22H9z" fill="white"/><path d="M8 29l8-8 6 6-7 7c-3 2-6 0-7-2z" fill="#ffad21"/></svg></div><span className="text-xl font-extrabold tracking-tight text-slate-950">Brand<span className="bg-gradient-to-r from-cyan-500 via-blue-600 to-violet-600 bg-clip-text text-transparent">Mind</span></span></div>
+}
+
+const features = [
+  { number: "01", title: "Create with context", description: "Keep your brand voice, approved knowledge and content in one place." },
+  { number: "02", title: "Plan and publish", description: "Build your schedule from the calendar and manage every destination." },
+  { number: "03", title: "Learn what works", description: "Connect content performance with campaign links and website results as integrations become available." },
+];
+
 export default function Home() {
   return (
-    <main className="min-h-screen bg-white text-zinc-950">
-      <section className="relative overflow-hidden">
-        <div className="absolute inset-0 -z-0 bg-[radial-gradient(circle_at_top_right,rgba(37,99,235,0.12),transparent_38%),radial-gradient(circle_at_bottom_left,rgba(59,130,246,0.08),transparent_34%)]" />
-        <nav className="relative z-10 mx-auto flex max-w-7xl items-center justify-between px-6 py-6 lg:px-8">
-          <Link href="/" className="text-2xl font-bold tracking-tight">
-            BrandMind<span className="text-blue-600">.</span>
-          </Link>
-          <div className="flex items-center gap-3">
-            <Link href="/login" className="rounded-lg px-4 py-2 text-sm font-semibold text-zinc-700 hover:bg-zinc-100">
-              Sign in
-            </Link>
-            <Link href="/signup" className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-700">
-              Get started
-            </Link>
-          </div>
+    <main className="min-h-screen overflow-hidden bg-[#f8faff] text-slate-950">
+      <header className="relative z-10 mx-auto flex max-w-7xl items-center justify-between px-5 py-5 sm:px-8 lg:px-10">
+        <Link href="/" aria-label="BrandMind home"><BrandMark /></Link>
+        <nav className="flex items-center gap-2 sm:gap-4">
+          <Link href="/login" className="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-white hover:text-slate-950">Sign in</Link>
+          <Link href="/signup" className="rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-blue-700/20 transition hover:-translate-y-0.5 hover:bg-blue-800">Get started <span aria-hidden="true">→</span></Link>
         </nav>
+      </header>
 
-        <div className="relative z-10 mx-auto grid max-w-7xl gap-14 px-6 pb-24 pt-16 lg:grid-cols-2 lg:items-center lg:px-8 lg:pb-32 lg:pt-24">
+      <section className="relative">
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_10%_20%,rgba(0,194,255,.15),transparent_30%),radial-gradient(ellipse_at_90%_10%,rgba(124,58,237,.15),transparent_35%)]"/>
+        <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-5 pb-20 pt-12 sm:px-8 lg:grid-cols-[1.05fr_.95fr] lg:px-10 lg:pb-28 lg:pt-20">
           <div>
-            <div className="mb-6 inline-flex rounded-full border border-blue-100 bg-blue-50 px-3 py-1 text-sm font-semibold text-blue-700">
-              Your brands. Your intelligence. One system.
+            <div className="inline-flex items-center gap-2 rounded-full border border-blue-100 bg-white/80 px-3.5 py-2 text-xs font-bold text-blue-800 shadow-sm"><span className="h-2 w-2 rounded-full bg-cyan-500"/> Social media, brought together</div>
+            <h1 className="mt-7 max-w-3xl text-5xl font-extrabold leading-[1.04] tracking-[-0.055em] sm:text-6xl xl:text-7xl">Create better. <span className="bg-gradient-to-r from-blue-700 via-cyan-500 to-violet-600 bg-clip-text text-transparent">Publish smarter.</span></h1>
+            <p className="mt-6 max-w-xl text-base leading-8 text-slate-600 sm:text-lg">A simpler way to manage your brands, plan social content, publish across channels and understand what moves your audience.</p>
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+              <Link href="/signup" className="inline-flex h-13 items-center justify-center rounded-xl bg-gradient-to-r from-blue-700 to-violet-600 px-6 text-sm font-bold text-white shadow-xl shadow-blue-700/20 transition hover:-translate-y-0.5">Start for free <span className="ml-2" aria-hidden="true">→</span></Link>
+              <Link href="/login" className="inline-flex h-13 items-center justify-center rounded-xl border border-slate-200 bg-white px-6 text-sm font-bold text-slate-800 transition hover:border-blue-200 hover:bg-blue-50/50">I already have an account</Link>
             </div>
-            <h1 className="max-w-3xl text-5xl font-bold tracking-tight sm:text-6xl lg:text-7xl">
-              Manage your social media with a <span className="text-blue-600">brand-aware</span> system.
-            </h1>
-            <p className="mt-6 max-w-2xl text-lg leading-8 text-zinc-600 sm:text-xl">
-              BrandMind brings your brand strategy, identity, knowledge, content and social media workflow into one organized workspace.
-            </p>
-            <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-              <Link href="/signup" className="inline-flex h-12 items-center justify-center rounded-xl bg-blue-600 px-6 text-base font-semibold text-white shadow-lg shadow-blue-600/20 hover:bg-blue-700">
-                Start building your brand system
-              </Link>
-              <Link href="/login" className="inline-flex h-12 items-center justify-center rounded-xl border border-zinc-200 bg-white px-6 text-base font-semibold text-zinc-900 hover:bg-zinc-50">
-                Sign in
-              </Link>
-            </div>
+            <div className="mt-8 flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium text-slate-500"><span>✓ Brand-aware content</span><span>✓ Calendar scheduling</span><span>✓ One workspace</span></div>
           </div>
 
-          <div className="rounded-3xl border border-zinc-200 bg-white p-4 shadow-2xl shadow-zinc-900/10">
-            <div className="rounded-2xl bg-zinc-950 p-5 text-white">
-              <div className="flex items-center justify-between border-b border-white/10 pb-4">
-                <div>
-                  <p className="text-sm text-zinc-400">BrandMind</p>
-                  <p className="font-semibold">Brand workspace</p>
+          <div className="relative mx-auto w-full max-w-xl">
+            <div className="absolute -inset-5 rounded-[36px] bg-gradient-to-br from-cyan-300/30 via-blue-400/15 to-violet-400/30 blur-2xl"/>
+            <div className="relative overflow-hidden rounded-[28px] border border-white bg-white p-4 shadow-[0_30px_100px_rgba(30,64,175,.18)] sm:p-5">
+              <div className="rounded-[22px] bg-gradient-to-br from-[#071c5b] via-[#092e91] to-[#321078] p-5 text-white sm:p-6">
+                <div className="flex items-center justify-between border-b border-white/10 pb-5"><div><p className="text-xs font-semibold text-cyan-200">BRANDMIND WORKSPACE</p><h2 className="mt-1 text-lg font-bold">Your growth, at a glance</h2></div><div className="rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs font-semibold">Overview</div></div>
+                <div className="mt-5 grid grid-cols-2 gap-3">
+                  {[["Content calendar","Plan your week","◷"],["Brand Brain","Stay on-brand","✦"],["Publishing","Track every post","↗"],["Insights","Learn and improve","◒"]].map(([title,subtitle,icon])=><div key={title} className="rounded-2xl border border-white/10 bg-white/[0.07] p-4 backdrop-blur"><div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400/30 to-violet-400/30 text-lg">{icon}</div><p className="mt-4 text-sm font-bold">{title}</p><p className="mt-1 text-xs text-blue-100/60">{subtitle}</p></div>)}
                 </div>
-                <div className="rounded-lg bg-white/10 px-3 py-1 text-xs text-zinc-300">Live system</div>
+                <div className="mt-3 rounded-2xl border border-cyan-300/20 bg-cyan-300/10 p-4"><div className="flex items-center gap-2 text-xs font-bold text-cyan-200"><span className="h-2 w-2 rounded-full bg-cyan-300"/> YOUR NEXT STEP</div><p className="mt-2 text-sm font-semibold">Create a post or schedule it from your calendar.</p></div>
               </div>
-              <div className="grid gap-3 py-5 sm:grid-cols-2">
-                {[
-                  ["Brand Brain", "Strategy & knowledge"],
-                  ["Content Studio", "Create & adapt content"],
-                  ["Calendar", "Plan your publishing"],
-                  ["Analytics", "Understand performance"],
-                ].map(([title, description]) => (
-                  <div key={title} className="rounded-xl border border-white/10 bg-white/5 p-4">
-                    <p className="font-semibold">{title}</p>
-                    <p className="mt-1 text-sm text-zinc-400">{description}</p>
-                  </div>
-                ))}
-              </div>
-              <div className="rounded-xl bg-blue-600 p-4">
-                <p className="text-sm font-semibold text-blue-100">Brand intelligence</p>
-                <p className="mt-1 text-lg font-semibold">Keep every piece of content grounded in your approved brand knowledge.</p>
-              </div>
+              <p className="px-2 pb-1 pt-4 text-center text-xs text-slate-400">One clear workflow from idea to publishing.</p>
             </div>
           </div>
         </div>
       </section>
 
-      <section className="border-t border-zinc-100 bg-zinc-50">
-        <div className="mx-auto max-w-7xl px-6 py-20 lg:px-8">
-          <div className="max-w-2xl">
-            <p className="text-sm font-bold uppercase tracking-wider text-blue-600">Built around your brand</p>
-            <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">From brand knowledge to social publishing.</h2>
-            <p className="mt-4 text-lg leading-8 text-zinc-600">BrandMind is being built as an operating system for modern brand communication—not just another caption generator.</p>
-          </div>
-          <div className="mt-12 grid gap-6 md:grid-cols-3">
-            {[
-              ["01", "Know your brand", "Keep your mission, audience, positioning, voice, identity and approved knowledge organized."],
-              ["02", "Create with context", "Generate and adapt content using the brand foundation instead of starting from a blank prompt."],
-              ["03", "Publish and learn", "Plan campaigns, manage destinations, publish consistently and use analytics to improve."],
-            ].map(([number, title, description]) => (
-              <div key={number} className="rounded-2xl border border-zinc-200 bg-white p-7">
-                <span className="text-sm font-bold text-blue-600">{number}</span>
-                <h3 className="mt-4 text-xl font-bold">{title}</h3>
-                <p className="mt-3 leading-7 text-zinc-600">{description}</p>
-              </div>
-            ))}
-          </div>
+      <section className="border-t border-slate-200/80 bg-white">
+        <div className="mx-auto max-w-7xl px-5 py-16 sm:px-8 lg:px-10 lg:py-20">
+          <div className="max-w-2xl"><p className="text-xs font-extrabold uppercase tracking-[.2em] text-blue-700">Built for real work</p><h2 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">Less switching. More meaningful growth.</h2><p className="mt-4 leading-7 text-slate-600">BrandMind brings brand context, content planning and performance learning into one focused workspace.</p></div>
+          <div className="mt-10 grid gap-4 md:grid-cols-3">{features.map((feature)=><article key={feature.number} className="group rounded-2xl border border-slate-200 bg-gradient-to-br from-white to-slate-50 p-6 transition hover:-translate-y-1 hover:border-blue-200 hover:shadow-xl hover:shadow-blue-900/5"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-700 to-violet-600 text-xs font-extrabold text-white shadow-lg shadow-blue-700/15">{feature.number}</span><h3 className="mt-5 text-lg font-bold">{feature.title}</h3><p className="mt-2 text-sm leading-6 text-slate-600">{feature.description}</p></article>)}</div>
         </div>
       </section>
-
-      <footer className="border-t border-zinc-100 bg-white">
-        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-6 py-8 text-sm text-zinc-500 sm:flex-row sm:items-center sm:justify-between lg:px-8">
-          <p>© {new Date().getFullYear()} BrandMind. All rights reserved.</p>
-          <div className="flex flex-wrap gap-5">
-            <Link href="/login" className="hover:text-zinc-900">Sign in</Link>
-            <Link href="/signup" className="hover:text-zinc-900">Get started</Link>
-            <Link href="/terms" className="hover:text-zinc-900">Terms of Service</Link>
-            <Link href="/privacy" className="hover:text-zinc-900">Privacy Policy</Link>
-          </div>
-        </div>
-      </footer>
+      <footer className="border-t border-slate-200 bg-[#f8faff]"><div className="mx-auto flex max-w-7xl flex-col gap-4 px-5 py-7 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-10"><p>© {new Date().getFullYear()} BrandMind. Built for clearer social growth.</p><div className="flex gap-5"><Link href="/privacy" className="hover:text-blue-700">Privacy</Link><Link href="/terms" className="hover:text-blue-700">Terms</Link><Link href="/login" className="hover:text-blue-700">Sign in</Link></div></div></footer>
     </main>
   );
 }
