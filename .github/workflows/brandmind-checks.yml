@@ -9,6 +9,7 @@ on:
       - feature/brandmind-intelligence-core
       - fix/tenant-rls-hardening
       - feat/brandmind-ui-foundation
+      - feat/campaign-attribution-foundation
 
 permissions:
   contents: read
