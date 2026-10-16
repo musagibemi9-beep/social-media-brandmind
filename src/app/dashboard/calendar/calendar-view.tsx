@@ -82,6 +82,10 @@ export default function CalendarView({ items }: { items: CalendarItem[] }) {
   }, [items]);
 
   const selectedItems = items.filter((item) => item.scheduled_at && sameDay(new Date(item.scheduled_at), selectedDate));
+  const scheduleDate = new Date(selectedDate);
+  scheduleDate.setHours(9, 0, 0, 0);
+  const scheduleDateParam = `${scheduleDate.getFullYear()}-${String(scheduleDate.getMonth() + 1).padStart(2, "0")}-${String(scheduleDate.getDate()).padStart(2, "0")}T${String(scheduleDate.getHours()).padStart(2, "0")}:${String(scheduleDate.getMinutes()).padStart(2, "0")}`;
+  const createHref = `/dashboard/content-studio?scheduleAt=${encodeURIComponent(scheduleDateParam)}`;
 
   const moveMonth = (offset: number) => {
     setMonth((current) => new Date(current.getFullYear(), current.getMonth() + offset, 1));
@@ -155,13 +159,13 @@ export default function CalendarView({ items }: { items: CalendarItem[] }) {
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/30">Selected day</p>
             <h2 className="mt-2 text-xl font-semibold tracking-[-0.02em]">{new Intl.DateTimeFormat("en-US", { weekday: "long", month: "short", day: "numeric" }).format(selectedDate)}</h2>
           </div>
-          <Link href="/dashboard/content-studio" className="rounded-xl bg-white px-3 py-2 text-xs font-bold text-zinc-950">+ Create</Link>
+          <Link href={createHref} className="rounded-xl bg-gradient-to-r from-blue-600 to-violet-600 px-3 py-2 text-xs font-bold text-white shadow-lg shadow-blue-900/20">+ Schedule</Link>
         </div>
 
         <div className="mt-5 space-y-3">
           {!selectedItems.length ? (
             <div className="rounded-2xl border border-dashed border-white/[0.08] bg-white/[0.02] p-5 text-sm text-white/30">
-              No scheduled content for this day.
+              Nothing planned yet. Schedule a post for this day in one click.
             </div>
           ) : selectedItems.map((item) => (
             <Link key={item.id} href={`/dashboard/content-studio?contentId=${item.content_id}`} className="block rounded-2xl border border-white/[0.07] bg-black/10 p-4 transition hover:border-white/[0.14] hover:bg-white/[0.03]">
