@@ -137,7 +137,7 @@ self.onmessage = async (event) => {
       // One model-generated repair attempt; never substitute canned or rule-based output.
       self.postMessage({ type: "progress", message: "Validating the model's structured output and retrying once…" });
       const repairPrompt = prompt +
-        "<|im_end|>\\n<|im_start|>user\\nReturn only a valid JSON object matching the requested fields. No markdown, explanation, or trailing text.<|im_end|>\\n<|im_start|>assistant\\n";
+        "<|im_end|>\n<|im_start|>user\nReturn only a valid JSON object matching the requested fields. No markdown, explanation, or trailing text.<|im_end|>\n<|im_start|>assistant\n";
       assessment = parseAssessment(await generate(repairPrompt), goal.trim());
     }
     self.postMessage({
