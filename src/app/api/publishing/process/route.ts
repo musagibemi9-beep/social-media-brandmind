@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
 import { publishToSocialAccount, SocialPublishError } from "@/lib/social/social-publishing";
 
 export const maxDuration = 60;
@@ -16,8 +15,11 @@ async function isAuthorizedScheduler(request: Request) {
   if (!candidateToken) return false;
 
   try {
-    const client = await createClient();
-    const { data, error } = await client.rpc("verify_brandmind_publishing_cron_token", {
+    // This verification is intentionally server-only. The RPC is not exposed
+    // to anon/authenticated clients; service_role is the only role granted
+    // EXECUTE and the secret itself remains in Supabase Vault.
+    const admin = createAdminClient();
+    const { data, error } = await admin.rpc("verify_brandmind_publishing_cron_token", {
       candidate_token: candidateToken,
     });
     return !error && data === true;

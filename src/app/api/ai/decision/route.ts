@@ -18,6 +18,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "goal must be 4,000 characters or fewer." }, { status: 400 });
     }
 
+    // Use the authenticated server client for all brand, knowledge and feedback
+    // reads. buildBrandContext checks the signed-in user and RLS scopes the
+    // requested brand; do not accept workspace identity from the request body.
     const brandContext = await buildBrandContext(body.brandId);
     const knownContext = {
       brand: brandContext.brand,
@@ -45,13 +48,16 @@ export async function POST(request: Request) {
         evidence: result.evidence,
         researchPerformed: result.researchPerformed,
       },
-    });
+    }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Intelligence assessment failed.";
     const status = message.includes("Authentication required") ? 401
       : message.includes("not configured") ? 503
         : message.includes("Brand not found") ? 404
           : 502;
-    return NextResponse.json({ error: message }, { status });
+    return NextResponse.json(
+      { error: message },
+      { status, headers: { "Cache-Control": "no-store" } },
+    );
   }
 }

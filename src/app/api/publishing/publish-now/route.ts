@@ -8,12 +8,12 @@ export async function POST(request: Request) {
     const supabase = await createClient();
     const mcpUserId = request.headers.get("x-brandmind-mcp-user-id");
     const mcpToken = request.headers.get("x-brandmind-mcp-internal-token");
+    const internalToken = process.env.BRANDMIND_MCP_INTERNAL_TOKEN;
     const isMcpRequest =
       Boolean(mcpUserId) &&
       Boolean(mcpToken) &&
-      Boolean(process.env.BRANDMIND_MCP_DEV_TOKEN) &&
-      mcpToken === process.env.BRANDMIND_MCP_DEV_TOKEN &&
-      mcpUserId === process.env.BRANDMIND_MCP_USER_ID;
+      Boolean(internalToken) &&
+      mcpToken === internalToken;
 
     let userId: string | null = null;
     let db = supabase;
@@ -45,13 +45,21 @@ export async function POST(request: Request) {
 
     const { data: brand } = await db
       .from("brands")
-      .select("id,workspace_id,workspaces!inner(owner_id)")
+      .select("id,workspace_id")
       .eq("id", brandId)
       .maybeSingle();
-    const ownerId = brand?.workspaces && typeof brand.workspaces === "object" && !Array.isArray(brand.workspaces)
-      ? (brand.workspaces as { owner_id?: string }).owner_id
-      : undefined;
-    if (!brand || ownerId !== userId) return NextResponse.json({ error: "Brand not found or access denied." }, { status: 404 });
+    if (!brand) return NextResponse.json({ error: "Brand not found or access denied." }, { status: 404 });
+
+    // MCP requests use the admin client only after a signed OAuth token has
+    // been validated by /api/mcp. Enforce workspace membership here as a
+    // second authorization boundary; ownership alone excludes collaborators.
+    const { data: membership } = await db
+      .from("workspace_members")
+      .select("workspace_id")
+      .eq("workspace_id", brand.workspace_id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (!membership) return NextResponse.json({ error: "Brand not found or access denied." }, { status: 404 });
 
     const fullCaption = publishedLink && !caption.includes(publishedLink) ? `${caption.trim()}\n\n${publishedLink}` : caption.trim();
     const contentId = typeof body.contentId === "string" ? body.contentId : null;

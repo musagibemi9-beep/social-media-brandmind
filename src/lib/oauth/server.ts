@@ -1,12 +1,15 @@
 import "server-only";
-import { createHash, createHmac, randomBytes } from "crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "crypto";
 
 const ACCESS_TOKEN_TTL_SECONDS = 3600;
 const REFRESH_TOKEN_TTL_SECONDS = 60 * 60 * 24 * 30;
 
 function secret() {
-  const value = process.env.BRANDMIND_OAUTH_SECRET || process.env.BRANDMIND_MCP_DEV_TOKEN;
+  const value = process.env.BRANDMIND_OAUTH_SECRET;
   if (!value) throw new Error("BRANDMIND_OAUTH_SECRET is not configured.");
+  if (process.env.NODE_ENV === "production" && value === process.env.BRANDMIND_MCP_DEV_TOKEN) {
+    throw new Error("BRANDMIND_OAUTH_SECRET must be independent of the developer token in production.");
+  }
   return value;
 }
 
@@ -20,10 +23,16 @@ function verifyPayload<T extends Record<string, unknown>>(token: string): T | nu
   const [encoded, signature] = token.split(".");
   if (!encoded || !signature) return null;
   const expected = createHmac("sha256", secret()).update(encoded).digest("base64url");
-  if (signature !== expected) return null;
+  const provided = Buffer.from(signature, "base64url");
+  const expectedBytes = Buffer.from(expected, "base64url");
+  if (provided.length !== expectedBytes.length || !timingSafeEqual(provided, expectedBytes)) return null;
   try {
     const payload = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8")) as T;
-    if (typeof payload.exp === "number" && payload.exp < Math.floor(Date.now() / 1000)) return null;
+    const now = Math.floor(Date.now() / 1000);
+    if (typeof payload.exp !== "number" || payload.exp <= now) return null;
+    if (typeof payload.iat !== "number" || payload.iat > now + 60) return null;
+    if (typeof payload.sub !== "string" || !payload.sub) return null;
+    if (typeof payload.aud !== "string" || !payload.aud) return null;
     return payload;
   } catch {
     return null;
