@@ -65,7 +65,7 @@ Implemented, pending test and review:
 ## Explicitly not done / remaining verification
 
 - No live Supabase migration has been applied.
-- The first PR CI runs failed at dependency installation before Vitest, TypeScript checking or ESLint ran. They identified existing lockfile drift (missing @atproto dependency nodes). The workflow install command was returned to `npm install` so the other gates can execute; lockfile synchronization remains unresolved and must be fixed in a follow-up with a clean npm-generated lockfile.
+- The first PR CI runs failed at dependency installation before Vitest, TypeScript checking or ESLint ran. They identified existing lockfile drift (missing @atproto dependency nodes). The workflow install command was returned to `npm install` so the other gates can execute; lockfile synchronization remains unresolved and must be fixed in a follow-up with a clean npm-generated lockfile. A later run for commit `b3d06cd460a1da04522b3c40115353fdebcc1772` completed successfully across dependency installation, Vitest, TypeScript and the configured ESLint scope: https://github.com/musagibemi9-beep/social-media-brandmind/actions/runs/38932071606.
 - PR #10 is a draft and has not been merged.
 - No Vercel deployment has been created or promoted.
 - `BRANDMIND_MCP_INTERNAL_TOKEN` has not been provisioned in Vercel because the project environment is not accessible through the current Vercel connection. The new MCP publish bridge will fail closed until the same strong secret is set in Production (and any desired Preview environment). Never place that value in source control.
