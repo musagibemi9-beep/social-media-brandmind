@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 const migration = `
+revoke update on public.workspace_members from anon, authenticated;
+
 create or replace function private.workspace_actor_role(target_workspace_id uuid)
 returns text
 language sql
