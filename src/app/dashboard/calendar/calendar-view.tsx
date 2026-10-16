@@ -112,7 +112,7 @@ export default function CalendarView({ items }: { items: CalendarItem[] }) {
           <div className="flex items-center gap-2">
             <button onClick={goToday} className="rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2 text-xs font-semibold text-white/60 hover:bg-white/[0.06]">Today</button>
             <button onClick={() => moveMonth(-1)} aria-label="Previous month" className="rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2 text-sm font-semibold text-white/60 hover:bg-white/[0.06]">←</button>
-            <button onClick={() => moveMonth(1)} aria-label="Next month" className="rounded-lg border border-zinc-200 px-3 py-2 text-sm font-semibold hover:bg-zinc-50">→</button>
+            <button onClick={() => moveMonth(1)} aria-label="Next month" className="rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2 text-sm font-semibold text-white/60 hover:bg-white/[0.06]">→</button>
           </div>
         </div>
 
