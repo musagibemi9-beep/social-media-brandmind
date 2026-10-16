@@ -126,7 +126,7 @@ export default function CalendarView({ items }: { items: CalendarItem[] }) {
 
         <div className="grid grid-cols-7">
           {days.map((date) => {
-            const key = date.localDateKey(date);
+            const key = localDateKey(date);
             const dayItems = itemsByDay.get(key) ?? [];
             const inMonth = date.getMonth() === month.getMonth();
             const isSelected = sameDay(date, selectedDate);
