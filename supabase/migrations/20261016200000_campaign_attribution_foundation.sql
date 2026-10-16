@@ -3,6 +3,9 @@
 -- Public tracking endpoints must use a rate-limited server route with service-role access;
 -- do not grant anonymous table access to event or conversion tables.
 
+create unique index if not exists brands_id_workspace_unique
+  on public.brands(id, workspace_id);
+
 create table if not exists public.campaigns (
   id uuid primary key default gen_random_uuid(),
   workspace_id uuid not null references public.workspaces(id) on delete cascade,
@@ -28,11 +31,7 @@ create table if not exists public.campaigns (
     references public.brands(id, workspace_id) on delete cascade
 );
 
--- Existing brands have a single-column PK; this composite unique key permits
--- database-enforced tenant consistency for all campaign-owned records.
-create unique index if not exists brands_id_workspace_unique
-  on public.brands(id, workspace_id);
-
+-- The composite brand key above permits database-enforced tenant consistency.
 create table if not exists public.discount_codes (
   id uuid primary key default gen_random_uuid(),
   workspace_id uuid not null,
@@ -74,7 +73,7 @@ create table if not exists public.campaign_links (
   constraint campaign_links_campaign_fk foreign key (campaign_id, workspace_id)
     references public.campaigns(id, workspace_id) on delete cascade,
   constraint campaign_links_discount_code_fk foreign key (discount_code_id, workspace_id)
-    references public.discount_codes(id, workspace_id) on delete set null,
+    references public.discount_codes(id, workspace_id),
   constraint campaign_links_id_workspace_unique unique (id, workspace_id)
 );
 
@@ -113,7 +112,7 @@ create table if not exists public.campaign_conversions (
   constraint campaign_conversions_campaign_fk foreign key (campaign_id, workspace_id)
     references public.campaigns(id, workspace_id) on delete cascade,
   constraint campaign_conversions_link_fk foreign key (campaign_link_id, workspace_id)
-    references public.campaign_links(id, workspace_id) on delete set null,
+    references public.campaign_links(id, workspace_id),
   constraint campaign_conversions_code_fk foreign key (discount_code_id, workspace_id)
     references public.discount_codes(id, workspace_id) on delete set null,
   constraint campaign_conversions_idempotency_unique unique (workspace_id, source, idempotency_key)
