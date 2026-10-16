@@ -7,6 +7,7 @@ on:
     branches:
       - main
       - feature/brandmind-intelligence-core
+      - fix/tenant-rls-hardening
 
 permissions:
   contents: read
@@ -24,7 +25,7 @@ jobs:
           node-version: 24
           cache: npm
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Run tests
         run: npm test
       - name: Type-check application
