@@ -136,11 +136,11 @@ self.onmessage = async (event) => {
     } catch {
       // One model-generated repair attempt; never substitute canned or rule-based output.
       self.postMessage({ type: "progress", message: "Validating the model's structured output and retrying once…" });
-      const repairPrompt = prompt.slice(0, prompt.lastIndexOf("<|im_start|>assistant\\n")) +
-        "<|im_start|>assistant\\nThe prior response did not satisfy the required JSON schema.<|im_end|>\\n" +
-        "<|im_start|>user\\nReturn only a valid JSON object matching the requested fields. No markdown, explanation, or trailing text.\\n" +
-        "Goal: " + JSON.stringify(goal.trim()) + "\\nBrand context: " + compactContext(knownContext) +
-        "<|im_end|>\\n<|im_start|>assistant\\n";
+      const repairPrompt = prompt.slice(0, prompt.lastIndexOf("<|im_start|>assistant\n")) +
+        "<|im_start|>assistant\nThe prior response did not satisfy the required JSON schema.<|im_end|>\n" +
+        "<|im_start|>user\nReturn only a valid JSON object matching the requested fields. No markdown, explanation, or trailing text.\n" +
+        "Goal: " + JSON.stringify(goal.trim()) + "\nBrand context: " + compactContext(knownContext) +
+        "<|im_end|>\n<|im_start|>assistant\n";
       assessment = parseAssessment(await generate(repairPrompt), goal.trim());
     }
     self.postMessage({
