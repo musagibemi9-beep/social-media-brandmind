@@ -303,7 +303,7 @@ export default function DashboardShell({
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <button aria-label="Close navigation" onClick={closeMobile} className="absolute inset-0 bg-black/75 backdrop-blur-md" />
-          <aside className="relative flex h-full w-[min(88vw,340px)] flex-col border-r border-white/10 bg-[#0a0b0f] shadow-2xl">
+          <aside className="bm-app-mobile-drawer relative flex h-full w-[min(88vw,340px)] flex-col border-r border-white/10 bg-[#0a0b0f] shadow-2xl">
             <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-5">
               <div>
                 <div className="flex items-center gap-2.5"><span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-lg bg-white p-0.5"><Image src="/brandmind-logo.webp" alt="" width={30} height={30} className="h-full w-full object-contain" /></span><p className="text-lg font-bold">BrandMind</p></div>
