@@ -520,7 +520,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
                       {platforms.map((platform) => <option key={platform} value={platform}>{platformLabel[platform] || platform}</option>)}
                     </select>
                   </label>
-                  <label className="text-[11px] text-white/40">Source link (optional)
+                  <label className="text-[11px] text-white/40">Reference link (not fetched by local AI)
                     <input value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} placeholder="https://…" className="mt-1 block w-full rounded-xl border border-white/[0.08] bg-black/10 px-3 py-3 text-xs text-white outline-none placeholder:text-white/20" />
                   </label>
                 </div>
