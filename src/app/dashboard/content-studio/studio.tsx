@@ -498,19 +498,19 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
   }
 
   return (
-    <main className="bm-content-studio min-h-[calc(100vh-4.25rem)] bg-[radial-gradient(circle_at_82%_0%,rgba(124,58,237,.08),transparent_30rem)] px-4 py-6 text-white sm:px-6 lg:px-8 lg:py-8">
+    <main className="bm-content-studio bm-create-modal fixed inset-0 z-[100] overflow-y-auto bg-slate-950/45 px-3 py-4 backdrop-blur-md sm:px-6 sm:py-6 lg:px-8">
       <div className="mx-auto max-w-4xl">
         <header className="flex items-center justify-between gap-4 border-b border-white/[0.07] pb-5">
           <div>
-            <Link href="/dashboard" className="text-xs font-semibold text-white/35 hover:text-white">← Home</Link>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight">Create a post</h1>
-            <p className="mt-1 text-sm text-white/35">Write it once. Choose where it goes. BrandMind does the rest.</p>
+            <Link href="/dashboard" className="inline-flex items-center gap-1 rounded-lg border border-violet-100 px-2.5 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-50">× Close</Link>
+            <h1 className="mt-2 text-2xl font-semibold tracking-tight text-[#25213f]">Create post</h1>
+            <p className="mt-1 text-xs text-[#77768f]">One post · Multiple channels</p>
           </div>
           <div className="flex items-center gap-2">
-            <select value={brandId} onChange={(e) => { setBrandId(e.target.value); setSelectedAccounts([]); }} className="max-w-[170px] rounded-xl border border-white/[0.09] bg-white/[0.035] px-3 py-2.5 text-sm font-semibold text-white outline-none">
+            <select value={brandId} onChange={(e) => { setBrandId(e.target.value); setSelectedAccounts([]); }} className="max-w-[170px] rounded-xl border border-violet-100 bg-white px-3 py-2.5 text-sm font-semibold text-[#292644] outline-none">
               {brands.map((brand) => <option key={brand.id} value={brand.id} className="bg-[#11131a]">{brand.name}</option>)}
             </select>
-            <Link href="/dashboard/content" className="rounded-xl border border-white/[0.09] bg-white/[0.035] px-3.5 py-2.5 text-xs font-semibold text-white/65 hover:bg-white/[0.07]">Library</Link>
+            <Link href="/dashboard/content" className="rounded-xl border border-violet-100 bg-white px-3.5 py-2.5 text-xs font-semibold text-violet-700 hover:bg-violet-50">Library</Link>
           </div>
         </header>
 
