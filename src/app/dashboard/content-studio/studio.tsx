@@ -619,7 +619,9 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
             </div>
           </section>
 
-          <section className="rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-5 shadow-[0_18px_55px_rgba(0,0,0,.12)] sm:p-7">
+          <details className="rounded-2xl border border-violet-100 bg-white px-4 py-3">
+            <summary className="cursor-pointer text-sm font-semibold text-violet-800">Preview post <span className="ml-2 text-xs font-normal text-[#85849c]">Optional</span></summary>
+          <section className="mt-3 rounded-[20px] border border-white/[0.08] bg-white/[0.025] p-4 shadow-[0_8px_24px_rgba(0,0,0,.06)] sm:p-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-cyan-200/50">Live preview</p>
@@ -669,6 +671,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
               </div>
             </div>
           </section>
+          </details>
 
           {flowStep !== "compose" && (
           <section className="rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-5 shadow-[0_18px_55px_rgba(0,0,0,.12)] sm:p-7">
