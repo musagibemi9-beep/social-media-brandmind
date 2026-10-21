@@ -30,7 +30,7 @@ export async function POST(request: Request) {
     const body = await request.json() as { contentId?: string; socialAccountIds?: unknown[]; scheduledAt?: string | null };
     const contentId = typeof body.contentId === "string" ? body.contentId.trim() : "";
     const accountIds = Array.isArray(body.socialAccountIds)
-      ? [...new Set(body.socialAccountIds.filter((value): value is string => typeof value === "string" && value.trim()).map((value) => value.trim()))]
+      ? [...new Set(body.socialAccountIds.filter((value): value is string => typeof value === "string" && value.trim().length > 0).map((value) => value.trim()))]
       : [];
     if (!contentId || !accountIds.length) {
       return NextResponse.json({ error: "contentId and at least one social account are required." }, { status: 400 });
