@@ -2,7 +2,7 @@
 
 import { use, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { requestBrandBrainAutoSetup } from "@/lib/brand/brand-brain-auto-setup-client";
+import { requestBrandBrainAutoSetup, type SavedBrandBrainAnalysis } from "@/lib/brand/brand-brain-auto-setup-client";
 import type { BrandBrainAutoSetupResult } from "@/lib/brand/brand-brain-auto-setup-types";
 import BrandBrainReview from "@/components/brand/BrandBrainReview";
 
