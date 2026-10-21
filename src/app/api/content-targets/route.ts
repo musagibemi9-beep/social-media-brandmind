@@ -94,3 +94,44 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: message, }, { status: message.includes("Authentication") ? 401 : 500 });
   }
 }
+
+
+export async function DELETE(request: Request) {
+  try {
+    const supabase = await createClient();
+    const { data: claims, error: authError } = await supabase.auth.getClaims();
+    if (authError || !claims?.claims?.sub) {
+      return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+    }
+    const url = new URL(request.url);
+    const targetId = url.searchParams.get("targetId");
+    if (!targetId) return NextResponse.json({ error: "targetId is required." }, { status: 400 });
+
+    const { data: target, error: lookupError } = await supabase
+      .from("content_targets")
+      .select("id,content_id,status")
+      .eq("id", targetId)
+      .maybeSingle();
+    if (lookupError) throw new Error(lookupError.message);
+    if (!target) return NextResponse.json({ error: "Scheduled destination not found." }, { status: 404 });
+    if (target.status === "published" || target.status === "publishing") {
+      return NextResponse.json({ error: "Published or currently publishing posts cannot be removed from the calendar." }, { status: 409 });
+    }
+
+    const { error: deleteError } = await supabase.from("content_targets").delete().eq("id", targetId);
+    if (deleteError) throw new Error(deleteError.message);
+
+    const { data: remaining, error: remainingError } = await supabase
+      .from("content_targets")
+      .select("id,status")
+      .eq("content_id", target.content_id);
+    if (remainingError) throw new Error(remainingError.message);
+    if (!(remaining ?? []).some((row) => row.status === "queued" || row.status === "publishing" || row.status === "published")) {
+      await supabase.from("content_items").update({ status: "draft", scheduled_at: null }).eq("id", target.content_id);
+    }
+    return NextResponse.json({ success: true, contentId: target.content_id });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unable to remove scheduled post.";
+    return NextResponse.json({ error: message, }, { status: message.includes("Authentication") ? 401 : 500 });
+  }
+}
