@@ -85,6 +85,8 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
   const [loading, setLoading] = useState(false);
   const [draftId, setDraftId] = useState<string | null>(null);
   const [autoSaveState, setAutoSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [draftFeedback, setDraftFeedback] = useState<"positive" | "negative" | null>(null);
+  const [feedbackStatus, setFeedbackStatus] = useState("");
   const hydrated = useRef(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -297,12 +299,46 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
       setTitle(result.title);
       setCaption(result.caption);
       setRationale(result.rationale);
+      setDraftFeedback(null);
+      setFeedbackStatus("");
       setHashtags(result.hashtags.join(" "));
       setStatus("Draft generated on this device. Review and edit it before publishing.");
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Local content generation failed.");
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function sendDraftFeedback(rating: "positive" | "negative") {
+    if (!brandId || !caption.trim()) return;
+    setFeedbackStatus("Saving feedback…");
+    try {
+      const response = await fetch("/api/ai/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          brandId,
+          contentItemId: draftId,
+          eventType: "feedback",
+          feedbackText: rating === "positive"
+            ? "The generated draft was useful and aligned with the request."
+            : "The generated draft needs improvement; use this as a negative quality signal.",
+          metadata: {
+            platform: aiPlatform,
+            objective,
+            format: "social-post",
+            feedbackCategory: rating,
+            rating: rating === "positive" ? 5 : 2,
+          },
+        }),
+      });
+      const data = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(data.error || "Could not save draft feedback.");
+      setDraftFeedback(rating);
+      setFeedbackStatus("Feedback saved for future Brand Brain context.");
+    } catch (error) {
+      setFeedbackStatus(error instanceof Error ? error.message : "Could not save draft feedback.");
     }
   }
 
@@ -491,6 +527,12 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
                 <button type="button" onClick={generate} disabled={loading || !sourceContent.trim()} className="mt-3 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-zinc-950 disabled:opacity-40">{loading ? "Writing…" : "Generate a caption"}</button>
                 <p className="mt-2 text-[10px] leading-4 text-white/30">BrandMind fills in the message above. Review and edit it before publishing.</p>
                 {rationale && <p className="mt-3 rounded-xl border border-violet-300/10 bg-violet-300/[0.04] p-3 text-xs leading-5 text-violet-100/60"><span className="font-semibold text-violet-100/80">Why this draft:</span> {rationale}</p>}
+                {caption.trim() && <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <span className="mr-1 text-[10px] text-white/35">Draft quality</span>
+                  <button type="button" onClick={() => sendDraftFeedback("positive")} disabled={loading || draftFeedback === "positive"} className="rounded-lg border border-emerald-300/15 bg-emerald-300/[0.06] px-3 py-2 text-[10px] font-semibold text-emerald-100/75 disabled:opacity-40">{draftFeedback === "positive" ? "✓ Useful" : "👍 Useful"}</button>
+                  <button type="button" onClick={() => sendDraftFeedback("negative")} disabled={loading || draftFeedback === "negative"} className="rounded-lg border border-white/[0.09] bg-white/[0.03] px-3 py-2 text-[10px] font-semibold text-white/55 disabled:opacity-40">{draftFeedback === "negative" ? "✓ Needs work" : "Needs improvement"}</button>
+                  {feedbackStatus && <span aria-live="polite" className="text-[10px] text-white/40">{feedbackStatus}</span>}
+                </div>}
               </div>
             )}
             <textarea
