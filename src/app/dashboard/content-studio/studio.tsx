@@ -96,7 +96,6 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
   useEffect(() => {
     if (initialScheduledAt) {
       setScheduleAt(initialScheduledAt);
-      setFlowStep("schedule");
       setReturnTo("/dashboard/calendar");
       setStatus(`Ready to create a post for ${new Date(initialScheduledAt).toLocaleString()}.`);
     }
