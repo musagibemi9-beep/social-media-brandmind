@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 
 export type CalendarItem = {
@@ -11,7 +12,7 @@ export type CalendarItem = {
   published_at: string | null;
   provider_post_id: string | null;
   last_error: string | null;
-  account: { platform: string; account_name: string | null; username: string | null } | null;
+  account: { id: string; platform: string; account_name: string | null; username: string | null } | null;
   content: {
     id: string;
     title: string;
@@ -60,6 +61,39 @@ function formatTime(value: string) {
 export default function CalendarView({ items }: { items: CalendarItem[] }) {
   const [month, setMonth] = useState(() => new Date());
   const [selectedDate, setSelectedDate] = useState(() => new Date());
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState("");
+  const router = useRouter();
+
+  async function movePost(item: CalendarItem, date: Date) {
+    if (!item.account?.id || item.status === "published" || item.status === "publishing") return;
+    const current = item.scheduled_at ? new Date(item.scheduled_at) : new Date();
+    const target = new Date(date);
+    target.setHours(current.getHours(), current.getMinutes(), 0, 0);
+    if (target.getTime() <= Date.now()) target.setHours(23, 0, 0, 0);
+    if (target.getTime() <= Date.now()) { setFeedback("Choose a future day."); return; }
+    setBusyId(item.id); setFeedback("");
+    try {
+      const response = await fetch("/api/content-targets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contentId: item.content_id, socialAccountIds: [item.account.id], scheduledAt: target.toISOString() }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not move this post.");
+      setSelectedDate(date); setFeedback("Post moved."); router.refresh();
+    } catch (error) { setFeedback(error instanceof Error ? error.message : "Could not move this post."); }
+    finally { setBusyId(null); }
+  }
+
+  async function removePost(item: CalendarItem) {
+    if (item.status === "published" || item.status === "publishing") return;
+    if (!window.confirm("Remove this scheduled destination? The post will remain in your library.")) return;
+    setBusyId(item.id); setFeedback("");
+    try {
+      const response = await fetch(`/api/content-targets?targetId=${encodeURIComponent(item.id)}`, { method: "DELETE" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not remove this post.");
+      setFeedback("Scheduled post removed."); router.refresh();
+    } catch (error) { setFeedback(error instanceof Error ? error.message : "Could not remove this post."); }
+    finally { setBusyId(null); }
+  }
 
   const days = useMemo(() => {
     const first = new Date(month.getFullYear(), month.getMonth(), 1);
@@ -174,7 +208,7 @@ export default function CalendarView({ items }: { items: CalendarItem[] }) {
                 >
                   <span className="block space-y-1">
                     {dayItems.slice(0, 3).map((item) => (
-                      <span key={item.id} className={`block truncate rounded-lg border px-1.5 py-1 text-[10px] font-semibold sm:text-xs ${item.status === "published" ? "border-emerald-300/15 bg-emerald-300/[0.07] text-emerald-200" : item.status === "failed" ? "border-red-300/15 bg-red-300/[0.07] text-red-200" : item.status === "publishing" ? "border-amber-300/15 bg-amber-300/[0.07] text-amber-200" : "border-cyan-300/15 bg-cyan-300/[0.07] text-cyan-200"}`}>
+                      <span key={item.id} draggable={item.status !== "published" && item.status !== "publishing"} onDragStart={(event) => { event.dataTransfer.setData("text/brandmind-target", item.id); event.dataTransfer.effectAllowed = "move"; }} title="Drag to move this post to another day" className={`block truncate rounded-lg border px-1.5 py-1 text-[10px] font-semibold sm:text-xs ${item.status === "published" ? "border-emerald-300/15 bg-emerald-300/[0.07] text-emerald-200" : item.status === "failed" ? "border-red-300/15 bg-red-300/[0.07] text-red-200" : item.status === "publishing" ? "border-amber-300/15 bg-amber-300/[0.07] text-amber-200" : "border-cyan-300/15 bg-cyan-300/[0.07] text-cyan-200"}`}>
                         <span className="mr-1">{platformMark(item.account?.platform)}</span>
                         {item.content?.title || "Untitled"}
                       </span>
@@ -197,24 +231,31 @@ export default function CalendarView({ items }: { items: CalendarItem[] }) {
           <Link href="/dashboard/content-studio" className="bm-action-primary rounded-xl bg-white px-3 py-2 text-xs font-bold text-zinc-950">+ Create</Link>
         </div>
 
+        {feedback && <p aria-live="polite" className="mt-3 rounded-xl border border-violet-200 bg-violet-50 px-3 py-2 text-xs text-violet-800">{feedback}</p>}
         <div className="mt-5 space-y-3">
           {!selectedItems.length ? (
             <div className="rounded-2xl border border-dashed border-white/[0.08] bg-white/[0.02] p-5 text-sm text-white/30">
               No scheduled content for this day.
             </div>
           ) : selectedItems.map((item) => (
-            <Link key={item.id} href={`/dashboard/content-studio?contentId=${item.content_id}`} className="block rounded-2xl border border-white/[0.07] bg-black/10 p-4 transition hover:border-white/[0.14] hover:bg-white/[0.03]">
+            <article key={item.id} draggable={item.status !== "published" && item.status !== "publishing"} onDragStart={(event) => { event.dataTransfer.setData("text/brandmind-target", item.id); event.dataTransfer.effectAllowed = "move"; }} className="group rounded-2xl border border-white/[0.07] bg-black/10 p-4 transition hover:border-violet-200/70 hover:shadow-md">
               <div className="flex items-center justify-between gap-3">
-                <span className="flex items-center gap-2 text-xs font-semibold capitalize text-white/70">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/[0.06] text-[11px] text-white/55">{platformMark(item.account?.platform)}</span>
-                  {item.account?.account_name || item.account?.username || item.account?.platform || "Destination"}
+                <span className="flex min-w-0 items-center gap-2 text-xs font-semibold capitalize text-white/70">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] text-[11px] text-white/55">{platformMark(item.account?.platform)}</span>
+                  <span className="truncate">{item.account?.account_name || item.account?.username || item.account?.platform || "Destination"}</span>
                 </span>
-                <span className="text-xs font-semibold text-white/30">{formatTime(item.scheduled_at!)}</span>
+                <span className="shrink-0 text-xs font-semibold text-white/30">{item.scheduled_at ? formatTime(item.scheduled_at) : "Unscheduled"}</span>
               </div>
               <p className="mt-3 font-semibold text-white/85">{item.content?.title || "Untitled content"}</p>
               <p className="mt-1 line-clamp-2 text-xs leading-5 text-white/30">{item.content?.caption || "No caption"}</p>
-              <span className={`mt-3 inline-flex rounded-lg border px-2.5 py-1 text-[10px] font-bold capitalize ${item.status === "published" ? "border-emerald-300/15 bg-emerald-300/[0.07] text-emerald-200" : item.status === "failed" ? "border-red-300/15 bg-red-300/[0.07] text-red-200" : item.status === "publishing" ? "border-amber-300/15 bg-amber-300/[0.07] text-amber-200" : "border-cyan-300/15 bg-cyan-300/[0.07] text-cyan-200"}`}>{item.status}</span>
-            </Link>
+              <div className="mt-3 flex items-center justify-between gap-2">
+                <span className={`inline-flex rounded-lg border px-2.5 py-1 text-[10px] font-bold capitalize ${item.status === "published" ? "border-emerald-300/15 bg-emerald-300/[0.07] text-emerald-200" : item.status === "failed" ? "border-red-300/15 bg-red-300/[0.07] text-red-200" : item.status === "publishing" ? "border-amber-300/15 bg-amber-300/[0.07] text-amber-200" : "border-cyan-300/15 bg-cyan-300/[0.07] text-cyan-200"}`}>{item.status}</span>
+                <div className="flex items-center gap-2">
+                  <Link href={`/dashboard/content-studio?contentId=${item.content_id}`} className="rounded-lg border border-white/10 px-2.5 py-1.5 text-[10px] font-semibold text-white/60 hover:bg-white/5">Edit</Link>
+                  {item.status !== "published" && item.status !== "publishing" && <button type="button" disabled={busyId === item.id} onClick={() => void removePost(item)} className="rounded-lg border border-red-200 px-2.5 py-1.5 text-[10px] font-semibold text-red-600 disabled:opacity-50">{busyId === item.id ? "…" : "Remove"}</button>}
+                </div>
+              </div>
+            </article>
           ))}
         </div>
       </aside>
