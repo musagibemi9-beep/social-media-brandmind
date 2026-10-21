@@ -752,3 +752,17 @@ body {
   .bm-app .bm-reveal { animation: none !important; animation-timeline: auto !important; }
   .bm-action-primary::after { display: none; }
 }
+
+.bm-action-primary:active::after {
+  opacity: .9;
+  animation: bm-button-glint .7s var(--bm-ease) both;
+}
+.bm-app[data-theme="pearl"] .bm-action-primary {
+  color: #262746 !important;
+  border-color: rgba(99,91,219,.15);
+  box-shadow: 0 4px 0 rgba(44,42,105,.08), 0 9px 22px rgba(99,91,219,.10);
+}
+.bm-app[data-theme="pearl"] .bm-action-primary:hover {
+  background-color: #fbfbff !important;
+  box-shadow: 0 6px 20px rgba(99,91,219,.15);
+}
