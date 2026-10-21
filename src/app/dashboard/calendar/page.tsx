@@ -21,8 +21,8 @@ type CalendarTarget = {
   provider_post_id: string | null;
   last_error: string | null;
   social_accounts:
-    | { platform: string; account_name: string | null; username: string | null }
-    | { platform: string; account_name: string | null; username: string | null }[]
+    | { id: string; platform: string; account_name: string | null; username: string | null }
+    | { id: string; platform: string; account_name: string | null; username: string | null }[]
     | null;
   content_items: CalendarContent | CalendarContent[] | null;
 };
@@ -46,7 +46,7 @@ export default async function CalendarPage() {
   const { data: targets, error } = await supabase
     .from("content_targets")
     .select(
-      "id,content_id,scheduled_at,status,published_at,provider_post_id,last_error,social_accounts(platform,account_name,username),content_items(id,title,caption,status,media_urls,brands(id,name))",
+      "id,content_id,scheduled_at,status,published_at,provider_post_id,last_error,social_accounts(id,platform,account_name,username),content_items(id,title,caption,status,media_urls,brands(id,name))",
     )
     .not("scheduled_at", "is", null)
     .order("scheduled_at", { ascending: true });
