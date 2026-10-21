@@ -65,6 +65,7 @@ const platformLabel: Record<string, string> = {
 
 export default function ContentStudio({ brands, accounts }: { brands: Brand[]; accounts: Account[] }) {
   const [brandId, setBrandId] = useState(brands[0]?.id ?? "");
+  const [flowStep, setFlowStep] = useState<"compose" | "accounts" | "schedule" | "legacy">("compose");
   const [title, setTitle] = useState("");
   const [caption, setCaption] = useState("");
   const [rationale, setRationale] = useState("");
@@ -590,6 +591,11 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
                 </div>
               )}
             </div>
+            <div className="mt-4 flex flex-wrap gap-2 border-t border-violet-100 pt-4">
+              <button type="button" onClick={() => setFlowStep("accounts")} className="bm-action-primary rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-zinc-950">Publish now →</button>
+              <button type="button" onClick={() => setFlowStep("schedule")} className="rounded-xl border border-violet-200 bg-violet-50 px-4 py-2.5 text-xs font-bold text-violet-800">Schedule ◷</button>
+              <button type="button" onClick={saveDraft} disabled={loading} className="rounded-xl border border-violet-100 bg-white px-4 py-2.5 text-xs font-semibold text-[#6f6d86] disabled:opacity-50">Save draft</button>
+            </div>
           </section>
 
           <section className="rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-5 shadow-[0_18px_55px_rgba(0,0,0,.12)] sm:p-7">
@@ -643,10 +649,11 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
             </div>
           </section>
 
+          {flowStep !== "compose" && (
           <section className="rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-5 shadow-[0_18px_55px_rgba(0,0,0,.12)] sm:p-7">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-cyan-200/50">2 · Where should it go?</p>
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-cyan-200/50">2 · Choose accounts</p>
                 <h2 className="mt-1.5 text-xl font-semibold">Choose your accounts</h2>
                 <p className="mt-1 text-xs text-white/30">Tick the places where you want this post to appear.</p>
               </div>
@@ -674,6 +681,27 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
               )}
             </div>
           </section>
+          )}
+
+          {flowStep === "accounts" && (
+          <section className="rounded-[24px] border border-violet-200 bg-violet-50 p-5 sm:p-6">
+            <div className="flex items-center justify-between gap-3">
+              <div><h2 className="text-base font-semibold text-[#25213f]">Ready to publish?</h2><p className="mt-1 text-xs text-[#77768f]">{selectedAccounts.length} account{selectedAccounts.length === 1 ? "" : "s"} selected</p></div>
+              <button type="button" onClick={() => setFlowStep("compose")} className="rounded-lg border border-violet-200 bg-white px-3 py-2 text-xs font-semibold text-violet-700">Back</button>
+            </div>
+            <button onClick={publishEverywhere} disabled={loading || !selectedAccounts.length || blueskyCaptionTooLong} className="bm-action-primary mt-4 w-full rounded-xl bg-white px-5 py-3 text-sm font-bold text-zinc-950 disabled:cursor-not-allowed disabled:opacity-40">{loading ? "Publishing…" : "Publish to selected accounts"}</button>
+          </section>
+          )}
+
+          {flowStep === "schedule" && (
+          <section className="rounded-[24px] border border-cyan-200 bg-cyan-50 p-5 sm:p-6">
+            <div className="flex items-center justify-between gap-3"><div><h2 className="text-base font-semibold text-[#25213f]">Schedule post</h2><p className="mt-1 text-xs text-[#77768f]">Choose date, time and accounts.</p></div><button type="button" onClick={() => setFlowStep("compose")} className="rounded-lg border border-cyan-200 bg-white px-3 py-2 text-xs font-semibold text-cyan-800">Back</button></div>
+            <label className="mt-4 block text-xs font-semibold text-[#6f6d86]">Date and time</label>
+            <input type="datetime-local" min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)} value={scheduleAt} onChange={(e) => setScheduleAt(e.target.value)} className="mt-2 w-full rounded-xl border border-violet-100 bg-white px-3 py-3 text-sm text-[#292644]" />
+            <p className="mt-3 text-xs text-[#77768f]">Choose one or more accounts below. You can schedule multiple posts on the same day.</p>
+            <button onClick={async () => { setLoading(true); setStatus("Scheduling…"); try { await scheduleContent(); } catch (error) { setStatus(error instanceof Error ? error.message : "Scheduling failed."); } finally { setLoading(false); } }} disabled={loading || !selectedAccounts.length || !scheduleAt} className="bm-action-primary mt-4 w-full rounded-xl bg-white px-5 py-3 text-sm font-bold text-zinc-950 disabled:opacity-40">{loading ? "Scheduling…" : "Confirm schedule"}</button>
+          </section>
+          )}
 
           <details className="rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-5 sm:p-7">
             <summary className="cursor-pointer list-none text-sm font-semibold text-white/75">More options</summary>
@@ -685,6 +713,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
             </div>
           </details>
 
+          {flowStep === "legacy" && (
           <section className="rounded-[24px] border border-violet-300/[0.12] bg-violet-300/[0.04] p-5 sm:p-7">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
@@ -700,7 +729,9 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
               </div>
             </div>
           </section>
+          )}
 
+          {flowStep === "legacy" && (
           <details className="rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-5 sm:p-7">
             <summary className="cursor-pointer list-none text-sm font-semibold text-white/75">🕒 Schedule for later</summary>
             <div className="mt-5 flex flex-col gap-3 sm:flex-row">
@@ -712,6 +743,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
               <button onClick={async () => { setLoading(true); setStatus("Scheduling…"); try { await scheduleContent(); } catch (error) { setStatus(error instanceof Error ? error.message : "Scheduling failed."); } finally { setLoading(false); } }} disabled={loading || !selectedAccounts.length} className="bm-action-primary rounded-xl border border-white/[0.09] bg-white/[0.035] px-5 py-3 text-sm font-semibold text-white/75 disabled:opacity-40">Schedule post</button>
             </div>
           </details>
+          )}
 
           {publishingResults && (
             <section className="rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-5 sm:p-7">
