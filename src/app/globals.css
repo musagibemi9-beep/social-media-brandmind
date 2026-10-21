@@ -1790,3 +1790,46 @@ body {
 .bm-app[data-theme="pearl"] .bm-library-page article .text-red-100 { color:#b93853 !important; }
 .bm-app[data-theme="pearl"] .bm-library-page article .text-cyan-200 { color:#147f9a !important; }
 .bm-app[data-theme="pearl"] .bm-library-page article .text-amber-200 { color:#99610b !important; }
+
+
+/* Home dashboard: light, concise, card-led */
+.bm-app[data-theme="pearl"] .bm-home-choreography { color:#292644; }
+.bm-app[data-theme="pearl"] .bm-home-choreography > section,
+.bm-app[data-theme="pearl"] .bm-home-choreography article {
+  border-color:#e7e5f2 !important;
+  background:#fff !important;
+  box-shadow:0 8px 28px rgba(42,36,87,.045) !important;
+  color:#292644 !important;
+}
+.bm-app[data-theme="pearl"] .bm-home-choreography .bm-home-hero {
+  border-color:#e5defe !important;
+  background:linear-gradient(120deg,#fff 0%,#f5f2ff 56%,#eefbfc 100%) !important;
+  box-shadow:0 14px 42px rgba(42,36,87,.06) !important;
+}
+.bm-app[data-theme="pearl"] .bm-home-choreography h1,
+.bm-app[data-theme="pearl"] .bm-home-choreography h2,
+.bm-app[data-theme="pearl"] .bm-home-choreography h3 { color:#25213f !important; }
+.bm-app[data-theme="pearl"] .bm-home-choreography p,
+.bm-app[data-theme="pearl"] .bm-home-choreography .text-white\/25,
+.bm-app[data-theme="pearl"] .bm-home-choreography .text-white\/30,
+.bm-app[data-theme="pearl"] .bm-home-choreography .text-white\/35,
+.bm-app[data-theme="pearl"] .bm-home-choreography .text-white\/40,
+.bm-app[data-theme="pearl"] .bm-home-choreography .text-white\/45,
+.bm-app[data-theme="pearl"] .bm-home-choreography .text-white\/65,
+.bm-app[data-theme="pearl"] .bm-home-choreography .text-white\/75 { color:#77768f !important; }
+.bm-app[data-theme="pearl"] .bm-home-choreography .bm-home-hero h1 { color:#25213f !important; font-size:clamp(2rem,3.5vw,3.25rem) !important; }
+.bm-app[data-theme="pearl"] .bm-home-choreography .bm-home-hero .text-violet-200\/65 { color:#7562c5 !important; }
+.bm-app[data-theme="pearl"] .bm-home-choreography .bm-home-hero .bm-action-primary { color:#fff !important; background:linear-gradient(110deg,#7657f6,#12b8d4) !important; box-shadow:0 8px 20px rgba(118,87,246,.15) !important; }
+.bm-app[data-theme="pearl"] .bm-home-choreography .bm-home-hero a:not(.bm-action-primary) { border-color:#e3def2 !important; background:#fff !important; color:#5140a9 !important; }
+.bm-app[data-theme="pearl"] .bm-home-choreography .bg-white\/\[0\.025\],
+.bm-app[data-theme="pearl"] .bm-home-choreography .bg-white\/\[0\.035\],
+.bm-app[data-theme="pearl"] .bm-home-choreography .bg-white\/\[0\.055\],
+.bm-app[data-theme="pearl"] .bm-home-choreography .bg-white\/\[0\.065\] { background:#f8f7fd !important; }
+.bm-app[data-theme="pearl"] .bm-home-choreography .border-white\/\[0\.07\],
+.bm-app[data-theme="pearl"] .bm-home-choreography .border-white\/\[0\.08\],
+.bm-app[data-theme="pearl"] .bm-home-choreography .border-white\/\[0\.09\],
+.bm-app[data-theme="pearl"] .bm-home-choreography .border-white\/\[0\.10\] { border-color:#e7e5f2 !important; }
+.bm-app[data-theme="pearl"] .bm-home-choreography .bm-home-orbit-node {
+  color:#5140a9 !important; background:#fff !important; border-color:#e3def2 !important;
+  box-shadow:0 10px 25px rgba(42,36,87,.08) !important;
+}
