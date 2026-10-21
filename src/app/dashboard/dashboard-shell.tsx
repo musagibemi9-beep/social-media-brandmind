@@ -249,7 +249,7 @@ export default function DashboardShell({
                     className="rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2 text-sm text-white/60 hover:border-white/15 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80"
                     title="Change appearance"
                   >
-                    ◐ <span className="ml-1 hidden md:inline">{theme[0].toUpperCase() + theme.slice(1)}</span>
+                    ◐ <span className="ml-1 hidden md:inline">{theme === "pearl" ? "Studio Light" : theme[0].toUpperCase() + theme.slice(1)}</span>
                   </button>
                   {themeOpen && (
                     <div className="bm-theme-menu" role="menu" aria-label="Appearance">
@@ -263,7 +263,7 @@ export default function DashboardShell({
                           className="bm-theme-option"
                         >
                           <span className="bm-theme-dot" />
-                          {option[0].toUpperCase() + option.slice(1)}
+                          {option === "pearl" ? "Studio Light" : option[0].toUpperCase() + option.slice(1)}
                           {theme === option && <span className="ml-auto">✓</span>}
                         </button>
                       ))}
