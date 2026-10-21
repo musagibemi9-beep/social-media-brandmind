@@ -640,7 +640,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
             <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_220px] lg:items-start">
               <div className="mx-auto w-full max-w-[420px] overflow-hidden rounded-[22px] border border-white/[0.10] bg-[#101219] shadow-[0_20px_60px_rgba(0,0,0,.22)]">
                 <div className="flex items-center gap-3 border-b border-white/[0.07] px-4 py-3">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-violet-300 to-cyan-200 text-xs font-black text-zinc-900">{(previewAccount?.account_name || previewAccount?.username || previewPlatform).slice(0, 1).toUpperCase()}</span>
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-violet-100 to-cyan-100 text-violet-700"><SocialPlatformIcon platform={previewPlatform} size={19} /></span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-xs font-semibold text-white/85">{previewAccount?.account_name || previewAccount?.username || "Your account"}</p>
                     <p className="text-[10px] capitalize text-white/35">{networkOptions.find((platform) => platform.id === previewPlatform)?.label || previewPlatform} · Preview</p>
