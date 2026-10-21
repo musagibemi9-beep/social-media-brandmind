@@ -541,7 +541,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
                     <input value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} placeholder="https://…" className="mt-1 block w-full rounded-xl border border-white/[0.08] bg-black/10 px-3 py-3 text-xs text-white outline-none placeholder:text-white/20" />
                   </label>
                 </div>
-                <button type="button" onClick={generate} disabled={loading || !sourceContent.trim()} className="mt-3 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-zinc-950 disabled:opacity-40">{loading ? "Writing…" : "Generate a caption"}</button>
+                <button type="button" onClick={generate} disabled={loading || !sourceContent.trim()} className="bm-action-primary mt-3 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-zinc-950 disabled:opacity-40">{loading ? "Writing…" : "Generate a caption"}</button>
                 <p className="mt-2 text-[10px] leading-4 text-white/30">BrandMind fills in the message above. Review and edit it before publishing.</p>
                 {rationale && <p className="mt-3 rounded-xl border border-violet-300/10 bg-violet-300/[0.04] p-3 text-xs leading-5 text-violet-100/60"><span className="font-semibold text-violet-100/80">Why this draft:</span> {rationale}</p>}
                 {caption.trim() && <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -692,7 +692,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
                 <p className="mt-1 text-xs text-white/30">{selectedAccounts.length ? `${selectedAccounts.length} account${selectedAccounts.length === 1 ? "" : "s"} selected` : "Choose at least one account above."}</p>
               </div>
               <div className="flex w-full flex-col gap-2 sm:w-auto sm:min-w-56">
-                <button onClick={publishEverywhere} disabled={loading || !selectedAccounts.length || blueskyCaptionTooLong} className="w-full rounded-2xl bg-white px-6 py-3.5 text-sm font-bold text-zinc-950 shadow-[0_10px_35px_rgba(255,255,255,.07)] disabled:cursor-not-allowed disabled:opacity-40">
+                <button onClick={publishEverywhere} disabled={loading || !selectedAccounts.length || blueskyCaptionTooLong} className="bm-action-primary w-full rounded-2xl bg-white px-6 py-3.5 text-sm font-bold text-zinc-950 shadow-[0_10px_35px_rgba(255,255,255,.07)] disabled:cursor-not-allowed disabled:opacity-40">
                   {loading ? "Publishing…" : "Publish now"}
                 </button>
                 <button onClick={saveDraft} disabled={loading || isScheduled} className="w-full rounded-xl border border-white/[0.09] bg-white/[0.025] px-4 py-2.5 text-xs font-semibold text-white/65 disabled:opacity-40">{isScheduled ? "Already scheduled" : "Save for later"}</button>
@@ -708,7 +708,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
                 <input id="schedule-panel" type="datetime-local" min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)} value={scheduleAt} onChange={(e) => setScheduleAt(e.target.value)} className="w-full rounded-xl border border-white/[0.08] bg-black/10 px-3 py-3 text-sm text-white outline-none [color-scheme:dark]" />
                 <p className="mt-2 text-[11px] text-white/30">{selectedAccounts.length ? `Will publish to ${selectedAccounts.length} selected account${selectedAccounts.length === 1 ? "" : "s"}.` : "Select at least one account before scheduling."}</p>
               </div>
-              <button onClick={async () => { setLoading(true); setStatus("Scheduling…"); try { await scheduleContent(); } catch (error) { setStatus(error instanceof Error ? error.message : "Scheduling failed."); } finally { setLoading(false); } }} disabled={loading || !selectedAccounts.length} className="rounded-xl border border-white/[0.09] bg-white/[0.035] px-5 py-3 text-sm font-semibold text-white/75 disabled:opacity-40">Schedule post</button>
+              <button onClick={async () => { setLoading(true); setStatus("Scheduling…"); try { await scheduleContent(); } catch (error) { setStatus(error instanceof Error ? error.message : "Scheduling failed."); } finally { setLoading(false); } }} disabled={loading || !selectedAccounts.length} className="bm-action-primary rounded-xl border border-white/[0.09] bg-white/[0.035] px-5 py-3 text-sm font-semibold text-white/75 disabled:opacity-40">Schedule post</button>
             </div>
           </details>
 
@@ -733,7 +733,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
           )}
 
           {status && (
-            <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-4 text-xs leading-5 text-white/55">{status}</div>
+            <div aria-live="polite" role="status" className={`rounded-2xl border border-white/[0.08] bg-white/[0.025] p-4 text-xs leading-5 text-white/55 ${isScheduled && status.startsWith("Scheduled for") ? "bm-schedule-success" : ""}`}>{status}</div>
           )}
         </div>
       </div>
