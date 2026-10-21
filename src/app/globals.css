@@ -1867,3 +1867,25 @@ body {
 .bm-app[data-theme="pearl"] .bm-calendar-panel .bm-calendar-day [class*="text-amber-200"] { color:#99610b !important; }
 .bm-app[data-theme="pearl"] .bm-calendar-panel .bm-calendar-day [class*="text-cyan-200"] { color:#147f9a !important; }
 .bm-app[data-theme="pearl"] .bm-calendar-panel .bm-calendar-add { color:#5140a9 !important; }
+
+
+/* Analytics retains its charts; only the hero becomes part of the shared light theme */
+.bm-app[data-theme="pearl"] .bm-analytics-hero {
+  color:#25213f !important;
+  background:linear-gradient(120deg,#fff 0%,#f3efff 56%,#e9fbfd 100%) !important;
+  border:1px solid #e5defe !important;
+  box-shadow:0 14px 42px rgba(42,36,87,.06) !important;
+}
+.bm-app[data-theme="pearl"] .bm-analytics-hero::before { opacity:.16; background-image:radial-gradient(rgba(118,87,246,.24) .7px,transparent .7px); }
+.bm-app[data-theme="pearl"] .bm-analytics-hero::after { background:rgba(37,221,234,.16); }
+.bm-app[data-theme="pearl"] .bm-analytics-hero .bm-analytics-eyebrow { color:#7562c5 !important; }
+.bm-app[data-theme="pearl"] .bm-analytics-hero h1 { color:#25213f !important; }
+.bm-app[data-theme="pearl"] .bm-analytics-hero h1 span { color:#079ab5 !important; }
+.bm-app[data-theme="pearl"] .bm-analytics-hero-copy > p { color:#77768f !important; }
+.bm-app[data-theme="pearl"] .bm-analytics-secondary { color:#5140a9 !important; border-color:#e3def2 !important; background:#fff !important; }
+.bm-app[data-theme="pearl"] .bm-analytics-secondary:hover { background:#f7f4ff !important; }
+.bm-app[data-theme="pearl"] .bm-orbit-ring { border-color:rgba(118,87,246,.22); }
+.bm-app[data-theme="pearl"] .bm-orbit-ring-two { border-color:rgba(17,184,212,.23); }
+.bm-app[data-theme="pearl"] .bm-orbit-core { border-color:#e3def2; background:linear-gradient(145deg,rgba(255,255,255,.96),rgba(241,237,255,.8)); box-shadow:0 0 40px rgba(118,87,246,.12); }
+.bm-app[data-theme="pearl"] .bm-orbit-core small { color:#7562c5; }
+.bm-app[data-theme="pearl"] .bm-orbit-node { border-color:#e3def2; color:#5140a9; background:rgba(255,255,255,.94); box-shadow:0 8px 25px rgba(42,36,87,.09); }
