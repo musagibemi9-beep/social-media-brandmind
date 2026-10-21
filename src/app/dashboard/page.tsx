@@ -55,10 +55,10 @@ export default async function DashboardPage() {
               {activeWorkspace?.name ?? "Workspace"}
             </div>
             <h1 className="mt-4 text-[2.7rem] font-semibold leading-[1.02] tracking-[-0.055em] text-white sm:text-5xl lg:text-[4.25rem]">
-              Your social<br className="hidden sm:block" /> command center.
+              Your social workspace.
             </h1>
             <p className="mt-5 max-w-2xl text-sm leading-6 text-white/45 sm:text-[15px]">
-              Create, schedule and manage every connected channel from one workspace. BrandMind keeps the repetitive work out of your way.
+              Create, schedule and track every channel in one place.
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
               <Link href="/dashboard/content-studio" className="bm-action-primary rounded-2xl bg-white px-5 py-3 text-sm font-bold text-zinc-950 shadow-[0_12px_35px_rgba(255,255,255,.09)] transition hover:-translate-y-0.5 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300">
@@ -72,7 +72,7 @@ export default async function DashboardPage() {
           <div className="bm-home-orbit pointer-events-none absolute bottom-[-5rem] right-[-2rem] hidden h-72 w-72 rounded-full border border-white/[0.05] lg:block" aria-hidden="true">
             <div className="bm-home-orbit-ring absolute inset-8 rounded-full border border-violet-300/[0.08]" />
             <div className="bm-home-orbit-core absolute inset-20 rounded-full bg-gradient-to-br from-violet-300/20 via-fuchsia-300/10 to-cyan-200/10 blur-2xl" />
-            <span className="bm-home-orbit-node node-one">◎</span><span className="bm-home-orbit-node node-two">in</span><span className="bm-home-orbit-node node-three">✦</span>
+            <span className="bm-home-orbit-node node-one"><SocialPlatformIcon platform="instagram" size={22} /></span><span className="bm-home-orbit-node node-two"><SocialPlatformIcon platform="linkedin" size={22} /></span><span className="bm-home-orbit-node node-three"><SocialPlatformIcon platform="tiktok" size={22} /></span>
           </div>
         </section>
 
