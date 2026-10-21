@@ -1532,3 +1532,41 @@ body {
 .bm-app[data-theme="pearl"] .bm-website-intelligence article [class*="text-white/"] { color:#77768f !important; }
 .bm-app[data-theme="pearl"] .bm-website-intelligence article [class*="border-white/"] { border-color:#e7e5f2 !important; }
 .bm-app[data-theme="pearl"] .bm-website-intelligence article [class*="bg-white/[0.025]"] { background:#fff !important; }
+
+
+/* Light-mode chrome: the application shell follows the same visual system as its cards */
+.bm-app[data-theme="pearl"] header.sticky {
+  color:#292644 !important;
+  border-color:#e7e5f2 !important;
+  background:rgba(255,255,255,.91) !important;
+  box-shadow:0 8px 28px rgba(42,36,87,.035) !important;
+}
+.bm-app[data-theme="pearl"] header.sticky button,
+.bm-app[data-theme="pearl"] header.sticky a,
+.bm-app[data-theme="pearl"] header.sticky span { color:#66647f; }
+.bm-app[data-theme="pearl"] header.sticky button { border-color:#e6e3f2 !important; background:#fff !important; }
+.bm-app[data-theme="pearl"] header.sticky button:hover { background:#f6f3ff !important; color:#5140a9 !important; }
+.bm-app[data-theme="pearl"] .bm-theme-menu,
+.bm-app[data-theme="pearl"] [role="dialog"]:not(.bm-create-modal-panel) {
+  color:#292644 !important;
+  border-color:#e7e5f2 !important;
+  background:#fff !important;
+  box-shadow:0 24px 70px rgba(42,36,87,.16) !important;
+}
+.bm-app[data-theme="pearl"] .bm-theme-option { color:#6f6d86; }
+.bm-app[data-theme="pearl"] .bm-theme-option:hover,
+.bm-app[data-theme="pearl"] .bm-theme-option[data-active="true"] { color:#5140a9; background:#f3f0ff; }
+.bm-app[data-theme="pearl"] .bm-app-mobile-drawer { background:#fff !important; color:#292644 !important; }
+.bm-app[data-theme="pearl"] .bm-scrollbar::-webkit-scrollbar-thumb { background:rgba(100,86,160,.2); }
+.bm-app[data-theme="pearl"] .bm-app main:not(.bm-create-modal) { color:#292644; }
+.bm-app[data-theme="pearl"] .bm-analytics { color:#282541 !important; }
+.bm-app[data-theme="pearl"] .bm-analytics-hero { color:#fff !important; }
+.bm-app[data-theme="pearl"] .bm-analytics-hero p { color:rgba(255,255,255,.72) !important; }
+.bm-app[data-theme="pearl"] .bm-analytics-panel,
+.bm-app[data-theme="pearl"] .bm-metric-card,
+.bm-app[data-theme="pearl"] .bm-data-boundary { background:rgba(255,255,255,.96) !important; }
+.bm-app[data-theme="pearl"] .bm-analytics-panel h2,
+.bm-app[data-theme="pearl"] .bm-analytics-panel h3,
+.bm-app[data-theme="pearl"] .bm-metric-card strong { color:#25213f !important; }
+.bm-app[data-theme="pearl"] .bm-analytics-panel p,
+.bm-app[data-theme="pearl"] .bm-metric-card p { color:#77768f; }
