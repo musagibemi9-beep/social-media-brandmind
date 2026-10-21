@@ -66,6 +66,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
   const [brandId, setBrandId] = useState(brands[0]?.id ?? "");
   const [title, setTitle] = useState("");
   const [caption, setCaption] = useState("");
+  const [rationale, setRationale] = useState("");
   const [hashtags, setHashtags] = useState("");
   const [sourceContent, setSourceContent] = useState("");
   const [sourceUrl, setSourceUrl] = useState("");
@@ -108,6 +109,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
         }
         setTitle(item.title ?? "");
         setCaption(item.caption ?? "");
+        setRationale(item.ai_rationale ?? "");
         setHashtags(Array.isArray(item.hashtags) ? item.hashtags.join(" ") : "");
         setSourceContent(item.source_content ?? "");
         setSourceUrl(item.source_url ?? "");
@@ -140,6 +142,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
           brandId,
           title: title.trim() || "Untitled post",
           caption,
+          rationale: rationale || null,
           hashtags: hashtags.split(/[\\s,]+/).filter(Boolean),
           platform: "multi-platform",
           format: "social-post",
@@ -293,6 +296,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
       });
       setTitle(result.title);
       setCaption(result.caption);
+      setRationale(result.rationale);
       setHashtags(result.hashtags.join(" "));
       setStatus("Draft generated on this device. Review and edit it before publishing.");
     } catch (error) {
@@ -371,7 +375,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
     }
     if (media.some((item) => item.status !== "uploaded" || !/^https?:\/\//i.test(item.url))) { setStatus("All media must finish uploading before scheduling."); return; }
     const scheduledAtIso = scheduledDate.toISOString();
-    const payload = { contentId: draftId, brandId, title: postTitle, caption, hashtags: hashtags.split(/[\s,]+/).filter(Boolean), platform: "multi-platform", format: "social-post", objective, sourceContent: sourceContent || null, sourceUrl: sourceUrl || null, mediaUrls: media.filter((item) => item.status === "uploaded").map((item) => item.url), status: "scheduled", scheduledAt: scheduledAtIso };
+    const payload = { contentId: draftId, brandId, title: postTitle, caption, hashtags: hashtags.split(/[\s,]+/).filter(Boolean), platform: "multi-platform", format: "social-post", objective, sourceContent: sourceContent || null, sourceUrl: sourceUrl || null, rationale: rationale || null, mediaUrls: media.filter((item) => item.status === "uploaded").map((item) => item.url), status: "scheduled", scheduledAt: scheduledAtIso };
     const contentResponse = await fetch("/api/content", { method: draftId ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(draftId ? payload : { ...payload, contentId: undefined }) });
     const contentData = await contentResponse.json();
     if (!contentResponse.ok) throw new Error(contentData.error || "Could not save scheduled content.");
@@ -400,6 +404,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
         brandId,
         title: title.trim() || "Untitled post",
         caption,
+        rationale: rationale || null,
         hashtags: hashtags.split(/[\\s,]+/).filter(Boolean),
         platform: "multi-platform",
         format: "social-post",
@@ -485,6 +490,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
                 </div>
                 <button type="button" onClick={generate} disabled={loading || !sourceContent.trim()} className="mt-3 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-zinc-950 disabled:opacity-40">{loading ? "Writing…" : "Generate a caption"}</button>
                 <p className="mt-2 text-[10px] leading-4 text-white/30">BrandMind fills in the message above. Review and edit it before publishing.</p>
+                {rationale && <p className="mt-3 rounded-xl border border-violet-300/10 bg-violet-300/[0.04] p-3 text-xs leading-5 text-violet-100/60"><span className="font-semibold text-violet-100/80">Why this draft:</span> {rationale}</p>}
               </div>
             )}
             <textarea
