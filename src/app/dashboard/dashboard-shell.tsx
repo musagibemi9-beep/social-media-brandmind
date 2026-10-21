@@ -225,11 +225,11 @@ export default function DashboardShell({
                 <span className="h-1 w-1 rounded-full bg-white/20" />
                 <span className="max-w-[260px] truncate text-sm font-medium text-white/80">{workspaceName}</span>
               </div>
-              <div className="mx-auto hidden w-full max-w-[560px] items-center rounded-2xl border border-white/[0.09] bg-white/[0.035] px-4 py-2.5 text-sm text-white/35 shadow-[inset_0_1px_0_rgba(255,255,255,.03)] transition hover:border-white/[0.14] hover:bg-white/[0.05] lg:flex">
+              <button type="button" onClick={() => setSearchOpen(true)} aria-label="Search BrandMind (Ctrl or Command K)" className="mx-auto hidden w-full max-w-[560px] items-center rounded-2xl border border-white/[0.09] bg-white/[0.035] px-4 py-2.5 text-left text-sm text-white/35 shadow-[inset_0_1px_0_rgba(255,255,255,.03)] transition hover:border-white/[0.14] hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 lg:flex">
                 <span className="mr-3 text-white/45">⌕</span>
                 Search content, brands, or insights…
-                <span className="ml-auto rounded-md border border-white/10 px-1.5 py-0.5 text-[9px] text-white/25">⌘ K</span>
-              </div>
+                <span className="ml-auto rounded-md border border-white/10 px-1.5 py-0.5 text-[9px] text-white/25">Ctrl K</span>
+              </button>
               <div className="ml-auto flex items-center gap-2.5">
                 <div className="bm-theme-control hidden sm:block">
                   <button
