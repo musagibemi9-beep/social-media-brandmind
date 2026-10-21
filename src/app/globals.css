@@ -1833,3 +1833,37 @@ body {
   color:#5140a9 !important; background:#fff !important; border-color:#e3def2 !important;
   box-shadow:0 10px 25px rgba(42,36,87,.08) !important;
 }
+
+
+.bm-app[data-theme="pearl"] .bm-calendar-panel {
+  border-color:#e7e5f2 !important; background:#fff !important;
+  box-shadow:0 8px 28px rgba(42,36,87,.045) !important; color:#292644 !important;
+}
+.bm-app[data-theme="pearl"] .bm-calendar-panel h2 { color:#25213f !important; }
+.bm-app[data-theme="pearl"] .bm-calendar-panel p { color:#77768f; }
+.bm-app[data-theme="pearl"] .bm-calendar-panel > div:first-child,
+.bm-app[data-theme="pearl"] .bm-calendar-panel .border-b { border-color:#eceaf5 !important; }
+.bm-app[data-theme="pearl"] .bm-calendar-panel .bg-white\/\[0\.02\],
+.bm-app[data-theme="pearl"] .bm-calendar-panel .bg-white\/\[0\.025\],
+.bm-app[data-theme="pearl"] .bm-calendar-panel .bg-black\/10 { background:#f8f7fd !important; }
+.bm-app[data-theme="pearl"] .bm-calendar-panel .text-white\/20,
+.bm-app[data-theme="pearl"] .bm-calendar-panel .text-white\/25,
+.bm-app[data-theme="pearl"] .bm-calendar-panel .text-white\/30,
+.bm-app[data-theme="pearl"] .bm-calendar-panel .text-white\/35,
+.bm-app[data-theme="pearl"] .bm-calendar-panel .text-white\/55,
+.bm-app[data-theme="pearl"] .bm-calendar-panel .text-white\/60,
+.bm-app[data-theme="pearl"] .bm-calendar-panel .text-white\/70,
+.bm-app[data-theme="pearl"] .bm-calendar-panel .text-white\/85 { color:#77768f !important; }
+.bm-app[data-theme="pearl"] .bm-calendar-panel .border-white\/\[0\.06\],
+.bm-app[data-theme="pearl"] .bm-calendar-panel .border-white\/\[0\.07\],
+.bm-app[data-theme="pearl"] .bm-calendar-panel .border-white\/\[0\.08\],
+.bm-app[data-theme="pearl"] .bm-calendar-panel .border-white\/10 { border-color:#e7e5f2 !important; }
+.bm-app[data-theme="pearl"] .bm-calendar-panel button:not(.bm-calendar-add):not(.bm-calendar-day-number):not(.bm-action-primary) {
+  border-color:#e7e5f2;
+}
+.bm-app[data-theme="pearl"] .bm-calendar-panel .bm-calendar-day-number.bg-white { background:#7657f6 !important; color:#fff !important; }
+.bm-app[data-theme="pearl"] .bm-calendar-panel .bm-calendar-day [class*="text-emerald-200"] { color:#16865d !important; }
+.bm-app[data-theme="pearl"] .bm-calendar-panel .bm-calendar-day [class*="text-red-200"] { color:#b93853 !important; }
+.bm-app[data-theme="pearl"] .bm-calendar-panel .bm-calendar-day [class*="text-amber-200"] { color:#99610b !important; }
+.bm-app[data-theme="pearl"] .bm-calendar-panel .bm-calendar-day [class*="text-cyan-200"] { color:#147f9a !important; }
+.bm-app[data-theme="pearl"] .bm-calendar-panel .bm-calendar-add { color:#5140a9 !important; }
