@@ -91,7 +91,13 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
   const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    const contentId = new URLSearchParams(window.location.search).get("contentId");
+    const params = new URLSearchParams(window.location.search);
+    const contentId = params.get("contentId");
+    const requestedScheduleAt = params.get("scheduledAt");
+    if (requestedScheduleAt && !contentId) {
+      setScheduleAt(requestedScheduleAt);
+      setStatus(`Ready to create a post for ${new Date(requestedScheduleAt).toLocaleString()}.`);
+    }
     if (!contentId) {
       hydrated.current = true;
       return;
