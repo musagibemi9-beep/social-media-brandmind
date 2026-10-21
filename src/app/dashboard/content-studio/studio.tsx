@@ -63,7 +63,7 @@ const platformLabel: Record<string, string> = {
   snapchat: "Snapchat",
 };
 
-export default function ContentStudio({ brands, accounts }: { brands: Brand[]; accounts: Account[] }) {
+export default function ContentStudio({ brands, accounts, initialScheduledAt, onClose }: { brands: Brand[]; accounts: Account[]; initialScheduledAt?: string; onClose?: () => void }) {
   const [brandId, setBrandId] = useState(brands[0]?.id ?? "");
   const [flowStep, setFlowStep] = useState<"compose" | "accounts" | "schedule" | "legacy">("compose");
   const [returnTo, setReturnTo] = useState("/dashboard");
@@ -94,6 +94,12 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
   const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    if (initialScheduledAt) {
+      setScheduleAt(initialScheduledAt);
+      setFlowStep("schedule");
+      setReturnTo("/dashboard/calendar");
+      setStatus(`Ready to create a post for ${new Date(initialScheduledAt).toLocaleString()}.`);
+    }
     const params = new URLSearchParams(window.location.search);
     const contentId = params.get("contentId");
     const requestedScheduleAt = params.get("scheduledAt");
@@ -524,7 +530,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
       <div className="mx-auto max-w-4xl">
         <header className="flex items-center justify-between gap-4 border-b border-white/[0.07] pb-5">
           <div>
-            <Link href={returnTo} className="inline-flex items-center gap-1 rounded-lg border border-violet-100 px-2.5 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-50">× Close</Link>
+            {onClose ? <button type="button" onClick={onClose} className="inline-flex items-center gap-1 rounded-lg border border-violet-100 px-2.5 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-50">× Close</button> : <Link href={returnTo} className="inline-flex items-center gap-1 rounded-lg border border-violet-100 px-2.5 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-50">× Close</Link>}
             <h1 className="mt-2 text-2xl font-semibold tracking-tight text-[#25213f]">Create post</h1>
             <p className="mt-1 text-xs text-[#77768f]">One post · Multiple channels</p>
           </div>
