@@ -1,4 +1,5 @@
 import Link from "next/link";
+import SocialPlatformIcon from "@/components/social-platform-icon";
 import { createClient } from "@/lib/supabase/server";
 import { listMyWorkspacesAndBrands, getActiveWorkspace } from "@/lib/workspaces/workspace-service";
 
@@ -151,7 +152,7 @@ export default async function DashboardPage() {
                     return (
                       <div key={target.id} className="group flex flex-col gap-3 rounded-2xl border border-white/[0.065] bg-black/10 p-4 transition hover:border-white/[0.13] hover:bg-white/[0.035] sm:flex-row sm:items-center sm:justify-between">
                         <div className="flex min-w-0 items-center gap-3">
-                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/[0.055] text-xs font-bold text-white/65">{platformMark(account?.platform || "")}</span>
+                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/[0.055] text-xs font-bold text-white/65"><SocialPlatformIcon platform={account?.platform || ""} size={20} /></span>
                           <div className="min-w-0">
                             <p className="truncate text-sm font-semibold text-white/85">{content?.title || "Untitled content"}</p>
                             <p className="mt-1 truncate text-xs text-white/30">{account?.account_name || account?.username || "Connected account"} · {account?.platform || "destination"}</p>
@@ -222,7 +223,7 @@ export default async function DashboardPage() {
                 <div className="mt-5 grid gap-2">
                   {connectedAccounts.slice(0, 7).map((account) => (
                     <div key={account.id} className="flex items-center gap-3 rounded-2xl border border-white/[0.06] bg-black/10 p-3">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.065] text-xs font-bold text-white/75">{platformMark(account.platform)}</span>
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.065] text-xs font-bold text-white/75"><SocialPlatformIcon platform={account.platform} size={19} /></span>
                       <div className="min-w-0">
                         <p className="truncate text-xs font-semibold">{account.account_name || account.username || account.platform}</p>
                         <p className="text-[10px] capitalize text-white/30">{account.platform}</p>
