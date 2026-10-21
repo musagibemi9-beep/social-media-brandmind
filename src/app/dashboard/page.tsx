@@ -45,8 +45,8 @@ export default async function DashboardPage() {
         <div className="absolute -bottom-40 left-1/3 h-[28rem] w-[28rem] rounded-full bg-cyan-400/[0.035] blur-3xl" />
       </div>
 
-      <div className="relative mx-auto max-w-[1480px]">
-        <section className="bm-reveal relative overflow-hidden rounded-[30px] border border-white/[0.09] bg-gradient-to-br from-white/[0.075] via-white/[0.035] to-violet-500/[0.035] p-6 shadow-[0_30px_90px_rgba(0,0,0,.28)] sm:p-8 lg:p-10">
+      <div className="bm-home-choreography relative mx-auto max-w-[1480px]">
+        <section className="bm-home-hero bm-reveal relative overflow-hidden rounded-[30px] border border-white/[0.09] bg-gradient-to-br from-white/[0.075] via-white/[0.035] to-violet-500/[0.035] p-6 shadow-[0_30px_90px_rgba(0,0,0,.28)] sm:p-8 lg:p-10">
           <div className="pointer-events-none absolute -right-20 -top-28 h-72 w-72 rounded-full bg-violet-400/[0.09] blur-3xl" />
           <div className="relative z-10 max-w-3xl">
             <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.24em] text-violet-200/65">
@@ -68,9 +68,10 @@ export default async function DashboardPage() {
               </Link>
             </div>
           </div>
-          <div className="pointer-events-none absolute bottom-[-5rem] right-[-2rem] hidden h-72 w-72 rounded-full border border-white/[0.05] lg:block">
-            <div className="absolute inset-8 rounded-full border border-violet-300/[0.08]" />
-            <div className="absolute inset-20 rounded-full bg-gradient-to-br from-violet-300/20 via-fuchsia-300/10 to-cyan-200/10 blur-2xl" />
+          <div className="bm-home-orbit pointer-events-none absolute bottom-[-5rem] right-[-2rem] hidden h-72 w-72 rounded-full border border-white/[0.05] lg:block" aria-hidden="true">
+            <div className="bm-home-orbit-ring absolute inset-8 rounded-full border border-violet-300/[0.08]" />
+            <div className="bm-home-orbit-core absolute inset-20 rounded-full bg-gradient-to-br from-violet-300/20 via-fuchsia-300/10 to-cyan-200/10 blur-2xl" />
+            <span className="bm-home-orbit-node node-one">◎</span><span className="bm-home-orbit-node node-two">in</span><span className="bm-home-orbit-node node-three">✦</span>
           </div>
         </section>
 
