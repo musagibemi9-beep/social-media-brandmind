@@ -46,7 +46,7 @@ export default async function DashboardPage() {
       </div>
 
       <div className="relative mx-auto max-w-[1480px]">
-        <section className="relative overflow-hidden rounded-[30px] border border-white/[0.09] bg-gradient-to-br from-white/[0.075] via-white/[0.035] to-violet-500/[0.035] p-6 shadow-[0_30px_90px_rgba(0,0,0,.28)] sm:p-8 lg:p-10">
+        <section className="bm-reveal relative overflow-hidden rounded-[30px] border border-white/[0.09] bg-gradient-to-br from-white/[0.075] via-white/[0.035] to-violet-500/[0.035] p-6 shadow-[0_30px_90px_rgba(0,0,0,.28)] sm:p-8 lg:p-10">
           <div className="pointer-events-none absolute -right-20 -top-28 h-72 w-72 rounded-full bg-violet-400/[0.09] blur-3xl" />
           <div className="relative z-10 max-w-3xl">
             <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.24em] text-violet-200/65">
@@ -60,7 +60,7 @@ export default async function DashboardPage() {
               Create, schedule and manage every connected channel from one workspace. BrandMind keeps the repetitive work out of your way.
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
-              <Link href="/dashboard/content-studio" className="rounded-2xl bg-white px-5 py-3 text-sm font-bold text-zinc-950 shadow-[0_12px_35px_rgba(255,255,255,.09)] transition hover:-translate-y-0.5 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300">
+              <Link href="/dashboard/content-studio" className="bm-action-primary rounded-2xl bg-white px-5 py-3 text-sm font-bold text-zinc-950 shadow-[0_12px_35px_rgba(255,255,255,.09)] transition hover:-translate-y-0.5 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300">
                 + Create content
               </Link>
               <Link href="/dashboard/calendar" className="rounded-2xl border border-white/[0.10] bg-white/[0.035] px-5 py-3 text-sm font-semibold text-white/75 transition hover:border-white/[0.16] hover:bg-white/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300">
