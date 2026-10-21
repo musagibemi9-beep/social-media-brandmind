@@ -87,7 +87,7 @@ export default async function CalendarPage() {
   });
 
   return (
-    <main className="min-h-[calc(100vh-4.25rem)] bg-[radial-gradient(circle_at_80%_0%,rgba(124,58,237,.08),transparent_30rem)] px-4 py-6 text-white sm:px-6 lg:px-8 lg:py-8">
+    <main className="bm-calendar-page min-h-[calc(100vh-4.25rem)] bg-[radial-gradient(circle_at_80%_0%,rgba(124,58,237,.08),transparent_30rem)] px-4 py-6 text-white sm:px-6 lg:px-8 lg:py-8">
       <div className="mx-auto max-w-[1480px]">
         <div className="flex flex-col gap-5 border-b border-white/[0.07] pb-6 lg:flex-row lg:items-end lg:justify-between">
           <div>
@@ -96,6 +96,12 @@ export default async function CalendarPage() {
             <p className="mt-2 text-sm text-white/35">See what is scheduled, choose a day, and open content when you need to act.</p>
           </div>
           <Link href="/dashboard/content-studio" className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 transition hover:bg-zinc-100">+ Create content</Link>
+        </div>
+        <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="bm-calendar-stat"><span>Scheduled destinations</span><strong>{items.filter((item) => item.status === "queued").length}</strong><small>In the calendar</small></div>
+          <div className="bm-calendar-stat"><span>Published</span><strong>{items.filter((item) => item.status === "published").length}</strong><small>Completed posts</small></div>
+          <div className="bm-calendar-stat"><span>Needs attention</span><strong>{items.filter((item) => item.status === "failed").length}</strong><small>Failed destinations</small></div>
+          <div className="bm-calendar-stat"><span>Scheduled days</span><strong>{new Set(items.filter((item) => item.scheduled_at && item.status === "queued").map((item) => new Date(item.scheduled_at!).toLocaleDateString("en-CA"))).size}</strong><small>Days with queued posts</small></div>
         </div>
         {error ? (
           <div className="mt-6 rounded-2xl border border-red-300/15 bg-red-300/[0.05] p-5 text-sm text-red-200">Unable to load the publishing calendar: {error.message}</div>
