@@ -23,18 +23,74 @@ export async function POST(request: Request) {
   try {
     const supabase = await createClient();
     const { data: claims, error: authError } = await supabase.auth.getClaims();
-    if (authError || !claims?.claims?.sub) throw new Error("Authentication required.");
-    const body = await request.json();
-    if (!body.contentId || !Array.isArray(body.socialAccountIds) || !body.socialAccountIds.length) return NextResponse.json({ error: "contentId and at least one social account are required." }, { status: 400 });
+    if (authError || !claims?.claims?.sub) {
+      return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+    }
+
+    const body = await request.json() as { contentId?: string; socialAccountIds?: unknown[]; scheduledAt?: string | null };
+    const contentId = typeof body.contentId === "string" ? body.contentId.trim() : "";
+    const accountIds = Array.isArray(body.socialAccountIds)
+      ? [...new Set(body.socialAccountIds.filter((value): value is string => typeof value === "string" && value.trim()).map((value) => value.trim()))]
+      : [];
+    if (!contentId || !accountIds.length) {
+      return NextResponse.json({ error: "contentId and at least one social account are required." }, { status: 400 });
+    }
+
     const scheduledAt = body.scheduledAt ?? null;
-    const rows = body.socialAccountIds.map((socialAccountId: string) => ({ content_id: body.contentId, social_account_id: socialAccountId, status: scheduledAt ? "queued" : "queued", scheduled_at: scheduledAt }));
-    const { data, error } = await supabase.from("content_targets").upsert(rows, { onConflict: "content_id,social_account_id" }).select("*");
+    if (scheduledAt !== null) {
+      const timestamp = Date.parse(scheduledAt);
+      if (!Number.isFinite(timestamp) || timestamp <= Date.now()) {
+        return NextResponse.json({ error: "Choose a valid future publishing time." }, { status: 400 });
+      }
+    }
+
+    const { data: content, error: contentLookupError } = await supabase
+      .from("content_items")
+      .select("id,brand_id")
+      .eq("id", contentId)
+      .maybeSingle();
+    if (contentLookupError) throw new Error(contentLookupError.message);
+    if (!content) return NextResponse.json({ error: "Content not found or access denied." }, { status: 404 });
+
+    const { data: accounts, error: accountsError } = await supabase
+      .from("social_accounts")
+      .select("id,brand_id,status")
+      .in("id", accountIds);
+    if (accountsError) throw new Error(accountsError.message);
+    if (!accounts || accounts.length !== accountIds.length) {
+      return NextResponse.json({ error: "One or more selected social accounts were not found or are not accessible." }, { status: 404 });
+    }
+    if (accounts.some((account) => account.brand_id !== content.brand_id)) {
+      return NextResponse.json({ error: "Every publishing destination must belong to the same brand as this content." }, { status: 400 });
+    }
+    if (accounts.some((account) => account.status !== "connected")) {
+      return NextResponse.json({ error: "Reconnect any destination that is not currently connected before scheduling." }, { status: 409 });
+    }
+
+    const rows = accountIds.map((socialAccountId) => ({
+      content_id: contentId,
+      social_account_id: socialAccountId,
+      status: "queued",
+      scheduled_at: scheduledAt,
+      last_error: null,
+      updated_at: new Date().toISOString(),
+    }));
+    const { data, error } = await supabase
+      .from("content_targets")
+      .upsert(rows, { onConflict: "content_id,social_account_id" })
+      .select("*");
     if (error) throw new Error(error.message);
-    const { error: contentError } = await supabase.from("content_items").update({ status: scheduledAt ? "scheduled" : "draft", scheduled_at: scheduledAt }).eq("id", body.contentId);
-    if (contentError) throw new Error(contentError.message);
+
+    const { error: updateError } = await supabase
+      .from("content_items")
+      .update({ status: scheduledAt ? "scheduled" : "draft", scheduled_at: scheduledAt })
+      .eq("id", contentId)
+      .eq("brand_id", content.brand_id);
+    if (updateError) throw new Error(updateError.message);
+
     return NextResponse.json({ targets: data ?? [] }, { status: 201 });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to save publishing targets.";
-    return NextResponse.json({ error: message }, { status: message.includes("Authentication") ? 401 : 500 });
+    return NextResponse.json({ error: message, }, { status: message.includes("Authentication") ? 401 : 500 });
   }
 }
