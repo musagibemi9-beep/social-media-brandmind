@@ -83,7 +83,7 @@ export default function SocialAccountsControl({
           </div>
         </div>
 
-        <div className="divide-y divide-white/[0.06]">
+        <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3 sm:p-5">
           {!accounts.length ? (
             <div className="p-6 sm:p-8">
               <div className="relative overflow-hidden rounded-[22px] border border-dashed border-white/10 bg-[linear-gradient(135deg,rgba(124,58,237,.07),rgba(255,255,255,.02))] p-9 text-center">
@@ -95,11 +95,9 @@ export default function SocialAccountsControl({
               </div>
             </div>
           ) : accounts.map((account) => (
-            <div key={account.id} className="group flex flex-col justify-between gap-5 px-5 py-5 transition hover:bg-white/[0.025] sm:flex-row sm:items-center sm:px-6">
+            <article key={account.id} className="group rounded-2xl border border-white/[0.08] bg-white/[0.025] p-4 transition hover:border-violet-200/70 hover:bg-white/[0.045] sm:p-5">
               <div className="flex min-w-0 items-center gap-4">
-                <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border bg-gradient-to-br text-sm font-black text-white ${tone(account.platform)}`}>
-                  {networks.find((network) => network.id === account.platform)?.mark ?? "•"}
-                </div>
+                <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border bg-gradient-to-br text-sm font-black text-white ${tone(account.platform)}`}><SocialPlatformIcon platform={account.platform} size={23} /></div>
                 <div className="min-w-0">
                   <p className="truncate font-semibold text-white/90">{account.account_name || account.username || "Connected account"}</p>
                   <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-white/35">
@@ -109,48 +107,11 @@ export default function SocialAccountsControl({
                   </div>
                 </div>
               </div>
-              <Link href={`/dashboard/brands/${account.brand_id}/social-accounts`} className="inline-flex items-center justify-center rounded-xl border border-white/[0.09] bg-white/[0.025] px-4 py-2.5 text-xs font-semibold text-white/60 hover:border-white/[0.16] hover:bg-white/[0.07] hover:text-white">
+              <Link href={`/dashboard/brands/${account.brand_id}/social-accounts`} className="mt-4 inline-flex w-full items-center justify-center rounded-xl border border-white/[0.09] bg-white/[0.025] px-4 py-2.5 text-xs font-semibold text-white/60 hover:border-white/[0.16] hover:bg-white/[0.07] hover:text-white">
                 Manage <span className="ml-2">→</span>
               </Link>
-            </div>
+            </article>
           ))}
-        </div>
-      </section>
-
-      <section className="mt-8">
-        <div className="flex items-end justify-between gap-4">
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/30">Network directory</p>
-            <h2 className="mt-1 text-xl font-semibold tracking-[-0.025em]">Add a social account</h2>
-          </div>
-          <span className="text-xs font-semibold text-white/25">{networks.length} networks</span>
-        </div>
-        <div className="mt-4 rounded-[22px] border border-white/[0.08] bg-white/[0.02] p-4">
-          <div className="relative">
-            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/30">⌕</span>
-            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search any social network…" className="w-full rounded-xl border border-white/10 bg-black/10 py-3 pl-9 pr-4 text-sm text-white outline-none placeholder:text-white/25 focus:border-violet-300/40" />
-          </div>
-          <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-            {filtered.map((network) => {
-              const isConnected = connected.has(network.id);
-              return (
-                <div key={network.id} className="flex items-center gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3 transition hover:border-white/[0.14] hover:bg-white/[0.045]">
-                  <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border bg-gradient-to-br ${tone(network.id)} text-xs font-black text-white`}><SocialPlatformIcon platform={network.id} size={21} /></div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-white/85">{network.name}</p>
-                    <p className="text-[10px] text-white/30">{network.category}</p>
-                  </div>
-                  {isConnected ? (
-                    <span className="rounded-lg border border-emerald-300/15 bg-emerald-300/[0.06] px-2.5 py-1.5 text-[10px] font-bold text-emerald-200">Connected</span>
-                  ) : network.live ? (
-                    <button type="button" onClick={() => openConnect(network.id)} className="rounded-lg border border-violet-300/20 bg-violet-300/[0.08] px-2.5 py-1.5 text-[10px] font-bold text-violet-100 hover:bg-violet-300/[0.14]">Connect</button>
-                  ) : (
-                    <span className="rounded-lg border border-white/10 px-2.5 py-1.5 text-[10px] font-bold text-white/30">Coming soon</span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
         </div>
       </section>
 
