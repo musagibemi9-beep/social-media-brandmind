@@ -127,6 +127,7 @@ export default function DashboardShell({
 
   return (
     <div className="bm-app min-h-screen" data-theme={theme}>
+      <div className="bm-scroll-progress" aria-hidden="true"><span /></div>
       <div className="bm-social-atmosphere" aria-hidden="true">
         <span className="bm-social-float bm-social-float--instagram">◎</span>
         <span className="bm-social-float bm-social-float--linkedin">in</span>
