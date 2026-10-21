@@ -124,26 +124,57 @@ export default function CalendarView({ items }: { items: CalendarItem[] }) {
             const isSelected = sameDay(date, selectedDate);
             const isToday = sameDay(date, new Date());
 
+            const scheduleDate = new Date(date);
+            const now = new Date();
+            if (sameDay(scheduleDate, now)) {
+              scheduleDate.setHours(now.getHours() + 1, 0, 0, 0);
+            } else {
+              scheduleDate.setHours(10, 0, 0, 0);
+            }
+            const scheduleValue = `${scheduleDate.getFullYear()}-${String(scheduleDate.getMonth() + 1).padStart(2, "0")}-${String(scheduleDate.getDate()).padStart(2, "0")}T${String(scheduleDate.getHours()).padStart(2, "0")}:${String(scheduleDate.getMinutes()).padStart(2, "0")}`;
+
             return (
-              <button
-                type="button"
+              <div
                 key={key}
-                onClick={() => setSelectedDate(date)}
-                className={`min-h-28 border-b border-r border-white/[0.06] p-2 text-left align-top transition last:border-r-0 hover:bg-white/[0.025] sm:min-h-32 ${isSelected ? "bg-violet-300/[0.05] ring-2 ring-inset ring-violet-300/35" : ""}`}
+                className="bm-calendar-day"
+                data-selected={isSelected}
+                aria-label={`${new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric" }).format(date)}`}
               >
-                <span className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold ${isToday ? "bg-white text-zinc-950" : inMonth ? "text-white/65" : "text-white/15"}`}>
-                  {date.getDate()}
-                </span>
-                <span className="mt-1 block space-y-1">
-                  {dayItems.slice(0, 3).map((item) => (
-                    <span key={item.id} className={`block truncate rounded-lg border px-1.5 py-1 text-[10px] font-semibold sm:text-xs ${item.status === "published" ? "border-emerald-300/15 bg-emerald-300/[0.07] text-emerald-200" : item.status === "failed" ? "border-red-300/15 bg-red-300/[0.07] text-red-200" : item.status === "publishing" ? "border-amber-300/15 bg-amber-300/[0.07] text-amber-200" : "border-cyan-300/15 bg-cyan-300/[0.07] text-cyan-200"}`}>
-                      <span className="mr-1">{platformMark(item.account?.platform)}</span>
-                      {item.content?.title || "Untitled"}
-                    </span>
-                  ))}
-                  {dayItems.length > 3 && <span className="block px-1 text-[10px] font-semibold text-white/25">+{dayItems.length - 3} more</span>}
-                </span>
-              </button>
+                <div className="flex items-start justify-between gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDate(date)}
+                    aria-label={`Show posts for ${new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric" }).format(date)}`}
+                    className={`bm-calendar-day-number ${isToday ? "bg-white text-zinc-950" : inMonth ? "text-white/65" : "text-white/20"}`}
+                  >
+                    {date.getDate()}
+                  </button>
+                  <Link
+                    href={`/dashboard/content-studio?scheduledAt=${encodeURIComponent(scheduleValue)}`}
+                    className="bm-calendar-add"
+                    aria-label={`Create a post for ${new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric" }).format(date)}`}
+                    title="Create post on this day"
+                  >
+                    +
+                  </Link>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedDate(date)}
+                  aria-label={`View ${dayItems.length} scheduled post${dayItems.length === 1 ? "" : "s"}`}
+                  className="mt-1 block w-full text-left"
+                >
+                  <span className="block space-y-1">
+                    {dayItems.slice(0, 3).map((item) => (
+                      <span key={item.id} className={`block truncate rounded-lg border px-1.5 py-1 text-[10px] font-semibold sm:text-xs ${item.status === "published" ? "border-emerald-300/15 bg-emerald-300/[0.07] text-emerald-200" : item.status === "failed" ? "border-red-300/15 bg-red-300/[0.07] text-red-200" : item.status === "publishing" ? "border-amber-300/15 bg-amber-300/[0.07] text-amber-200" : "border-cyan-300/15 bg-cyan-300/[0.07] text-cyan-200"}`}>
+                        <span className="mr-1">{platformMark(item.account?.platform)}</span>
+                        {item.content?.title || "Untitled"}
+                      </span>
+                    ))}
+                    {dayItems.length > 3 && <span className="block px-1 text-[10px] font-semibold text-white/25">+{dayItems.length - 3} more</span>}
+                  </span>
+                </button>
+              </div>
             );
           })}
         </div>
