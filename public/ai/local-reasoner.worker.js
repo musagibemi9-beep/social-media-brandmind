@@ -26,7 +26,7 @@ async function getGenerator(post) {
         });
       } catch (webgpuError) {
         const detail = webgpuError instanceof Error ? webgpuError.message : String(webgpuError);
-        if (/unauthorized|forbidden|\\b401\\b|\\b403\\b|\\b404\\b|failed to fetch|networkerror|network request failed/i.test(detail)) {
+        if (/unauthorized|forbidden|\b401\b|\b403\b|\b404\b|failed to fetch|networkerror|network request failed/i.test(detail)) {
           throw new Error("Could not download the public SmolLM2 model files from Hugging Face. Check the browser's network access and reload; BrandMind does not require a Hugging Face token for this public model.");
         }
         post({ type: "progress", message: "WebGPU could not initialize; retrying the same public model with the slower local CPU/WASM runtime." });
@@ -42,7 +42,7 @@ async function getGenerator(post) {
           });
         } catch (wasmError) {
           const wasmDetail = wasmError instanceof Error ? wasmError.message : String(wasmError);
-          if (/unauthorized|forbidden|\\b401\\b|\\b403\\b|\\b404\\b|failed to fetch|networkerror|network request failed/i.test(wasmDetail)) {
+          if (/unauthorized|forbidden|\b401\b|\b403\b|\b404\b|failed to fetch|networkerror|network request failed/i.test(wasmDetail)) {
             throw new Error("The public SmolLM2 model files could not be downloaded from Hugging Face. Check network access and reload BrandMind.");
           }
           throw wasmError;
