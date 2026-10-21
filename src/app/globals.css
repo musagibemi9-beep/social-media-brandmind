@@ -647,7 +647,7 @@ body {
   overflow: hidden;
   pointer-events: none;
   opacity: .55;
-  contain: strict;
+  contain: paint;
 }
 .bm-social-float {
   position: absolute;
