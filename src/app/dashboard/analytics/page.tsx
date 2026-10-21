@@ -136,9 +136,19 @@ export default async function AnalyticsPage() {
                               <p className="text-xs text-white/30">{platformAccounts.length} connected account{platformAccounts.length === 1 ? "" : "s"}</p>
                             </div>
                           </div>
-                          <div className="mt-4 flex items-end justify-between text-xs">
-                            <span className="text-white/30">Published</span>
-                            <span className="font-semibold text-white/65">{publishedCount}</span>
+                          <div className="mt-4 space-y-2 text-xs">
+                            <div className="flex items-center justify-between">
+                              <span className="text-white/30">Destinations</span>
+                              <span className="font-semibold text-white/65">{total}</span>
+                            </div>
+                            <div className="flex items-center justify-between">
+                              <span className="text-white/30">Published</span>
+                              <span className="font-semibold text-white/65">{publishedCount}</span>
+                            </div>
+                            <div className="flex items-center justify-between">
+                              <span className="text-white/30">Failed</span>
+                              <span className={failedCount ? "font-semibold text-red-200" : "font-semibold text-white/45"}>{failedCount}</span>
+                            </div>
                           </div>
                         </div>
                       );
