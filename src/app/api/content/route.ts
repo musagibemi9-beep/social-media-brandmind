@@ -123,3 +123,40 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: message }, { status: message.includes("Authentication") ? 401 : 500 });
   }
 }
+
+
+export async function DELETE(request: Request) {
+  try {
+    const { supabase } = await userId();
+    const url = new URL(request.url);
+    const contentId = url.searchParams.get("contentId");
+    if (!contentId) return NextResponse.json({ error: "contentId is required." }, { status: 400 });
+
+    const { data: item, error: itemError } = await supabase
+      .from("content_items")
+      .select("id,status")
+      .eq("id", contentId)
+      .maybeSingle();
+    if (itemError) throw new Error(itemError.message);
+    if (!item) return NextResponse.json({ error: "Content not found." }, { status: 404 });
+
+    const { data: targets, error: targetsError } = await supabase
+      .from("content_targets")
+      .select("id,status")
+      .eq("content_id", contentId);
+    if (targetsError) throw new Error(targetsError.message);
+    if ((targets ?? []).some((target) => target.status === "publishing")) {
+      return NextResponse.json({ error: "This post is currently publishing. Try again when publishing finishes." }, { status: 409 });
+    }
+
+    const { error: deleteTargetsError } = await supabase.from("content_targets").delete().eq("content_id", contentId);
+    if (deleteTargetsError) throw new Error(deleteTargetsError.message);
+    const { error: deleteItemError } = await supabase.from("content_items").delete().eq("id", contentId);
+    if (deleteItemError) throw new Error(deleteItemError.message);
+
+    return NextResponse.json({ success: true, message: "Removed from BrandMind. This does not delete posts already published on social networks." });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unable to delete content.";
+    return NextResponse.json({ error: message }, { status: message.includes("Authentication") ? 401 : 500 });
+  }
+}
