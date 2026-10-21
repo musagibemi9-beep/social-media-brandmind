@@ -110,10 +110,10 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
       setSourceContent(sourceTextParam ?? "");
       setTitle(sourceTitleParam ?? "Website post");
       if (prefill === "post") {
-        setCaption([sourceTitleParam, sourceTextParam?.slice(0, 520), `Read more: ${sourceUrlParam}`].filter(Boolean).join("\\n\\n"));
+        setCaption([sourceTitleParam, sourceTextParam?.slice(0, 520), `Read more: ${sourceUrlParam}`].filter(Boolean).join("\n\n"));
         setStatus("Website content copied into a new draft. Edit it before publishing.");
       } else if (prefill === "template") {
-        setCaption(`What we want you to know about ${sourceTitleParam ?? "this topic"}:\\n\\n[Share the key insight]\\n\\n[Explain why it matters to your audience]\\n\\nRead more: ${sourceUrlParam}`);
+        setCaption(`What we want you to know about ${sourceTitleParam ?? "this topic"}:\n\n[Share the key insight]\n\n[Explain why it matters to your audience]\n\nRead more: ${sourceUrlParam}`);
         setStatus("Template loaded. Replace the prompts with your brand's message.");
       }
     }
