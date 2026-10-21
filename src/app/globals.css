@@ -1889,3 +1889,108 @@ body {
 .bm-app[data-theme="pearl"] .bm-orbit-core { border-color:#e3def2; background:linear-gradient(145deg,rgba(255,255,255,.96),rgba(241,237,255,.8)); box-shadow:0 0 40px rgba(118,87,246,.12); }
 .bm-app[data-theme="pearl"] .bm-orbit-core small { color:#7562c5; }
 .bm-app[data-theme="pearl"] .bm-orbit-node { border-color:#e3def2; color:#5140a9; background:rgba(255,255,255,.94); box-shadow:0 8px 25px rgba(42,36,87,.09); }
+
+
+/* BrandMind workspace consistency pass — Analytics-led pearl surfaces */
+.bm-app[data-theme="pearl"] {
+  --bm-bg:#f6f7fb;
+  --bm-surface:#fff;
+  --bm-surface-2:#f3f2fa;
+  --bm-border:#e7e5f2;
+  --bm-muted:#77768f;
+  --bm-text:#292644;
+  background:#f6f7fb !important;
+  color:#292644 !important;
+  color-scheme:light;
+}
+.bm-app[data-theme="pearl"] .bm-social-atmosphere { opacity:.045; }
+.bm-app[data-theme="pearl"] .bm-social-atmosphere span { filter:saturate(.65); }
+.bm-app[data-theme="pearl"] > .flex > aside {
+  background:#fff !important;
+  border-color:#e7e5f2 !important;
+  box-shadow:4px 0 24px rgba(42,36,87,.025);
+}
+.bm-app[data-theme="pearl"] > .flex > aside a,
+.bm-app[data-theme="pearl"] > .flex > aside p,
+.bm-app[data-theme="pearl"] > .flex > aside span { color:#5f5b78; }
+.bm-app[data-theme="pearl"] > .flex > aside a:hover { background:#f5f2ff !important; color:#5140a9 !important; }
+.bm-app[data-theme="pearl"] > .flex > aside [aria-current="page"],
+.bm-app[data-theme="pearl"] > .flex > aside a[data-active="true"] {
+  background:#f0ecff !important; color:#5140a9 !important; border-color:#e3def2 !important;
+}
+.bm-app[data-theme="pearl"] .bm-accounts-page,
+.bm-app[data-theme="pearl"] .bm-brands-page,
+.bm-app[data-theme="pearl"] .bm-calendar-page,
+.bm-app[data-theme="pearl"] .bm-library-page {
+  background:#f6f7fb !important; color:#292644 !important;
+}
+.bm-app[data-theme="pearl"] .bm-accounts-page > div > section,
+.bm-app[data-theme="pearl"] .bm-brands-page > div > header {
+  background:linear-gradient(120deg,#fff 0%,#f5f2ff 56%,#eefbfc 100%) !important;
+  border-color:#e5defe !important;
+  box-shadow:0 12px 38px rgba(42,36,87,.05) !important;
+  color:#25213f !important;
+}
+.bm-app[data-theme="pearl"] .bm-accounts-page h1,
+.bm-app[data-theme="pearl"] .bm-brands-page h1,
+.bm-app[data-theme="pearl"] .bm-calendar-page h1 { color:#25213f !important; }
+.bm-app[data-theme="pearl"] .bm-accounts-page p,
+.bm-app[data-theme="pearl"] .bm-brands-page p,
+.bm-app[data-theme="pearl"] .bm-calendar-page > div > div:first-child p { color:#77768f !important; }
+.bm-app[data-theme="pearl"] .bm-accounts-page [class*="text-white/"],
+.bm-app[data-theme="pearl"] .bm-brands-page [class*="text-white/"],
+.bm-app[data-theme="pearl"] .bm-calendar-page [class*="text-white/"] { color:#77768f !important; }
+.bm-app[data-theme="pearl"] .bm-accounts-page [class*="border-white/"],
+.bm-app[data-theme="pearl"] .bm-brands-page [class*="border-white/"],
+.bm-app[data-theme="pearl"] .bm-calendar-page [class*="border-white/"] { border-color:#e7e5f2 !important; }
+.bm-app[data-theme="pearl"] .bm-accounts-page [class*="bg-white/"],
+.bm-app[data-theme="pearl"] .bm-brands-page [class*="bg-white/"],
+.bm-app[data-theme="pearl"] .bm-calendar-page [class*="bg-white/"] { background:#fff !important; }
+.bm-app[data-theme="pearl"] .bm-accounts-page [class*="bg-black/"],
+.bm-app[data-theme="pearl"] .bm-brands-page [class*="bg-black/"],
+.bm-app[data-theme="pearl"] .bm-calendar-page [class*="bg-black/"] { background:#f7f6fc !important; }
+.bm-app[data-theme="pearl"] .bm-accounts-page input,
+.bm-app[data-theme="pearl"] .bm-accounts-page select,
+.bm-app[data-theme="pearl"] .bm-accounts-page textarea,
+.bm-app[data-theme="pearl"] .bm-brands-page input,
+.bm-app[data-theme="pearl"] .bm-brands-page select,
+.bm-app[data-theme="pearl"] .bm-brands-page textarea {
+  background:#fff !important; color:#292644 !important; border-color:#dedbed !important;
+}
+.bm-app[data-theme="pearl"] .bm-accounts-page input::placeholder,
+.bm-app[data-theme="pearl"] .bm-brands-page input::placeholder,
+.bm-app[data-theme="pearl"] .bm-brands-page textarea::placeholder { color:#aaa8bd !important; }
+.bm-app[data-theme="pearl"] .bm-accounts-page button[class*="bg-white"],
+.bm-app[data-theme="pearl"] .bm-brands-page button[class*="bg-white"],
+.bm-app[data-theme="pearl"] .bm-calendar-page a[class*="bg-white"] {
+  color:#5140a9 !important; border-color:#e3def2 !important;
+}
+.bm-app[data-theme="pearl"] .bm-calendar-page .bm-calendar-stat,
+.bm-app[data-theme="pearl"] .bm-calendar-page .bm-calendar-panel {
+  border-color:#e7e5f2 !important; background:#fff !important; color:#292644 !important;
+  box-shadow:0 8px 28px rgba(42,36,87,.045) !important;
+}
+.bm-app[data-theme="pearl"] .bm-calendar-page .bm-calendar-stat span,
+.bm-app[data-theme="pearl"] .bm-calendar-page .bm-calendar-stat small { color:#77768f !important; }
+.bm-app[data-theme="pearl"] .bm-calendar-page .bm-calendar-stat strong { color:#25213f !important; }
+.bm-app[data-theme="pearl"] .bm-calendar-page .bm-calendar-day { background:#fff !important; border-color:#e7e5f2 !important; }
+.bm-app[data-theme="pearl"] .bm-calendar-page .bm-calendar-day:hover { background:#f8f6ff !important; border-color:#d8cffb !important; }
+.bm-app[data-theme="pearl"] .bm-brands-page section,
+.bm-app[data-theme="pearl"] .bm-accounts-page article,
+.bm-app[data-theme="pearl"] .bm-accounts-page section {
+  border-color:#e7e5f2 !important; box-shadow:0 8px 28px rgba(42,36,87,.04) !important;
+}
+.bm-app[data-theme="pearl"] .bm-app-card,
+.bm-app[data-theme="pearl"] [data-bm-card="true"] {
+  background:#fff; border:1px solid #e7e5f2; border-radius:18px;
+  box-shadow:0 8px 28px rgba(42,36,87,.04);
+}
+.bm-app[data-theme="pearl"] button,
+.bm-app[data-theme="pearl"] a { transition-duration:160ms; }
+.bm-app[data-theme="pearl"] :focus-visible { outline-color:#7657f6; outline-offset:3px; }
+@media (prefers-reduced-motion: reduce) {
+  .bm-app *, .bm-app *::before, .bm-app *::after {
+    animation-duration:.01ms !important; animation-iteration-count:1 !important;
+    scroll-behavior:auto !important; transition-duration:.01ms !important;
+  }
+}
