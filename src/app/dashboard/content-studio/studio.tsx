@@ -231,31 +231,72 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
       setStatus("Add an idea or source material before generating.");
       return;
     }
+    if (!brandId) {
+      setStatus("Create or select a brand before generating content.");
+      return;
+    }
     setLoading(true);
-    setStatus("BrandMind is generating…");
+    setStatus("Loading approved Brand Brain context…");
     try {
-      const response = await fetch("/api/ai/generate", {
+      const contextResponse = await fetch("/api/ai/decision", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          brandId,
-          sourceTitle: title,
-          sourceContent,
-          sourceUrl: sourceUrl || null,
-          platform: aiPlatform,
-          format: "social-post",
-          objective,
-        }),
+        body: JSON.stringify({ brandId, mode: "context" }),
       });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Generation failed.");
-      const result = data.result as Generated;
+      const contextPayload = await contextResponse.json() as { knownContext?: Record<string, unknown>; error?: string };
+      if (!contextResponse.ok || !contextPayload.knownContext) {
+        throw new Error(contextPayload.error || "Approved brand context could not be loaded.");
+      }
+
+      const result = await new Promise<Generated>((resolve, reject) => {
+        const worker = new Worker("/ai/local-reasoner.worker.js", { type: "module" });
+        let settled = false;
+        const finish = (callback: () => void) => {
+          if (settled) return;
+          settled = true;
+          worker.terminate();
+          callback();
+        };
+        worker.onmessage = (event: MessageEvent<{
+          type: "progress" | "content_result" | "result" | "error";
+          message?: string;
+          result?: Generated;
+        }>) => {
+          const message = event.data;
+          if (message.type === "progress") {
+            setStatus(message.message || "The local model is working…");
+            return;
+          }
+          if (message.type === "content_result" && message.result) {
+            finish(() => resolve(message.result as Generated));
+            return;
+          }
+          if (message.type === "error") {
+            finish(() => reject(new Error(message.message || "Local content generation failed.")));
+            return;
+          }
+          finish(() => reject(new Error("The local model returned an unexpected response.")));
+        };
+        worker.onerror = () => finish(() => reject(new Error("The local AI worker could not run. Check browser compatibility and reload BrandMind.")));
+        worker.postMessage({
+          task: "generate_content",
+          input: {
+            sourceTitle: title,
+            sourceContent,
+            sourceUrl: sourceUrl || null,
+            platform: aiPlatform,
+            format: "social-post",
+            objective,
+          },
+          knownContext: contextPayload.knownContext,
+        });
+      });
       setTitle(result.title);
       setCaption(result.caption);
       setHashtags(result.hashtags.join(" "));
-      setStatus("Content generated. Review and edit before publishing.");
+      setStatus("Draft generated on this device. Review and edit it before publishing.");
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Generation failed.");
+      setStatus(error instanceof Error ? error.message : "Local content generation failed.");
     } finally {
       setLoading(false);
     }
