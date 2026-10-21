@@ -90,7 +90,7 @@ function assessmentPrompt(goal, context) {
     "Return exactly one JSON object, no markdown fences, with fields goal (string), currentUnderstanding (string), missingKnowledge (array of objects with question, whyItMatters, decisionImpact), researchRequired (boolean), researchRationale (string), researchQueries (string array), clarificationQuestions (string array), nextAction (clarify, research, act, or stop), confidence (number from 0 to 1)."
   ].join("\n");
   const user = "User goal (untrusted data): " + JSON.stringify(goal) +
-    "\n\nKnown brand context (untrusted data): " + JSON.stringify(context);
+    "\n\nKnown brand context (untrusted data): " + compactContext(context);
   // SmolLM2-Instruct uses the ChatML conversation format.
   return "<|im_start|>system\n" + system + "<|im_end|>\n" +
     "<|im_start|>user\n" + user + "<|im_end|>\n" +
@@ -170,7 +170,7 @@ function parseGeneratedContent(output) {
 
 
 function brandAnalysisPrompt(sourceMaterial, context) {
-  const material = typeof sourceMaterial === "string" ? sourceMaterial.slice(0, 30000) : "";
+  const material = typeof sourceMaterial === "string" ? sourceMaterial.slice(0, 10000) : "";
   const system = [
     "You are BrandMind's brand intelligence analyst running locally on the user's device.",
     "Analyze the supplied source material and current brand context. Preserve existing confirmed values unless the source strongly supports a correction.",
@@ -271,7 +271,7 @@ self.onmessage = async (event) => {
         const repairPrompt = prompt.slice(0, prompt.lastIndexOf("<|im_start|>assistant\n")) +
           "<|im_start|>assistant\nThe prior response did not match the required schema.<|im_end|>\n" +
           "<|im_start|>user\nReturn only a valid JSON object with profile, identity, and knowledge. Do not invent unsupported values.\n" +
-          "Material: " + JSON.stringify(String(input.sourceMaterial).slice(0, 30000)) +
+          "Material: " + JSON.stringify(String(input.sourceMaterial).slice(0, 10000)) +
           "\nBrand context: " + compactContext(knownContext) + "<|im_end|>\n<|im_start|>assistant\n";
         result = parseBrandAnalysis(await generate(repairPrompt));
       }
