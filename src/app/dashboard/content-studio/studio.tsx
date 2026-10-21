@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import SocialPlatformIcon from "@/components/social-platform-icon";
 
 type Brand = { id: string; name: string; websiteUrl: string | null };
 type Account = { id: string; brand_id: string; platform: string; account_name: string | null; username: string | null; status: string };
@@ -659,7 +660,7 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
               {brandAccounts.length ? brandAccounts.map((account) => (
                 <label key={account.id} className="flex cursor-pointer items-center gap-3 rounded-2xl border border-white/[0.07] bg-black/10 p-3.5 hover:border-white/[0.14]">
                   <input type="checkbox" checked={selectedAccounts.includes(account.id)} onChange={() => toggleAccount(account.id)} className="h-4 w-4 accent-violet-400" />
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/[0.07] text-xs font-bold text-white/70">{platformLabel[account.platform]?.slice(0, 2) || "SM"}</span>
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-violet-100 bg-violet-50 text-violet-700"><SocialPlatformIcon platform={account.platform} size={21} /></span>
                   <span className="min-w-0">
                     <span className="block text-sm font-semibold text-white/80">{platformLabel[account.platform] || account.platform}</span>
                     <span className="block truncate text-[11px] text-white/30">{account.account_name || account.username || "Connected account"}</span>
