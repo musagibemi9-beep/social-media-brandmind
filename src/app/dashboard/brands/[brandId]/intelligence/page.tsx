@@ -1,4 +1,5 @@
 import Link from "next/link";
+import SocialPlatformIcon from "@/components/social-platform-icon";
 import { approveFindingAction, reviewFindingAction, scanWebsiteAction } from "./actions";
 import { getLatestBrandDiscovery, listBrandDiscoveryFindings } from "@/lib/brand/brand-discovery-service";
 import { getBrandBrainOverview } from "@/lib/brand/brand-brain-service";
@@ -18,7 +19,7 @@ export default async function WebsiteIntelligencePage({ params, searchParams }: 
   };
 
   return (
-    <main className="min-h-[calc(100vh-4.25rem)] bg-[radial-gradient(circle_at_78%_0%,rgba(124,58,237,.12),transparent_30rem),radial-gradient(circle_at_8%_20%,rgba(34,211,238,.05),transparent_25rem)] px-4 py-6 text-white sm:px-6 lg:px-8 lg:py-8">
+    <main className="bm-website-intelligence min-h-[calc(100vh-4.25rem)] bg-[radial-gradient(circle_at_78%_0%,rgba(124,58,237,.12),transparent_30rem),radial-gradient(circle_at_8%_20%,rgba(34,211,238,.05),transparent_25rem)] px-4 py-6 text-white sm:px-6 lg:px-8 lg:py-8">
       <div className="mx-auto max-w-[1480px]">
         <Link href={`/dashboard/brands/${brandId}`} className="text-xs font-semibold text-white/35 transition hover:text-white/70">← Brand Brain</Link>
         <header className="mt-6 rounded-[28px] border border-white/[0.08] bg-[linear-gradient(135deg,rgba(124,58,237,.15),rgba(255,255,255,.025)_50%,rgba(34,211,238,.06))] p-6 shadow-[0_26px_80px_rgba(0,0,0,.18)] sm:p-8">
@@ -112,6 +113,12 @@ function FindingCard({ item, brandId }: { item: Awaited<ReturnType<typeof listBr
         <p className="mt-2 break-words text-sm leading-5 text-white/50">{item.content.slice(0, isSocial ? 300 : 700)}{item.content.length > (isSocial ? 300 : 700) ? "…" : ""}</p>
         <a href={item.sourceUrl} target="_blank" rel="noreferrer" className="mt-2 block truncate text-xs text-white/25 transition hover:text-white/50">Source: {item.sourceUrl}</a>
         <div className="mt-3 flex flex-wrap gap-2">
+          {item.findingType === "page" && (
+            <>
+              <Link href={`/dashboard/content-studio?prefill=post&sourceUrl=${encodeURIComponent(item.sourceUrl)}&sourceTitle=${encodeURIComponent(item.title ?? "Website insight")}&sourceText=${encodeURIComponent(item.content.slice(0, 1200))}`} className="rounded-lg bg-violet-600 px-3 py-2 text-xs font-bold text-white shadow-sm hover:bg-violet-700">Turn into post ↗</Link>
+              <Link href={`/dashboard/content-studio?prefill=template&sourceUrl=${encodeURIComponent(item.sourceUrl)}&sourceTitle=${encodeURIComponent(item.title ?? "Website insight")}&sourceText=${encodeURIComponent(item.content.slice(0, 1200))}`} className="rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-xs font-bold text-violet-800 hover:bg-violet-100">Use template</Link>
+            </>
+          )}
           {item.reviewStatus !== "approved" && <form action={reviewFindingAction.bind(null, brandId, item.id, "approved")}><button className="rounded-lg border border-white/[0.09] bg-white/[0.03] px-2.5 py-1.5 text-xs font-semibold text-white/55 transition hover:bg-white/[0.08] hover:text-white">Approve</button></form>}
           {item.reviewStatus !== "pending" && <form action={reviewFindingAction.bind(null, brandId, item.id, "pending")}><button className="rounded-lg border border-white/[0.09] bg-white/[0.03] px-2.5 py-1.5 text-xs text-white/40 transition hover:bg-white/[0.08] hover:text-white">Pending</button></form>}
           {item.reviewStatus !== "rejected" && <form action={reviewFindingAction.bind(null, brandId, item.id, "rejected")}><button className="rounded-md border px-2.5 py-1.5 text-xs">Reject</button></form>}
@@ -124,8 +131,7 @@ function FindingCard({ item, brandId }: { item: Awaited<ReturnType<typeof listBr
 
 function SocialIcon({ platform }: { platform: string }) {
   const key = platform.toLowerCase();
-  const label = key === "facebook" ? "f" : key === "instagram" ? "◎" : key === "linkedin" ? "in" : key === "youtube" ? "▶" : key === "tiktok" ? "♪" : key === "threads" ? "@" : key === "x" ? "X" : key === "bluesky" ? "✦" : "↗";
-  return <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-white/[0.09] bg-white/[0.05] text-sm font-bold text-white/70">{label}</span>;
+  return <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-white/[0.09] bg-white/[0.05] text-sm font-bold text-white/70"><SocialPlatformIcon platform={key} size={20} /></span>;
 }
 
 function Stat({ label, value }: { label: string; value: string }) { return <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-4 shadow-[0_18px_50px_rgba(0,0,0,.12)]"><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/30">{label}</p><p className="mt-2 text-xl font-bold capitalize text-white/85">{value}</p></div>; }
