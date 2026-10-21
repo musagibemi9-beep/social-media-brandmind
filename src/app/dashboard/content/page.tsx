@@ -160,7 +160,8 @@ export default async function ContentLibraryPage({
     .select(
       "id,title,caption,platform,format,status,scheduled_at,updated_at,created_at,media_urls,brands(id,name)"
     )
-    .order("updated_at", { ascending: false });
+    .order("updated_at", { ascending: false })
+    .limit(60);
 
   if (activeBrandIds.length) contentQuery = contentQuery.in("brand_id", activeBrandIds);
 
