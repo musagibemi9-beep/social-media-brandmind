@@ -1407,3 +1407,91 @@ body {
   .bm-app[data-theme="pearl"] .bm-accounts-page *,
   .bm-app[data-theme="pearl"] .bm-library-page * { transition:none !important; animation:none !important; }
 }
+
+
+/* Product UX pass: compact creation dialog, consistent light workspace, draggable calendar cards */
+.bm-app[data-theme="pearl"] .bm-create-modal { color:#292644 !important; }
+.bm-app[data-theme="pearl"] .bm-create-modal-panel { max-height:calc(100vh - 2rem); overflow-y:auto; overscroll-behavior:contain; }
+.bm-app[data-theme="pearl"] .bm-create-modal-panel > header { position:sticky; top:0; z-index:30; box-shadow:0 8px 22px rgba(37,33,78,.04); }
+.bm-app[data-theme="pearl"] .bm-create-modal-panel > div > section,
+.bm-app[data-theme="pearl"] .bm-create-modal-panel > div > details {
+  border:1px solid #e7e5f2 !important;
+  border-radius:17px !important;
+  background:#fff !important;
+  box-shadow:0 8px 25px rgba(42,36,87,.045) !important;
+  color:#292644 !important;
+}
+.bm-app[data-theme="pearl"] .bm-create-modal-panel > div > section p,
+.bm-app[data-theme="pearl"] .bm-create-modal-panel > div > details p { color:#77768f !important; }
+.bm-app[data-theme="pearl"] .bm-create-modal-panel h2 { color:#25213f !important; }
+.bm-app[data-theme="pearl"] .bm-create-modal-panel label { color:#6e6c86 !important; }
+.bm-app[data-theme="pearl"] .bm-create-modal-panel textarea,
+.bm-app[data-theme="pearl"] .bm-create-modal-panel input:not([type="checkbox"]):not([type="file"]),
+.bm-app[data-theme="pearl"] .bm-create-modal-panel select {
+  color:#292644 !important;
+  background:#fbfaff !important;
+  border-color:#e5e2f2 !important;
+}
+.bm-app[data-theme="pearl"] .bm-create-modal-panel textarea::placeholder,
+.bm-app[data-theme="pearl"] .bm-create-modal-panel input::placeholder { color:#aaa8bd !important; }
+.bm-app[data-theme="pearl"] .bm-create-modal-panel [class*="text-white/"],
+.bm-app[data-theme="pearl"] .bm-create-modal-panel [class*="text-violet-100"],
+.bm-app[data-theme="pearl"] .bm-create-modal-panel [class*="text-cyan-200"] { color:#77768f !important; }
+.bm-app[data-theme="pearl"] .bm-create-modal-panel .bm-action-primary,
+.bm-app[data-theme="pearl"] .bm-create-modal-panel button[class*="bg-white"] {
+  color:#fff !important;
+  background:linear-gradient(110deg,#7657f6,#9465f7 58%,#12b8d4) !important;
+  border-color:transparent !important;
+}
+.bm-app[data-theme="pearl"] .bm-create-modal-panel .bg-black\/10,
+.bm-app[data-theme="pearl"] .bm-create-modal-panel [class*="bg-black/10"] { background:#f8f7fd !important; }
+.bm-app[data-theme="pearl"] .bm-create-modal-panel .text-zinc-950 { color:#fff !important; }
+.bm-app[data-theme="pearl"] .bm-create-modal-panel .border-violet-300\/\[0\.12\],
+.bm-app[data-theme="pearl"] .bm-create-modal-panel [class*="border-violet-300/"] { border-color:#e5defe !important; }
+.bm-app[data-theme="pearl"] .bm-create-modal-panel > div { padding:16px !important; }
+.bm-app[data-theme="pearl"] .bm-create-modal-panel > div > section { padding:18px !important; }
+.bm-app[data-theme="pearl"] .bm-create-modal-panel textarea { min-height:118px !important; line-height:1.6 !important; }
+.bm-app[data-theme="pearl"] .bm-create-modal-panel .bm-create-channel-card { border:1px solid #e8e5f4; background:#fff; }
+.bm-app[data-theme="pearl"] .bm-accounts-page .bm-account-network-icon {
+  display:flex; align-items:center; justify-content:center; width:42px; height:42px;
+  border-radius:13px; border:1px solid #e7e5f2; background:#f8f7ff; color:#5140a9;
+}
+.bm-app[data-theme="pearl"] .bm-accounts-page [role="dialog"] { color:#292644; }
+.bm-app[data-theme="pearl"] .bm-accounts-page [role="dialog"] p { color:#77768f; }
+.bm-app[data-theme="pearl"] .bm-accounts-page [role="dialog"] h3 { color:#25213f; }
+.bm-app[data-theme="pearl"] .bm-accounts-page [role="dialog"] button { border-color:#e7e5f2; }
+.bm-app[data-theme="pearl"] .flex.min-h-screen > aside {
+  color:#282541;
+  border-color:#e7e5f2 !important;
+  background:rgba(255,255,255,.96) !important;
+  box-shadow:8px 0 30px rgba(42,36,87,.025);
+}
+.bm-app[data-theme="pearl"] .flex.min-h-screen > aside p,
+.bm-app[data-theme="pearl"] .flex.min-h-screen > aside a,
+.bm-app[data-theme="pearl"] .flex.min-h-screen > aside label { color:#6f6d86 !important; }
+.bm-app[data-theme="pearl"] .flex.min-h-screen > aside a:hover,
+.bm-app[data-theme="pearl"] .flex.min-h-screen > aside a[aria-current="page"] { color:#5140a9 !important; background:#f3f0ff !important; }
+.bm-app[data-theme="pearl"] .flex.min-h-screen > aside > div > div {
+  border-color:#e8e5f2 !important;
+  background:linear-gradient(140deg,#fff,#f8f7ff) !important;
+  box-shadow:0 8px 22px rgba(42,36,87,.035) !important;
+}
+.bm-app[data-theme="pearl"] .flex.min-h-screen > aside select { color:#292644 !important; }
+.bm-app[data-theme="pearl"] .flex.min-h-screen > aside select option { background:#fff; color:#292644; }
+.bm-app[data-theme="pearl"] .bm-calendar-day[ondrop],
+.bm-app[data-theme="pearl"] .bm-calendar-day:has([draggable="true"]) { cursor:default; }
+.bm-app[data-theme="pearl"] .bm-calendar-day:has([draggable="true"]):hover { border-color:#d7cffb; }
+.bm-app[data-theme="pearl"] .bm-calendar-day [draggable="true"] { cursor:grab; }
+.bm-app[data-theme="pearl"] .bm-calendar-day [draggable="true"]:active { cursor:grabbing; }
+.bm-app[data-theme="pearl"] .bm-calendar-day { transition:background .18s ease,border-color .18s ease,box-shadow .18s ease; }
+.bm-app[data-theme="pearl"] .bm-calendar-day:hover { box-shadow:inset 0 0 0 1px rgba(118,87,246,.12); }
+.bm-app[data-theme="pearl"] .bm-calendar-day > button.mt-1 > span > span { white-space:normal; overflow-wrap:anywhere; }
+@media(max-width:640px) {
+  .bm-app[data-theme="pearl"] .bm-create-modal { padding:8px !important; }
+  .bm-app[data-theme="pearl"] .bm-create-modal-panel { max-height:calc(100dvh - 16px); border-radius:19px !important; }
+  .bm-app[data-theme="pearl"] .bm-create-modal-panel > div > section { padding:13px !important; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .bm-app[data-theme="pearl"] .bm-calendar-day,
+  .bm-app[data-theme="pearl"] .bm-create-modal-panel * { animation:none !important; transition:none !important; }
+}
