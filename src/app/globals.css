@@ -456,3 +456,127 @@ body {
     transition-duration: .001ms !important;
   }
 }
+
+
+/* BrandMind experience refinement: calm hierarchy, precise motion, accessible interaction */
+.bm-app {
+  --bm-radius: 16px;
+  --bm-radius-sm: 10px;
+  --bm-ease: cubic-bezier(.22,1,.36,1);
+  background:
+    radial-gradient(ellipse at 84% -12%, color-mix(in srgb, var(--bm-violet) 9%, transparent), transparent 34rem),
+    var(--bm-bg);
+}
+.bm-app::before,
+.bm-app::after {
+  opacity: .09;
+  filter: blur(88px);
+  animation-duration: 26s;
+}
+.bm-app aside {
+  background: color-mix(in srgb, var(--bm-surface) 96%, transparent) !important;
+  border-color: var(--bm-border) !important;
+}
+.bm-app header.sticky {
+  background: color-mix(in srgb, var(--bm-bg) 88%, transparent) !important;
+  border-color: var(--bm-border) !important;
+  box-shadow: 0 4px 22px rgba(0,0,0,.08) !important;
+}
+.bm-app nav a {
+  border-radius: 11px;
+}
+.bm-app nav a[aria-current="page"],
+.bm-app nav a[data-active="true"] {
+  background: color-mix(in srgb, var(--bm-violet) 13%, transparent);
+  border-color: color-mix(in srgb, var(--bm-violet) 22%, transparent);
+  color: var(--bm-text);
+}
+.bm-app button:not(:disabled):focus-visible,
+.bm-app a:focus-visible,
+.bm-app input:focus-visible,
+.bm-app textarea:focus-visible,
+.bm-app select:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--bm-violet) 76%, white);
+  outline-offset: 2px;
+}
+.bm-app button:not(:disabled):active {
+  filter: brightness(1.08);
+}
+.bm-app main {
+  animation: bm-page-arrive .36s var(--bm-ease) both;
+}
+@keyframes bm-page-arrive {
+  from { opacity: .72; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.bm-app .bm-card,
+.bm-app .bm-glass {
+  box-shadow: 0 8px 28px rgba(0,0,0,.10), inset 0 1px 0 rgba(255,255,255,.025);
+}
+.bm-app .bm-card::after,
+.bm-app .bm-glass::after {
+  display: none;
+}
+.bm-calendar-day {
+  position: relative;
+  min-width: 0;
+  min-height: 112px;
+  border-right: 1px solid var(--bm-border);
+  border-bottom: 1px solid var(--bm-border);
+  padding: 8px;
+  background: transparent;
+  text-align: left;
+  transition: background-color .16s ease, box-shadow .16s ease;
+}
+.bm-calendar-day:hover {
+  background: color-mix(in srgb, var(--bm-violet) 5%, transparent);
+}
+.bm-calendar-day[data-selected="true"] {
+  background: color-mix(in srgb, var(--bm-violet) 8%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bm-violet) 55%, transparent);
+}
+.bm-calendar-day-number {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 650;
+}
+.bm-calendar-add {
+  display: inline-flex;
+  width: 26px;
+  height: 26px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--bm-border);
+  border-radius: 9px;
+  background: var(--bm-surface);
+  color: var(--bm-muted);
+  opacity: 0;
+  transform: translateY(2px) scale(.96);
+  transition: opacity .16s ease, transform .16s ease, color .16s ease, border-color .16s ease, background .16s ease;
+}
+.bm-calendar-day:hover .bm-calendar-add,
+.bm-calendar-add:focus-visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+.bm-calendar-add:hover {
+  color: var(--bm-text);
+  border-color: color-mix(in srgb, var(--bm-violet) 55%, var(--bm-border));
+  background: color-mix(in srgb, var(--bm-violet) 13%, var(--bm-surface));
+}
+.bm-app[data-theme="pearl"] .bm-calendar-day-number {
+  color: var(--bm-text);
+}
+@media (max-width: 640px) {
+  .bm-calendar-day { min-height: 82px; padding: 5px; }
+  .bm-calendar-add { opacity: 1; transform: none; width: 22px; height: 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bm-app main { animation: none; }
+  .bm-calendar-add { transition: none; }
+}
