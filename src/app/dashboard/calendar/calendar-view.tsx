@@ -190,7 +190,7 @@ export default function CalendarView({ items }: { items: CalendarItem[] }) {
                   </button>
                   {date >= new Date(now.getFullYear(), now.getMonth(), now.getDate()) ? (
                     <Link
-                      href={`/dashboard/content-studio?scheduledAt=${encodeURIComponent(scheduleValue)}`}
+                      href={`/dashboard/content-studio?scheduledAt=${encodeURIComponent(scheduleValue)}&returnTo=${encodeURIComponent("/dashboard/calendar")}`}
                       className="bm-calendar-add"
                       aria-label={`Create a post for ${new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric" }).format(date)}`}
                       title="Create post on this day"
@@ -229,7 +229,7 @@ export default function CalendarView({ items }: { items: CalendarItem[] }) {
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/30">Selected day</p>
             <h2 className="mt-2 text-xl font-semibold tracking-[-0.02em]">{new Intl.DateTimeFormat("en-US", { weekday: "long", month: "short", day: "numeric" }).format(selectedDate)}</h2>
           </div>
-          <Link href="/dashboard/content-studio" className="bm-action-primary rounded-xl bg-white px-3 py-2 text-xs font-bold text-zinc-950">+ Create</Link>
+          <Link href={`/dashboard/content-studio?returnTo=${encodeURIComponent("/dashboard/calendar")}`} className="bm-action-primary rounded-xl bg-white px-3 py-2 text-xs font-bold text-zinc-950">+ Create</Link>
         </div>
 
         {feedback && <p aria-live="polite" className="mt-3 rounded-xl border border-violet-200 bg-violet-50 px-3 py-2 text-xs text-violet-800">{feedback}</p>}
