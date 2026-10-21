@@ -175,6 +175,13 @@ export default function CalendarView({ items }: { items: CalendarItem[] }) {
             return (
               <div
                 key={key}
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  const draggedId = event.dataTransfer.getData("text/brandmind-target");
+                  const draggedItem = items.find((item) => item.id === draggedId);
+                  if (draggedItem) void movePost(draggedItem, date);
+                }}
                 className="bm-calendar-day"
                 data-selected={isSelected}
                 aria-label={`${new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric" }).format(date)}`}
