@@ -565,6 +565,10 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
               placeholder="Write your message here…"
               className="mt-5 min-h-[190px] w-full resize-y rounded-2xl border border-white/[0.08] bg-black/10 p-5 text-[15px] leading-7 text-white outline-none placeholder:text-white/20 focus:border-violet-300/40 focus:ring-2 focus:ring-violet-300/10"
             />
+            <div className="mt-3">
+              <label className="mb-1.5 block text-[11px] font-semibold text-white/45">Hashtags</label>
+              <input value={hashtags} onChange={(e) => setHashtags(e.target.value)} placeholder="#yourbrand #campaign" className="w-full rounded-xl border border-white/[0.08] bg-black/10 px-3 py-2.5 text-xs text-white outline-none" />
+            </div>
             <div className="mt-2 flex items-center justify-between gap-3 text-[11px]">
               <span className={blueskyCaptionTooLong ? "text-red-300" : "text-white/25"}>
                 {blueskySelected
@@ -706,7 +710,6 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
           <details className="rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-5 sm:p-7">
             <summary className="cursor-pointer list-none text-sm font-semibold text-white/75">More options</summary>
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              <input value={hashtags} onChange={(e) => setHashtags(e.target.value)} placeholder="#hashtags (optional)" className="rounded-xl border border-white/[0.08] bg-black/10 px-3 py-3 text-xs text-white outline-none" />
               <input value={publishedLink} onChange={(e) => setPublishedLink(e.target.value)} placeholder="Link to share (optional)" className="rounded-xl border border-white/[0.08] bg-black/10 px-3 py-3 text-xs text-white outline-none" />
               <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Internal title (optional)" className="rounded-xl border border-white/[0.08] bg-black/10 px-3 py-3 text-xs text-white outline-none" />
               <input value={objective} onChange={(e) => setObjective(e.target.value)} placeholder="Goal (optional)" className="rounded-xl border border-white/[0.08] bg-black/10 px-3 py-3 text-xs text-white outline-none" />
