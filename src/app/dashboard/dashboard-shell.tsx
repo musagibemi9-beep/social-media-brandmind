@@ -71,7 +71,7 @@ export default function DashboardShell({
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [switching, setSwitching] = useState(false);
-  const [theme, setTheme] = useState<"aurora" | "obsidian" | "pearl" | "neon">("aurora");
+  const [theme, setTheme] = useState<"aurora" | "obsidian" | "pearl" | "neon">("pearl");
   const [themeOpen, setThemeOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -80,7 +80,8 @@ export default function DashboardShell({
   useEffect(() => {
     const saved = window.localStorage.getItem("brandmind-theme");
     if (saved === "aurora" || saved === "obsidian" || saved === "pearl" || saved === "neon") {
-      setTheme(saved);
+      // Migrate the former default to Studio Light while preserving other explicit theme choices.
+      setTheme(saved === "aurora" ? "pearl" : saved);
     }
   }, []);
 
@@ -126,6 +127,14 @@ export default function DashboardShell({
 
   return (
     <div className="bm-app min-h-screen" data-theme={theme}>
+      <div className="bm-social-atmosphere" aria-hidden="true">
+        <span className="bm-social-float bm-social-float--instagram">◎</span>
+        <span className="bm-social-float bm-social-float--linkedin">in</span>
+        <span className="bm-social-float bm-social-float--tiktok">♪</span>
+        <span className="bm-social-float bm-social-float--facebook">f</span>
+        <span className="bm-social-float bm-social-float--x">𝕏</span>
+        <span className="bm-social-float bm-social-float--pinterest">P</span>
+      </div>
       <div className="flex min-h-screen">
         <aside className="hidden w-[252px] shrink-0 border-r border-white/[0.07] bg-[#0a0b0f]/95 lg:flex lg:flex-col">
           <div className="px-5 pb-6 pt-6">
