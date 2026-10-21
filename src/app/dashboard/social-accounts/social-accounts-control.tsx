@@ -95,7 +95,7 @@ export default function SocialAccountsControl({
               </div>
             </div>
           ) : accounts.map((account) => (
-            <article key={account.id} className="group rounded-2xl border border-white/[0.08] bg-white/[0.025] p-4 transition hover:border-violet-200/70 hover:bg-white/[0.045] sm:p-5">
+            <article key={account.id} className="bm-account-card group rounded-2xl border border-white/[0.08] bg-white/[0.025] p-4 transition hover:border-violet-200/70 hover:bg-white/[0.045] sm:p-5">
               <div className="flex min-w-0 items-center gap-4">
                 <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border bg-gradient-to-br text-sm font-black text-white ${tone(account.platform)}`}><SocialPlatformIcon platform={account.platform} size={23} /></div>
                 <div className="min-w-0">
@@ -143,7 +143,7 @@ export default function SocialAccountsControl({
       {selectedPlatform && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
           <button aria-label="Close connection setup" className="absolute inset-0 bg-black/70 backdrop-blur-md" onClick={() => setSelectedPlatform(null)} />
-          <div role="dialog" aria-modal="true" className="relative w-full max-w-md rounded-[24px] border border-white/10 bg-[#0c0e13] p-6 shadow-[0_30px_100px_rgba(0,0,0,.45)]">
+          <div role="dialog" aria-modal="true" className="bm-connect-context-dialog relative w-full max-w-md rounded-[24px] border border-white/10 bg-[#0c0e13] p-6 shadow-[0_30px_100px_rgba(0,0,0,.45)]">
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-violet-200/60">Connection context</p>
             <h3 className="mt-2 text-xl font-semibold">Connect {label(selectedPlatform)}</h3>
             <p className="mt-2 text-sm leading-6 text-white/35">Choose the Brand Intelligence context used for this social destination. It does not change the workspace-level account view.</p>
