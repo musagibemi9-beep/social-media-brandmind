@@ -1495,3 +1495,40 @@ body {
   .bm-app[data-theme="pearl"] .bm-calendar-day,
   .bm-app[data-theme="pearl"] .bm-create-modal-panel * { animation:none !important; transition:none !important; }
 }
+
+
+/* Website intelligence uses the same concise card language as Analytics */
+.bm-app[data-theme="pearl"] .bm-website-intelligence {
+  color:#282541 !important;
+  background:radial-gradient(ellipse at 92% 2%,rgba(20,184,212,.075),transparent 30rem),radial-gradient(ellipse at 5% 20%,rgba(139,92,246,.075),transparent 34rem),#f7f7fc !important;
+}
+.bm-app[data-theme="pearl"] .bm-website-intelligence > div > header {
+  color:#fff !important;
+  background:radial-gradient(ellipse at 84% 5%,rgba(34,211,238,.17),transparent 35%),linear-gradient(115deg,#191735 0%,#302365 55%,#5140a9 100%) !important;
+  border-color:rgba(255,255,255,.12) !important;
+}
+.bm-app[data-theme="pearl"] .bm-website-intelligence > div > header h1 { color:#fff !important; }
+.bm-app[data-theme="pearl"] .bm-website-intelligence > div > header p { color:rgba(255,255,255,.72) !important; }
+.bm-app[data-theme="pearl"] .bm-website-intelligence > div > section,
+.bm-app[data-theme="pearl"] .bm-website-intelligence article {
+  border-color:#e7e5f2 !important;
+  background:#fff !important;
+  color:#282541 !important;
+  box-shadow:0 12px 34px rgba(42,36,87,.045) !important;
+}
+.bm-app[data-theme="pearl"] .bm-website-intelligence h2,
+.bm-app[data-theme="pearl"] .bm-website-intelligence h3 { color:#25213f !important; }
+.bm-app[data-theme="pearl"] .bm-website-intelligence p,
+.bm-app[data-theme="pearl"] .bm-website-intelligence a:not([class*="bg-violet-"]) { color:#77768f; }
+.bm-app[data-theme="pearl"] .bm-website-intelligence input,
+.bm-app[data-theme="pearl"] .bm-website-intelligence select {
+  color:#292644 !important;
+  background:#fbfaff !important;
+  border-color:#e5e2f2 !important;
+}
+.bm-app[data-theme="pearl"] .bm-website-intelligence select option { color:#292644; background:#fff; }
+.bm-app[data-theme="pearl"] .bm-website-intelligence .bm-discovery-template-action { color:#5140a9 !important; }
+.bm-app[data-theme="pearl"] .bm-website-intelligence article a[class*="bg-white"] { color:#fff !important; }
+.bm-app[data-theme="pearl"] .bm-website-intelligence article [class*="text-white/"] { color:#77768f !important; }
+.bm-app[data-theme="pearl"] .bm-website-intelligence article [class*="border-white/"] { border-color:#e7e5f2 !important; }
+.bm-app[data-theme="pearl"] .bm-website-intelligence article [class*="bg-white/[0.025]"] { background:#fff !important; }
