@@ -107,8 +107,9 @@ export default function IntelligenceGeneratePage({ params }: { params: Promise<{
           <label className="block text-sm">Platform<select className="mt-1 w-full rounded-lg border p-3" value={platform} onChange={e => setPlatform(e.target.value as ContentPlatform)}>{platforms.map(p => <option key={p}>{p}</option>)}</select></label>
           <label className="block text-sm">Objective<select className="mt-1 w-full rounded-lg border p-3" value={objective} onChange={e => setObjective(e.target.value)}><option>Educate and engage</option><option>Promote</option><option>Build awareness</option><option>Drive action</option></select></label>
           <label className="block text-sm">Format<select className="mt-1 w-full rounded-lg border p-3" value={format} onChange={e => setFormat(e.target.value)}><option>Social post</option><option>Quote post</option><option>Carousel idea</option><option>Content series idea</option></select></label>
-          <button disabled={loading || !sourceContent.trim()} onClick={generate} className="w-full rounded-lg bg-black px-4 py-3 font-semibold text-white disabled:opacity-50">{loading ? "Generating…" : "Generate with AI"}</button>
-          {error && <p className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+          <button disabled={loading || !sourceContent.trim()} onClick={generate} className="w-full rounded-lg bg-black px-4 py-3 font-semibold text-white disabled:opacity-50">{loading ? "Generating locally…" : "Generate with local AI"}</button>
+          {progress && <p aria-live="polite" className="text-sm text-zinc-500">{progress}</p>}
+          {error && <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
         </div>
       </section>
 
