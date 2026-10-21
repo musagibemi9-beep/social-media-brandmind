@@ -191,7 +191,18 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
     [brandAccounts],
   );
   const previewAccount = brandAccounts.find((account) => account.platform === previewPlatform) ?? brandAccounts[0];
-  const previewMedia = media.find((item) => item.status === "uploaded" && (item.previewUrl || item.url));
+  const previewMedia = media.find((item) => item.previewUrl || item.url);
+  const previewRatio: Record<string, { ratio: string; label: string }> = {
+    instagram: { ratio: "4 / 5", label: "Portrait · 4:5" },
+    tiktok: { ratio: "9 / 16", label: "Vertical · 9:16" },
+    facebook: { ratio: "4 / 5", label: "Portrait · 4:5" },
+    linkedin: { ratio: "1.91 / 1", label: "Landscape · 1.91:1" },
+    x: { ratio: "16 / 9", label: "Landscape · 16:9" },
+    pinterest: { ratio: "2 / 3", label: "Portrait · 2:3" },
+    bluesky: { ratio: "4 / 3", label: "Landscape · 4:3" },
+    threads: { ratio: "4 / 5", label: "Portrait · 4:5" },
+    youtube: { ratio: "9 / 16", label: "Shorts · 9:16" },
+  };
   const blueskySelected = selectedAccounts.some(
     (id) => brandAccounts.find((account) => account.id === id)?.platform === "bluesky",
   );
@@ -577,6 +588,57 @@ export default function ContentStudio({ brands, accounts }: { brands: Brand[]; a
                   ))}
                 </div>
               )}
+            </div>
+          </section>
+
+          <section className="rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-5 shadow-[0_18px_55px_rgba(0,0,0,.12)] sm:p-7">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-cyan-200/50">Live preview</p>
+                <h2 className="mt-1.5 text-xl font-semibold">See your post take shape</h2>
+                <p className="mt-1 text-xs text-white/35">Updates as you edit. Platform interfaces can change, so this is a layout preview—not a pixel-perfect promise.</p>
+              </div>
+              <label className="text-xs text-white/40">Preview channel
+                <select value={previewPlatform} onChange={(e) => setPreviewPlatform(e.target.value)} className="mt-1 block w-full rounded-xl border border-white/[0.09] bg-[#11131a] px-3 py-2.5 text-xs font-semibold text-white outline-none sm:min-w-40">
+                  {networkOptions.map((platform) => <option key={platform.id} value={platform.id}>{platform.label}</option>)}
+                </select>
+              </label>
+            </div>
+            <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_220px] lg:items-start">
+              <div className="mx-auto w-full max-w-[420px] overflow-hidden rounded-[22px] border border-white/[0.10] bg-[#101219] shadow-[0_20px_60px_rgba(0,0,0,.22)]">
+                <div className="flex items-center gap-3 border-b border-white/[0.07] px-4 py-3">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-violet-300 to-cyan-200 text-xs font-black text-zinc-900">{(previewAccount?.account_name || previewAccount?.username || previewPlatform).slice(0, 1).toUpperCase()}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-semibold text-white/85">{previewAccount?.account_name || previewAccount?.username || "Your account"}</p>
+                    <p className="text-[10px] capitalize text-white/35">{networkOptions.find((platform) => platform.id === previewPlatform)?.label || previewPlatform} · Preview</p>
+                  </div>
+                  <span className="text-lg leading-none text-white/35">···</span>
+                </div>
+                {previewMedia ? (
+                  <div className="relative mx-auto w-full overflow-hidden bg-black/20" style={{ aspectRatio: previewRatio[previewPlatform]?.ratio || "4 / 5", maxHeight: previewPlatform === "tiktok" || previewPlatform === "youtube" ? "430px" : "360px" }}>
+                    <img src={previewMedia.previewUrl || previewMedia.url} alt="Preview of the post media" className="h-full w-full object-cover" />
+                    {previewMedia.status === "uploading" && <div className="absolute inset-0 flex items-center justify-center bg-black/55 text-xs font-semibold text-white">Uploading media…</div>}
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-center bg-gradient-to-br from-white/[0.04] to-violet-300/[0.04] px-6 text-center" style={{ aspectRatio: previewRatio[previewPlatform]?.ratio || "4 / 5", maxHeight: "300px" }}>
+                    <div><span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-white/[0.09] bg-white/[0.04] text-xl text-white/45">＋</span><p className="mt-3 text-xs font-semibold text-white/60">Your media appears here</p><p className="mt-1 text-[10px] leading-4 text-white/30">Add an image or video to preview the visual layout.</p></div>
+                  </div>
+                )}
+                <div className="p-4">
+                  <div className="flex items-center gap-4 text-lg text-white/65"><span>♡</span><span>◯</span><span>↗</span><span className="ml-auto">♧</span></div>
+                  <p className="mt-3 whitespace-pre-wrap break-words text-xs leading-5 text-white/75">{caption.trim() || "Your caption will appear here as you write it."}</p>
+                  {hashtags.trim() && <p className="mt-2 break-words text-xs leading-5 text-sky-300">{hashtags.split(/[\s,]+/).filter(Boolean).map((tag) => tag.startsWith("#") ? tag : `#${tag}`).join(" ")}</p>}
+                </div>
+              </div>
+              <div className="rounded-2xl border border-white/[0.07] bg-black/10 p-4">
+                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/35">Recommended canvas</p>
+                <p className="mt-2 text-sm font-semibold text-white/80">{previewRatio[previewPlatform]?.label || "Portrait · 4:5"}</p>
+                <p className="mt-2 text-[11px] leading-5 text-white/35">Keep important text away from the edges. Some channels crop media differently across feed, profile, and device sizes.</p>
+                <div className="mt-4 border-t border-white/[0.07] pt-3">
+                  <p className="text-[10px] font-semibold text-white/45">Preview checklist</p>
+                  <p className="mt-2 text-[11px] leading-5 text-white/35">{caption.trim() ? "✓ Caption added" : "○ Add a caption"}<br />{previewMedia ? "✓ Media selected" : "○ Add media if needed"}<br />{selectedAccounts.some((id) => accounts.find((account) => account.id === id)?.platform === previewPlatform) ? "✓ This channel is selected" : "○ Select this channel to publish there"}</p>
+                </div>
+              </div>
             </div>
           </section>
 
