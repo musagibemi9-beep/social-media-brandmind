@@ -580,3 +580,175 @@ body {
   .bm-app main { animation: none; }
   .bm-calendar-add { transition: none; }
 }
+
+
+/* BrandMind Studio: light-first design, subtle depth, and motion with intent */
+.bm-app[data-theme="pearl"] {
+  --bm-bg: #f6f7fb;
+  --bm-surface: #ffffff;
+  --bm-surface-2: #f0f2f8;
+  --bm-border: rgba(34, 42, 67, .10);
+  --bm-muted: #687188;
+  --bm-text: #20263a;
+  --bm-violet: #635bdb;
+  --bm-cyan: #178f9e;
+  --bm-pink: #d65a83;
+  --bm-green: #24875d;
+  --bm-focus: rgba(99, 91, 219, .28);
+  background:
+    radial-gradient(ellipse at 76% -12%, rgba(99,91,219,.095), transparent 34rem),
+    radial-gradient(ellipse at 14% 62%, rgba(23,143,158,.045), transparent 32rem),
+    var(--bm-bg);
+}
+.bm-app[data-theme="pearl"]::before,
+.bm-app[data-theme="pearl"]::after { opacity: .045; }
+.bm-app[data-theme="pearl"] aside {
+  background: rgba(255,255,255,.88) !important;
+  border-color: rgba(34,42,67,.09) !important;
+  box-shadow: 8px 0 34px rgba(35,44,76,.035);
+}
+.bm-app[data-theme="pearl"] header.sticky {
+  background: rgba(246,247,251,.84) !important;
+  border-color: rgba(34,42,67,.09) !important;
+  box-shadow: 0 5px 24px rgba(35,44,76,.055) !important;
+}
+.bm-app[data-theme="pearl"] [class*="bg-gradient-to-br"] {
+  background-image: linear-gradient(135deg, rgba(99,91,219,.065), rgba(255,255,255,.88) 58%, rgba(23,143,158,.035)) !important;
+}
+.bm-app[data-theme="pearl"] [class*="shadow-[0_30px_90px"] { box-shadow: 0 20px 60px rgba(35,44,76,.09) !important; }
+.bm-app[data-theme="pearl"] [class*="shadow-[0_24px_70px"] { box-shadow: 0 14px 40px rgba(35,44,76,.075) !important; }
+.bm-app[data-theme="pearl"] [class*="shadow-[0_18px_55px"] { box-shadow: 0 12px 32px rgba(35,44,76,.065) !important; }
+.bm-app[data-theme="pearl"] [class*="text-violet-200"],
+.bm-app[data-theme="pearl"] [class*="text-violet-100"] { color: #6259c9 !important; }
+.bm-app[data-theme="pearl"] [class*="text-cyan-200"] { color: #167f8c !important; }
+.bm-app[data-theme="pearl"] [class*="text-emerald-200"] { color: #207b55 !important; }
+.bm-app[data-theme="pearl"] [class*="text-red-200"] { color: #b93e58 !important; }
+.bm-app[data-theme="pearl"] [class*="text-amber-200"] { color: #98600d !important; }
+.bm-app[data-theme="pearl"] [class*="bg-emerald-300/"] { background-color: rgba(36,135,93,.10) !important; }
+.bm-app[data-theme="pearl"] [class*="bg-cyan-300/"] { background-color: rgba(23,143,158,.09) !important; }
+.bm-app[data-theme="pearl"] [class*="bg-violet-300/"] { background-color: rgba(99,91,219,.08) !important; }
+.bm-app[data-theme="pearl"] [class*="border-emerald-300/"] { border-color: rgba(36,135,93,.20) !important; }
+.bm-app[data-theme="pearl"] [class*="border-cyan-300/"] { border-color: rgba(23,143,158,.20) !important; }
+.bm-app[data-theme="pearl"] [class*="border-violet-300/"] { border-color: rgba(99,91,219,.20) !important; }
+.bm-app[data-theme="pearl"] .bm-calendar-day { background: rgba(255,255,255,.48); }
+.bm-app[data-theme="pearl"] .bm-calendar-day:hover { background: rgba(99,91,219,.055); }
+.bm-app[data-theme="pearl"] .bm-calendar-day-number { color: #4d566c; }
+.bm-app[data-theme="pearl"] .bm-calendar-day-number.bg-white { background: #635bdb !important; color: #fff !important; }
+.bm-app[data-theme="pearl"] .bm-calendar-add { background: #fff; box-shadow: 0 2px 8px rgba(35,44,76,.06); }
+.bm-app[data-theme="pearl"] .bm-theme-option { color: #4e566b; }
+.bm-app[data-theme="pearl"] .bm-theme-option[data-active="true"] { color: #282b48; }
+.bm-app[data-theme="pearl"] .bm-theme-menu { background: rgba(255,255,255,.96); box-shadow: 0 18px 55px rgba(35,44,76,.14); }
+
+/* A quiet layer of floating social marks with parallax tied to page scroll where supported. */
+.bm-social-atmosphere {
+  position: fixed !important;
+  inset: 0;
+  z-index: 0 !important;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: .55;
+  contain: strict;
+}
+.bm-social-float {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid rgba(127,119,190,.12);
+  border-radius: 14px;
+  background: rgba(255,255,255,.16);
+  color: rgba(105,99,171,.18);
+  font-size: 19px;
+  font-weight: 750;
+  transform: translate3d(0,0,0) rotate(var(--bm-tilt, 0deg));
+  animation: bm-social-drift 11s ease-in-out infinite alternate;
+}
+.bm-social-float--instagram { top: 18%; right: 8%; --bm-tilt: 7deg; animation-delay: -2s; }
+.bm-social-float--linkedin { top: 52%; right: 15%; --bm-tilt: -6deg; animation-delay: -5s; }
+.bm-social-float--tiktok { top: 76%; right: 5%; --bm-tilt: 5deg; animation-delay: -7s; }
+.bm-social-float--facebook { top: 34%; left: 21%; --bm-tilt: -8deg; animation-delay: -4s; }
+.bm-social-float--x { top: 68%; left: 30%; --bm-tilt: 5deg; animation-delay: -8s; }
+.bm-social-float--pinterest { top: 12%; left: 42%; --bm-tilt: -5deg; animation-delay: -1s; }
+@keyframes bm-social-drift { from { translate: 0 7px; } to { translate: 0 -11px; } }
+@supports (animation-timeline: scroll()) {
+  .bm-social-float--instagram { animation: bm-social-parallax 1s linear both, bm-social-drift 11s ease-in-out infinite alternate; animation-timeline: scroll(root), auto; }
+  .bm-social-float--linkedin { animation: bm-social-parallax-reverse 1s linear both, bm-social-drift 13s ease-in-out infinite alternate; animation-timeline: scroll(root), auto; }
+  .bm-social-float--tiktok { animation: bm-social-parallax 1s linear both, bm-social-drift 15s ease-in-out infinite alternate; animation-timeline: scroll(root), auto; }
+  @keyframes bm-social-parallax { from { margin-top: -12px; } to { margin-top: 46px; } }
+  @keyframes bm-social-parallax-reverse { from { margin-top: 28px; } to { margin-top: -42px; } }
+}
+
+/* Premium tactile actions: clear feedback, restrained glow, tiny glints instead of noisy effects. */
+.bm-action-primary {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  box-shadow: 0 5px 0 rgba(44,42,105,.12), 0 10px 26px rgba(99,91,219,.12);
+}
+.bm-action-primary::after {
+  content: "";
+  position: absolute;
+  inset: -80% auto -80% -45%;
+  width: 32%;
+  pointer-events: none;
+  opacity: 0;
+  transform: rotate(20deg) translateX(-180%);
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.72), transparent);
+}
+.bm-action-primary:hover::after { opacity: .8; animation: bm-button-glint .7s var(--bm-ease) both; }
+.bm-action-primary:active { box-shadow: 0 1px 0 rgba(44,42,105,.12), 0 3px 10px rgba(99,91,219,.1) !important; }
+@keyframes bm-button-glint {
+  from { transform: rotate(20deg) translateX(-180%); }
+  to { transform: rotate(20deg) translateX(580%); }
+}
+.bm-app .bm-card-hover:hover { box-shadow: 0 16px 38px rgba(35,44,76,.09); }
+.bm-app .bm-calendar-day:focus-within { outline: 2px solid color-mix(in srgb, var(--bm-violet) 55%, transparent); outline-offset: -2px; }
+.bm-app .bm-calendar-add { font-size: 19px; font-weight: 450; }
+.bm-app .bm-calendar-add:hover { transform: translateY(-1px) scale(1.06); box-shadow: 0 5px 14px rgba(99,91,219,.14); }
+.bm-app .bm-calendar-day:hover .bm-calendar-add { opacity: 1; }
+.bm-app .bm-calendar-day[data-selected="true"] .bm-calendar-day-number { box-shadow: 0 0 0 3px color-mix(in srgb, var(--bm-violet) 10%, transparent); }
+.bm-app .bm-schedule-success {
+  animation: bm-success-arrive .48s var(--bm-ease) both;
+  border-color: rgba(36,135,93,.22) !important;
+  background: linear-gradient(135deg, rgba(36,135,93,.10), rgba(99,91,219,.055)) !important;
+}
+.bm-app .bm-schedule-success::before {
+  content: "✦";
+  display: inline-grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  margin-right: 9px;
+  border-radius: 999px;
+  background: rgba(36,135,93,.12);
+  color: #25845c;
+  animation: bm-success-spark 1.1s ease-out both;
+}
+@keyframes bm-success-arrive { from { opacity: .6; transform: translateY(5px) scale(.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes bm-success-spark {
+  0% { transform: scale(.5) rotate(-25deg); }
+  65% { transform: scale(1.15) rotate(12deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+
+/* Scroll-linked reveal is progressive enhancement only; normal scrolling remains native. */
+@supports (animation-timeline: view()) {
+  .bm-app .bm-reveal {
+    animation: bm-reveal-in linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 24%;
+  }
+  @keyframes bm-reveal-in { from { opacity: .62; transform: translateY(12px) scale(.995); } to { opacity: 1; transform: translateY(0) scale(1); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bm-social-float,
+  .bm-social-float--instagram,
+  .bm-social-float--linkedin,
+  .bm-social-float--tiktok,
+  .bm-social-float--facebook,
+  .bm-social-float--x,
+  .bm-social-float--pinterest { animation: none !important; translate: none !important; }
+  .bm-app .bm-reveal { animation: none !important; animation-timeline: auto !important; }
+  .bm-action-primary::after { display: none; }
+}
