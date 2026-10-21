@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import SocialPlatformIcon from "@/components/social-platform-icon";
 
 type Brand = { id: string; name: string };
 type Account = {
@@ -134,7 +135,7 @@ export default function SocialAccountsControl({
               const isConnected = connected.has(network.id);
               return (
                 <div key={network.id} className="flex items-center gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3 transition hover:border-white/[0.14] hover:bg-white/[0.045]">
-                  <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border bg-gradient-to-br ${tone(network.id)} text-xs font-black text-white`}>{network.mark}</div>
+                  <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border bg-gradient-to-br ${tone(network.id)} text-xs font-black text-white`}><SocialPlatformIcon platform={network.id} size={21} /></div>
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold text-white/85">{network.name}</p>
                     <p className="text-[10px] text-white/30">{network.category}</p>
@@ -155,21 +156,21 @@ export default function SocialAccountsControl({
 
       {pickerOpen && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
-          <button aria-label="Close add social account dialog" className="absolute inset-0 bg-black/70 backdrop-blur-md" onClick={() => setPickerOpen(false)} />
-          <div role="dialog" aria-modal="true" aria-labelledby="add-social-title" className="relative w-full max-w-2xl rounded-[26px] border border-white/10 bg-[#0c0e13] p-5 shadow-[0_30px_100px_rgba(0,0,0,.45)] sm:p-6">
+          <button aria-label="Close add social account dialog" className="absolute inset-0 bg-slate-950/35 backdrop-blur-md" onClick={() => setPickerOpen(false)} />
+          <div role="dialog" aria-modal="true" aria-labelledby="add-social-title" className="relative w-full max-w-2xl rounded-[26px] border border-violet-100 bg-white p-5 text-[#272541] shadow-[0_30px_100px_rgba(20,16,60,.24)] sm:p-6">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-violet-200/60">Connect destination</p>
-                <h3 id="add-social-title" className="mt-1 text-xl font-semibold">Choose a social network</h3>
-                <p className="mt-2 text-sm text-white/35">BrandMind only shows Connect where an actual provider integration is enabled.</p>
+                <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-violet-600">Connect destination</p>
+                <h3 id="add-social-title" className="mt-1 text-xl font-semibold text-[#25213f]">Choose a social network</h3>
+                <p className="mt-2 text-sm text-[#77768f]">Choose a channel to connect.</p>
               </div>
-              <button type="button" onClick={() => setPickerOpen(false)} className="rounded-xl border border-white/10 px-3 py-2 text-white/50 hover:text-white">×</button>
+              <button type="button" onClick={() => setPickerOpen(false)} className="rounded-xl border border-violet-100 px-3 py-2 text-[#77768f] hover:bg-violet-50">×</button>
             </div>
             <div className="mt-5 grid gap-2 sm:grid-cols-2">
               {filtered.map((network) => (
-                <button key={network.id} type="button" disabled={!network.live || connected.has(network.id)} onClick={() => openConnect(network.id)} className="flex items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.025] p-3 text-left disabled:cursor-not-allowed disabled:opacity-45">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-xs font-black">{network.mark}</span>
-                  <span className="flex-1"><span className="block text-sm font-semibold">{network.name}</span><span className="block text-[10px] text-white/30">{connected.has(network.id) ? "Already connected" : network.live ? "API connection available" : "Integration not enabled yet"}</span></span>
+                <button key={network.id} type="button" disabled={!network.live || connected.has(network.id)} onClick={() => openConnect(network.id)} className="flex items-center gap-3 rounded-xl border border-violet-100 bg-white p-3 text-left transition hover:border-violet-300 hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-45">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-violet-100 bg-violet-50 text-violet-700"><SocialPlatformIcon platform={network.id} size={20} /></span>
+                  <span className="flex-1"><span className="block text-sm font-semibold text-[#25213f]">{network.name}</span><span className="block text-[10px] text-[#85849c]">{connected.has(network.id) ? "Already connected" : network.live ? "API connection available" : "Integration not enabled yet"}</span></span>
                   <span className="text-xs text-white/35">{connected.has(network.id) ? "✓" : network.live ? "Connect →" : "Soon"}</span>
                 </button>
               ))}
