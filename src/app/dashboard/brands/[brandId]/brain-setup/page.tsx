@@ -16,6 +16,7 @@ export default function BrandBrainSetupPage({ params, searchParams }: BrandBrain
   const [source, setSource] = useState("");
   const [review, setReview] = useState<PendingReview | null>(null);
   const [loading, setLoading] = useState(false);
+  const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
   const [autoStarted, setAutoStarted] = useState(false);
 
@@ -26,13 +27,17 @@ export default function BrandBrainSetupPage({ params, searchParams }: BrandBrain
       setError("");
       try {
         if (query.auto === "1") {
-          const response = await fetch("/api/brand-brain/analyze-discovery", {
+          setProgress("Collecting website intelligence material…");
+          const materialResponse = await fetch("/api/brand-brain/analyze-discovery", {
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ brandId }),
           });
-          const data = await response.json() as SavedBrandBrainAnalysis & { error?: string };
-          if (!response.ok) throw new Error(data.error ?? "Automatic Brand Intelligence failed.");
+          const materialPayload = await materialResponse.json() as { sourceMaterial?: string; error?: string };
+          if (!materialResponse.ok || !materialPayload.sourceMaterial) {
+            throw new Error(materialPayload.error ?? "Website intelligence material could not be loaded.");
+          }
+          const data = await requestBrandBrainAutoSetup(brandId, materialPayload.sourceMaterial, setProgress);
           if (!cancelled) {
             setReview({ analysisId: data.analysisId, result: data.result });
             router.replace(`/dashboard/brands/${brandId}/brain-setup`);
@@ -61,18 +66,18 @@ export default function BrandBrainSetupPage({ params, searchParams }: BrandBrain
     setLoading(true);
     setError("");
     try {
-      const saved = await requestBrandBrainAutoSetup(brandId, source.slice(0, 30000));
+      const saved = await requestBrandBrainAutoSetup(brandId, source.slice(0, 30000), setProgress);
       setReview({ analysisId: saved.analysisId, result: saved.result });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Analysis failed.");
-    } finally { setLoading(false); }
+    } finally { setLoading(false); setProgress(""); }
   }
 
   return (
     <main className="min-h-[calc(100vh-4.25rem)] bg-[radial-gradient(circle_at_78%_0%,rgba(124,58,237,.14),transparent_30rem),radial-gradient(circle_at_10%_20%,rgba(34,211,238,.05),transparent_25rem)] px-4 py-6 text-white sm:px-6 lg:px-8 lg:py-8">
       <div className="rounded-[28px] border border-white/[0.08] bg-[linear-gradient(135deg,rgba(124,58,237,.16),rgba(255,255,255,.025)_52%,rgba(34,211,238,.06))] p-6 shadow-[0_26px_80px_rgba(0,0,0,.18)] sm:p-8"><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-violet-200/35">Brand Brain</p><h1 className="mt-2 text-3xl font-semibold tracking-[-0.045em] sm:text-4xl">AI Brand Brain Setup</h1>
       <p className="mt-3 max-w-3xl text-sm leading-6 text-white/40">Website Intelligence is analyzed automatically. Review and edit everything before it becomes trusted Brand Brain context.</p></div>
-      {loading && <div className="mt-5 rounded-2xl border border-white/[0.08] bg-white/[0.025] p-5 text-sm text-white/50 shadow-[0_18px_50px_rgba(0,0,0,.12)]">{query.auto === "1" ? "Analyzing your website intelligence…" : "Loading pending Brand Brain analysis…"}</div>}
+      {loading && <div className="mt-5 rounded-2xl border border-white/[0.08] bg-white/[0.025] p-5 text-sm text-white/50 shadow-[0_18px_50px_rgba(0,0,0,.12)]">{progress || (query.auto === "1" ? "Analyzing your website intelligence locally…" : "Loading pending Brand Brain analysis…")}</div>}
       {error && <div className="mt-5 rounded-2xl border border-red-300/15 bg-red-400/[0.07] p-4 text-sm text-red-200">{error}</div>}
       {review && <BrandBrainReview brandId={brandId} analysisId={review.analysisId} initialResult={review.result} />}
       {!loading && !review && autoStarted && (
