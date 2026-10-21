@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import type { ContentPlatform } from "@/lib/ai/ai-provider";
+type ContentPlatform = "facebook" | "instagram" | "linkedin" | "bluesky";
+type GeneratedContent = { title: string; caption: string; hashtags: string[]; rationale: string };
 
 const platforms: ContentPlatform[] = ["facebook", "instagram", "linkedin", "bluesky"];
 
@@ -14,28 +15,76 @@ export default function IntelligenceGeneratePage({ params }: { params: Promise<{
   const [platform, setPlatform] = useState<ContentPlatform>("linkedin");
   const [objective, setObjective] = useState("Educate and engage");
   const [format, setFormat] = useState("Social post");
-  const [result, setResult] = useState<{ title: string; caption: string; hashtags: string[]; rationale: string } | null>(null);
+  const [result, setResult] = useState<GeneratedContent | null>(null);
+  const [progress, setProgress] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  if (!brandId) {
-    void params.then(({ brandId: id }) => setBrandId(id));
-  }
+  useEffect(() => {
+    let active = true;
+    void params.then(({ brandId: id }) => {
+      if (active) setBrandId(id);
+    });
+    return () => { active = false; };
+  }, [params]);
 
   async function generate() {
     if (!brandId || !sourceContent.trim()) return;
-    setLoading(true); setError(null); setResult(null);
+    setLoading(true);
+    setError(null);
+    setResult(null);
+    setProgress("Loading approved Brand Brain context…");
     try {
-      const response = await fetch("/api/ai/generate", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ brandId, sourceContent, sourceTitle, sourceUrl, platform, objective, format }),
+      const contextResponse = await fetch("/api/ai/decision", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ brandId, mode: "context" }),
       });
-      const data = await response.json() as { result?: typeof result; error?: string };
-      if (!response.ok) throw new Error(data.error || "Generation failed.");
-      setResult(data.result ?? null);
+      const contextPayload = await contextResponse.json() as { knownContext?: Record<string, unknown>; error?: string };
+      if (!contextResponse.ok || !contextPayload.knownContext) {
+        throw new Error(contextPayload.error || "Approved brand context could not be loaded.");
+      }
+
+      const generated = await new Promise<GeneratedContent>((resolve, reject) => {
+        const worker = new Worker("/ai/local-reasoner.worker.js", { type: "module" });
+        let settled = false;
+        const finish = (callback: () => void) => {
+          if (settled) return;
+          settled = true;
+          worker.terminate();
+          callback();
+        };
+        worker.onmessage = (event: MessageEvent<{
+          type: "progress" | "content_result" | "result" | "error";
+          message?: string;
+          result?: GeneratedContent;
+        }>) => {
+          const message = event.data;
+          if (message.type === "progress") {
+            setProgress(message.message || "The local model is working…");
+          } else if (message.type === "content_result" && message.result) {
+            finish(() => resolve(message.result as GeneratedContent));
+          } else if (message.type === "error") {
+            finish(() => reject(new Error(message.message || "Local content generation failed.")));
+          } else {
+            finish(() => reject(new Error("The local model returned an unexpected response.")));
+          }
+        };
+        worker.onerror = () => finish(() => reject(new Error("The local AI worker could not run. Check browser compatibility and reload BrandMind.")));
+        worker.postMessage({
+          task: "generate_content",
+          input: { sourceTitle, sourceContent, sourceUrl, platform, objective, format },
+          knownContext: contextPayload.knownContext,
+        });
+      });
+      setResult(generated);
+      setProgress("Draft generated on this device. Review the content before publishing.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Generation failed.");
-    } finally { setLoading(false); }
+      setError(err instanceof Error ? err.message : "Local content generation failed.");
+      setProgress("");
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
