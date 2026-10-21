@@ -270,7 +270,7 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
           ))}
         </div>
       </aside>
-      {createAt && <ContentStudio brands={brands} accounts={accounts} initialScheduledAt={createAt} onClose={() => setCreateAt(null)} />}
+      {createAt && <ContentStudio brands={brands} accounts={accounts} initialScheduledAt={createAt} onClose={() => { setCreateAt(null); router.refresh(); }} />}
     </div>
   );
 }
