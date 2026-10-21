@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import SocialPlatformIcon from "@/components/social-platform-icon";
+import ContentStudio from "@/app/dashboard/content-studio/studio";
 
 export type CalendarItem = {
   id: string;
@@ -59,11 +60,12 @@ function formatTime(value: string) {
   return new Intl.DateTimeFormat("en-UG", { hour: "numeric", minute: "2-digit" }).format(new Date(value));
 }
 
-export default function CalendarView({ items }: { items: CalendarItem[] }) {
+export default function CalendarView({ items, brands, accounts }: { items: CalendarItem[]; brands: { id: string; name: string; websiteUrl: string | null }[]; accounts: { id: string; brand_id: string; platform: string; account_name: string | null; username: string | null; status: string }[] }) {
   const [month, setMonth] = useState(() => new Date());
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [busyId, setBusyId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState("");
+  const [createAt, setCreateAt] = useState<string | null>(null);
   const router = useRouter();
 
   async function movePost(item: CalendarItem, date: Date) {
@@ -196,14 +198,15 @@ export default function CalendarView({ items }: { items: CalendarItem[] }) {
                     {date.getDate()}
                   </button>
                   {date >= new Date(now.getFullYear(), now.getMonth(), now.getDate()) ? (
-                    <Link
-                      href={`/dashboard/content-studio?scheduledAt=${encodeURIComponent(scheduleValue)}&returnTo=${encodeURIComponent("/dashboard/calendar")}`}
+                    <button
+                      type="button"
+                      onClick={() => setCreateAt(scheduleValue)}
                       className="bm-calendar-add"
                       aria-label={`Create a post for ${new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric" }).format(date)}`}
                       title="Create post on this day"
                     >
                       +
-                    </Link>
+                    </button>
                   ) : (
                     <span className="bm-calendar-add cursor-not-allowed opacity-0" aria-hidden="true">+</span>
                   )}
@@ -236,7 +239,7 @@ export default function CalendarView({ items }: { items: CalendarItem[] }) {
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/30">Selected day</p>
             <h2 className="mt-2 text-xl font-semibold tracking-[-0.02em]">{new Intl.DateTimeFormat("en-US", { weekday: "long", month: "short", day: "numeric" }).format(selectedDate)}</h2>
           </div>
-          <Link href={`/dashboard/content-studio?returnTo=${encodeURIComponent("/dashboard/calendar")}`} className="bm-action-primary rounded-xl bg-white px-3 py-2 text-xs font-bold text-zinc-950">+ Create</Link>
+          <button type="button" onClick={() => { const next = new Date(selectedDate); const now = new Date(); next.setHours(sameDay(next, now) ? now.getHours() + 1 : 10, 0, 0, 0); setCreateAt(`${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}-${String(next.getDate()).padStart(2, "0")}T${String(next.getHours()).padStart(2, "0")}:${String(next.getMinutes()).padStart(2, "0")}`); }} className="bm-action-primary rounded-xl bg-white px-3 py-2 text-xs font-bold text-zinc-950">+ Create</button>
         </div>
 
         {feedback && <p aria-live="polite" className="mt-3 rounded-xl border border-violet-200 bg-violet-50 px-3 py-2 text-xs text-violet-800">{feedback}</p>}
@@ -267,6 +270,7 @@ export default function CalendarView({ items }: { items: CalendarItem[] }) {
           ))}
         </div>
       </aside>
+      {createAt && <ContentStudio brands={brands} accounts={accounts} initialScheduledAt={createAt} onClose={() => setCreateAt(null)} />}
     </div>
   );
 }
