@@ -3,11 +3,16 @@ import Link from "next/link";
 import { listMyWorkspacesAndBrands, getActiveWorkspace } from "@/lib/workspaces/workspace-service";
 
 type ContentItem = {
+  id: string;
   status: string;
   platform: string | null;
   created_at: string;
   published_at: string | null;
 };
+
+type SocialAccount = { id: string; platform: string; account_name: string | null; username: string | null; status: string };
+type ContentTarget = { status: string; content_id: string; social_account_id: string; published_at: string | null };
+type LearningEvent = { event_type: string; feedback_text: string | null; metadata: unknown; created_at: string };
 
 const platformMark = (platform: string) => {
   if (platform === "instagram") return "◎";
@@ -30,22 +35,46 @@ export default async function AnalyticsPage() {
   const activeWorkspace = await getActiveWorkspace(workspaces);
   const brandIds = (activeWorkspace?.brands ?? []).map((brand) => brand.id);
 
-  const { data: items, error } = brandIds.length
-    ? await supabase
-        .from("content_items")
-        .select("status,platform,created_at,published_at")
-        .in("brand_id", brandIds)
-    : { data: [], error: null };
+  const [{ data: items, error }, { data: rawAccounts }, { data: learningRows }] = await Promise.all([
+    brandIds.length
+      ? supabase.from("content_items").select("id,status,platform,created_at,published_at").in("brand_id", brandIds)
+      : Promise.resolve({ data: [], error: null }),
+    brandIds.length
+      ? supabase.from("social_accounts").select("id,platform,account_name,username,status").in("brand_id", brandIds)
+      : Promise.resolve({ data: [] }),
+    brandIds.length
+      ? supabase.from("brandmind_learning_events").select("event_type,feedback_text,metadata,created_at").in("brand_id", brandIds).order("created_at", { ascending: false }).limit(100)
+      : Promise.resolve({ data: [] }),
+  ]);
 
   const all = (items ?? []) as ContentItem[];
+  const accounts = (rawAccounts ?? []) as SocialAccount[];
+  const contentIds = all.map((item) => item.id);
+  const accountIds = accounts.map((account) => account.id);
+  const { data: rawTargets } = contentIds.length && accountIds.length
+    ? await supabase.from("content_targets").select("status,content_id,social_account_id,published_at").in("content_id", contentIds).in("social_account_id", accountIds)
+    : { data: [] };
+  const targets = (rawTargets ?? []) as ContentTarget[];
+  const learningEvents = (learningRows ?? []) as LearningEvent[];
   const count = (status: string) => all.filter((item) => item.status === status).length;
-  const platforms = [...new Set(all.map((item) => item.platform).filter(Boolean))] as string[];
+  const platforms = [...new Set(accounts.map((account) => account.platform))].sort();
   const published = all.filter((item) => item.status === "published");
   const publishedThisMonth = published.filter((item) => {
     const date = item.published_at ? new Date(item.published_at) : null;
     const now = new Date();
     return !!date && date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth();
   }).length;
+  const feedbackEvents = learningEvents.filter((event) => event.event_type === "feedback" && typeof event.feedback_text === "string" && event.feedback_text.trim());
+  const positiveFeedback = feedbackEvents.filter((event) => {
+    const metadata = event.metadata && typeof event.metadata === "object" && !Array.isArray(event.metadata) ? event.metadata as Record<string, unknown> : {};
+    return metadata.feedbackCategory === "positive";
+  }).length;
+  const negativeFeedback = feedbackEvents.filter((event) => {
+    const metadata = event.metadata && typeof event.metadata === "object" && !Array.isArray(event.metadata) ? event.metadata as Record<string, unknown> : {};
+    return metadata.feedbackCategory === "negative";
+  }).length;
+  const publishedTargets = targets.filter((target) => target.status === "published").length;
+  const failedTargets = targets.filter((target) => target.status === "failed").length;
 
   return (
     <main className="min-h-[calc(100vh-4.25rem)] bg-[radial-gradient(circle_at_82%_0%,rgba(124,58,237,.13),transparent_30rem),radial-gradient(circle_at_12%_30%,rgba(34,211,238,.06),transparent_25rem)] px-4 py-6 text-white sm:px-6 lg:px-8 lg:py-8">
@@ -93,15 +122,18 @@ export default async function AnalyticsPage() {
                 {platforms.length ? (
                   <div className="mt-6 grid gap-3 sm:grid-cols-2">
                     {platforms.map((platform) => {
-                      const total = all.filter((item) => item.platform === platform).length;
-                      const publishedCount = all.filter((item) => item.platform === platform && item.status === "published").length;
+                      const platformAccounts = accounts.filter((account) => account.platform === platform);
+                      const platformTargets = targets.filter((target) => platformAccounts.some((account) => account.id === target.social_account_id));
+                      const total = platformTargets.length;
+                      const publishedCount = platformTargets.filter((target) => target.status === "published").length;
+                      const failedCount = platformTargets.filter((target) => target.status === "failed").length;
                       return (
                         <div key={platform} className="rounded-2xl border border-white/[0.07] bg-white/[0.025] p-4 transition hover:border-white/[0.13] hover:bg-white/[0.04]">
                           <div className="flex items-center gap-3">
                             <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-gradient-to-br from-violet-300/15 to-cyan-300/10 text-xs font-bold text-white/80">{platformMark(platform)}</span>
                             <div className="min-w-0">
                               <p className="font-semibold capitalize text-white/80">{platform}</p>
-                              <p className="text-xs text-white/30">{total} content item{total === 1 ? "" : "s"}</p>
+                              <p className="text-xs text-white/30">{platformAccounts.length} connected account{platformAccounts.length === 1 ? "" : "s"}</p>
                             </div>
                           </div>
                           <div className="mt-4 flex items-end justify-between text-xs">
@@ -122,17 +154,30 @@ export default async function AnalyticsPage() {
 
               <div className="rounded-[26px] border border-white/[0.08] bg-[linear-gradient(145deg,rgba(124,58,237,.10),rgba(255,255,255,.025))] p-6 shadow-[0_22px_70px_rgba(0,0,0,.14)]">
                 <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-violet-200/35">Learning layer</p>
-                <h2 className="mt-2 text-xl font-semibold">From publishing to intelligence</h2>
+                <h2 className="mt-2 text-xl font-semibold">Draft feedback signals</h2>
                 <p className="mt-3 text-sm leading-6 text-white/40">
-                  BrandMind will eventually connect published posts with provider performance, content characteristics and publishing context so future recommendations can be based on evidence.
+                  Explicit feedback from Content Studio is stored separately from approved brand knowledge and can guide future local generation.
                 </p>
-                <div className="mt-6 space-y-2">
-                  {["Publish", "Measure", "Learn", "Improve"].map((step, index) => (
-                    <div key={step} className="flex items-center gap-3 rounded-xl border border-white/[0.06] bg-black/10 px-3 py-2.5">
-                      <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-white/[0.06] text-[10px] font-bold text-white/45">{index + 1}</span>
-                      <span className="text-sm font-medium text-white/65">{step}</span>
-                    </div>
-                  ))}
+                <div className="mt-5 grid grid-cols-2 gap-3">
+                  <div className="rounded-2xl border border-emerald-300/10 bg-emerald-300/[0.04] p-4">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-emerald-100/40">Useful</p>
+                    <p className="mt-2 text-2xl font-semibold text-emerald-100/85">{positiveFeedback}</p>
+                  </div>
+                  <div className="rounded-2xl border border-amber-300/10 bg-amber-300/[0.04] p-4">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-amber-100/40">Needs work</p>
+                    <p className="mt-2 text-2xl font-semibold text-amber-100/85">{negativeFeedback}</p>
+                  </div>
+                </div>
+                <div className="mt-4 space-y-2">
+                  <div className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-black/10 px-3 py-2.5 text-xs">
+                    <span className="text-white/45">Published destinations</span>
+                    <span className="font-semibold text-white/75">{publishedTargets}</span>
+                  </div>
+                  <div className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-black/10 px-3 py-2.5 text-xs">
+                    <span className="text-white/45">Failed destinations</span>
+                    <span className="font-semibold text-white/75">{failedTargets}</span>
+                  </div>
+                  <p className="text-[10px] leading-4 text-white/25">Feedback counts use the 100 most recent learning events. Social-platform impressions and engagement are not yet connected.</p>
                 </div>
               </div>
             </section>
