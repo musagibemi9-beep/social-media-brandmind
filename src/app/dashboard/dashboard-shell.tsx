@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import SocialPlatformIcon from "@/components/social-platform-icon";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -186,7 +187,7 @@ export default function DashboardShell({
               <div className="mt-2 space-y-1">
                 {accounts.length ? accounts.slice(0, 5).map((account) => (
                   <Link key={account.id} href="/dashboard/social-accounts" className="group flex items-center gap-2.5 rounded-xl border border-transparent px-2.5 py-2 text-sm text-white/55 transition hover:border-white/[0.06] hover:bg-white/[0.045] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.035] text-[10px] font-bold text-white/80 transition group-hover:border-white/15">{platformMark(account.platform)}</span>
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.035] text-[10px] font-bold text-white/80 transition group-hover:border-white/15"><SocialPlatformIcon platform={account.platform} size={16} /></span>
                     <span className="min-w-0">
                       <span className="block truncate text-xs font-medium">{account.account_name || account.username || platformLabel(account.platform)}</span>
                       <span className="block truncate text-[10px] text-white/30">{platformLabel(account.platform)}</span>
