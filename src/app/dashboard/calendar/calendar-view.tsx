@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import SocialPlatformIcon from "@/components/social-platform-icon";
 
 export type CalendarItem = {
   id: string;
@@ -209,7 +210,7 @@ export default function CalendarView({ items }: { items: CalendarItem[] }) {
                   <span className="block space-y-1">
                     {dayItems.slice(0, 3).map((item) => (
                       <span key={item.id} draggable={item.status !== "published" && item.status !== "publishing"} onDragStart={(event) => { event.dataTransfer.setData("text/brandmind-target", item.id); event.dataTransfer.effectAllowed = "move"; }} title="Drag to move this post to another day" className={`block truncate rounded-lg border px-1.5 py-1 text-[10px] font-semibold sm:text-xs ${item.status === "published" ? "border-emerald-300/15 bg-emerald-300/[0.07] text-emerald-200" : item.status === "failed" ? "border-red-300/15 bg-red-300/[0.07] text-red-200" : item.status === "publishing" ? "border-amber-300/15 bg-amber-300/[0.07] text-amber-200" : "border-cyan-300/15 bg-cyan-300/[0.07] text-cyan-200"}`}>
-                        <span className="mr-1">{platformMark(item.account?.platform)}</span>
+                        <span className="mr-1 inline-flex align-middle"><SocialPlatformIcon platform={item.account?.platform || ""} size={12} /></span>
                         {item.content?.title || "Untitled"}
                       </span>
                     ))}
@@ -241,7 +242,7 @@ export default function CalendarView({ items }: { items: CalendarItem[] }) {
             <article key={item.id} draggable={item.status !== "published" && item.status !== "publishing"} onDragStart={(event) => { event.dataTransfer.setData("text/brandmind-target", item.id); event.dataTransfer.effectAllowed = "move"; }} className="group rounded-2xl border border-white/[0.07] bg-black/10 p-4 transition hover:border-violet-200/70 hover:shadow-md">
               <div className="flex items-center justify-between gap-3">
                 <span className="flex min-w-0 items-center gap-2 text-xs font-semibold capitalize text-white/70">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] text-[11px] text-white/55">{platformMark(item.account?.platform)}</span>
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] text-[11px] text-white/55"><SocialPlatformIcon platform={item.account?.platform || ""} size={15} /></span>
                   <span className="truncate">{item.account?.account_name || item.account?.username || item.account?.platform || "Destination"}</span>
                 </span>
                 <span className="shrink-0 text-xs font-semibold text-white/30">{item.scheduled_at ? formatTime(item.scheduled_at) : "Unscheduled"}</span>
