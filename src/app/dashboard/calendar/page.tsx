@@ -3,7 +3,8 @@ import Link from "next/link";
 import { getActiveWorkspace, listMyWorkspacesAndBrands } from "@/lib/workspaces/workspace-service";
 import CalendarView, { type CalendarItem } from "./calendar-view";
 
-type CalendarBrand = { id: string; name: string };
+type CalendarBrand = { id: string; name: string; website_url?: string | null };
+type CalendarAccount = { id: string; brand_id: string; platform: string; account_name: string | null; username: string | null; status: string };
 type CalendarContent = {
   id: string;
   title: string;
@@ -42,6 +43,10 @@ export default async function CalendarPage() {
   const workspaces = await listMyWorkspacesAndBrands();
   const activeWorkspace = await getActiveWorkspace(workspaces);
   const brandIds = (activeWorkspace?.brands ?? []).map((brand) => brand.id);
+
+  const { data: socialAccounts } = brandIds.length
+    ? await supabase.from("social_accounts").select("id,brand_id,platform,account_name,username,status").in("brand_id", brandIds).eq("status", "connected").order("created_at", { ascending: false })
+    : { data: [] as CalendarAccount[] };
 
   const { data: targets, error } = await supabase
     .from("content_targets")
@@ -106,7 +111,7 @@ export default async function CalendarPage() {
         {error ? (
           <div className="mt-6 rounded-2xl border border-red-300/15 bg-red-300/[0.05] p-5 text-sm text-red-200">Unable to load the publishing calendar: {error.message}</div>
         ) : (
-          <CalendarView items={items} />
+          <CalendarView items={items} brands={(activeWorkspace?.brands ?? []).map((brand) => ({ id: brand.id, name: brand.name, websiteUrl: brand.website_url }))} accounts={(socialAccounts ?? []) as CalendarAccount[]} />
         )}
       </div>
     </main>
