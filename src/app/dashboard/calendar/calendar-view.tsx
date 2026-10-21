@@ -49,6 +49,10 @@ function sameDay(a: Date, b: Date) {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 }
 
+function localDateKey(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
 function formatTime(value: string) {
   return new Intl.DateTimeFormat("en-UG", { hour: "numeric", minute: "2-digit" }).format(new Date(value));
 }
@@ -73,7 +77,7 @@ export default function CalendarView({ items }: { items: CalendarItem[] }) {
     for (const item of items) {
       if (!item.scheduled_at) continue;
       const date = new Date(item.scheduled_at);
-      const key = date.toISOString().slice(0, 10);
+      const key = localDateKey(date);
       const current = map.get(key) ?? [];
       current.push(item);
       map.set(key, current);
@@ -118,7 +122,7 @@ export default function CalendarView({ items }: { items: CalendarItem[] }) {
 
         <div className="grid grid-cols-7">
           {days.map((date) => {
-            const key = date.toISOString().slice(0, 10);
+            const key = localDateKey(date);
             const dayItems = itemsByDay.get(key) ?? [];
             const inMonth = date.getMonth() === month.getMonth();
             const isSelected = sameDay(date, selectedDate);
@@ -149,14 +153,18 @@ export default function CalendarView({ items }: { items: CalendarItem[] }) {
                   >
                     {date.getDate()}
                   </button>
-                  <Link
-                    href={`/dashboard/content-studio?scheduledAt=${encodeURIComponent(scheduleValue)}`}
-                    className="bm-calendar-add"
-                    aria-label={`Create a post for ${new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric" }).format(date)}`}
-                    title="Create post on this day"
-                  >
-                    +
-                  </Link>
+                  {date >= new Date(now.getFullYear(), now.getMonth(), now.getDate()) ? (
+                    <Link
+                      href={`/dashboard/content-studio?scheduledAt=${encodeURIComponent(scheduleValue)}`}
+                      className="bm-calendar-add"
+                      aria-label={`Create a post for ${new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric" }).format(date)}`}
+                      title="Create post on this day"
+                    >
+                      +
+                    </Link>
+                  ) : (
+                    <span className="bm-calendar-add cursor-not-allowed opacity-0" aria-hidden="true">+</span>
+                  )}
                 </div>
                 <button
                   type="button"
