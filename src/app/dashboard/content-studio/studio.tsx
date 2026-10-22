@@ -278,7 +278,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
   }
 
   async function generate() {
-    if (!sourceContent.trim() && aiTask !== "rewrite" && !(aiTask === "rewrite" && caption.trim())) {
+    if (!sourceContent.trim() && !(aiTask === "rewrite" && caption.trim())) {
       setStatus("Describe the topic or idea you want GPT to work on.");
       return;
     }
