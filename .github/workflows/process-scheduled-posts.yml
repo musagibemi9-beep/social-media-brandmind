@@ -21,7 +21,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -z "${CRON_SECRET}" ]]; then
-            echo "::error::Add CRON_SECRET under GitHub repository Settings > Secrets and variables > Actions, and set the same value in Vercel Production environment variables."
+            echo "::error::GitHub Actions secret CRON_SECRET is missing. Configure it in repository Settings > Secrets and variables > Actions, and set the matching value in Vercel Production environment variables."
             exit 1
           fi
 
@@ -29,7 +29,7 @@ jobs:
           status_code="$(curl --silent --show-error --output "${response_file}" --write-out "%{http_code}" --max-time 240 \
             --request GET \
             --header "Authorization: Bearer ${CRON_SECRET}" \
-            "https://social-media-brandmind-rjwgm6n07-financial-os3.vercel.app/api/publishing/process")"
+            "https://social-media-brandmind.vercel.app/api/publishing/process")"
           cat "${response_file}"
           rm -f "${response_file}"
 
