@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
 import { publishToSocialAccount, SocialPublishError } from "@/lib/social/social-publishing";
 
 export const maxDuration = 60;
@@ -16,7 +15,7 @@ async function isAuthorizedScheduler(request: Request) {
   if (!candidateToken) return false;
 
   try {
-    const client = await createClient();
+    const client = createAdminClient();
     const { data, error } = await client.rpc("verify_brandmind_publishing_cron_token", {
       candidate_token: candidateToken,
     });
