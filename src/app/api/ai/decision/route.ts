@@ -115,13 +115,27 @@ export async function POST(request: Request) {
     });
 
     if (!response.ok) {
-      const errorData = await response.json().catch(() => null) as { error?: { message?: string } } | null;
-      console.error("OpenAI content generation failed:", response.status, errorData?.error?.message);
+      const errorData = await response.json().catch(() => null) as {
+        error?: { message?: string; code?: string; type?: string };
+      } | null;
+      const providerMessage = errorData?.error?.message?.slice(0, 240);
+      const providerCode = errorData?.error?.code || errorData?.error?.type || null;
+      console.error("OpenAI content generation failed:", response.status, providerCode, providerMessage);
+      const userMessage = response.status === 429
+        ? "The OpenAI API usage limit was reached. Check API billing/usage or try again later."
+        : response.status === 401
+          ? "OpenAI rejected the API key. Check the OPENAI_API_KEY value in the Production environment."
+          : response.status === 403
+            ? "The OpenAI API project does not have permission to use this model or endpoint. Check project access and model availability."
+            : response.status === 400
+              ? "OpenAI rejected the request format. The error details are included below."
+              : "GPT could not generate content right now. Check the provider details below.";
       return NextResponse.json({
-        error: response.status === 429
-          ? "The AI service is busy or its usage limit has been reached. Try again shortly."
-          : "GPT could not generate content right now. Please try again.",
+        error: userMessage,
         code: response.status === 429 ? "AI_RATE_LIMITED" : "AI_PROVIDER_ERROR",
+        providerStatus: response.status,
+        providerCode,
+        detail: providerMessage,
       }, { status: response.status === 429 ? 429 : 502 });
     }
 
