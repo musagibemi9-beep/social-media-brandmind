@@ -305,9 +305,10 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
           count: 5,
         }),
       });
-      const payload = await response.json() as { generated?: Generated; error?: string };
+      const payload = await response.json() as { generated?: Generated; error?: string; detail?: string; providerStatus?: number; providerCode?: string };
       if (!response.ok || !payload.generated) {
-        throw new Error(payload.error || "GPT content generation failed.");
+        const diagnostic = [payload.providerStatus ? `HTTP ${payload.providerStatus}` : "", payload.providerCode || "", payload.detail || ""].filter(Boolean).join(" · ");
+        throw new Error([payload.error || "GPT content generation failed.", diagnostic].filter(Boolean).join(" — "));
       }
       const result = payload.generated;
       setAiIdeas(Array.isArray(result.ideas) ? result.ideas : []);
