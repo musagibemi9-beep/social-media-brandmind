@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { decryptSocialToken, encryptSocialToken } from "./social-token-crypto";
 import { getProviderConfig, getInstagramDirectProviderConfig } from "./social-oauth";
 
@@ -24,7 +24,7 @@ export async function getValidSocialAccessToken(account: {
     const response = await fetch(url, { cache: "no-store" });
     const data = await response.json() as Record<string, unknown>;
     if (!response.ok || typeof data.access_token !== "string") throw new Error("Instagram authorization refresh failed. Reconnect the account.");
-    const supabase = await createClient();
+    const supabase = createAdminClient();
     const tokenExpiresAt = typeof data.expires_in === "number" ? new Date(Date.now() + data.expires_in * 1000).toISOString() : null;
     await supabase.from("social_accounts").update({
       access_token_encrypted: await encryptSocialToken(data.access_token),
@@ -42,7 +42,7 @@ export async function getValidSocialAccessToken(account: {
     const response = await fetch(service + "/xrpc/com.atproto.server.refreshSession", { method: "POST", headers: { Authorization: "Bearer " + refreshToken }, cache: "no-store" });
     const data = await response.json().catch(() => ({})) as Record<string, unknown>;
     if (!response.ok || typeof data.accessJwt !== "string") throw new Error("Bluesky authorization refresh failed. Reconnect the account.");
-    const supabase = await createClient();
+    const supabase = createAdminClient();
     await supabase.from("social_accounts").update({
       access_token_encrypted: await encryptSocialToken(data.accessJwt),
       refresh_token_encrypted: typeof data.refreshJwt === "string" ? await encryptSocialToken(data.refreshJwt) : account.refresh_token_encrypted,
@@ -73,7 +73,7 @@ export async function getValidSocialAccessToken(account: {
     if (!response.ok || typeof data.access_token !== "string") {
       throw new Error("TikTok authorization refresh failed. Reconnect the account.");
     }
-    const supabase = await createClient();
+    const supabase = createAdminClient();
     const tokenExpiresAt = typeof data.expires_in === "number"
       ? new Date(Date.now() + data.expires_in * 1000).toISOString()
       : null;
@@ -113,7 +113,7 @@ export async function getValidSocialAccessToken(account: {
     });
     const data = await response.json() as Record<string, unknown>;
     if (!response.ok || typeof data.access_token !== "string") throw new Error("X authorization refresh failed. Reconnect the account.");
-    const supabase = await createClient();
+    const supabase = createAdminClient();
     const tokenExpiresAt = typeof data.expires_in === "number"
       ? new Date(Date.now() + data.expires_in * 1000).toISOString()
       : null;
@@ -138,7 +138,7 @@ export async function getValidSocialAccessToken(account: {
   const response = await fetch(config.tokenUrl, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body, cache: "no-store" });
   const data = await response.json() as Record<string, unknown>;
   if (!response.ok || typeof data.access_token !== "string") throw new Error("Social authorization refresh failed. Reconnect the account.");
-  const supabase = await createClient();
+  const supabase = createAdminClient();
   const tokenExpiresAt = typeof data.expires_in === "number" ? new Date(Date.now() + data.expires_in * 1000).toISOString() : null;
   const nextRefreshToken = typeof data.refresh_token === "string" ? data.refresh_token : refreshToken;
   const refreshTokenExpiresAt = typeof data.refresh_token_expires_in === "number" ? new Date(Date.now() + data.refresh_token_expires_in * 1000).toISOString() : account.refresh_token_expires_at ?? null;
@@ -147,6 +147,6 @@ export async function getValidSocialAccessToken(account: {
 }
 
 export async function markSocialAccountError(accountId: string, message: string, status: "error" | "expired" = "error") {
-  const supabase = await createClient();
+  const supabase = createAdminClient();
   await supabase.from("social_accounts").update({ status, last_error: message, updated_at: new Date().toISOString() }).eq("id", accountId);
 }
