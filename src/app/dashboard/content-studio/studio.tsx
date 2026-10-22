@@ -6,7 +6,7 @@ import SocialPlatformIcon from "@/components/social-platform-icon";
 
 type Brand = { id: string; name: string; websiteUrl: string | null };
 type Account = { id: string; brand_id: string; platform: string; account_name: string | null; username: string | null; status: string };
-type Generated = { title: string; caption: string; hashtags: string[]; rationale: string };
+type Generated = { title: string; caption: string; hashtags: string[]; rationale: string; ideas?: string[]; creativeDirections?: string[]; suggestedPlatforms?: string[] };
 type Media = { url: string; previewUrl?: string; name: string; size: number; status: "uploading" | "uploaded" | "failed"; error?: string };
 
 const platforms = ["tiktok", "instagram", "facebook", "linkedin", "x", "pinterest", "bluesky"] as const;
@@ -80,6 +80,8 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
   const [objective, setObjective] = useState("Educate and build trust");
   const [aiOpen, setAiOpen] = useState(false);
   const [aiPlatform, setAiPlatform] = useState<(typeof platforms)[number]>("linkedin");
+  const [aiTask, setAiTask] = useState<"ideas" | "draft" | "rewrite" | "campaign">("draft");
+  const [aiIdeas, setAiIdeas] = useState<string[]>([]);
   const [previewPlatform, setPreviewPlatform] = useState("instagram");
   const [media, setMedia] = useState<Media[]>([]);
   const [selectedAccounts, setSelectedAccounts] = useState<string[]>([]);
@@ -276,8 +278,8 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
   }
 
   async function generate() {
-    if (!sourceContent.trim()) {
-      setStatus("Add an idea or source material before generating.");
+    if (!sourceContent.trim() && aiTask !== "rewrite" && !(aiTask === "rewrite" && caption.trim())) {
+      setStatus("Describe the topic or idea you want GPT to work on.");
       return;
     }
     if (!brandId) {
@@ -285,70 +287,43 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
       return;
     }
     setLoading(true);
-    setStatus("Loading approved Brand Brain context…");
+    setStatus("GPT is using your approved Brand Brain context…");
+    setAiIdeas([]);
     try {
-      const contextResponse = await fetch("/api/ai/decision", {
+      const response = await fetch("/api/ai/decision", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ brandId, mode: "context" }),
+        body: JSON.stringify({
+          brandId,
+          mode: "generate",
+          task: aiTask,
+          prompt: sourceContent.trim(),
+          existingDraft: caption,
+          platform: aiPlatform,
+          format: "social-post",
+          objective,
+          count: 5,
+        }),
       });
-      const contextPayload = await contextResponse.json() as { knownContext?: Record<string, unknown>; error?: string };
-      if (!contextResponse.ok || !contextPayload.knownContext) {
-        throw new Error(contextPayload.error || "Approved brand context could not be loaded.");
+      const payload = await response.json() as { generated?: Generated; error?: string };
+      if (!response.ok || !payload.generated) {
+        throw new Error(payload.error || "GPT content generation failed.");
       }
-
-      const result = await new Promise<Generated>((resolve, reject) => {
-        const worker = new Worker("/ai/local-reasoner.worker.js", { type: "module" });
-        let settled = false;
-        const finish = (callback: () => void) => {
-          if (settled) return;
-          settled = true;
-          worker.terminate();
-          callback();
-        };
-        worker.onmessage = (event: MessageEvent<{
-          type: "progress" | "content_result" | "result" | "error";
-          message?: string;
-          result?: Generated;
-        }>) => {
-          const message = event.data;
-          if (message.type === "progress") {
-            setStatus(message.message || "The local model is working…");
-            return;
-          }
-          if (message.type === "content_result" && message.result) {
-            finish(() => resolve(message.result as Generated));
-            return;
-          }
-          if (message.type === "error") {
-            finish(() => reject(new Error(message.message || "Local content generation failed.")));
-            return;
-          }
-          finish(() => reject(new Error("The local model returned an unexpected response.")));
-        };
-        worker.onerror = () => finish(() => reject(new Error("The local AI worker could not run. Check browser compatibility and reload BrandMind.")));
-        worker.postMessage({
-          task: "generate_content",
-          input: {
-            sourceTitle: title,
-            sourceContent,
-            sourceUrl: sourceUrl || null,
-            platform: aiPlatform,
-            format: "social-post",
-            objective,
-          },
-          knownContext: contextPayload.knownContext,
-        });
-      });
-      setTitle(result.title);
-      setCaption(result.caption);
-      setRationale(result.rationale);
-      setDraftFeedback(null);
-      setFeedbackStatus("");
-      setHashtags(result.hashtags.join(" "));
-      setStatus("Draft generated on this device. Review and edit it before publishing.");
+      const result = payload.generated;
+      setAiIdeas(Array.isArray(result.ideas) ? result.ideas : []);
+      if (aiTask !== "ideas") {
+        if (result.title) setTitle(result.title);
+        if (result.caption) setCaption(result.caption);
+        setRationale(result.rationale || "");
+        setHashtags(Array.isArray(result.hashtags) ? result.hashtags.join(" ") : "");
+        setDraftFeedback(null);
+        setFeedbackStatus("");
+      }
+      setStatus(aiTask === "ideas"
+        ? "Content ideas generated. Select one and use it as your next brief."
+        : "GPT draft ready. Review and edit it before saving, scheduling, or publishing.");
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Local content generation failed.");
+      setStatus(error instanceof Error ? error.message : "GPT content generation failed.");
     } finally {
       setLoading(false);
     }
@@ -556,20 +531,29 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
             </div>
             {aiOpen && (
               <div className="mt-5 rounded-2xl border border-violet-300/[0.14] bg-violet-300/[0.035] p-4 sm:p-5">
-                <label className="block text-xs font-semibold text-white/65" htmlFor="ai-source-content">What should the post be about?</label>
-                <textarea id="ai-source-content" value={sourceContent} onChange={(e) => setSourceContent(e.target.value)} placeholder="Share an idea, announcement, lesson, or story…" className="mt-2 min-h-24 w-full rounded-xl border border-white/[0.08] bg-black/10 p-3 text-sm leading-6 text-white outline-none placeholder:text-white/20" />
+                <label className="block text-xs font-semibold text-white/65" htmlFor="ai-source-content">What do you want GPT to help with?</label>
+                <textarea id="ai-source-content" value={sourceContent} onChange={(e) => setSourceContent(e.target.value)} placeholder="Describe a topic, campaign goal, announcement, audience need, or content idea…" className="mt-2 min-h-24 w-full rounded-xl border border-white/[0.08] bg-black/10 p-3 text-sm leading-6 text-white outline-none placeholder:text-white/20" />
+                <label className="mt-3 block text-[11px] text-white/40">Creative task
+                  <select value={aiTask} onChange={(e) => setAiTask(e.target.value as typeof aiTask)} className="mt-1 block w-full rounded-xl border border-white/[0.08] bg-[#11131a] px-3 py-3 text-xs text-white outline-none">
+                    <option value="draft">Draft a post</option>
+                    <option value="ideas">Generate content ideas</option>
+                    <option value="campaign">Plan a content series</option>
+                    <option value="rewrite">Improve my current draft</option>
+                  </select>
+                </label>
                 <div className="mt-3 grid gap-2 sm:grid-cols-2">
                   <label className="text-[11px] text-white/40">Write for
                     <select value={aiPlatform} onChange={(e) => setAiPlatform(e.target.value as typeof aiPlatform)} className="mt-1 block w-full rounded-xl border border-white/[0.08] bg-[#11131a] px-3 py-3 text-xs text-white outline-none">
                       {platforms.map((platform) => <option key={platform} value={platform}>{platformLabel[platform] || platform}</option>)}
                     </select>
                   </label>
-                  <label className="text-[11px] text-white/40">Reference link (not fetched by local AI)
+                  <label className="text-[11px] text-white/40">Reference link (context only; not automatically fetched)
                     <input value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} placeholder="https://…" className="mt-1 block w-full rounded-xl border border-white/[0.08] bg-black/10 px-3 py-3 text-xs text-white outline-none placeholder:text-white/20" />
                   </label>
                 </div>
-                <button type="button" onClick={generate} disabled={loading || !sourceContent.trim()} className="bm-action-primary mt-3 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-zinc-950 disabled:opacity-40">{loading ? "Writing…" : "Generate a caption"}</button>
-                <p className="mt-2 text-[10px] leading-4 text-white/30">BrandMind fills in the message above. Review and edit it before publishing.</p>
+                <button type="button" onClick={generate} disabled={loading || (!sourceContent.trim() && !(aiTask === "rewrite" && caption.trim()))} className="bm-action-primary mt-3 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-zinc-950 disabled:opacity-40">{loading ? "GPT is working…" : aiTask === "ideas" ? "Generate ideas" : aiTask === "campaign" ? "Plan content series" : aiTask === "rewrite" ? "Improve draft" : "Generate a post"}</button>
+                <p className="mt-2 text-[10px] leading-4 text-white/30">GPT uses this brand’s approved knowledge and voice. Results stay editable; nothing is published automatically.</p>
+                {aiIdeas.length > 0 && <div className="mt-3 space-y-2"><p className="text-[10px] font-bold uppercase tracking-wider text-violet-100/60">Suggested concepts</p>{aiIdeas.map((idea, index) => <button key={index} type="button" onClick={() => { setSourceContent(idea); setAiTask("draft"); }} className="block w-full rounded-xl border border-white/[0.08] bg-black/10 p-3 text-left text-xs leading-5 text-white/75 hover:border-violet-300/30">{idea}<span className="mt-1 block text-[10px] text-violet-200/50">Use this idea →</span></button>)}</div>
                 {rationale && <p className="mt-3 rounded-xl border border-violet-300/10 bg-violet-300/[0.04] p-3 text-xs leading-5 text-violet-100/60"><span className="font-semibold text-violet-100/80">Why this draft:</span> {rationale}</p>}
                 {caption.trim() && <div className="mt-3 flex flex-wrap items-center gap-2">
                   <span className="mr-1 text-[10px] text-white/35">Draft quality</span>
