@@ -135,23 +135,23 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
   };
 
   return (
-    <div className="mt-6 grid gap-5 xl:grid-cols-[minmax(0,1fr)_370px]">
-      <section className="bm-calendar-panel bm-reveal overflow-hidden rounded-[26px] border border-white/[0.08] bg-white/[0.025] shadow-[0_24px_70px_rgba(0,0,0,.18)]">
-        <div className="flex flex-col justify-between gap-4 border-b border-white/[0.07] p-5 sm:flex-row sm:items-center sm:p-6">
+    <div className="bm-calendar-layout mt-6 grid gap-5 xl:grid-cols-[minmax(0,1fr)_370px]">
+      <section className="bm-calendar-panel bm-calendar-month-panel bm-reveal overflow-hidden rounded-[26px] border border-white/[0.08] bg-white/[0.025] shadow-[0_24px_70px_rgba(0,0,0,.18)]">
+        <div className="bm-calendar-month-heading flex flex-col justify-between gap-4 border-b border-white/[0.07] p-5 sm:flex-row sm:items-center sm:p-6">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/30">Content calendar</p>
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-blue-600">Publishing schedule</p>
             <h2 className="mt-2 text-xl font-semibold tracking-[-0.02em]">{monthLabel(month)}</h2>
           </div>
           <div className="flex items-center gap-2">
-            <button onClick={goToday} className="rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2 text-xs font-semibold text-white/60 hover:bg-white/[0.06]">Today</button>
-            <button onClick={() => moveMonth(-1)} aria-label="Previous month" className="rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2 text-sm font-semibold text-white/60 hover:bg-white/[0.06]">←</button>
+            <button onClick={goToday} className="bm-calendar-nav-button rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2 text-xs font-semibold hover:bg-white/[0.06]">Today</button>
+            <button onClick={() => moveMonth(-1)} aria-label="Previous month" className="bm-calendar-nav-button rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2 text-sm font-semibold hover:bg-white/[0.06]">←</button>
             <button onClick={() => moveMonth(1)} aria-label="Next month" className="rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2 text-sm font-semibold text-white/60 hover:bg-white/[0.06]">→</button>
           </div>
         </div>
 
-        <div className="grid grid-cols-7 border-b border-white/[0.07] bg-white/[0.02]">
+        <div className="bm-calendar-weekdays grid grid-cols-7 border-b border-white/[0.07] bg-white/[0.02]">
           {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
-            <div key={day} className="border-r border-white/[0.06] px-2 py-2.5 text-center text-[10px] font-bold uppercase tracking-wide text-white/25 last:border-r-0 sm:text-xs">
+            <div key={day} className="bm-calendar-weekday border-r border-white/[0.06] px-2 py-2.5 text-center text-[10px] font-bold uppercase tracking-wide last:border-r-0 sm:text-xs">
               {day}
             </div>
           ))}
@@ -233,10 +233,10 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
         </div>
       </section>
 
-      <aside className="bm-calendar-panel bm-reveal rounded-[26px] border border-white/[0.08] bg-white/[0.025] p-5 shadow-[0_24px_70px_rgba(0,0,0,.16)] sm:p-6">
+      <aside className="bm-calendar-panel bm-calendar-agenda bm-reveal rounded-[26px] border border-white/[0.08] bg-white/[0.025] p-5 shadow-[0_24px_70px_rgba(0,0,0,.16)] sm:p-6">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/30">Selected day</p>
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-blue-600">Daily schedule</p>
             <h2 className="mt-2 text-xl font-semibold tracking-[-0.02em]">{new Intl.DateTimeFormat("en-US", { weekday: "long", month: "short", day: "numeric" }).format(selectedDate)}</h2>
           </div>
           <button type="button" onClick={() => { const next = new Date(selectedDate); const now = new Date(); next.setHours(sameDay(next, now) ? now.getHours() + 1 : 10, 0, 0, 0); setCreateAt(`${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}-${String(next.getDate()).padStart(2, "0")}T${String(next.getHours()).padStart(2, "0")}:${String(next.getMinutes()).padStart(2, "0")}`); }} className="bm-action-primary rounded-xl bg-white px-3 py-2 text-xs font-bold text-zinc-950">+ Create</button>
