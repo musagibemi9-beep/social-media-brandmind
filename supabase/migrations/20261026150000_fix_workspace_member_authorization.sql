@@ -50,6 +50,11 @@ from public, anon;
 grant execute on function private.is_workspace_admin(uuid)
 to authenticated, service_role;
 
+-- Membership identity belongs to the workspace system. Client-side updates
+-- may change the role only; user_id and workspace_id cannot be reassigned.
+revoke update on table public.workspace_members from authenticated;
+grant update (role) on table public.workspace_members to authenticated;
+
 drop policy if exists workspace_members_insert_owner_admin
 on public.workspace_members;
 create policy workspace_members_insert_owner_admin
