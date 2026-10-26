@@ -583,3 +583,58 @@ body {
 @media(prefers-reduced-motion:reduce) {
   .bm-calendar-page .bm-calendar-stat { animation:none!important; }
 }
+
+
+/* Step 5/7 — analytics workspace, based only on persisted BrandMind data */
+.bm-analytics {
+  background:radial-gradient(ellipse at 90% 0%,rgba(177,150,255,.15),transparent 28rem),radial-gradient(ellipse at 8% 0%,rgba(99,184,255,.13),transparent 27rem),linear-gradient(145deg,#f7fbff,#eef6ff 58%,#faf7ff)!important;
+  color:#111936!important;
+}
+.bm-analytics .bm-analytics-hero {
+  border:1px solid rgba(255,255,255,.95)!important;border-radius:26px!important;
+  background:linear-gradient(112deg,rgba(255,255,255,.97),rgba(237,246,255,.96) 56%,rgba(246,239,255,.96))!important;
+  box-shadow:0 12px 36px rgba(65,104,177,.075)!important;
+}
+.bm-analytics .bm-analytics-hero h1,.bm-analytics .bm-analytics-hero h1 span { color:#111936!important; }
+.bm-analytics .bm-analytics-hero p { color:#657392!important; }
+.bm-analytics .bm-analytics-eyebrow { color:#5573b2!important; }
+.bm-analytics .bm-analytics-panel,.bm-analytics .bm-metric-card {
+  border:1px solid #e1e9fa!important;border-radius:20px!important;
+  background:rgba(255,255,255,.93)!important;color:#111936!important;
+  box-shadow:0 8px 26px rgba(59,94,162,.055)!important;
+}
+.bm-analytics .bm-panel-heading h2,.bm-analytics .bm-metric-card strong { color:#111936!important; }
+.bm-analytics .bm-panel-heading p,.bm-analytics .bm-metric-card p { color:#7b88a4!important; }
+.bm-analytics .bm-metric-top>span { color:#667596!important; }
+.bm-analytics .bm-metric-card .bm-metric-spark span { opacity:.8; }
+.bm-analytics .bm-analytics-main-grid,.bm-analytics .bm-analytics-bottom-grid { gap:16px!important; }
+.bm-analytics .bm-activity-legend,.bm-analytics .bm-bar-label { color:#7381a0!important; }
+.bm-analytics .bm-bar-chart { border-bottom-color:#e4ebf8!important; }
+.bm-analytics .bm-bar-created { background:linear-gradient(180deg,#b7a0ff,#8b5cf6)!important; }
+.bm-analytics .bm-bar-published { background:linear-gradient(180deg,#82b7ff,#2878ff)!important; }
+.bm-analytics .bm-chart-footnote { color:#7381a0!important;border-color:#edf1f9!important; }
+.bm-analytics .bm-donut-hole { background:#fff!important; }
+.bm-analytics .bm-donut-hole strong { color:#111936!important; }
+.bm-analytics .bm-donut-hole span,.bm-analytics .bm-donut-row strong { color:#7482a0!important; }
+.bm-analytics .bm-donut-label { color:#657392!important; }
+.bm-analytics .bm-channel-title strong,.bm-analytics .bm-channel-stats strong { color:#172343!important; }
+.bm-analytics .bm-channel-title span,.bm-analytics .bm-channel-stats span { color:#7d8aa5!important; }
+.bm-analytics .bm-channel-track { background:#edf2fb!important; }
+.bm-analytics .bm-channel-row { border-color:#edf1f9!important; }
+.bm-analytics .bm-feedback-card { border-color:#e4eafa!important;background:#f8faff!important; }
+.bm-analytics .bm-feedback-card strong { color:#111936!important; }
+.bm-analytics .bm-feedback-card small { color:#7785a2!important; }
+.bm-analytics .bm-learning-foot { border-color:#edf1f9!important;color:#7582a0!important; }
+.bm-analytics .bm-learning-foot strong { color:#182342!important; }
+.bm-analytics .bm-data-note { color:#7482a0!important; }
+.bm-analytics .bm-data-boundary { border-color:#e1e9fa!important;background:rgba(255,255,255,.75)!important; }
+.bm-analytics .bm-data-boundary h2 { color:#172343!important; }
+.bm-analytics .bm-data-boundary p,.bm-analytics .bm-boundary-chips { color:#7482a0!important; }
+.bm-analytics .bm-analytics-secondary { border-color:#dfe7f8!important;background:#fff!important;color:#42608f!important; }
+.bm-analytics .bm-analytics-primary { background:linear-gradient(110deg,#2878ff,#4e5cff 62%,#9258f5)!important;box-shadow:0 8px 22px rgba(54,105,255,.2)!important; }
+.bm-analytics .bm-count-pill { background:#edf4ff!important;color:#3265cf!important; }
+.bm-analytics .bm-empty-state { color:#7785a2!important; }
+.bm-analytics .bm-empty-state strong { color:#1a2748!important; }
+@media(prefers-reduced-motion:reduce) {
+ .bm-analytics .bm-metric-card,.bm-analytics .bm-analytics-panel { animation:none!important;transition:none!important; }
+}
