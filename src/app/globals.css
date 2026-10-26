@@ -2810,3 +2810,66 @@ body main section.relative.hidden.min-h-screen [class*="text-violet-"],
 body main section.relative.hidden.min-h-screen [class*="text-purple-"] {
   color: #F39530 !important;
 }
+
+
+/* Finish flattening named utility and custom gradient surfaces on every theme. */
+body .bm-app[data-theme] [class*="bg-gradient-"] {
+  background-image: none !important;
+}
+body .bm-app[data-theme="pearl"] .bm-content-studio section button[class*="border-violet"] {
+  background: #E8EDF5 !important;
+  background-image: none !important;
+  color: #1B3764 !important;
+}
+body .bm-app[data-theme="pearl"] .bm-content-studio section button[class*="border-dashed"] {
+  background: #FFFFFF !important;
+  background-image: none !important;
+  color: #1B3764 !important;
+}
+body .bm-app[data-theme="pearl"] .bm-brands-page button[class*="bg-white"],
+body .bm-app[data-theme="pearl"] .bm-intelligence-page button[class*="bg-white"],
+body .bm-app[data-theme="pearl"] .bm-accounts-page button[class*="bg-white"] {
+  background: #1B3764 !important;
+  background-image: none !important;
+  color: #FFFFFF !important;
+}
+body .bm-app[data-theme="pearl"] .bm-accounts-page > div > section {
+  background: #FFFFFF !important;
+  background-image: none !important;
+  color: #2E2E2E !important;
+}
+body .bm-app[data-theme="pearl"] .bm-accounts-page > div > section:first-child {
+  background: #1B3764 !important;
+  color: #FFFFFF !important;
+}
+body .bm-app[data-theme="pearl"] .bm-accounts-page > div > section:first-child h1,
+body .bm-app[data-theme="pearl"] .bm-accounts-page > div > section:first-child h2,
+body .bm-app[data-theme="pearl"] .bm-accounts-page > div > section:first-child p {
+  color: #FFFFFF !important;
+}
+body .bm-app[data-theme="pearl"] .bm-orbit-core,
+body .bm-app .bm-home-orbit-core,
+body .bm-app .bm-orb {
+  background: #E8EDF5 !important;
+  background-image: none !important;
+}
+body .bm-app .bm-home-orbit-core {
+  background: #F39530 !important;
+  background-image: none !important;
+  opacity: .2;
+}
+body .bm-app .bm-scroll-progress > span {
+  background: #F39530 !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+body .bm-app .bm-analytics .bm-bar-created {
+  background: #1B3764 !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+body .bm-app .bm-analytics .bm-bar-published {
+  background: #F39530 !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
