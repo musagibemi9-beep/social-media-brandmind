@@ -638,3 +638,68 @@ body {
 @media(prefers-reduced-motion:reduce) {
  .bm-analytics .bm-metric-card,.bm-analytics .bm-analytics-panel { animation:none!important;transition:none!important; }
 }
+
+
+/* Step 6/7 — connected social accounts, pastel workspace styling only */
+.bm-accounts-page {
+  background:radial-gradient(ellipse at 88% 0%,rgba(177,150,255,.16),transparent 28rem),radial-gradient(ellipse at 8% 5%,rgba(99,184,255,.14),transparent 27rem),linear-gradient(145deg,#f7fbff,#eef6ff 58%,#faf7ff)!important;
+  color:#111936!important;
+}
+.bm-accounts-page>div>section:first-child {
+  border:1px solid rgba(255,255,255,.96)!important;border-radius:26px!important;
+  background:linear-gradient(112deg,rgba(255,255,255,.97),rgba(237,246,255,.96) 56%,rgba(246,239,255,.96))!important;
+  box-shadow:0 12px 36px rgba(65,104,177,.075)!important;
+}
+.bm-accounts-page>div>section:first-child h1 { color:#111936!important; }
+.bm-accounts-page>div>section:first-child p { color:#657392!important; }
+.bm-accounts-page>div>section:first-child .uppercase { color:#5573b2!important; }
+.bm-accounts-page>div>section:first-child .rounded-full { border-color:#dce6fa!important;background:#f6f8ff!important;color:#5573b2!important; }
+.bm-accounts-page>div>section:first-child .rounded-full span { background:#28b99a!important;box-shadow:0 0 12px rgba(40,185,154,.35)!important; }
+.bm-accounts-page>div>section:first-child .rounded-2xl { border-color:#e1e9fa!important;background:rgba(255,255,255,.82)!important; }
+.bm-accounts-page>div>section:first-child .rounded-2xl p:first-child { color:#8290ad!important; }
+.bm-accounts-page>div>section:first-child .rounded-2xl p:last-child { color:#182342!important; }
+.bm-accounts-page>div>section:nth-child(2) {
+  overflow:hidden;border:1px solid #e1e9fa!important;border-radius:22px!important;
+  background:rgba(255,255,255,.92)!important;color:#111936!important;
+  box-shadow:0 9px 30px rgba(59,94,162,.055)!important;
+}
+.bm-accounts-page>div>section:nth-child(2)>div:first-child { border-color:#e6ecf8!important; }
+.bm-accounts-page>div>section:nth-child(2) .uppercase { color:#7180a0!important; }
+.bm-accounts-page>div>section:nth-child(2) h2 { color:#172343!important; }
+.bm-accounts-page>div>section:nth-child(2) .rounded-full { border-color:#dce6fa!important;background:#f1f6ff!important;color:#4266b0!important; }
+.bm-accounts-page .bm-account-card {
+  border-color:#e3eafa!important;border-radius:18px!important;background:linear-gradient(145deg,#fff,#fbfcff)!important;
+  box-shadow:0 5px 18px rgba(59,94,162,.045)!important;
+  animation:bm-card-enter .4s var(--bm-motion-ease) both;
+}
+.bm-accounts-page .bm-account-card:nth-child(2){animation-delay:45ms}
+.bm-accounts-page .bm-account-card:nth-child(3){animation-delay:90ms}
+.bm-accounts-page .bm-account-card:nth-child(4){animation-delay:135ms}
+.bm-accounts-page .bm-account-card:hover { border-color:#cbd8ff!important;background:#fff!important;box-shadow:0 12px 28px rgba(59,94,162,.09)!important;transform:translateY(-2px); }
+.bm-accounts-page .bm-account-card p { color:#172343!important; }
+.bm-accounts-page .bm-account-card .text-white\/35 { color:#7d8aa5!important; }
+.bm-accounts-page .bm-account-card .text-emerald-200\/75 { color:#13866d!important; }
+.bm-accounts-page .bm-account-card .bg-emerald-300 { background:#28b99a!important; }
+.bm-accounts-page .bm-account-card a { border-color:#e1e9fa!important;background:#f8faff!important;color:#52658b!important; }
+.bm-accounts-page .bm-account-card a:hover { border-color:#cddaff!important;background:#eef4ff!important;color:#315fff!important; }
+.bm-accounts-page>div>section:nth-child(2) button.bg-white { background:linear-gradient(110deg,#2878ff,#4e5cff 62%,#9258f5)!important;color:#fff!important;box-shadow:0 8px 22px rgba(54,105,255,.2)!important; }
+.bm-accounts-page>div>section:nth-child(2) .border-dashed { border-color:#dce6f7!important;background:linear-gradient(135deg,#f8faff,#f6f2ff)!important; }
+.bm-accounts-page>div>section:nth-child(2) .border-dashed p { color:#172343!important; }
+.bm-accounts-page>div>section:nth-child(2) .border-dashed p.relative.mt-1 { color:#7b88a4!important; }
+.bm-accounts-page>div>section:nth-child(2) .border-dashed .rounded-2xl { border-color:#e0e8fa!important;background:#fff!important;color:#4e65a5!important; }
+.bm-accounts-page .bm-connect-context-dialog { border-color:#dfe7f8!important;background:linear-gradient(145deg,#fff,#f7f9ff)!important;color:#172343!important;box-shadow:0 30px 100px rgba(35,55,115,.2)!important; }
+.bm-accounts-page .bm-connect-context-dialog h3 { color:#172343!important; }
+.bm-accounts-page .bm-connect-context-dialog p:not(.uppercase) { color:#7180a0!important; }
+.bm-accounts-page .bm-connect-context-dialog label { color:#52638a!important; }
+.bm-accounts-page .bm-connect-context-dialog select { border-color:#dce6fa!important;background:#f8faff!important;color:#172343!important; }
+.bm-accounts-page .bm-connect-context-dialog select option { background:#fff!important;color:#172343!important; }
+.bm-accounts-page .bm-connect-context-dialog button:first-of-type { border-color:#dce6fa!important;color:#657392!important; }
+.bm-accounts-page .bm-connect-context-dialog button:last-of-type { background:linear-gradient(110deg,#2878ff,#6259ff)!important;color:#fff!important; }
+@media(max-width:640px) {
+  .bm-accounts-page>div>section:first-child { border-radius:21px!important; }
+  .bm-accounts-page>div>section:nth-child(2) { border-radius:18px!important; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .bm-accounts-page .bm-account-card { animation:none!important;transition:none!important; }
+  .bm-accounts-page .bm-account-card:hover { transform:none; }
+}
