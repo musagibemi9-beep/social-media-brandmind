@@ -38,6 +38,23 @@ export default async function DashboardPage() {
   const upcoming = targetRows.filter((target) => target.status === "queued" && target.scheduled_at && new Date(target.scheduled_at) >= new Date()).slice(0, 5);
   const contentById = new Map(items.map((item) => [item.id, item]));
   const accountById = new Map(connectedAccounts.map((account) => [account.id, account]));
+  const activityDays = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date();
+    date.setHours(0, 0, 0, 0);
+    date.setDate(date.getDate() - (6 - index));
+    const key = date.toDateString();
+    return {
+      label: date.toLocaleDateString("en-UG", { month: "short", day: "numeric" }),
+      published: targetRows.filter((target) => target.status === "published" && target.published_at && new Date(target.published_at).toDateString() === key).length,
+      scheduled: targetRows.filter((target) => target.scheduled_at && new Date(target.scheduled_at).toDateString() === key).length,
+    };
+  });
+  const activityMax = Math.max(1, ...activityDays.flatMap((day) => [day.published, day.scheduled]));
+  const chartPoints = (key: "published" | "scheduled") => activityDays.map((day, index) => {
+    const x = 12 + index * 96;
+    const y = 104 - (day[key] / activityMax) * 82;
+    return `${x},${y}`;
+  }).join(" ");
 
   return (
     <div className="bm-dashboard-v3 mx-auto w-full max-w-[1600px] px-5 py-7 sm:px-7 lg:px-10 lg:py-9">
@@ -92,6 +109,33 @@ export default async function DashboardPage() {
             <MetricCard label="Scheduled posts" value={String(scheduled)} href="/dashboard/calendar" accent="cyan" />
             <MetricCard label="Published posts" value={String(published)} href="/dashboard/content?status=published" accent="pink" />
             <MetricCard label="Needs attention" value={String(failed)} href="/dashboard/content?status=failed" accent="amber" />
+          </section>
+
+          <section className="bm-performance-row mt-5 grid gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(320px,.9fr)]">
+            <article className="bm-performance-panel overflow-hidden rounded-2xl border border-slate-200 bg-white">
+              <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 sm:px-6">
+                <div><h2 className="text-base font-bold text-slate-900">Publishing performance</h2><p className="mt-1 text-xs text-slate-500">Scheduled and published destinations · last 7 days</p></div>
+                <Link href="/dashboard/analytics" className="text-sm font-semibold text-blue-600">Analytics ↗</Link>
+              </div>
+              <div className="px-4 pb-3 pt-4 sm:px-6">
+                <div className="bm-performance-chart" role="img" aria-label="Line chart showing scheduled and published destinations over the last seven days">
+                  <div className="bm-chart-ylabels" aria-hidden="true"><span>{activityMax}</span><span>{Math.ceil(activityMax/2)}</span><span>0</span></div>
+                  <svg viewBox="0 0 600 125" preserveAspectRatio="none" aria-hidden="true">
+                    <defs><linearGradient id="bm-published-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#2878ff" stopOpacity=".23"/><stop offset="100%" stopColor="#2878ff" stopOpacity="0"/></linearGradient></defs>
+                    <path d="M12 22 H588 M12 63 H588 M12 104 H588" stroke="#e8eef9" strokeWidth="1" strokeDasharray="3 4" fill="none"/>
+                    <polyline points={chartPoints("scheduled")} fill="none" stroke="#9a6bff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/>
+                    <polyline points={chartPoints("published")} fill="none" stroke="#2878ff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/>
+                  </svg>
+                </div>
+                <div className="bm-chart-xlabels">{activityDays.map((day) => <span key={day.label}>{day.label}</span>)}</div>
+                <div className="mt-4 flex flex-wrap gap-4 text-[11px] font-medium text-slate-500"><span className="inline-flex items-center gap-2"><i className="bm-chart-legend-dot bm-chart-legend-dot--blue"/>Published destinations</span><span className="inline-flex items-center gap-2"><i className="bm-chart-legend-dot bm-chart-legend-dot--violet"/>Scheduled destinations</span></div>
+              </div>
+              <p className="border-t border-slate-100 px-5 py-3 text-[10px] text-slate-400 sm:px-6">Counts come from saved publishing destinations, not social reach or engagement metrics.</p>
+            </article>
+            <article className="bm-performance-panel overflow-hidden rounded-2xl border border-slate-200 bg-white">
+              <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4"><div><h2 className="text-base font-bold text-slate-900">Upcoming posts</h2><p className="mt-1 text-xs text-slate-500">Next items in your queue</p></div><Link href="/dashboard/calendar" className="text-sm font-semibold text-blue-600">View all</Link></div>
+              {!upcoming.length ? <div className="px-5 py-10 text-center"><span className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-lg text-blue-600">◷</span><p className="mt-3 text-sm font-semibold text-slate-800">No upcoming posts</p><p className="mt-1 text-xs text-slate-500">Schedule content to see it here.</p><Link href="/dashboard/content-studio" className="mt-3 inline-flex text-xs font-semibold text-blue-600">Create a post →</Link></div> : <div className="divide-y divide-slate-100">{upcoming.map((target) => { const content = contentById.get(target.content_id); const account = accountById.get(target.social_account_id); return <div key={target.id} className="flex items-center gap-3 px-4 py-3.5"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-100 bg-slate-50 text-slate-700"><SocialPlatformIcon platform={account?.platform || ""} size={19}/></span><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-slate-800">{content?.title || "Untitled content"}</p><p className="mt-1 truncate text-[11px] text-slate-500">{account?.platform || "Social channel"} · {formatDate(target.scheduled_at)}</p></div><span className="rounded-full bg-blue-50 px-2 py-1 text-[10px] font-semibold text-blue-700">Queued</span></div>; })}</div>}
+            </article>
           </section>
 
           <section className="mt-7 grid gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(300px,.8fr)]">
