@@ -41,17 +41,26 @@ export default async function DashboardPage() {
 
   return (
     <div className="bm-dashboard-v3 mx-auto w-full max-w-[1600px] px-5 py-7 sm:px-7 lg:px-10 lg:py-9">
-      <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-sm font-medium text-slate-500">{activeWorkspace?.name ?? "Workspace"} <span className="mx-1.5 text-slate-300">/</span> Overview</p>
-          <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-[34px]">Good to see you.</h1>
-          <p className="mt-2 text-sm text-slate-500">Here's what's happening across your social channels.</p>
+      <section className="bm-welcome-banner relative mt-1 overflow-hidden rounded-[26px] border border-white/80 px-5 py-6 shadow-sm sm:px-7 lg:px-8">
+        <div className="pointer-events-none absolute -right-10 -top-16 h-56 w-56 rounded-full bg-violet-200/50 blur-3xl" aria-hidden="true" />
+        <div className="pointer-events-none absolute right-[23%] top-0 h-40 w-40 rounded-full bg-sky-200/50 blur-3xl" aria-hidden="true" />
+        <div className="relative flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
+          <div className="min-w-0">
+            <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[.16em] text-blue-600"><span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-blue-100 text-sm">▥</span>{new Intl.DateTimeFormat("en-UG",{weekday:"long",month:"short",day:"numeric",year:"numeric"}).format(new Date())}</p>
+            <h1 className="mt-3 text-3xl font-bold tracking-tight text-slate-950 sm:text-[38px]">Your social workspace <span aria-hidden="true">✨</span></h1>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Plan, create and manage content across your connected social channels.</p>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <Link href="/dashboard/calendar" className="inline-flex h-11 items-center justify-center rounded-xl border border-white/90 bg-white/80 px-4 text-sm font-semibold text-slate-700 shadow-sm hover:bg-white">View calendar</Link>
+            <Link href="/dashboard/content-studio" className="bm-welcome-create inline-flex h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold text-white"><span className="text-lg leading-none" aria-hidden="true">＋</span>Create Post</Link>
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Link href="/dashboard/calendar" className="inline-flex h-10 items-center justify-center rounded-lg border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">View calendar</Link>
-          <Link href="/dashboard/content-studio" className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#3157D5] px-4 text-sm font-semibold text-white shadow-sm hover:bg-[#2748B7]"><span className="text-base">+</span> Create post</Link>
+        <div className="relative mt-5 flex flex-wrap gap-2">
+          <span className="bm-welcome-chip">{brands.length} {brands.length===1?"brand":"brands"}</span>
+          <span className="bm-welcome-chip">{connectedAccounts.length} connected {connectedAccounts.length===1?"channel":"channels"}</span>
+          <span className="bm-welcome-chip">{scheduled} scheduled {scheduled===1?"post":"posts"}</span>
         </div>
-      </div>
+      </section>
 
       {brands.length === 0 ? (
         <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-8 sm:p-10">
@@ -78,7 +87,7 @@ export default async function DashboardPage() {
         </section>
       ) : (
         <>
-          <section className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <section aria-label="Publishing metrics" className="bm-metric-grid mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <MetricCard label="Drafts" value={String(drafts)} href="/dashboard/content?status=draft" accent="violet" />
             <MetricCard label="Scheduled posts" value={String(scheduled)} href="/dashboard/calendar" accent="cyan" />
             <MetricCard label="Published posts" value={String(published)} href="/dashboard/content?status=published" accent="pink" />
