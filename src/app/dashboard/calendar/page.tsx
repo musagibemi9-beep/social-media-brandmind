@@ -92,17 +92,17 @@ export default async function CalendarPage() {
   });
 
   return (
-    <main className="bm-calendar-page min-h-[calc(100vh-4.25rem)] bg-[radial-gradient(circle_at_80%_0%,rgba(124,58,237,.08),transparent_30rem)] px-4 py-6 text-white sm:px-6 lg:px-8 lg:py-8">
+    <main className="bm-calendar-page min-h-[calc(100vh-4.25rem)] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
       <div className="mx-auto max-w-[1480px]">
-        <div className="flex flex-col gap-5 border-b border-white/[0.07] pb-6 lg:flex-row lg:items-end lg:justify-between">
+        <div className="bm-calendar-heading flex flex-col gap-5 border-b pb-6 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-violet-200/45">Planning</p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">Calendar</h1>
-            <p className="mt-2 text-sm text-white/35">See what is scheduled, choose a day, and open content when you need to act.</p>
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-blue-600">Planning workspace</p>
+            <h1 className="mt-2 text-3xl font-bold tracking-[-0.045em] sm:text-4xl">Content calendar</h1>
+            <p className="mt-2 text-sm text-slate-500">Plan your publishing week, move scheduled posts and manage each destination.</p>
           </div>
-          <Link href="/dashboard/content-studio" className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 transition hover:bg-zinc-100">+ Create content</Link>
+          <Link href="/dashboard/content-studio" className="bm-calendar-create rounded-xl px-4 py-2.5 text-sm font-bold text-white transition">+ Create content</Link>
         </div>
-        <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="bm-calendar-stats mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
           <div className="bm-calendar-stat"><span>Scheduled destinations</span><strong>{items.filter((item) => item.status === "queued").length}</strong><small>In the calendar</small></div>
           <div className="bm-calendar-stat"><span>Published</span><strong>{items.filter((item) => item.status === "published").length}</strong><small>Completed posts</small></div>
           <div className="bm-calendar-stat"><span>Needs attention</span><strong>{items.filter((item) => item.status === "failed").length}</strong><small>Failed destinations</small></div>
