@@ -2773,3 +2773,40 @@ body .bm-app[data-theme="pearl"] .bm-analytics-hero {
 .bm-app .bm-analytics-hero::after {
   background-image: none !important;
 }
+
+
+/* Final contrast tuning for flat blue hero panels. */
+body .bm-app[data-theme="pearl"] .bm-analytics-hero h1 {
+  color: #FFFFFF !important;
+}
+body .bm-app[data-theme="pearl"] .bm-analytics-hero h1 span {
+  color: #F39530 !important;
+}
+body .bm-app[data-theme="pearl"] .bm-analytics-hero .bm-analytics-eyebrow {
+  color: #FFE5C2 !important;
+}
+body .bm-app[data-theme="pearl"] .bm-analytics-hero-copy > p {
+  color: rgba(255,255,255,.82) !important;
+}
+body .bm-app[data-theme="pearl"] .bm-home-choreography .bm-home-hero h1,
+body .bm-app[data-theme="pearl"] .bm-home-choreography .bm-home-hero h2,
+body .bm-app[data-theme="pearl"] .bm-home-choreography .bm-home-hero h3 {
+  color: #FFFFFF !important;
+}
+body .bm-app[data-theme="pearl"] .bm-home-choreography .bm-home-hero p,
+body .bm-app[data-theme="pearl"] .bm-home-choreography .bm-home-hero label {
+  color: rgba(255,255,255,.82) !important;
+}
+body .bm-app[data-theme="pearl"] .bm-home-choreography .bm-home-hero [class*="text-violet-"],
+body .bm-app[data-theme="pearl"] .bm-home-choreography .bm-home-hero [class*="text-cyan-"] {
+  color: #FFE5C2 !important;
+}
+body .bm-app[data-theme="pearl"] .bm-analytics-hero [class*="text-violet-"],
+body .bm-app[data-theme="pearl"] .bm-analytics-hero [class*="text-cyan-"] {
+  color: #FFE5C2 !important;
+}
+body main section.relative.hidden.min-h-screen [class*="text-cyan-"],
+body main section.relative.hidden.min-h-screen [class*="text-violet-"],
+body main section.relative.hidden.min-h-screen [class*="text-purple-"] {
+  color: #F39530 !important;
+}
