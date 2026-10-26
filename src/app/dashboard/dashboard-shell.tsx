@@ -27,7 +27,7 @@ type DashboardShellProps = {
 const mainNavigation = [
   { label: "Home", href: "/dashboard", icon: "⌂" },
   { label: "Create", href: "/dashboard/content-studio", icon: "✦" },
-  { label: "Intelligence", href: "/dashboard/intelligence", icon: "✧" },
+  { label: "AI assistant", href: "/dashboard/intelligence", icon: "✦" },
   { label: "Library", href: "/dashboard/content", icon: "▣" },
   { label: "Calendar", href: "/dashboard/calendar", icon: "◷" },
   { label: "Accounts", href: "/dashboard/social-accounts", icon: "◎" },
@@ -81,7 +81,7 @@ export default function DashboardShell({
   useEffect(() => {
     const saved = window.localStorage.getItem("brandmind-theme");
     if (saved === "aurora" || saved === "obsidian" || saved === "pearl" || saved === "neon") {
-      // Migrate the former default to Studio Light while preserving other explicit theme choices.
+      // Migrate the former default to Light while preserving other explicit theme choices.
       setTheme(saved === "aurora" ? "pearl" : saved);
     }
   }, []);
@@ -144,7 +144,7 @@ export default function DashboardShell({
               <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[14px] border border-white/10 bg-white p-1 shadow-[0_0_35px_rgba(167,139,250,.18)]"><Image src="/brandmind-logo.webp" alt="BrandMind logo" width={36} height={36} priority className="h-full w-full object-contain" /></span>
               <span>
                 <p className="text-[17px] font-bold tracking-[-0.03em]">BrandMind</p>
-                <p className="mt-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-white/35">Social Intelligence OS</p>
+                <p className="mt-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-white/35">SOCIAL PUBLISHING</p>
               </span>
             </Link>
           </div>
@@ -238,7 +238,7 @@ export default function DashboardShell({
               </div>
               <button type="button" onClick={() => setSearchOpen(true)} aria-label="Search BrandMind (Ctrl or Command K)" className="mx-auto hidden w-full max-w-[560px] items-center rounded-2xl border border-white/[0.09] bg-white/[0.035] px-4 py-2.5 text-left text-sm text-white/35 shadow-[inset_0_1px_0_rgba(255,255,255,.03)] transition hover:border-white/[0.14] hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 lg:flex">
                 <span className="mr-3 text-white/45">⌕</span>
-                Search content, brands, or insights…
+                Search anything…
                 <span className="ml-auto rounded-md border border-white/10 px-1.5 py-0.5 text-[9px] text-white/25">Ctrl K</span>
               </button>
               <div className="ml-auto flex items-center gap-2.5">
