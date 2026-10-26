@@ -3271,3 +3271,25 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+
+/* Final flat-surface cleanup: no gradients anywhere in the dashboard shell or page content. */
+body .bm-app [class*="bg-gradient-"],
+body .bm-app [style*="linear-gradient"],
+body .bm-app [style*="radial-gradient"] {
+  background-image: none !important;
+}
+body .bm-app [class*="bg-clip-text"] {
+  background-image: none !important;
+  color: #3157D5 !important;
+  -webkit-text-fill-color: #3157D5 !important;
+}
+body .bm-app main .bm-home-hero [class*="text-white/"],
+body .bm-app main .bm-analytics-hero [class*="text-white/"],
+body .bm-app main [class*="hero"] [class*="text-white/"] {
+  color: rgba(255,255,255,.76) !important;
+}
+body .bm-app aside [class*="bg-gradient-"] {
+  background: #F5F6FA !important;
+  background-image: none !important;
+}
