@@ -168,8 +168,24 @@ function StatusPill({ status }: { status: string }) {
 }
 
 function MetricCard({ label, value, href, accent }: { label: string; value: string; href: string; accent: "violet"|"cyan"|"pink"|"amber" }) {
-  const glow = { violet: "from-violet-400/20", cyan: "from-cyan-400/20", pink: "from-fuchsia-400/20", amber: "from-amber-300/20" }[accent];
-  return <Link href={href} className={`group relative overflow-hidden rounded-[22px] border border-white/[0.08] bg-[#101219] p-5 shadow-[0_12px_40px_rgba(0,0,0,.12)] transition duration-200 hover:-translate-y-0.5 hover:border-white/[0.15]`}><div className={`absolute inset-x-0 top-0 h-24 bg-gradient-to-b ${glow} to-transparent opacity-80`} /><div className="relative"><p className="text-xs font-medium text-white/40">{label}</p><div className="mt-3 flex items-end justify-between"><p className="text-3xl font-semibold tracking-tight">{value}</p><span className="text-[10px] font-bold text-white/25 transition group-hover:text-white/65">OPEN →</span></div></div></Link>;
+  const styles = {
+    violet: { icon: "✎", tone: "violet", detail: "Ready to refine" },
+    cyan: { icon: "▦", tone: "blue", detail: "Queued for publishing" },
+    pink: { icon: "↗", tone: "teal", detail: "Published destinations" },
+    amber: { icon: "!", tone: "coral", detail: "Failed destinations" },
+  }[accent];
+  return (
+    <Link href={href} className={`bm-metric-card bm-metric-card--${styles.tone} group relative flex min-h-[116px] items-center gap-3 overflow-hidden rounded-[20px] border p-4 transition duration-200 hover:-translate-y-0.5 sm:p-5`}>
+      <span className="bm-metric-icon flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-xl font-bold" aria-hidden="true">{styles.icon}</span>
+      <span className="relative min-w-0 flex-1">
+        <span className="block text-xs font-semibold">{label}</span>
+        <span className="mt-1 block text-[30px] font-bold leading-none tracking-tight tabular-nums">{value}</span>
+        <span className="mt-2 block truncate text-[10px] font-medium">{styles.detail}</span>
+      </span>
+      <span className="bm-metric-spark" aria-hidden="true"><i/><i/><i/><i/><i/></span>
+      <span className="absolute right-3 top-3 text-xs opacity-0 transition group-hover:opacity-70" aria-hidden="true">↗</span>
+    </Link>
+  );
 }
 
 function ActionLink({ href, label, icon }: { href: string; label: string; icon: string }) {
