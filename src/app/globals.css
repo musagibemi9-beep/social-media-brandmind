@@ -2895,3 +2895,28 @@ body .bm-app .bm-analytics .bm-bar-published {
     animation: none !important;
   }
 }
+
+
+/* Solid primary controls: use Blue for actions, Orange for small highlights only. */
+body .bm-app .bm-action-primary,
+body .bm-app .bm-analytics-primary,
+body .bm-app .bm-content-studio .bm-action-primary {
+  background: #1B3764 !important;
+  background-color: #1B3764 !important;
+  background-image: none !important;
+  border-color: #1B3764 !important;
+  color: #FFFFFF !important;
+}
+body .bm-app .bm-action-primary:hover,
+body .bm-app .bm-analytics-primary:hover {
+  background: #14243A !important;
+  background-color: #14243A !important;
+  background-image: none !important;
+}
+body .bm-app .bm-analytics-secondary {
+  background: #FFFFFF !important;
+  background-color: #FFFFFF !important;
+  background-image: none !important;
+  border-color: #1B3764 !important;
+  color: #1B3764 !important;
+}
