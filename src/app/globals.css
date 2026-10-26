@@ -2873,3 +2873,25 @@ body .bm-app .bm-analytics .bm-bar-published {
   background-image: none !important;
   box-shadow: none !important;
 }
+
+
+/* The page container itself enters on every dashboard route, so every route participates. */
+.bm-app main > * {
+  animation: photex-page-enter .58s var(--photex-ease) both;
+}
+.bm-app .flex.min-h-screen > div > header {
+  animation: photex-page-enter .44s var(--photex-ease) both;
+}
+.bm-app aside nav > * {
+  animation: photex-page-enter .4s var(--photex-ease) both;
+}
+.bm-app aside nav > *:nth-child(2) { animation-delay: 45ms; }
+.bm-app aside nav > *:nth-child(3) { animation-delay: 90ms; }
+.bm-app aside nav > *:nth-child(4) { animation-delay: 135ms; }
+@media (prefers-reduced-motion: reduce) {
+  .bm-app main > *,
+  .bm-app .flex.min-h-screen > div > header,
+  .bm-app aside nav > * {
+    animation: none !important;
+  }
+}
