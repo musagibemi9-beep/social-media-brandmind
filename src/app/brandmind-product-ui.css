@@ -478,3 +478,30 @@ body {
 @media(prefers-reduced-motion:reduce) {
   .bm-dashboard-v3 .bm-metric-spark i { animation:none!important; }
 }
+
+
+/* Step 3/7 — publishing performance and upcoming queue panels */
+.bm-dashboard-v3 .bm-performance-panel {
+  background:rgba(255,255,255,.92)!important;
+  border-color:#e1e9fa!important;
+  box-shadow:0 8px 25px rgba(59,94,162,.055)!important;
+  border-radius:19px!important;
+}
+.bm-dashboard-v3 .bm-performance-panel:hover { box-shadow:0 12px 30px rgba(59,94,162,.09)!important; }
+.bm-dashboard-v3 .bm-performance-chart { display:grid;grid-template-columns:24px minmax(0,1fr);align-items:stretch;gap:8px;height:142px; }
+.bm-dashboard-v3 .bm-performance-chart svg { display:block;width:100%;height:100%;overflow:visible; }
+.bm-dashboard-v3 .bm-performance-chart polyline { stroke-dasharray:900;stroke-dashoffset:900;animation:bm-performance-line 1.1s var(--bm-motion-ease) forwards; }
+.bm-dashboard-v3 .bm-performance-chart polyline:nth-of-type(2) { animation-delay:100ms; }
+.bm-dashboard-v3 .bm-chart-ylabels { display:flex;flex-direction:column;justify-content:space-between;padding:3px 0 14px;color:#8491ad;font-size:9px;text-align:right; }
+.bm-dashboard-v3 .bm-chart-xlabels { display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;margin-left:32px;margin-top:5px;color:#8491ad;font-size:9px;text-align:center; }
+.bm-dashboard-v3 .bm-chart-legend-dot { display:inline-block;width:8px;height:8px;border-radius:50%; }
+.bm-dashboard-v3 .bm-chart-legend-dot--blue { background:#2878ff; }
+.bm-dashboard-v3 .bm-chart-legend-dot--violet { background:#9a6bff; }
+@keyframes bm-performance-line { to { stroke-dashoffset:0; } }
+@media(max-width:640px) {
+ .bm-dashboard-v3 .bm-performance-chart { height:120px; }
+ .bm-dashboard-v3 .bm-chart-xlabels { font-size:8px; }
+}
+@media(prefers-reduced-motion:reduce) {
+ .bm-dashboard-v3 .bm-performance-chart polyline { animation:none!important;stroke-dashoffset:0!important; }
+}
