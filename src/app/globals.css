@@ -2626,3 +2626,70 @@ body main > section > div:nth-child(3) { animation-delay: 130ms; }
     transform: none !important;
   }
 }
+
+
+/* Final cascade guardrails: gradients are not painted as accidental solid blocks. */
+[class*="bg-gradient-"] {
+  background-image: none !important;
+  background-color: transparent !important;
+}
+[class*="from-white"],
+[class*="to-white"],
+.bg-white {
+  background-color: #FFFFFF !important;
+}
+.bm-app[data-theme="obsidian"] [class*="from-white"],
+.bm-app[data-theme="obsidian"] [class*="to-white"],
+.bm-app[data-theme="neon"] [class*="from-white"],
+.bm-app[data-theme="neon"] [class*="to-white"] {
+  background-color: #14243A !important;
+  color: #FFFFFF !important;
+}
+.bm-app .bm-home-hero,
+.bm-app .bm-analytics-hero,
+.bm-public-dashboard-preview,
+.bm-app .bm-action-primary,
+.bm-app .bm-content-studio .bm-action-primary,
+.bm-app .bm-analytics-primary,
+.bm-app button[class*="bg-gradient-"],
+.bm-app a[class*="bg-gradient-"],
+body main button[class*="bg-gradient-"],
+body main a[class*="bg-gradient-"] {
+  background: #1B3764 !important;
+  background-color: #1B3764 !important;
+  background-image: none !important;
+  color: #FFFFFF !important;
+}
+.bm-app .rounded-full[class*="bg-gradient-"] {
+  background: #1B3764 !important;
+  background-color: #1B3764 !important;
+}
+.bm-app main div.absolute[class*="inset-x-0"][class*="top-0"][class*="h-24"][class*="bg-gradient-"] {
+  display: none !important;
+}
+body main [class*="text-cyan-"],
+body main [class*="text-teal-"],
+body main [class*="text-orange-"] {
+  color: #9A5A12 !important;
+}
+body main section.relative.hidden.min-h-screen [class*="text-cyan-"],
+body main section.relative.hidden.min-h-screen [class*="text-orange-"],
+body main .bm-public-dashboard-preview [class*="text-cyan-"],
+body main .bm-public-dashboard-preview [class*="text-orange-"] {
+  color: #F39530 !important;
+}
+body main [class*="bg-cyan-"],
+body main [class*="bg-teal-"],
+body main [class*="bg-orange-"] {
+  background-color: #FFF1DF !important;
+}
+body main section.relative.hidden.min-h-screen [class*="bg-cyan-"],
+body main .bm-public-dashboard-preview [class*="bg-cyan-"] {
+  background-color: rgba(243,149,48,.16) !important;
+}
+.bm-app[data-theme="obsidian"] .bm-action-primary,
+.bm-app[data-theme="neon"] .bm-action-primary {
+  background: #F39530 !important;
+  background-color: #F39530 !important;
+  color: #14243A !important;
+}
