@@ -2241,3 +2241,682 @@ body {
   background: linear-gradient(180deg,#F9C17B,#F39530) !important;
   box-shadow: 0 3px 10px rgba(243,149,48,.13) !important;
 }
+
+
+/* ==============================================================
+   PHOTEX ROYAL FLAT SYSTEM + SHARED MOTION
+   Flat brand colors only. Preserve existing structure and spacing.
+   ============================================================== */
+:root {
+  --photex-blue: #1B3764;
+  --photex-blue-deep: #14243A;
+  --photex-blue-soft: #E8EDF5;
+  --photex-orange: #F39530;
+  --photex-orange-soft: #FFF1DF;
+  --photex-gray: #2E2E2E;
+  --photex-white: #FFFFFF;
+  --photex-line: rgba(27,55,100,.14);
+  --photex-ease: cubic-bezier(.2,.8,.2,1);
+}
+
+/* Eliminate gradients site-wide, including old hand-authored page backgrounds. */
+body *,
+body *::before,
+body *::after {
+  background-image: none !important;
+}
+[class*="bg-gradient-"] {
+  background-image: none !important;
+  background-color: #1B3764 !important;
+  color: #FFFFFF;
+}
+[class*="from-white"],
+[class*="to-white"],
+.bg-white {
+  background-color: #FFFFFF !important;
+}
+[class*="bg-clip-text"],
+[class*="text-transparent"] {
+  background-image: none !important;
+  color: #1B3764 !important;
+  -webkit-text-fill-color: #1B3764 !important;
+}
+
+/* Solid, repeatable color assignments for controls, panels and accents. */
+.bm-app,
+.bm-app[data-theme="pearl"] {
+  --bm-violet: #1B3764;
+  --bm-cyan: #F39530;
+  --bm-pink: #F39530;
+  --bm-focus: rgba(243,149,48,.42);
+}
+.bm-app[data-theme="pearl"] {
+  --bm-bg: #FFFFFF;
+  --bm-surface: #FFFFFF;
+  --bm-surface-2: #F5F6F8;
+  --bm-muted: #2E2E2E;
+  --bm-text: #2E2E2E;
+  background: #FFFFFF !important;
+  color: #2E2E2E !important;
+}
+.bm-app[data-theme="obsidian"],
+.bm-app[data-theme="neon"] {
+  --bm-bg: #101A2A;
+  --bm-surface: #14243A;
+  --bm-surface-2: #1B3764;
+  --bm-muted: #B5C1D1;
+  --bm-text: #FFFFFF;
+  background: #101A2A !important;
+  color: #FFFFFF !important;
+}
+.bm-app[data-theme="pearl"] .bm-card,
+.bm-app[data-theme="pearl"] .bm-glass,
+.bm-app[data-theme="pearl"] .bm-analytics-panel,
+.bm-app[data-theme="pearl"] .bm-metric-card,
+.bm-app[data-theme="pearl"] .bm-content-studio [data-bm-card="true"],
+.bm-app[data-theme="pearl"] .bm-content-studio .bm-create-shell {
+  background: #FFFFFF !important;
+  background-color: #FFFFFF !important;
+  border-color: rgba(27,55,100,.14) !important;
+}
+.bm-app[data-theme="obsidian"] .bm-card,
+.bm-app[data-theme="obsidian"] .bm-glass {
+  background: #14243A !important;
+  background-color: #14243A !important;
+  border-color: rgba(255,255,255,.12) !important;
+}
+.bm-app .bm-home-hero,
+.bm-app .bm-analytics-hero,
+.bm-public-dashboard-preview,
+.bm-app .bm-action-primary,
+.bm-app .bm-content-studio .bm-action-primary,
+.bm-app .bm-analytics-primary {
+  background: #1B3764 !important;
+  background-color: #1B3764 !important;
+  background-image: none !important;
+  border-color: #1B3764 !important;
+  color: #FFFFFF !important;
+}
+.bm-app .bm-analytics-secondary {
+  background: #FFFFFF !important;
+  background-color: #FFFFFF !important;
+  color: #1B3764 !important;
+  border: 1px solid #1B3764 !important;
+}
+.bm-app .bm-home-hero *,
+.bm-app .bm-analytics-hero *,
+.bm-public-dashboard-preview * {
+  background-image: none !important;
+}
+.bm-app .bm-home-hero [class*="bg-white"],
+.bm-app .bm-analytics-hero [class*="bg-white"],
+.bm-public-dashboard-preview [class*="bg-white"] {
+  background-color: rgba(255,255,255,.08) !important;
+  color: #FFFFFF !important;
+}
+.bm-app .bm-action-primary:hover,
+.bm-app .bm-analytics-primary:hover {
+  background-color: #14243A !important;
+  box-shadow: 0 9px 22px rgba(27,55,100,.18) !important;
+  transform: translateY(-2px);
+}
+.bm-app [class*="text-violet-"],
+.bm-app [class*="text-purple-"],
+.bm-app [class*="text-indigo-"],
+.bm-app [class*="text-fuchsia-"] {
+  color: #1B3764 !important;
+}
+.bm-app [class*="text-cyan-"],
+.bm-app [class*="text-pink-"],
+.bm-app [class*="text-teal-"] {
+  color: #9A5A12 !important;
+}
+.bm-app [class*="bg-violet-"],
+.bm-app [class*="bg-purple-"],
+.bm-app [class*="bg-indigo-"],
+.bm-app [class*="bg-fuchsia-"] {
+  background-color: #E8EDF5 !important;
+}
+.bm-app [class*="bg-cyan-"],
+.bm-app [class*="bg-pink-"],
+.bm-app [class*="bg-teal-"] {
+  background-color: #FFF1DF !important;
+}
+.bm-app [class*="border-violet-"],
+.bm-app [class*="border-purple-"],
+.bm-app [class*="border-indigo-"],
+.bm-app [class*="border-fuchsia-"] {
+  border-color: rgba(27,55,100,.3) !important;
+}
+.bm-app [class*="border-cyan-"],
+.bm-app [class*="border-pink-"],
+.bm-app [class*="border-teal-"] {
+  border-color: rgba(243,149,48,.38) !important;
+}
+.bm-app [class*="ring-violet-"],
+.bm-app [class*="ring-purple-"],
+.bm-app [class*="focus-visible:ring-violet-"] {
+  --tw-ring-color: #F39530 !important;
+}
+.bm-app input:focus,
+.bm-app textarea:focus,
+.bm-app select:focus,
+body main input:focus,
+body main textarea:focus,
+body main select:focus {
+  border-color: #F39530 !important;
+  box-shadow: 0 0 0 3px rgba(243,149,48,.18) !important;
+}
+
+/* Analytics uses the same flat colors as every other page. */
+.bm-app .bm-analytics {
+  background: #F5F6F8 !important;
+}
+.bm-app[data-theme="pearl"] .bm-analytics-hero {
+  background: #1B3764 !important;
+  color: #FFFFFF !important;
+}
+.bm-app .bm-analytics-hero::before,
+.bm-app .bm-analytics-hero::after,
+.bm-app .bm-home-hero::after,
+.bm-app .bm-app-mobile-drawer::before {
+  display: none !important;
+}
+.bm-app .bm-metric-card,
+.bm-app .bm-analytics-panel,
+.bm-app .bm-calendar-stat,
+.bm-app .bm-data-boundary {
+  background: #FFFFFF !important;
+  background-color: #FFFFFF !important;
+  border-color: rgba(27,55,100,.14) !important;
+  box-shadow: 0 10px 30px rgba(27,55,100,.06) !important;
+}
+.bm-app .tone-violet .bm-metric-top i,
+.bm-app .tone-cyan .bm-metric-top i,
+.bm-app .bm-panel-icon.violet {
+  color: #1B3764 !important;
+  background: #E8EDF5 !important;
+}
+.bm-app .tone-orange .bm-metric-top i,
+.bm-app .tone-pink .bm-metric-top i,
+.bm-app .tone-cyan .bm-panel-icon,
+.bm-app .bm-panel-icon.pink {
+  color: #9A5A12 !important;
+  background: #FFF1DF !important;
+}
+.bm-app .tone-violet > strong,
+.bm-app .tone-cyan > strong,
+.bm-app .bm-metric-card > strong {
+  color: #1B3764 !important;
+}
+.bm-app .tone-orange > strong,
+.bm-app .tone-pink > strong {
+  color: #9A5A12 !important;
+}
+.bm-app .bm-bar-created {
+  background: #1B3764 !important;
+  box-shadow: none !important;
+}
+.bm-app .bm-bar-published {
+  background: #F39530 !important;
+  box-shadow: none !important;
+}
+
+/* Shared page motion: light entrance, staggered content and tactile hover states. */
+@keyframes photex-page-enter {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes photex-soft-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(243,149,48,0); }
+  50% { box-shadow: 0 0 0 4px rgba(243,149,48,.08); }
+}
+@keyframes photex-status-beat {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: .62; transform: scale(.88); }
+}
+@keyframes photex-chart-grow {
+  from { transform: scaleY(.08); opacity: .35; }
+  to { transform: scaleY(1); opacity: 1; }
+}
+.bm-app main > div > section,
+.bm-app main > div > div > section,
+.bm-app main > div > section > article,
+.bm-app main > div > div > section > article,
+.bm-app main article,
+.bm-app main .bm-card,
+.bm-app main .bm-card-hover,
+.bm-app main a.group,
+.bm-app main [data-bm-card="true"],
+.bm-app main .bm-metric-card,
+.bm-app main .bm-analytics-panel,
+.bm-app main .bm-home-hero,
+.bm-app main .bm-analytics-hero,
+body > main > section,
+body > main > div > section,
+body main > section > div > article {
+  animation: photex-page-enter .58s var(--photex-ease) both;
+}
+.bm-app main > div > section:nth-child(2),
+.bm-app main > div > div > section:nth-child(2) { animation-delay: 55ms; }
+.bm-app main > div > section:nth-child(3),
+.bm-app main > div > div > section:nth-child(3) { animation-delay: 100ms; }
+.bm-app main > div > section:nth-child(4),
+.bm-app main > div > div > section:nth-child(4) { animation-delay: 145ms; }
+.bm-app main article:nth-of-type(2),
+.bm-app main .bm-card-hover:nth-of-type(2),
+.bm-app main a.group:nth-of-type(2) { animation-delay: 65ms; }
+.bm-app main article:nth-of-type(3),
+.bm-app main .bm-card-hover:nth-of-type(3),
+.bm-app main a.group:nth-of-type(3) { animation-delay: 110ms; }
+.bm-app main article:nth-of-type(4),
+.bm-app main .bm-card-hover:nth-of-type(4),
+.bm-app main a.group:nth-of-type(4) { animation-delay: 155ms; }
+.bm-app aside nav a {
+  transition: background-color .2s ease, color .2s ease, transform .2s ease !important;
+}
+.bm-app aside nav a:hover,
+.bm-app aside nav a[aria-current="page"] {
+  background: #E8EDF5 !important;
+  color: #1B3764 !important;
+}
+.bm-app[data-theme="pearl"] aside nav a:hover,
+.bm-app[data-theme="pearl"] aside nav a[aria-current="page"] {
+  background: #E8EDF5 !important;
+  color: #1B3764 !important;
+}
+.bm-app main a.group,
+.bm-app main article,
+.bm-app main .bm-card-hover,
+.bm-app main [data-bm-card="true"],
+.bm-app main .bm-metric-card,
+.bm-app main .bm-analytics-panel {
+  transition: transform .24s var(--photex-ease), border-color .24s ease, box-shadow .24s ease !important;
+}
+.bm-app main a.group:hover,
+.bm-app main article:hover,
+.bm-app main .bm-card-hover:hover,
+.bm-app main [data-bm-card="true"]:hover,
+.bm-app main .bm-metric-card:hover,
+.bm-app main .bm-analytics-panel:hover {
+  transform: translateY(-3px);
+  border-color: rgba(243,149,48,.55) !important;
+  box-shadow: 0 14px 36px rgba(27,55,100,.10) !important;
+}
+.bm-app .bm-live-dot,
+.bm-app [class*="animate-pulse"],
+.bm-app [class*="bg-emerald-300"].rounded-full,
+.bm-app [class*="bg-emerald-400"].rounded-full {
+  animation: photex-status-beat 2.1s ease-in-out infinite;
+}
+.bm-app .bm-bar { transform-origin: bottom; animation: photex-chart-grow .72s var(--photex-ease) both; }
+.bm-app .bm-bar:nth-child(2) { animation-delay: 65ms; }
+.bm-app .bm-bar:nth-child(3) { animation-delay: 110ms; }
+.bm-app .bm-bar:nth-child(4) { animation-delay: 155ms; }
+.bm-app .bm-bar:nth-child(5) { animation-delay: 200ms; }
+.bm-app .bm-metric-spark span { animation-duration: 1.7s !important; }
+.bm-app button,
+.bm-app a,
+body main button,
+body main a {
+  transition: color .18s ease, background-color .18s ease, border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+.bm-app button:active,
+.bm-app a:active,
+body main button:active,
+body main a:active {
+  transform: translateY(1px) scale(.99);
+}
+
+/* Flat public pages; no gradients in branding, hero surfaces or primary actions. */
+body > main,
+body > main > section,
+body > main > header {
+  background-image: none !important;
+}
+body > main > section.relative.hidden,
+body main section.relative.hidden.min-h-screen {
+  background: #1B3764 !important;
+  background-color: #1B3764 !important;
+}
+.bm-public-dashboard-preview {
+  background: #1B3764 !important;
+  background-color: #1B3764 !important;
+  color: #FFFFFF !important;
+}
+body main a[class*="bg-gradient-"],
+body main button[class*="bg-gradient-"] {
+  background: #1B3764 !important;
+  background-color: #1B3764 !important;
+  color: #FFFFFF !important;
+}
+body main a[class*="bg-gradient-"]:hover,
+body main button[class*="bg-gradient-"]:hover {
+  background: #14243A !important;
+}
+body main [class*="bg-clip-text"] {
+  color: #1B3764 !important;
+  -webkit-text-fill-color: #1B3764 !important;
+}
+body main > section > div,
+body main > div > section {
+  animation: photex-page-enter .58s var(--photex-ease) both;
+}
+body main > section > div:nth-child(2) { animation-delay: 70ms; }
+body main > section > div:nth-child(3) { animation-delay: 130ms; }
+
+/* Honor operating-system accessibility preferences. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-delay: 0ms !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+  }
+  .bm-app main > div > section,
+  .bm-app main > div > div > section,
+  .bm-app main article,
+  .bm-app main .bm-card,
+  .bm-app main .bm-card-hover,
+  .bm-app main a.group,
+  body > main > section,
+  body > main > div > section {
+    animation: none !important;
+    transform: none !important;
+  }
+}
+
+
+/* Final cascade guardrails: gradients are not painted as accidental solid blocks. */
+[class*="bg-gradient-"] {
+  background-image: none !important;
+  background-color: transparent !important;
+}
+[class*="from-white"],
+[class*="to-white"],
+.bg-white {
+  background-color: #FFFFFF !important;
+}
+.bm-app[data-theme="obsidian"] [class*="from-white"],
+.bm-app[data-theme="obsidian"] [class*="to-white"],
+.bm-app[data-theme="neon"] [class*="from-white"],
+.bm-app[data-theme="neon"] [class*="to-white"] {
+  background-color: #14243A !important;
+  color: #FFFFFF !important;
+}
+.bm-app .bm-home-hero,
+.bm-app .bm-analytics-hero,
+.bm-public-dashboard-preview,
+.bm-app .bm-action-primary,
+.bm-app .bm-content-studio .bm-action-primary,
+.bm-app .bm-analytics-primary,
+.bm-app button[class*="bg-gradient-"],
+.bm-app a[class*="bg-gradient-"],
+body main button[class*="bg-gradient-"],
+body main a[class*="bg-gradient-"] {
+  background: #1B3764 !important;
+  background-color: #1B3764 !important;
+  background-image: none !important;
+  color: #FFFFFF !important;
+}
+.bm-app .rounded-full[class*="bg-gradient-"] {
+  background: #1B3764 !important;
+  background-color: #1B3764 !important;
+}
+.bm-app main div.absolute[class*="inset-x-0"][class*="top-0"][class*="h-24"][class*="bg-gradient-"] {
+  display: none !important;
+}
+body main [class*="text-cyan-"],
+body main [class*="text-teal-"],
+body main [class*="text-orange-"] {
+  color: #9A5A12 !important;
+}
+body main section.relative.hidden.min-h-screen [class*="text-cyan-"],
+body main section.relative.hidden.min-h-screen [class*="text-orange-"],
+body main .bm-public-dashboard-preview [class*="text-cyan-"],
+body main .bm-public-dashboard-preview [class*="text-orange-"] {
+  color: #F39530 !important;
+}
+body main [class*="bg-cyan-"],
+body main [class*="bg-teal-"],
+body main [class*="bg-orange-"] {
+  background-color: #FFF1DF !important;
+}
+body main section.relative.hidden.min-h-screen [class*="bg-cyan-"],
+body main .bm-public-dashboard-preview [class*="bg-cyan-"] {
+  background-color: rgba(243,149,48,.16) !important;
+}
+.bm-app[data-theme="obsidian"] .bm-action-primary,
+.bm-app[data-theme="neon"] .bm-action-primary {
+  background: #F39530 !important;
+  background-color: #F39530 !important;
+  color: #14243A !important;
+}
+
+
+/* High-specificity overrides for legacy !important gradient rules on named page surfaces. */
+body .bm-app[data-theme="pearl"] [class*="bg-gradient-"] {
+  background-image: none !important;
+}
+body .bm-app[data-theme="pearl"] .bm-content-studio {
+  background: #F5F6F8 !important;
+}
+body .bm-app[data-theme="pearl"] .bm-content-studio .bm-action-primary,
+body .bm-app[data-theme="pearl"] .bm-create-modal-panel .bm-action-primary,
+body .bm-app[data-theme="pearl"] .bm-create-modal-panel button[class*="bg-white"] {
+  background: #1B3764 !important;
+  background-color: #1B3764 !important;
+  background-image: none !important;
+  color: #FFFFFF !important;
+}
+body .bm-app[data-theme="pearl"] .bm-home-choreography .bm-home-hero {
+  background: #1B3764 !important;
+  background-color: #1B3764 !important;
+  background-image: none !important;
+}
+body .bm-app[data-theme="pearl"] .bm-home-choreography .bm-home-hero .bm-action-primary {
+  background: #F39530 !important;
+  color: #14243A !important;
+}
+body .bm-app[data-theme="pearl"] .bm-website-intelligence {
+  background: #F5F6F8 !important;
+  background-image: none !important;
+}
+body .bm-app[data-theme="pearl"] .bm-website-intelligence > div > header,
+body .bm-app[data-theme="pearl"] .bm-accounts-page > div > section:first-child,
+body .bm-app[data-theme="pearl"] .bm-brands-page > div > header {
+  background: #1B3764 !important;
+  background-image: none !important;
+  color: #FFFFFF !important;
+}
+body .bm-app[data-theme="pearl"] .bm-calendar-page,
+body .bm-app[data-theme="pearl"] .bm-accounts-page,
+body .bm-app[data-theme="pearl"] .bm-library-page,
+body .bm-app[data-theme="pearl"] .bm-brands-page {
+  background: #F5F6F8 !important;
+  background-image: none !important;
+}
+body .bm-app[data-theme="pearl"] .bm-calendar-page > div > div:first-child a,
+body .bm-app[data-theme="pearl"] .bm-brands-page button[type="submit"],
+body .bm-app[data-theme="pearl"] .bm-website-intelligence button[type="submit"],
+body .bm-app[data-theme="pearl"] .bm-accounts-page [role="dialog"].bm-connect-context-dialog button:last-child {
+  background: #1B3764 !important;
+  background-image: none !important;
+  color: #FFFFFF !important;
+}
+body .bm-app[data-theme="pearl"] .bm-calendar-day[data-selected="true"] {
+  background: #E8EDF5 !important;
+}
+body .bm-app[data-theme="pearl"] .bm-calendar-day-number.bg-white {
+  background: #1B3764 !important;
+  background-image: none !important;
+  color: #FFFFFF !important;
+}
+body .bm-app[data-theme="pearl"] .bm-schedule-success {
+  background: #FFF1DF !important;
+  background-image: none !important;
+}
+body .bm-app[data-theme="pearl"] .flex.min-h-screen > aside > div > div {
+  background: #FFFFFF !important;
+  background-image: none !important;
+}
+body .bm-app[data-theme="pearl"] .bm-analytics-hero {
+  background: #1B3764 !important;
+  background-image: none !important;
+}
+.bm-app .bm-action-primary::after,
+.bm-app .bm-card::after,
+.bm-app .bm-glass::after,
+.bm-app .bm-home-hero::after,
+.bm-app .bm-analytics-hero::before,
+.bm-app .bm-analytics-hero::after {
+  background-image: none !important;
+}
+
+
+/* Final contrast tuning for flat blue hero panels. */
+body .bm-app[data-theme="pearl"] .bm-analytics-hero h1 {
+  color: #FFFFFF !important;
+}
+body .bm-app[data-theme="pearl"] .bm-analytics-hero h1 span {
+  color: #F39530 !important;
+}
+body .bm-app[data-theme="pearl"] .bm-analytics-hero .bm-analytics-eyebrow {
+  color: #FFE5C2 !important;
+}
+body .bm-app[data-theme="pearl"] .bm-analytics-hero-copy > p {
+  color: rgba(255,255,255,.82) !important;
+}
+body .bm-app[data-theme="pearl"] .bm-home-choreography .bm-home-hero h1,
+body .bm-app[data-theme="pearl"] .bm-home-choreography .bm-home-hero h2,
+body .bm-app[data-theme="pearl"] .bm-home-choreography .bm-home-hero h3 {
+  color: #FFFFFF !important;
+}
+body .bm-app[data-theme="pearl"] .bm-home-choreography .bm-home-hero p,
+body .bm-app[data-theme="pearl"] .bm-home-choreography .bm-home-hero label {
+  color: rgba(255,255,255,.82) !important;
+}
+body .bm-app[data-theme="pearl"] .bm-home-choreography .bm-home-hero [class*="text-violet-"],
+body .bm-app[data-theme="pearl"] .bm-home-choreography .bm-home-hero [class*="text-cyan-"] {
+  color: #FFE5C2 !important;
+}
+body .bm-app[data-theme="pearl"] .bm-analytics-hero [class*="text-violet-"],
+body .bm-app[data-theme="pearl"] .bm-analytics-hero [class*="text-cyan-"] {
+  color: #FFE5C2 !important;
+}
+body main section.relative.hidden.min-h-screen [class*="text-cyan-"],
+body main section.relative.hidden.min-h-screen [class*="text-violet-"],
+body main section.relative.hidden.min-h-screen [class*="text-purple-"] {
+  color: #F39530 !important;
+}
+
+
+/* Finish flattening named utility and custom gradient surfaces on every theme. */
+body .bm-app[data-theme] [class*="bg-gradient-"] {
+  background-image: none !important;
+}
+body .bm-app[data-theme="pearl"] .bm-content-studio section button[class*="border-violet"] {
+  background: #E8EDF5 !important;
+  background-image: none !important;
+  color: #1B3764 !important;
+}
+body .bm-app[data-theme="pearl"] .bm-content-studio section button[class*="border-dashed"] {
+  background: #FFFFFF !important;
+  background-image: none !important;
+  color: #1B3764 !important;
+}
+body .bm-app[data-theme="pearl"] .bm-brands-page button[class*="bg-white"],
+body .bm-app[data-theme="pearl"] .bm-intelligence-page button[class*="bg-white"],
+body .bm-app[data-theme="pearl"] .bm-accounts-page button[class*="bg-white"] {
+  background: #1B3764 !important;
+  background-image: none !important;
+  color: #FFFFFF !important;
+}
+body .bm-app[data-theme="pearl"] .bm-accounts-page > div > section {
+  background: #FFFFFF !important;
+  background-image: none !important;
+  color: #2E2E2E !important;
+}
+body .bm-app[data-theme="pearl"] .bm-accounts-page > div > section:first-child {
+  background: #1B3764 !important;
+  color: #FFFFFF !important;
+}
+body .bm-app[data-theme="pearl"] .bm-accounts-page > div > section:first-child h1,
+body .bm-app[data-theme="pearl"] .bm-accounts-page > div > section:first-child h2,
+body .bm-app[data-theme="pearl"] .bm-accounts-page > div > section:first-child p {
+  color: #FFFFFF !important;
+}
+body .bm-app[data-theme="pearl"] .bm-orbit-core,
+body .bm-app .bm-home-orbit-core,
+body .bm-app .bm-orb {
+  background: #E8EDF5 !important;
+  background-image: none !important;
+}
+body .bm-app .bm-home-orbit-core {
+  background: #F39530 !important;
+  background-image: none !important;
+  opacity: .2;
+}
+body .bm-app .bm-scroll-progress > span {
+  background: #F39530 !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+body .bm-app .bm-analytics .bm-bar-created {
+  background: #1B3764 !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+body .bm-app .bm-analytics .bm-bar-published {
+  background: #F39530 !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+
+
+/* The page container itself enters on every dashboard route, so every route participates. */
+.bm-app main > * {
+  animation: photex-page-enter .58s var(--photex-ease) both;
+}
+.bm-app .flex.min-h-screen > div > header {
+  animation: photex-page-enter .44s var(--photex-ease) both;
+}
+.bm-app aside nav > * {
+  animation: photex-page-enter .4s var(--photex-ease) both;
+}
+.bm-app aside nav > *:nth-child(2) { animation-delay: 45ms; }
+.bm-app aside nav > *:nth-child(3) { animation-delay: 90ms; }
+.bm-app aside nav > *:nth-child(4) { animation-delay: 135ms; }
+@media (prefers-reduced-motion: reduce) {
+  .bm-app main > *,
+  .bm-app .flex.min-h-screen > div > header,
+  .bm-app aside nav > * {
+    animation: none !important;
+  }
+}
+
+
+/* Solid primary controls: use Blue for actions, Orange for small highlights only. */
+body .bm-app .bm-action-primary,
+body .bm-app .bm-analytics-primary,
+body .bm-app .bm-content-studio .bm-action-primary {
+  background: #1B3764 !important;
+  background-color: #1B3764 !important;
+  background-image: none !important;
+  border-color: #1B3764 !important;
+  color: #FFFFFF !important;
+}
+body .bm-app .bm-action-primary:hover,
+body .bm-app .bm-analytics-primary:hover {
+  background: #14243A !important;
+  background-color: #14243A !important;
+  background-image: none !important;
+}
+body .bm-app .bm-analytics-secondary {
+  background: #FFFFFF !important;
+  background-color: #FFFFFF !important;
+  background-image: none !important;
+  border-color: #1B3764 !important;
+  color: #1B3764 !important;
+}
