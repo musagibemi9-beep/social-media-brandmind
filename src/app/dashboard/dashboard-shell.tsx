@@ -137,7 +137,7 @@ export default function DashboardShell({
         <span className="bm-social-float bm-social-float--pinterest">P</span>
       </div>
       <div className="flex min-h-screen">
-        <aside className="hidden w-[252px] shrink-0 border-r border-white/[0.07] bg-[#0a0b0f]/95 lg:flex lg:flex-col">
+        <aside className="bm-sidebar hidden w-[222px] shrink-0 border-r border-white/[0.07] bg-[#0a0b0f]/95 lg:flex lg:flex-col">
           <div className="px-5 pb-6 pt-6">
             <Link href="/dashboard" className="group flex items-center gap-3 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a0b0f]">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[14px] border border-white/10 bg-white p-1 shadow-[0_0_35px_rgba(167,139,250,.18)]"><Image src="/brandmind-logo.webp" alt="BrandMind logo" width={36} height={36} priority className="h-full w-full object-contain" /></span>
@@ -227,8 +227,8 @@ export default function DashboardShell({
         </aside>
 
         <div className="min-w-0 flex-1">
-          <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#08090c]/78 shadow-[0_8px_32px_rgba(0,0,0,.16)] backdrop-blur-2xl">
-            <div className="flex h-[68px] items-center gap-4 px-4 sm:px-6 lg:px-8">
+          <header className="bm-topbar sticky top-0 z-30 border-b border-white/[0.07] bg-[#08090c]/78 shadow-[0_8px_32px_rgba(0,0,0,.16)] backdrop-blur-2xl">
+            <div className="flex h-[66px] items-center gap-3 px-4 sm:px-5 lg:px-7">
               <button type="button" onClick={() => setMobileOpen(true)} className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-sm text-white/70 transition hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80 lg:hidden">☰</button>
               <div className="hidden min-w-0 items-center gap-3 lg:flex">
                 <span className="text-xs text-white/30">Workspace</span>
@@ -237,7 +237,7 @@ export default function DashboardShell({
               </div>
               <button type="button" onClick={() => setSearchOpen(true)} aria-label="Search BrandMind (Ctrl or Command K)" className="mx-auto hidden w-full max-w-[560px] items-center rounded-2xl border border-white/[0.09] bg-white/[0.035] px-4 py-2.5 text-left text-sm text-white/35 shadow-[inset_0_1px_0_rgba(255,255,255,.03)] transition hover:border-white/[0.14] hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 lg:flex">
                 <span className="mr-3 text-white/45">⌕</span>
-                Search anything…
+                Search posts, media, brands, or accounts…
                 <span className="ml-auto rounded-md border border-white/10 px-1.5 py-0.5 text-[9px] text-white/25">Ctrl K</span>
               </button>
               <div className="ml-auto flex items-center gap-2.5">
