@@ -2693,3 +2693,83 @@ body main .bm-public-dashboard-preview [class*="bg-cyan-"] {
   background-color: #F39530 !important;
   color: #14243A !important;
 }
+
+
+/* High-specificity overrides for legacy !important gradient rules on named page surfaces. */
+body .bm-app[data-theme="pearl"] [class*="bg-gradient-"] {
+  background-image: none !important;
+}
+body .bm-app[data-theme="pearl"] .bm-content-studio {
+  background: #F5F6F8 !important;
+}
+body .bm-app[data-theme="pearl"] .bm-content-studio .bm-action-primary,
+body .bm-app[data-theme="pearl"] .bm-create-modal-panel .bm-action-primary,
+body .bm-app[data-theme="pearl"] .bm-create-modal-panel button[class*="bg-white"] {
+  background: #1B3764 !important;
+  background-color: #1B3764 !important;
+  background-image: none !important;
+  color: #FFFFFF !important;
+}
+body .bm-app[data-theme="pearl"] .bm-home-choreography .bm-home-hero {
+  background: #1B3764 !important;
+  background-color: #1B3764 !important;
+  background-image: none !important;
+}
+body .bm-app[data-theme="pearl"] .bm-home-choreography .bm-home-hero .bm-action-primary {
+  background: #F39530 !important;
+  color: #14243A !important;
+}
+body .bm-app[data-theme="pearl"] .bm-website-intelligence {
+  background: #F5F6F8 !important;
+  background-image: none !important;
+}
+body .bm-app[data-theme="pearl"] .bm-website-intelligence > div > header,
+body .bm-app[data-theme="pearl"] .bm-accounts-page > div > section:first-child,
+body .bm-app[data-theme="pearl"] .bm-brands-page > div > header {
+  background: #1B3764 !important;
+  background-image: none !important;
+  color: #FFFFFF !important;
+}
+body .bm-app[data-theme="pearl"] .bm-calendar-page,
+body .bm-app[data-theme="pearl"] .bm-accounts-page,
+body .bm-app[data-theme="pearl"] .bm-library-page,
+body .bm-app[data-theme="pearl"] .bm-brands-page {
+  background: #F5F6F8 !important;
+  background-image: none !important;
+}
+body .bm-app[data-theme="pearl"] .bm-calendar-page > div > div:first-child a,
+body .bm-app[data-theme="pearl"] .bm-brands-page button[type="submit"],
+body .bm-app[data-theme="pearl"] .bm-website-intelligence button[type="submit"],
+body .bm-app[data-theme="pearl"] .bm-accounts-page [role="dialog"].bm-connect-context-dialog button:last-child {
+  background: #1B3764 !important;
+  background-image: none !important;
+  color: #FFFFFF !important;
+}
+body .bm-app[data-theme="pearl"] .bm-calendar-day[data-selected="true"] {
+  background: #E8EDF5 !important;
+}
+body .bm-app[data-theme="pearl"] .bm-calendar-day-number.bg-white {
+  background: #1B3764 !important;
+  background-image: none !important;
+  color: #FFFFFF !important;
+}
+body .bm-app[data-theme="pearl"] .bm-schedule-success {
+  background: #FFF1DF !important;
+  background-image: none !important;
+}
+body .bm-app[data-theme="pearl"] .flex.min-h-screen > aside > div > div {
+  background: #FFFFFF !important;
+  background-image: none !important;
+}
+body .bm-app[data-theme="pearl"] .bm-analytics-hero {
+  background: #1B3764 !important;
+  background-image: none !important;
+}
+.bm-app .bm-action-primary::after,
+.bm-app .bm-card::after,
+.bm-app .bm-glass::after,
+.bm-app .bm-home-hero::after,
+.bm-app .bm-analytics-hero::before,
+.bm-app .bm-analytics-hero::after {
+  background-image: none !important;
+}
