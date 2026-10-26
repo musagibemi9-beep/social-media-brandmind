@@ -43,3 +43,14 @@ button,a{transition:color .16s ease,background-color .16s ease,border-color .16s
 .bm-app .bm-card-hover,.bm-app button,.bm-app a{transition-duration:.16s}
 .bm-app button:active,.bm-app a[class*="bg-"]:active{transform:scale(.985)}
 @media(max-width:1023px){.bm-app main{min-width:0}.bm-dashboard-v3,.bm-calendar-page,.bm-accounts-page,.bm-brands-page,.bm-analytics{padding-left:16px!important;padding-right:16px!important}}
+
+/* Header and controls match the approved clean workspace chrome. */
+.bm-app header.sticky { background:rgba(255,255,255,.94)!important; border-color:var(--bm-line)!important; box-shadow:0 1px 3px rgba(16,24,40,.04)!important; backdrop-filter:blur(12px)!important; }
+.bm-app .bm-theme-control { display:none!important; }
+.bm-app header button:not([class*="bg-"]) { color:var(--bm-ink-soft)!important; border-color:var(--bm-line)!important; background:#fff!important; }
+.bm-app header input { color:var(--bm-ink)!important; }
+.bm-app [role="dialog"] { border-radius:16px!important; }
+.bm-app [role="dialog"] input { color:var(--bm-ink)!important; background:#fff!important; }
+.bm-app .bm-action-primary { background:var(--bm-accent)!important; color:#fff!important; box-shadow:none!important; }
+.bm-app .bm-action-primary:hover { background:var(--bm-accent-hover)!important; }
+.bm-app aside .bm-theme-control { display:none!important; }
