@@ -42,6 +42,11 @@ describe("workspace-member RLS migration", () => {
     expect(sql).toMatch(/private\.is_workspace_owner\(workspace_id\)/i);
   });
 
+  it("restricts client updates to role changes, not membership identity fields", () => {
+    expect(migration).toMatch(/revoke update on table public\.workspace_members from authenticated/i);
+    expect(migration).toMatch(/grant update \(role\) on table public\.workspace_members to authenticated/i);
+  });
+
   it("prevents updates to the workspace owner's row and self-edits to membership roles", () => {
     const sql = policySql("workspace_members_update_owner_admin");
     expect(sql).toMatch(/using\s*\([\s\S]*?private\.is_workspace_admin\(workspace_id\)/i);
