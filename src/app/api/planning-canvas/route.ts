@@ -71,16 +71,22 @@ export async function GET() {
         .maybeSingle();
       if (legacyError) throw legacyError;
       if (legacy && Array.isArray(legacy.boards) && legacy.boards.length) {
-        const { data: migrated, error: migrationError } = await supabase
+        // Insert only if the workspace has not been initialized by another member.
+        // Never overwrite an existing shared board with a stale per-user legacy copy.
+        const { error: seedError } = await supabase
           .from("planning_workspace_canvas_states")
-          .upsert({
+          .insert({
             workspace_id: workspace.id,
             boards: legacy.boards,
             updated_by: userId,
-          }, { onConflict: "workspace_id" })
+          });
+        if (seedError && seedError.code !== "23505") throw seedError;
+        const { data: migrated, error: reloadError } = await supabase
+          .from("planning_workspace_canvas_states")
           .select("boards,updated_at")
+          .eq("workspace_id", workspace.id)
           .single();
-        if (migrationError) throw migrationError;
+        if (reloadError) throw reloadError;
         return NextResponse.json({
           boards: migrated.boards,
           updatedAt: migrated.updated_at,
@@ -88,7 +94,7 @@ export async function GET() {
           workspaceId: workspace.id,
           workspaceName: workspace.name,
           userId,
-          migrated: true,
+          migrated: !seedError,
         });
       }
 
