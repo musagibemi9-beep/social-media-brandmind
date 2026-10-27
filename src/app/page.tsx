@@ -16,6 +16,7 @@ export default function Home() {
       <header className="relative z-10 mx-auto flex max-w-7xl items-center justify-between px-5 py-5 sm:px-8 lg:px-10">
         <Link href="/" aria-label="BrandMind home"><BrandMark /></Link>
         <nav className="flex items-center gap-2 sm:gap-4">
+          <Link href="/ideas" className="hidden rounded-xl border border-[#3157D5]/20 px-4 py-2.5 text-sm font-bold text-[#3157D5] transition hover:bg-[#3157D5]/5 sm:inline-flex">Plan now ↗</Link>
           <Link href="/login" className="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-white hover:text-slate-950">Sign in</Link>
           <Link href="/signup" className="rounded-xl bg-[#3157D5] px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-[0_10px_30px_rgba(27,55,100,0.20)] transition hover:-translate-y-0.5 hover:bg-[#1D2939]">Get started <span aria-hidden="true">→</span></Link>
         </nav>
@@ -30,6 +31,7 @@ export default function Home() {
             <p className="mt-6 max-w-xl text-base leading-8 text-slate-600 sm:text-lg">A simpler way to manage your brands, plan social content, publish across channels and understand what moves your audience.</p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Link href="/signup" className="inline-flex h-13 items-center justify-center rounded-xl bg-[#3157D5] px-6 text-sm font-bold text-white shadow-xl shadow-[0_10px_30px_rgba(27,55,100,0.20)] transition hover:-translate-y-0.5">Start for free <span className="ml-2" aria-hidden="true">→</span></Link>
+              <Link href="/ideas" className="inline-flex h-13 items-center justify-center rounded-xl border border-[#3157D5]/25 bg-white px-6 text-sm font-bold text-[#3157D5] transition hover:bg-[#3157D5]/5">✳ Plan now</Link>
               <Link href="/login" className="inline-flex h-13 items-center justify-center rounded-xl border border-slate-200 bg-white px-6 text-sm font-bold text-slate-800 transition hover:border-[#3157D5]/25 hover:bg-[#3157D5]/5">I already have an account</Link>
             </div>
             <div className="mt-8 flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium text-slate-500"><span>✓ Brand-aware content</span><span>✓ Calendar scheduling</span><span>✓ One workspace</span></div>
