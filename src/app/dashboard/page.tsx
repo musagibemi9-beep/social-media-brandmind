@@ -169,6 +169,7 @@ export default async function DashboardPage() {
             <div className="rounded-2xl border border-slate-200 bg-white">
               <div className="border-b border-slate-100 px-5 py-4"><h2 className="text-base font-bold text-slate-900">Quick actions</h2><p className="mt-1 text-xs text-slate-500">Keep your workflow moving</p></div>
               <div className="grid gap-2 p-4">
+                <ActionLink href="/dashboard/ideas" label="Plan ideas" icon="✳" />
                 <ActionLink href="/dashboard/content-studio" label="Create content" icon="✦" />
                 <ActionLink href="/dashboard/calendar" label="Schedule a post" icon="◷" />
                 <ActionLink href="/dashboard/social-accounts" label="Manage channels" icon="◎" />
