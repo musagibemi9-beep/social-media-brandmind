@@ -37,8 +37,10 @@ export async function updateSession(request: NextRequest) {
 
   if (!data?.claims && pathname.startsWith('/dashboard')) {
     const url = request.nextUrl.clone()
+    const requestedPath = pathname + request.nextUrl.search
     url.pathname = '/login'
     url.search = ''
+    url.searchParams.set('next', requestedPath)
     return NextResponse.redirect(url)
   }
 
