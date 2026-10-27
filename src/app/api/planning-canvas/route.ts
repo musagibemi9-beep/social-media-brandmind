@@ -59,6 +59,7 @@ export async function GET() {
           scope: "workspace",
           workspaceId: workspace.id,
           workspaceName: workspace.name,
+          userId,
         });
       }
 
@@ -86,6 +87,7 @@ export async function GET() {
           scope: "workspace",
           workspaceId: workspace.id,
           workspaceName: workspace.name,
+          userId,
           migrated: true,
         });
       }
@@ -96,6 +98,7 @@ export async function GET() {
         scope: "workspace",
         workspaceId: workspace.id,
         workspaceName: workspace.name,
+        userId,
       });
     }
 
@@ -112,6 +115,7 @@ export async function GET() {
       scope: "user",
       workspaceId: null,
       workspaceName: null,
+      userId,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to load Plan Studio.";
