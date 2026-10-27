@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
 
-type Card = { id:string; parentId?:string|null; title:string; body:string; category:string; date:string; status:string; platform:string; priority:string; color:string; x:number; y:number };
+type Card = { id:string; parentId?:string|null; title:string; body:string; category:string; date:string; status:string; platform:string; priority:string; color:string; x:number; y:number; contentItemId?:string|null };
+type BrandOption = { id: string; name: string };
 type LinkEdge = { id:string; from:string; to:string; label:string };
 type Board = { id:string; name:string; cards:Card[]; edges:LinkEdge[] };
 const colors = [{name:"Lavender",value:"#e9e7ff"},{name:"Yellow",value:"#fff0b8"},{name:"Mint",value:"#d7f6e9"},{name:"Peach",value:"#ffe0d1"},{name:"Blue",value:"#dcecff"},{name:"Pink",value:"#ffe0ee"}];
@@ -12,21 +12,72 @@ const platforms = ["Instagram","Facebook","LinkedIn","TikTok","YouTube","X","Web
 const uid=()=>Math.random().toString(36).slice(2,10);
 const starter=():Board[]=>[{id:"canvas",name:"My canvas",cards:[],edges:[]}];
 
-export default function IdeasStudio(){
- const [boards,setBoards]=useState<Board[]>(starter); const [active,setActive]=useState("canvas"); const [view,setView]=useState<"Canvas">("Canvas"); const [selected,setSelected]=useState<string|null>(null); const [connect,setConnect]=useState(false); const [first,setFirst]=useState<string|null>(null); const [query,setQuery]=useState(""); const [ready,setReady]=useState(false); const [ownerId,setOwnerId]=useState<string|null>(null); const [storageMode,setStorageMode]=useState<"loading"|"cloud"|"local"|"error">("loading"); const [saveStatus,setSaveStatus]=useState<"loading"|"saved"|"saving"|"local"|"error">("loading"); const [lastSavedAt,setLastSavedAt]=useState<string|null>(null); const clientRef=useRef<ReturnType<typeof createClient>|null>(null); const importRef=useRef<HTMLInputElement|null>(null); const [guideOpen,setGuideOpen]=useState(false); const [guideData,setGuideData]=useState({outcome:"",audience:"",currentState:"",evidence:"",assumptions:"",success:"",firstStep:""}); const [contextCard,setContextCard]=useState<string|null>(null); const [dateDraft,setDateDraft]=useState(""); const [showAddMenu,setShowAddMenu]=useState(false); const [zoom,setZoom]=useState(100); const [gridOn,setGridOn]=useState(true); const [undoStack,setUndoStack]=useState<Board[][]>([]); const [redoStack,setRedoStack]=useState<Board[][]>([]);
+export default function IdeasStudio({workspaceName,brands}: {workspaceName:string|null; workspaceId:string|null; brands:BrandOption[]}){
+ const [boards,setBoards]=useState<Board[]>(starter); const [active,setActive]=useState("canvas"); const [view,setView]=useState<"Canvas">("Canvas"); const [selected,setSelected]=useState<string|null>(null); const [connect,setConnect]=useState(false); const [first,setFirst]=useState<string|null>(null); const [query,setQuery]=useState(""); const [ready,setReady]=useState(false); const [ownerId,setOwnerId]=useState<string|null>(null); const [storageMode,setStorageMode]=useState<"loading"|"cloud"|"local"|"error">("loading"); const [saveStatus,setSaveStatus]=useState<"loading"|"saved"|"saving"|"local"|"error">("loading"); const [lastSavedAt,setLastSavedAt]=useState<string|null>(null); const [storageScope,setStorageScope]=useState<"workspace"|"user"|null>(null); const [activeWorkspaceName,setActiveWorkspaceName]=useState<string|null>(workspaceName); const importRef=useRef<HTMLInputElement|null>(null); const [selectedBrandId,setSelectedBrandId]=useState(brands[0]?.id??""); const [draftingCardId,setDraftingCardId]=useState<string|null>(null); const [draftMessage,setDraftMessage]=useState(""); const [guideOpen,setGuideOpen]=useState(false); const [guideData,setGuideData]=useState({outcome:"",audience:"",currentState:"",evidence:"",assumptions:"",success:"",firstStep:""}); const [contextCard,setContextCard]=useState<string|null>(null); const [dateDraft,setDateDraft]=useState(""); const [showAddMenu,setShowAddMenu]=useState(false); const [zoom,setZoom]=useState(100); const [gridOn,setGridOn]=useState(true); const [undoStack,setUndoStack]=useState<Board[][]>([]); const [redoStack,setRedoStack]=useState<Board[][]>([]);
  const board=boards.find(b=>b.id===active)||boards[0]; const card=board?.cards.find(c=>c.id===selected)||null;
- useEffect(()=>{let cancelled=false;const baseKey="brandmind-ideas-studio-v1";const ownerKey=baseKey+"-owner";const readBoards=(key:string)=>{try{const raw=localStorage.getItem(key);const parsed=raw?JSON.parse(raw) as Board[]:null;return Array.isArray(parsed)&&parsed.length?parsed:null}catch{return null}};
- const hydrate=async()=>{const legacy=readBoards(baseKey);let safeFallback:Board[]|null=null;try{const client=createClient();clientRef.current=client;const {data:authData,error:authError}=await client.auth.getUser();if(authError)throw authError;if(cancelled)return;
- if(!authData.user){const marker=localStorage.getItem(ownerKey);const guest=readBoards(baseKey+":guest");const local=guest||(!marker?legacy:null);safeFallback=local;setOwnerId(null);setBoards(local||starter());setStorageMode("local");setSaveStatus("local");return}
- const id=authData.user.id;const userKey=baseKey+":user:"+id;const marker=localStorage.getItem(ownerKey);const local=readBoards(userKey)||(!marker||marker===id?legacy:null);safeFallback=local;if(!marker)localStorage.setItem(ownerKey,id);setOwnerId(id);
- const {data,error}=await client.from("planning_canvas_states").select("boards,updated_at").eq("user_id",id).maybeSingle();if(error)throw error;if(cancelled)return;
- if(data&&Array.isArray(data.boards)&&data.boards.length){setBoards(data.boards as Board[]);setActive((data.boards as Board[])[0]?.id||"canvas");setLastSavedAt(data.updated_at||null);setSaveStatus("saved")}
- else{setBoards(local||starter());setSaveStatus("saving")}
- setStorageMode("cloud");
- }catch{if(cancelled)return;setBoards(safeFallback||starter());setStorageMode("error");setSaveStatus("error")}finally{if(!cancelled)setReady(true)}};
- void hydrate();return()=>{cancelled=true}},[]);
- useEffect(()=>{if(!ready)return;try{const baseKey="brandmind-ideas-studio-v1";const ownerKey=baseKey+"-owner";const legacyOwner=localStorage.getItem(ownerKey);const key=ownerId?baseKey+":user:"+ownerId:(legacyOwner?baseKey+":guest":baseKey);localStorage.setItem(key,JSON.stringify(boards));if(storageMode==="local")setSaveStatus("local")}catch{if(storageMode!=="cloud")setSaveStatus("error")}},[boards,ready,storageMode,ownerId]);
- useEffect(()=>{if(!ready||storageMode!=="cloud"||!ownerId||!clientRef.current)return;setSaveStatus("saving");const timer=window.setTimeout(async()=>{try{const {error}=await clientRef.current!.from("planning_canvas_states").upsert({user_id:ownerId,boards,updated_at:new Date().toISOString()},{onConflict:"user_id"});if(error)throw error;const savedAt=new Date().toISOString();setLastSavedAt(savedAt);setSaveStatus("saved")}catch{setSaveStatus("error")}},700);return()=>window.clearTimeout(timer)},[boards,ready,storageMode,ownerId]);
+ useEffect(() => {
+  let cancelled = false;
+  const baseKey = "brandmind-ideas-studio-v1";
+  const ownerKey = baseKey + "-owner";
+  const readBoards = (key: string): Board[] | null => {
+    try {
+      const raw = localStorage.getItem(key);
+      const parsed = raw ? JSON.parse(raw) as Board[] : null;
+      return Array.isArray(parsed) && parsed.length ? parsed : null;
+    } catch {
+      return null;
+    }
+  };
+  const hydrate = async () => {
+    const legacy = readBoards(baseKey);
+    let safeFallback: Board[] | null = null;
+    try {
+      const response = await fetch("/api/planning-canvas", { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(typeof result.error === "string" ? result.error : "Unable to load saved boards.");
+      if (cancelled) return;
+
+      const id = typeof result.userId === "string" ? result.userId : null;
+      const marker = localStorage.getItem(ownerKey);
+      const local = id
+        ? readBoards(baseKey + ":user:" + id) || (!marker || marker === id ? legacy : null)
+        : readBoards(baseKey + ":guest") || (!marker ? legacy : null);
+      safeFallback = local;
+      if (id && !marker) localStorage.setItem(ownerKey, id);
+      setOwnerId(id);
+      setStorageScope(result.scope === "workspace" ? "workspace" : "user");
+      setActiveWorkspaceName(typeof result.workspaceName === "string" ? result.workspaceName : workspaceName);
+
+      if (Array.isArray(result.boards) && result.boards.length) {
+        const remoteBoards = result.boards as Board[];
+        setBoards(remoteBoards);
+        setActive(remoteBoards[0]?.id || "canvas");
+        setLastSavedAt(typeof result.updatedAt === "string" ? result.updatedAt : null);
+        setSaveStatus("saved");
+      } else {
+        const initialBoards = local || starter();
+        setBoards(initialBoards);
+        setActive(initialBoards[0]?.id || "canvas");
+        setSaveStatus("saving");
+      }
+      setStorageMode("cloud");
+    } catch {
+      if (cancelled) return;
+      const initialBoards = safeFallback || starter();
+      setBoards(initialBoards);
+      setActive(initialBoards[0]?.id || "canvas");
+      setStorageMode("error");
+      setSaveStatus("error");
+    } finally {
+      if (!cancelled) setReady(true);
+    }
+  };
+  void hydrate();
+  return () => { cancelled = true; };
+ }, [workspaceName]);
+
+ useEffect(()=>{if(!ready)return;try{const baseKey="brandmind-ideas-studio-v1";const ownerKey=baseKey+"-owner";const key=ownerId?baseKey+":user:"+ownerId:baseKey+":guest";localStorage.setItem(key,JSON.stringify(boards));if(storageMode==="local")setSaveStatus("local")}catch{if(storageMode!=="cloud")setSaveStatus("error")}},[boards,ready,storageMode,ownerId]);
+ useEffect(()=>{if(!ready||storageMode!=="cloud")return;setSaveStatus("saving");const timer=window.setTimeout(async()=>{try{const response=await fetch("/api/planning-canvas",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({boards})});const result=await response.json();if(!response.ok)throw new Error(typeof result.error==="string"?result.error:"Unable to save Plan Studio.");setStorageScope(result.scope==="workspace"?"workspace":"user");setActiveWorkspaceName(typeof result.workspaceName==="string"?result.workspaceName:workspaceName);setLastSavedAt(typeof result.updatedAt==="string"?result.updatedAt:new Date().toISOString());setSaveStatus("saved")}catch{setSaveStatus("error")}},700);return()=>window.clearTimeout(timer)},[boards,ready,storageMode,workspaceName]);
  useEffect(()=>{const handler=(event:KeyboardEvent)=>{const target=event.target as HTMLElement|null;const typing=!!target&&(["INPUT","TEXTAREA","SELECT"].includes(target.tagName)||target.isContentEditable);if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==="z"&&!typing){event.preventDefault();if(event.shiftKey)redo();else undo()}else if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==="y"&&!typing){event.preventDefault();redo()}else if(event.key==="Escape"){setConnect(false);setFirst(null);setShowAddMenu(false);setGuideOpen(false);setContextCard(null)}};window.addEventListener("keydown",handler);return()=>window.removeEventListener("keydown",handler)},[undoStack,redoStack,boards,active]);
  const updateBoard=(fn:(b:Board)=>Board)=>{setUndoStack(h=>[...h.slice(-39),boards]);setRedoStack([]);setBoards(prev=>prev.map(b=>b.id===active?fn(b):b))};
  const patch=(id:string,fields:Partial<Card>)=>updateBoard(b=>({...b,cards:b.cards.map(c=>c.id===id?{...c,...fields}:c)}));
@@ -45,7 +96,7 @@ export default function IdeasStudio(){
  const restoreJson=async(file:File)=>{try{if(file.size>10*1024*1024)throw new Error("This backup is too large. Choose a JSON file under 10 MB.");const parsed:unknown=JSON.parse(await file.text());const restored=parseBackup(parsed);if(!window.confirm("Restore "+restored.length+" workspace(s) from this backup? This replaces the workspaces currently open in Plan Studio."))return;setUndoStack(h=>[...h.slice(-39),boards]);setRedoStack([]);setBoards(restored);setActive(restored[0].id);setSelected(null);setView("Canvas");window.alert("Backup restored. Plan Studio will save it using your current save settings.")}catch(error){window.alert(error instanceof Error?error.message:"The backup could not be restored. Your current workspaces were not changed.")}};
  const exportDoc=()=>{const body=board.cards.map(c=>`<article><h2>${escapeHtml(c.title)}</h2><p>${escapeHtml(c.body)}</p><p><b>Category:</b> ${escapeHtml(c.category)} | <b>Status:</b> ${escapeHtml(c.status)} | <b>Date:</b> ${escapeHtml(c.date||"Unscheduled")} | <b>Platform:</b> ${escapeHtml(c.platform||"Not specified")} | <b>Priority:</b> ${escapeHtml(c.priority)}</p></article>`).join("");const html=`<html><head><meta charset="utf-8"><title>${escapeHtml(board.name)}</title></head><body><h1>${escapeHtml(board.name)}</h1>${body}</body></html>`;const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff",html],{type:"application/msword"}));a.download=board.name.replace(/[^a-z0-9]+/gi,"-").toLowerCase()+".doc";a.click();URL.revokeObjectURL(a.href)};
 
- const saveNow=async()=>{if(!ready)return;setSaveStatus("saving");try{const client=clientRef.current||createClient();clientRef.current=client;const {data:authData,error:authError}=await client.auth.getUser();if(authError)throw authError;if(!authData.user){setOwnerId(null);setStorageMode("local");setSaveStatus("local");return}if(ownerId!==authData.user.id){setSaveStatus("error");return}const savedAt=new Date().toISOString();const {error}=await client.from("planning_canvas_states").upsert({user_id:authData.user.id,boards,updated_at:savedAt},{onConflict:"user_id"});if(error)throw error;setStorageMode("cloud");setLastSavedAt(savedAt);setSaveStatus("saved")}catch{setSaveStatus("error")}};
+ const saveNow=async()=>{if(!ready)return;setSaveStatus("saving");try{const response=await fetch("/api/planning-canvas",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({boards})});const result=await response.json();if(!response.ok)throw new Error(typeof result.error==="string"?result.error:"Unable to save Plan Studio.");setStorageScope(result.scope==="workspace"?"workspace":"user");setActiveWorkspaceName(typeof result.workspaceName==="string"?result.workspaceName:workspaceName);setLastSavedAt(typeof result.updatedAt==="string"?result.updatedAt:new Date().toISOString());setStorageMode("cloud");setSaveStatus("saved")}catch{setSaveStatus("error")}};
 
  return <main className="min-h-screen bg-[#f5f6fb] text-slate-900"><header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur"><div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-3 px-5 py-3"><a href="/dashboard" className="text-sm font-bold text-slate-500 hover:text-blue-700">← BrandMind</a><span className="text-slate-300">/</span><div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#3157D5] text-white">✳</div><div className="mr-auto"><h1 className="font-extrabold tracking-tight">Ideas Studio</h1><p className="text-[11px] text-slate-500">Think visually. Plan clearly. Execute consistently.</p><p aria-live="polite" className="mt-1 text-[10px] font-semibold text-slate-500">{saveStatus==="loading"?"Loading saved plan…":saveStatus==="saving"?"Saving changes…":saveStatus==="saved"?`Saved to cloud${lastSavedAt?" · "+new Date(lastSavedAt).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}):""}`:saveStatus==="local"?"Saved on this device · sign in to sync across devices":"Cloud sync failed · local backup retained"}</p></div>{(ownerId||storageMode==="cloud")&&<button onClick={()=>void saveNow()} disabled={saveStatus==="saving"} className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold disabled:opacity-50">{saveStatus==="error"?"Retry sync":"Save now"}</button>}<input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search this workspace…" className="w-44 rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-400"/><input ref={importRef} type="file" accept="application/json,.json" className="hidden" onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(file)void restoreJson(file)}}/><button onClick={()=>importRef.current?.click()} className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold">Restore JSON</button><button onClick={exportJson} className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold">Backup JSON</button><button onClick={exportMarkdown} className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold">Export notes</button><button onClick={exportDoc} className="rounded-xl bg-[#3157D5] px-3 py-2 text-sm font-bold text-white">Export Word</button></div></header>
  <div className="mx-auto grid max-w-[1600px] gap-4 p-4 lg:grid-cols-[220px_minmax(0,1fr)]"><aside className="rounded-2xl border border-slate-200 bg-white p-3"><div className="flex items-center justify-between px-2 py-2"><span className="text-xs font-extrabold uppercase tracking-wider text-slate-400">Workspaces</span><button onClick={addBoard} title="New workspace" className="rounded-lg px-2 py-1 font-bold text-blue-700 hover:bg-blue-50">＋</button></div>{boards.map(b=><button key={b.id} onClick={()=>{setActive(b.id);setSelected(null)}} className={`mb-1 flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm font-semibold ${active===b.id?"bg-[#eef1ff] text-[#3157D5]":"text-slate-600 hover:bg-slate-50"}`}><span>▦ {b.name}</span><span className="text-xs opacity-60">{b.cards.length}</span></button>)}<div className="mt-6 rounded-xl bg-[#f7f8fc] p-3 text-xs leading-5 text-slate-500"><b className="text-slate-700">One flexible canvas</b><p className="mt-1">Capture thoughts, connect them freely, and turn them into experiments, actions, evidence, and lessons without switching views.</p></div><button onClick={()=>{if(confirm("Clear all cards and connections in this workspace?"))updateBoard(b=>({...b,cards:[],edges:[]}))}} className="mt-4 w-full rounded-xl border border-rose-100 px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50">Clear workspace</button></aside>
