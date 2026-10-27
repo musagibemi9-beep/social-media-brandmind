@@ -12,7 +12,7 @@ function getSiteUrl() {
 }
 
 function safeNext(value: string) {
-  if (!value || !value.startsWith('/') || value.startsWith('//') || value.includes('\\\\')) return null
+  if (!value || !value.startsWith('/') || value.startsWith('//') || value.includes(String.fromCharCode(92))) return null
   try {
     const target = new URL(value, 'https://brandmind.invalid')
     if (target.origin !== 'https://brandmind.invalid') return null
