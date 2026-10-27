@@ -264,7 +264,11 @@ self.onmessage = async (event) => {
     self.postMessage({ type: "error", message: "Add an idea or source material before generating." });
     return;
   }
-  if (task === "innovation_coach" && (typeof input.startingPoint !== "string" || !input.startingPoint.trim())) {\n    self.postMessage({ type: "error", message: "Describe an idea, opportunity, or challenge before asking the Innovation Coach." });\n    return;\n  }\n  if (task === "analyze_brand" && (typeof input.sourceMaterial !== "string" || !input.sourceMaterial.trim())) {
+  if (task === "innovation_coach" && (typeof input.startingPoint !== "string" || !input.startingPoint.trim())) {
+    self.postMessage({ type: "error", message: "Describe an idea, opportunity, or challenge before asking the Innovation Coach." });
+    return;
+  }
+  if (task === "analyze_brand" && (typeof input.sourceMaterial !== "string" || !input.sourceMaterial.trim())) {
     self.postMessage({ type: "error", message: "Add source material before analyzing the Brand Brain." });
     return;
   }
