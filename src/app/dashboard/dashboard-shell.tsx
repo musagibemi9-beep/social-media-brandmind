@@ -26,6 +26,7 @@ type DashboardShellProps = {
 
 const mainNavigation = [
   { label: "Home", href: "/dashboard", icon: "⌂" },
+  { label: "Plan Studio", href: "/dashboard/ideas", icon: "✳" },
   { label: "Create", href: "/dashboard/content-studio", icon: "✦" },
   { label: "Library", href: "/dashboard/content", icon: "▣" },
   { label: "Calendar", href: "/dashboard/calendar", icon: "◷" },
