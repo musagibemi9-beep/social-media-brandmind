@@ -12,13 +12,11 @@ function getSiteUrl() {
 }
 
 function safeNext(value: string) {
-  if (!value) return null
+  if (!value || !value.startsWith('/') || value.startsWith('//') || value.includes('\\\\')) return null
   try {
-    const siteUrl = getSiteUrl()
-    const target = new URL(value, siteUrl)
-    const base = new URL(siteUrl)
-    if (target.origin !== base.origin) return null
-    return target.toString()
+    const target = new URL(value, 'https://brandmind.invalid')
+    if (target.origin !== 'https://brandmind.invalid') return null
+    return target.pathname + target.search + target.hash
   } catch {
     return null
   }
