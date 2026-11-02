@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { evaluateWorkerHeartbeats, type WorkerHeartbeatRow } from "@/lib/operations/health";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,8 +35,28 @@ export async function GET() {
     operationalEvents: await checkTable("operational_events"),
   };
 
-  const healthy = Object.values(checks).every((check) => check.ok);
   const admin = createAdminClient();
+  const { data: heartbeatRows, error: heartbeatError } = await admin
+    .from("operational_heartbeats")
+    .select("worker_key,status,last_started_at,last_succeeded_at,last_failed_at,last_error,last_duration_ms,metadata,updated_at")
+    .order("worker_key");
+
+  const workerHealth = heartbeatError
+    ? [{
+        key: "heartbeat-storage",
+        ok: false,
+        status: "error",
+        lastSucceededAt: null,
+        ageMs: null,
+        maxAgeMs: 0,
+        lastDurationMs: null,
+        lastError: heartbeatError.message.slice(0, 200),
+      }]
+    : evaluateWorkerHeartbeats((heartbeatRows ?? []) as WorkerHeartbeatRow[]);
+
+  const healthy =
+    Object.values(checks).every((check) => check.ok) &&
+    workerHealth.every((worker) => worker.ok);
   const { data: incidents } = await admin
     .from("operational_events")
     .select("severity,last_seen_at")
@@ -64,6 +85,16 @@ export async function GET() {
         check.ok ? { ok: true } : { ok: false, error: check.error },
       ]),
     ),
+    workers: workerHealth.map((worker) => ({
+      key: worker.key,
+      ok: worker.ok,
+      status: worker.status,
+      lastSucceededAt: worker.lastSucceededAt,
+      ageMs: worker.ageMs,
+      maxAgeMs: worker.maxAgeMs,
+      lastDurationMs: worker.lastDurationMs,
+      lastError: worker.lastError,
+    })),
     incidents: incidentSummary,
     responseTimeMs: Date.now() - startedAt,
     checkedAt: new Date().toISOString(),

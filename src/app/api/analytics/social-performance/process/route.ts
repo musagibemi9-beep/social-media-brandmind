@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { recordOperationalEvent, resolveOperationalEvent } from "@/lib/operations/monitoring";
+import { markWorkerFailed, markWorkerStarted, markWorkerSucceeded } from "@/lib/operations/worker-heartbeats";
 import { syncSocialPostPerformance } from "@/lib/analytics/social-performance";
 
 export const runtime = "nodejs";
@@ -32,9 +33,12 @@ async function processAnalytics(request: Request) {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   }
 
+  const startedAtMs = Date.now();
+  await markWorkerStarted("analytics-processor");
   try {
     const result = await syncSocialPostPerformance({ limit: 20 });
     await resolveOperationalEvent("worker:analytics-processor");
+    await markWorkerSucceeded("analytics-processor", startedAtMs, { attempted: result.attempted, synced: result.synced, failed: result.failed, unsupported: result.unsupported });
     return NextResponse.json({
       ok: true,
       source: "scheduled-social-performance",
@@ -44,6 +48,7 @@ async function processAnalytics(request: Request) {
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Scheduled performance sync failed.";
+    await markWorkerFailed("analytics-processor", startedAtMs, message);
     await recordOperationalEvent({
       dedupeKey: "worker:analytics-processor",
       category: "scheduler",
