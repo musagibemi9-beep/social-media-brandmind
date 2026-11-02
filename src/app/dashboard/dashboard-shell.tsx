@@ -340,6 +340,7 @@ function NavItem({
   icon,
   active,
   compact = false,
+  newTab = false,
   onClick,
 }: {
   label: string;
@@ -347,11 +348,14 @@ function NavItem({
   icon?: string;
   active: boolean;
   compact?: boolean;
+  newTab?: boolean;
   onClick?: () => void;
 }) {
   return (
     <Link
       href={href}
+      target={newTab ? "_blank" : undefined}
+      rel={newTab ? "noopener noreferrer" : undefined}
       onClick={onClick}
       className={`group flex items-center gap-3 rounded-xl ${compact ? "px-2.5" : "px-3"} py-2.5 text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a0b0f] ${active ? "bg-white/[0.09] text-white shadow-[inset_0_1px_0_rgba(255,255,255,.05)]" : "text-white/50 hover:bg-white/[0.045] hover:text-white"}`}
     >
