@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { recordOperationalEvent, resolveOperationalEvent } from "@/lib/operations/monitoring";
 import { syncSocialPostPerformance } from "@/lib/analytics/social-performance";
 
 export const runtime = "nodejs";
@@ -33,6 +34,7 @@ async function processAnalytics(request: Request) {
 
   try {
     const result = await syncSocialPostPerformance({ limit: 20 });
+    await resolveOperationalEvent("worker:analytics-processor");
     return NextResponse.json({
       ok: true,
       source: "scheduled-social-performance",
@@ -41,9 +43,15 @@ async function processAnalytics(request: Request) {
       headers: { "Cache-Control": "no-store" },
     });
   } catch (error) {
-    return NextResponse.json({
-      error: error instanceof Error ? error.message : "Scheduled performance sync failed.",
-    }, { status: 500 });
+    const message = error instanceof Error ? error.message : "Scheduled performance sync failed.";
+    await recordOperationalEvent({
+      dedupeKey: "worker:analytics-processor",
+      category: "scheduler",
+      severity: "critical",
+      source: "api/analytics/social-performance/process",
+      summary: message,
+    });
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
