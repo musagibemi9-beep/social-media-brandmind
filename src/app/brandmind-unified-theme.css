@@ -1,0 +1,50 @@
+/* Unified BrandMind dashboard shell. Home visual language across authenticated routes.
+   Preserve dedicated canvas, composer, and chart component layouts. */
+.bm-app{
+ --bm-ui-canvas:#f3f5fb;
+ --bm-ui-paper:#ffffff;
+ --bm-ui-ink:#17213d;
+ --bm-ui-muted:#4e5e79;
+ --bm-ui-line:#dce3f1;
+ --bm-ui-accent:#5135b7;
+ --bm-ui-focus:#4f46e5;
+ background:var(--bm-ui-canvas)!important;
+ color:var(--bm-ui-ink);
+}
+.bm-app .bm-sidebar{
+ background:linear-gradient(170deg,#111735 0%,#1a1d46 64%,#251b50 100%)!important;
+ border-right-color:#333a64!important;
+ color:#fff!important;
+}
+.bm-app .bm-sidebar :is(a,button){color:#e6e9fa!important}
+.bm-app .bm-sidebar :is(a,button):hover{
+ background:#ffffff1d!important;
+ color:#fff!important;
+ transform:translateX(2px);
+}
+.bm-app .bm-sidebar :is(a,button) :is(span,svg){color:inherit!important}
+.bm-app .bm-sidebar a[aria-current="page"]{background:#6740c9!important;color:#fff!important}
+.bm-app .bm-topbar{
+ background:#fff!important;color:var(--bm-ui-ink)!important;
+ border-bottom-color:var(--bm-ui-line)!important;
+}
+.bm-app .bm-topbar :is(input,button){color:var(--bm-ui-ink)}
+.bm-app main{min-width:0}
+.bm-app main:not(.bm-create-modal){
+ background:var(--bm-ui-canvas);
+ color:var(--bm-ui-ink);
+}
+.bm-app main:not(.bm-create-modal) :is(h1,h2,h3){color:var(--bm-ui-ink)}
+.bm-app main:not(.bm-create-modal) :is(a,button,input,select,textarea):focus-visible{
+ outline:3px solid var(--bm-ui-focus)!important;outline-offset:2px;
+}
+.bm-app :is(a,button){
+ transition:background-color .18s ease,border-color .18s ease,color .18s ease,box-shadow .18s ease,transform .18s ease;
+}
+.bm-app :is(a,button):active{transform:scale(.985)}
+.bm-app :is(button,a):disabled{transform:none;cursor:not-allowed}
+.bm-app .bm-dashboard-v4 .bm-v4-hero :is(h1,h2,h3),
+.bm-app .bm-dashboard-v4 .bm-v4-hero :is(p,span){color:#fff}
+@media(prefers-reduced-motion:reduce){
+ .bm-app :is(a,button){transition:none!important;animation:none!important;transform:none!important}
+}
