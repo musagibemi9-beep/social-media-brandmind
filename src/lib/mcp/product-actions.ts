@@ -1,0 +1,493 @@
+import "server-only";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { loadMcpWorkspaceScope } from "@/lib/mcp/ai-actions";
+
+type Scope = {
+  workspaceIds: string[];
+  brandIds: string[];
+  brandToWorkspace: Map<string, string>;
+};
+
+async function userScope(userId: string): Promise<Scope> {
+  const workspaces = await loadMcpWorkspaceScope(userId);
+  const brandIds: string[] = [];
+  const brandToWorkspace = new Map<string, string>();
+  for (const workspace of workspaces) {
+    for (const brand of workspace.brands) {
+      brandIds.push(brand.id);
+      brandToWorkspace.set(brand.id, workspace.id);
+    }
+  }
+  return { workspaceIds: workspaces.map((workspace) => workspace.id), brandIds, brandToWorkspace };
+}
+
+async function requireBrand(userId: string, brandId: string) {
+  const scope = await userScope(userId);
+  if (!brandId || !scope.brandIds.includes(brandId)) {
+    throw new Error("Brand is not in the connected BrandMind workspace.");
+  }
+  return scope;
+}
+
+async function requireContent(userId: string, contentId: string) {
+  const admin = createAdminClient();
+  const scope = await userScope(userId);
+  const { data, error } = await admin
+    .from("content_items")
+    .select("*")
+    .eq("id", contentId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data || !scope.brandIds.includes(data.brand_id)) {
+    throw new Error("Content was not found in the connected BrandMind workspace.");
+  }
+  return { scope, item: data };
+}
+
+async function requireTarget(userId: string, targetId: string) {
+  const admin = createAdminClient();
+  const scope = await userScope(userId);
+  const { data: target, error } = await admin
+    .from("content_targets")
+    .select("id,content_id,social_account_id,status,scheduled_at,published_at,provider_post_id,last_error,attempt_count,created_at,updated_at")
+    .eq("id", targetId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!target) throw new Error("Publishing destination was not found.");
+
+  const { data: content, error: contentError } = await admin
+    .from("content_items")
+    .select("id,brand_id,title,status")
+    .eq("id", target.content_id)
+    .maybeSingle();
+  if (contentError) throw new Error(contentError.message);
+  if (!content || !scope.brandIds.includes(content.brand_id)) {
+    throw new Error("Publishing destination is outside the connected BrandMind workspace.");
+  }
+  return { scope, target, content };
+}
+
+export async function getMcpContent(userId: string, input: { contentId: string }) {
+  const { item } = await requireContent(userId, input.contentId);
+  const admin = createAdminClient();
+  const { data: targets, error } = await admin
+    .from("content_targets")
+    .select("id,social_account_id,status,scheduled_at,published_at,provider_post_id,last_error,attempt_count")
+    .eq("content_id", item.id)
+    .order("created_at", { ascending: true });
+  if (error) throw new Error(error.message);
+  return { item, targets: targets ?? [] };
+}
+
+export async function updateMcpContent(userId: string, input: {
+  contentId: string;
+  title?: string;
+  caption?: string;
+  hashtags?: string[];
+  objective?: string | null;
+  platform?: string;
+  format?: string;
+  sourceUrl?: string | null;
+  mediaUrls?: string[];
+  status?: "draft" | "approved" | "archived";
+}) {
+  const { item } = await requireContent(userId, input.contentId);
+  if (item.status === "published") {
+    throw new Error("Published content cannot be rewritten through this tool. Create a new draft instead.");
+  }
+
+  const updates: Record<string, unknown> = {};
+  if (typeof input.title === "string") updates.title = input.title.trim().slice(0, 300) || item.title;
+  if (typeof input.caption === "string") updates.caption = input.caption.slice(0, 30000);
+  if (Array.isArray(input.hashtags)) updates.hashtags = input.hashtags.filter((value) => typeof value === "string").slice(0, 60);
+  if (input.objective !== undefined) updates.objective = typeof input.objective === "string" ? input.objective.slice(0, 500) : null;
+  if (typeof input.platform === "string") updates.platform = input.platform.slice(0, 120);
+  if (typeof input.format === "string") updates.format = input.format.slice(0, 120);
+  if (input.sourceUrl !== undefined) updates.source_url = typeof input.sourceUrl === "string" ? input.sourceUrl.slice(0, 2000) : null;
+  if (Array.isArray(input.mediaUrls)) {
+    const media = input.mediaUrls.filter((value) => typeof value === "string" && /^https?:\/\//i.test(value)).slice(0, 20);
+    updates.media_urls = media;
+  }
+  if (input.status) updates.status = input.status;
+
+  if (!Object.keys(updates).length) throw new Error("No editable content fields were provided.");
+
+  const admin = createAdminClient();
+  const { data, error } = await admin
+    .from("content_items")
+    .update(updates)
+    .eq("id", item.id)
+    .select("*")
+    .single();
+  if (error) throw new Error(error.message);
+  return { item: data };
+}
+
+export async function deleteMcpContent(userId: string, input: { contentId: string }) {
+  const { item } = await requireContent(userId, input.contentId);
+  const admin = createAdminClient();
+  const { data: targets, error: targetError } = await admin
+    .from("content_targets")
+    .select("id,status")
+    .eq("content_id", item.id);
+  if (targetError) throw new Error(targetError.message);
+
+  if ((targets ?? []).some((target) => target.status === "publishing")) {
+    throw new Error("This content is currently publishing and cannot be deleted.");
+  }
+
+  const { error } = await admin.from("content_items").delete().eq("id", item.id);
+  if (error) throw new Error(error.message);
+  return {
+    deleted: true,
+    contentId: item.id,
+    warning: "Deleting from BrandMind does not remove posts already published on social platforms.",
+  };
+}
+
+export async function getMcpCalendar(userId: string, input: {
+  brandId?: string;
+  start?: string;
+  end?: string;
+  limit?: number;
+}) {
+  const scope = await userScope(userId);
+  const brandIds = input.brandId ? [input.brandId] : scope.brandIds;
+  if (input.brandId && !scope.brandIds.includes(input.brandId)) {
+    throw new Error("Brand is not in the connected BrandMind workspace.");
+  }
+  if (!brandIds.length) return { items: [] };
+
+  const admin = createAdminClient();
+  const { data: content, error: contentError } = await admin
+    .from("content_items")
+    .select("id,brand_id,title,caption,status,media_urls,scheduled_at,published_at")
+    .in("brand_id", brandIds);
+  if (contentError) throw new Error(contentError.message);
+  const contentIds = (content ?? []).map((item) => item.id);
+  if (!contentIds.length) return { items: [] };
+
+  let query = admin
+    .from("content_targets")
+    .select("id,content_id,social_account_id,status,scheduled_at,published_at,provider_post_id,last_error,attempt_count")
+    .in("content_id", contentIds)
+    .not("scheduled_at", "is", null)
+    .order("scheduled_at", { ascending: true })
+    .limit(Math.min(Math.max(Number(input.limit ?? 200), 1), 500));
+
+  if (typeof input.start === "string" && input.start) query = query.gte("scheduled_at", input.start);
+  if (typeof input.end === "string" && input.end) query = query.lte("scheduled_at", input.end);
+
+  const { data: targets, error } = await query;
+  if (error) throw new Error(error.message);
+
+  const accountIds = [...new Set((targets ?? []).map((target) => target.social_account_id))];
+  const { data: accounts, error: accountError } = accountIds.length
+    ? await admin.from("social_accounts").select("id,brand_id,platform,account_name,username,status").in("id", accountIds)
+    : { data: [], error: null };
+  if (accountError) throw new Error(accountError.message);
+
+  const contentById = new Map((content ?? []).map((item) => [item.id, item]));
+  const accountById = new Map((accounts ?? []).map((account) => [account.id, account]));
+
+  return {
+    items: (targets ?? []).map((target) => ({
+      ...target,
+      content: contentById.get(target.content_id) ?? null,
+      account: accountById.get(target.social_account_id) ?? null,
+    })),
+  };
+}
+
+async function validateScheduleInputs(userId: string, contentId: string, socialAccountIds: string[]) {
+  if (!socialAccountIds.length) throw new Error("Select at least one social account.");
+  const { item } = await requireContent(userId, contentId);
+  const admin = createAdminClient();
+  const { data: accounts, error } = await admin
+    .from("social_accounts")
+    .select("id,brand_id,status,platform,account_name,username")
+    .in("id", socialAccountIds);
+  if (error) throw new Error(error.message);
+  if (!accounts || accounts.length !== socialAccountIds.length) throw new Error("One or more social accounts were not found.");
+  if (accounts.some((account) => account.brand_id !== item.brand_id)) {
+    throw new Error("All destinations must belong to the same brand as the content.");
+  }
+  if (accounts.some((account) => account.status !== "connected")) {
+    throw new Error("Reconnect disconnected destinations before scheduling.");
+  }
+  return { item, accounts };
+}
+
+export async function scheduleMcpContent(userId: string, input: {
+  contentId: string;
+  socialAccountIds: string[];
+  scheduledAt: string;
+}) {
+  const scheduledAt = Date.parse(input.scheduledAt);
+  if (!Number.isFinite(scheduledAt) || scheduledAt <= Date.now()) throw new Error("scheduledAt must be a valid future time.");
+
+  const ids = [...new Set(input.socialAccountIds.filter((value) => typeof value === "string" && value.trim()).map((value) => value.trim()))];
+  const { item } = await validateScheduleInputs(userId, input.contentId, ids);
+  const admin = createAdminClient();
+  const rows = ids.map((socialAccountId) => ({
+    content_id: item.id,
+    social_account_id: socialAccountId,
+    status: "queued",
+    scheduled_at: new Date(scheduledAt).toISOString(),
+    last_error: null,
+    updated_at: new Date().toISOString(),
+  }));
+
+  const { data, error } = await admin
+    .from("content_targets")
+    .upsert(rows, { onConflict: "content_id,social_account_id" })
+    .select("id,content_id,social_account_id,status,scheduled_at");
+  if (error) throw new Error(error.message);
+
+  const { error: contentError } = await admin
+    .from("content_items")
+    .update({ status: "scheduled", scheduled_at: new Date(scheduledAt).toISOString() })
+    .eq("id", item.id);
+  if (contentError) throw new Error(contentError.message);
+
+  return { scheduled: true, targets: data ?? [] };
+}
+
+export async function rescheduleMcpTarget(userId: string, input: { targetId: string; scheduledAt: string }) {
+  const timestamp = Date.parse(input.scheduledAt);
+  if (!Number.isFinite(timestamp) || timestamp <= Date.now()) throw new Error("scheduledAt must be a valid future time.");
+  const { target, content } = await requireTarget(userId, input.targetId);
+  if (target.status === "published" || target.status === "publishing") {
+    throw new Error("Published or currently publishing destinations cannot be rescheduled.");
+  }
+
+  const admin = createAdminClient();
+  const value = new Date(timestamp).toISOString();
+  const { data, error } = await admin
+    .from("content_targets")
+    .update({ status: "queued", scheduled_at: value, last_error: null, updated_at: new Date().toISOString() })
+    .eq("id", target.id)
+    .select("id,content_id,social_account_id,status,scheduled_at")
+    .single();
+  if (error) throw new Error(error.message);
+
+  await admin.from("content_items").update({ status: "scheduled", scheduled_at: value }).eq("id", content.id);
+  return { rescheduled: true, target: data };
+}
+
+export async function cancelMcpSchedule(userId: string, input: { targetId: string }) {
+  const { target, content } = await requireTarget(userId, input.targetId);
+  if (target.status === "published" || target.status === "publishing") {
+    throw new Error("Published or currently publishing destinations cannot be canceled.");
+  }
+
+  const admin = createAdminClient();
+  const { data, error } = await admin
+    .from("content_targets")
+    .update({ status: "canceled", scheduled_at: null, last_error: null, updated_at: new Date().toISOString() })
+    .eq("id", target.id)
+    .select("id,content_id,social_account_id,status,scheduled_at")
+    .single();
+  if (error) throw new Error(error.message);
+
+  const { data: active, error: activeError } = await admin
+    .from("content_targets")
+    .select("id,status,scheduled_at")
+    .eq("content_id", content.id)
+    .in("status", ["queued", "publishing", "published"]);
+  if (activeError) throw new Error(activeError.message);
+  if (!(active ?? []).length) {
+    await admin.from("content_items").update({ status: "draft", scheduled_at: null }).eq("id", content.id);
+  }
+
+  return { canceled: true, target: data };
+}
+
+export async function getMcpPublishingStatus(userId: string, input: {
+  contentId?: string;
+  targetId?: string;
+  status?: string;
+  limit?: number;
+}) {
+  const scope = await userScope(userId);
+  const admin = createAdminClient();
+  const { data: content, error: contentError } = await admin
+    .from("content_items")
+    .select("id,brand_id,title,status,scheduled_at,published_at")
+    .in("brand_id", scope.brandIds);
+  if (contentError) throw new Error(contentError.message);
+  let allowedContent = content ?? [];
+  if (input.contentId) allowedContent = allowedContent.filter((item) => item.id === input.contentId);
+  const ids = allowedContent.map((item) => item.id);
+  if (!ids.length) return { targets: [] };
+
+  let query = admin
+    .from("content_targets")
+    .select("id,content_id,social_account_id,status,scheduled_at,published_at,provider_post_id,last_error,attempt_count,created_at,updated_at")
+    .in("content_id", ids)
+    .order("updated_at", { ascending: false })
+    .limit(Math.min(Math.max(Number(input.limit ?? 100), 1), 300));
+  if (input.targetId) query = query.eq("id", input.targetId);
+  if (input.status) query = query.eq("status", input.status);
+  const { data: targets, error } = await query;
+  if (error) throw new Error(error.message);
+
+  const targetIds = (targets ?? []).map((target) => target.id);
+  const { data: attempts, error: attemptsError } = targetIds.length
+    ? await admin
+        .from("publishing_attempts")
+        .select("id,content_target_id,status,error_message,created_at")
+        .in("content_target_id", targetIds)
+        .order("created_at", { ascending: false })
+    : { data: [], error: null };
+  if (attemptsError) throw new Error(attemptsError.message);
+
+  return {
+    targets: targets ?? [],
+    attempts: attempts ?? [],
+  };
+}
+
+export async function retryMcpPublishing(userId: string, input: { targetId: string }) {
+  const { target } = await requireTarget(userId, input.targetId);
+  if (target.status !== "failed") throw new Error("Only failed publishing destinations can be retried.");
+
+  const admin = createAdminClient();
+  const now = new Date().toISOString();
+  const { data, error } = await admin
+    .from("content_targets")
+    .update({ status: "queued", scheduled_at: now, last_error: null, updated_at: now })
+    .eq("id", target.id)
+    .eq("status", "failed")
+    .select("id,status,scheduled_at")
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("The publishing destination changed before it could be retried.");
+  return { queued: true, target: data };
+}
+
+export async function getMcpOperationalAnalytics(userId: string, input: {
+  brandId?: string;
+  days?: number;
+}) {
+  const scope = await userScope(userId);
+  const brandIds = input.brandId ? [input.brandId] : scope.brandIds;
+  if (input.brandId && !scope.brandIds.includes(input.brandId)) throw new Error("Brand is not in the connected BrandMind workspace.");
+  const days = Math.min(Math.max(Number(input.days ?? 30), 1), 365);
+  const since = new Date(Date.now() - days * 86400000).toISOString();
+  const admin = createAdminClient();
+
+  const [{ data: content, error: contentError }, { data: accounts, error: accountError }, { data: learning, error: learningError }] = await Promise.all([
+    admin.from("content_items").select("id,brand_id,status,platform,created_at,published_at").in("brand_id", brandIds).gte("created_at", since),
+    admin.from("social_accounts").select("id,brand_id,platform,status,account_name,username").in("brand_id", brandIds),
+    admin.from("brandmind_learning_events").select("brand_id,event_type,metadata,created_at").in("brand_id", brandIds).gte("created_at", since),
+  ]);
+  if (contentError) throw new Error(contentError.message);
+  if (accountError) throw new Error(accountError.message);
+  if (learningError) throw new Error(learningError.message);
+
+  const contentIds = (content ?? []).map((item) => item.id);
+  const { data: targets, error: targetsError } = contentIds.length
+    ? await admin
+        .from("content_targets")
+        .select("id,content_id,social_account_id,status,scheduled_at,published_at,last_error,attempt_count")
+        .in("content_id", contentIds)
+    : { data: [], error: null };
+  if (targetsError) throw new Error(targetsError.message);
+
+  const byStatus = (content ?? []).reduce<Record<string, number>>((acc, item) => {
+    acc[item.status] = (acc[item.status] ?? 0) + 1;
+    return acc;
+  }, {});
+  const destinationStatus = (targets ?? []).reduce<Record<string, number>>((acc, target) => {
+    acc[target.status] = (acc[target.status] ?? 0) + 1;
+    return acc;
+  }, {});
+  const byPlatform = (accounts ?? []).reduce<Record<string, number>>((acc, account) => {
+    acc[account.platform] = (acc[account.platform] ?? 0) + 1;
+    return acc;
+  }, {});
+
+  return {
+    period: { days, since },
+    content: {
+      total: (content ?? []).length,
+      byStatus,
+      published: (content ?? []).filter((item) => item.status === "published").length,
+    },
+    destinations: {
+      total: (targets ?? []).length,
+      byStatus: destinationStatus,
+      failed: (targets ?? []).filter((target) => target.status === "failed").map((target) => ({
+        id: target.id,
+        contentId: target.content_id,
+        lastError: target.last_error,
+        attempts: target.attempt_count,
+      })),
+    },
+    accounts: {
+      total: (accounts ?? []).length,
+      connected: (accounts ?? []).filter((account) => account.status === "connected").length,
+      byPlatform,
+    },
+    learning: {
+      totalEvents: (learning ?? []).length,
+      byType: (learning ?? []).reduce<Record<string, number>>((acc, event) => {
+        acc[event.event_type] = (acc[event.event_type] ?? 0) + 1;
+        return acc;
+      }, {}),
+    },
+    limitation: "These are BrandMind operational analytics. Provider engagement metrics such as reach, impressions, comments, clicks and follower growth require separate social-platform analytics ingestion.",
+  };
+}
+
+export async function getMcpAttentionItems(userId: string, input: { brandId?: string; limit?: number }) {
+  const scope = await userScope(userId);
+  const brandIds = input.brandId ? [input.brandId] : scope.brandIds;
+  if (input.brandId && !scope.brandIds.includes(input.brandId)) throw new Error("Brand is not in the connected BrandMind workspace.");
+  const admin = createAdminClient();
+  const { data: content, error: contentError } = await admin
+    .from("content_items")
+    .select("id,brand_id,title,status")
+    .in("brand_id", brandIds);
+  if (contentError) throw new Error(contentError.message);
+  const contentIds = (content ?? []).map((item) => item.id);
+  if (!contentIds.length) return { items: [] };
+
+  const { data: targets, error } = await admin
+    .from("content_targets")
+    .select("id,content_id,social_account_id,status,scheduled_at,last_error,attempt_count,updated_at")
+    .in("content_id", contentIds)
+    .in("status", ["failed", "publishing"])
+    .order("updated_at", { ascending: false })
+    .limit(Math.min(Math.max(Number(input.limit ?? 50), 1), 100));
+  if (error) throw new Error(error.message);
+  const contentById = new Map((content ?? []).map((item) => [item.id, item]));
+  return {
+    items: (targets ?? []).map((target) => ({
+      ...target,
+      content: contentById.get(target.content_id) ?? null,
+    })),
+  };
+}
+
+export async function disconnectMcpSocialAccount(userId: string, input: { brandId: string; socialAccountId: string }) {
+  await requireBrand(userId, input.brandId);
+  const admin = createAdminClient();
+  const { data: account, error: lookupError } = await admin
+    .from("social_accounts")
+    .select("id,brand_id,platform,account_name,username,status")
+    .eq("id", input.socialAccountId)
+    .eq("brand_id", input.brandId)
+    .maybeSingle();
+  if (lookupError) throw new Error(lookupError.message);
+  if (!account) throw new Error("Social account was not found in this brand.");
+
+  const { error } = await admin
+    .from("social_accounts")
+    .update({ status: "disconnected", updated_at: new Date().toISOString() })
+    .eq("id", account.id)
+    .eq("brand_id", input.brandId);
+  if (error) throw new Error(error.message);
+  return { disconnected: true, account: { ...account, status: "disconnected" } };
+}
