@@ -179,7 +179,27 @@ export default async function DashboardPage() {
             </div>
           </section>
 
-          <section className="mt-7 grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(300px,.8fr)]">
+          <section aria-label="Planning and creative workflow" className="mt-6 grid gap-4 lg:grid-cols-3">
+        <Link href="/dashboard/ideas" className="group rounded-2xl border border-violet-200 bg-gradient-to-br from-violet-100 via-white to-indigo-50 p-5 shadow-sm transition hover:border-violet-400 hover:shadow-md">
+          <span className="text-xs font-bold uppercase tracking-widest text-violet-700">Plan Studio</span>
+          <h2 className="mt-2 text-xl font-bold text-slate-900">Turn ideas into a plan</h2>
+          <p className="mt-2 text-sm text-slate-600">Open your planning canvas to organize campaigns and develop content ideas.</p>
+          <span className="mt-4 inline-flex text-sm font-semibold text-violet-700">Open planning canvas →</span>
+        </Link>
+        <Link href="/dashboard/content-studio" className="group rounded-2xl border border-blue-100 bg-white p-5 shadow-sm transition hover:border-blue-300 hover:shadow-md">
+          <span className="text-xs font-bold uppercase tracking-widest text-blue-700">Create</span>
+          <h2 className="mt-2 text-xl font-bold text-slate-900">Prepare your next post</h2>
+          <p className="mt-2 text-sm text-slate-600">Write, upload media and select your connected publishing destinations.</p>
+          <span className="mt-4 inline-flex text-sm font-semibold text-blue-700">Open content studio →</span>
+        </Link>
+        <Link href="/dashboard/calendar" className="group rounded-2xl border border-fuchsia-100 bg-white p-5 shadow-sm transition hover:border-fuchsia-300 hover:shadow-md">
+          <span className="text-xs font-bold uppercase tracking-widest text-fuchsia-700">Calendar</span>
+          <h2 className="mt-2 text-xl font-bold text-slate-900">See what's coming up</h2>
+          <p className="mt-2 text-sm text-slate-600">Review your real scheduled posts and publishing timeline.</p>
+          <span className="mt-4 inline-flex text-sm font-semibold text-fuchsia-700">Open calendar →</span>
+        </Link>
+      </section>
+      <section className="mt-7 grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(300px,.8fr)]">
             <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
               <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 sm:px-6"><div><h2 className="text-base font-bold text-slate-900">Recent content</h2><p className="mt-1 text-xs text-slate-500">Your latest drafts and posts</p></div><Link href="/dashboard/content" className="text-sm font-semibold text-[#3157D5]">View library →</Link></div>
               {!items.length ? <p className="px-6 py-12 text-center text-sm text-slate-500">Your content will appear here when you create it.</p> : (
