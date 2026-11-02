@@ -28,26 +28,67 @@ Required Vercel variables for dogfooding:
 
 ## Exposed tools
 
-Workspace and brand intelligence:
+Workspace and access:
 - `brandmind_profile`
-- `brandmind_get_brand_context`
-- `brandmind_list_accounts`
-- `brandmind_list_content`
+- `brandmind_list_workspace_members`
 
-Planning:
+Brand Intelligence and Brand Manager:
+- `brandmind_get_brand_context`
+- `brandmind_update_brand_profile`
+- `brandmind_update_brand_identity`
+- `brandmind_list_brand_knowledge`
+- `brandmind_add_brand_knowledge`
+- `brandmind_review_brand_knowledge`
+- `brandmind_list_brand_assets`
+
+Plan Studio:
 - `brandmind_get_plan`
 - `brandmind_add_plan_ideas`
 - `brandmind_create_campaign_plan`
 
-Content and publishing:
-- `brandmind_upload_media`
+Content Studio and library:
+- `brandmind_list_content`
+- `brandmind_get_content`
 - `brandmind_create_draft`
-- `brandmind_check_account`
+- `brandmind_update_content`
+- `brandmind_delete_content`
+- `brandmind_upload_media`
+
+Calendar and scheduling:
+- `brandmind_get_calendar`
+- `brandmind_schedule_post`
+- `brandmind_reschedule_post`
+- `brandmind_cancel_schedule`
+
+Publishing and monitoring:
 - `brandmind_publish_now`
+- `brandmind_get_publishing_status`
+- `brandmind_retry_publish`
+- `brandmind_get_attention_items`
 
-Brand Intelligence and Plan Studio are now first-class AI surfaces. A connected AI should read approved brand context before creating tailored content, and inspect existing planning before changing it.
+Social accounts:
+- `brandmind_list_accounts`
+- `brandmind_check_account`
+- `brandmind_get_account_connection_link`
+- `brandmind_disconnect_account`
 
-Publishing is treated as an external side effect and is intentionally a separate tool. Planning writes save work but do not schedule or publish posts.
+Analytics:
+- `brandmind_get_analytics`
+
+### Capability boundaries
+
+The MCP server exposes every current BrandMind backend capability that can be safely represented as an authenticated tool. It does not fabricate capabilities that the product backend does not yet have.
+
+Current gaps that still require product implementation:
+- Provider engagement analytics ingestion: reach, impressions, views, comments, clicks, saves, follower growth, watch time, and similar provider metrics.
+- Team invitation lifecycle and role administration UX.
+- Billing/subscription management.
+- Brand asset upload/registration beyond the existing media uploader.
+- Recurring AI-agent jobs inside BrandMind itself. Recurring AI work is currently expected to be initiated by a connected AI client that supports scheduled/automated tasks.
+
+AI-added brand research is saved as `pending` knowledge. It does not become trusted Brand Intelligence until explicitly approved.
+
+Publishing, deletion, scheduling, canceling, retrying, knowledge approval, and account disconnection are consequential actions and are marked accordingly in MCP annotations.
 
 ## Production authentication
 
