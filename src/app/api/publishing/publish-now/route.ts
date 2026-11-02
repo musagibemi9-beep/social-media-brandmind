@@ -184,8 +184,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ contentId: content.id, published, failed, results }, { status: published > 0 ? 200 : 502 });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Publish failed.";
+    const signature = message
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 100) || "unknown";
     await recordOperationalEvent({
-      dedupeKey: "publishing-request:" + (typeof crypto?.randomUUID === "function" ? crypto.randomUUID() : Date.now().toString()),
+      dedupeKey: "publishing-request:" + signature,
       category: "publishing",
       severity: "error",
       source: "api/publishing/publish-now",
