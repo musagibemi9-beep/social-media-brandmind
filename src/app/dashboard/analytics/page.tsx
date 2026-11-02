@@ -2,6 +2,8 @@ import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
 import SocialPlatformIcon from "@/components/social-platform-icon";
 import { listMyWorkspacesAndBrands, getActiveWorkspace } from "@/lib/workspaces/workspace-service";
+import { getLatestSocialPerformance } from "@/lib/analytics/social-performance";
+import AnalyticsSyncButton from "./analytics-sync-button";
 
 type ContentItem = { id: string; status: string; platform: string | null; created_at: string; published_at: string | null };
 type SocialAccount = { id: string; platform: string; account_name: string | null; username: string | null; status: string };
@@ -26,6 +28,7 @@ export default async function AnalyticsPage() {
   ]);
   const all = (items ?? []) as ContentItem[];
   const accounts = (rawAccounts ?? []) as SocialAccount[];
+  const performance = await getLatestSocialPerformance({ brandIds, days: 90 });
   const contentIds = all.map((item) => item.id);
   const accountIds = accounts.map((account) => account.id);
   const { data: rawTargets } = contentIds.length && accountIds.length
@@ -74,6 +77,8 @@ export default async function AnalyticsPage() {
     return { label: date.toLocaleDateString("en", { weekday: "short" }), created, sent };
   });
   const maxActivity = Math.max(1, ...weeklyActivity.map((day) => day.created + day.sent));
+  const performanceEngagements = performance.totals.likes + performance.totals.comments + performance.totals.shares + performance.totals.saves + performance.totals.clicks;
+  const compactNumber = (value: number) => new Intl.NumberFormat("en", { notation: value >= 10000 ? "compact" : "standard", maximumFractionDigits: 1 }).format(value);
 
   return (
     <main className="bm-analytics min-h-[calc(100vh-4.25rem)] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
@@ -86,6 +91,7 @@ export default async function AnalyticsPage() {
             <div className="bm-analytics-actions">
               <Link href="/dashboard/content-studio" className="bm-analytics-primary">＋ Create a post <span>↗</span></Link>
               <Link href="/dashboard/calendar" className="bm-analytics-secondary">View calendar →</Link>
+              <AnalyticsSyncButton />
             </div>
           </div>
           <div className="bm-hero-orbit" aria-hidden="true">
@@ -101,6 +107,13 @@ export default async function AnalyticsPage() {
             <MetricCard label="Drafts in progress" value={count("draft")} detail="Ready for your next move" tone="orange" icon="✎" />
             <MetricCard label="Scheduled posts" value={count("scheduled")} detail="Waiting in the queue" tone="cyan" icon="◷" />
             <MetricCard label="Published" value={count("published")} detail={`${publishedThisMonth} published this month`} tone="green" icon="↗" />
+          </section>
+
+          <section className="bm-analytics-metrics" aria-label="Real social performance">
+            <MetricCard label="Reach" value={compactNumber(performance.totals.reach)} detail={`${performance.postsWithMetrics} posts measured`} tone="cyan" icon="◎" />
+            <MetricCard label="Impressions" value={compactNumber(performance.totals.impressions)} detail={performance.lastSyncedAt ? `Updated ${new Date(performance.lastSyncedAt).toLocaleDateString("en-UG")}` : "Sync provider data"} tone="violet" icon="◉" />
+            <MetricCard label="Engagements" value={compactNumber(performanceEngagements)} detail={performance.engagementRate !== null ? `${performance.engagementRate}% engagement rate` : "Awaiting reach/impressions"} tone="orange" icon="↗" />
+            <MetricCard label="Video views" value={compactNumber(performance.totals.videoViews)} detail="Supported published media" tone="green" icon="▶" />
           </section>
 
           <section className="bm-analytics-main-grid">
@@ -141,18 +154,18 @@ export default async function AnalyticsPage() {
               <div className="bm-panel-heading"><div><span className="bm-analytics-eyebrow">LOCAL AI FEEDBACK</span><h2>Creative learning signals</h2><p>Your feedback helps guide future local generation</p></div><span className="bm-panel-icon pink">✧</span></div>
               <div className="bm-feedback-grid"><div className="bm-feedback-card useful"><span>✦ Useful</span><strong>{positiveFeedback}</strong><small>positive signals</small></div><div className="bm-feedback-card improve"><span>↗ Needs work</span><strong>{negativeFeedback}</strong><small>improvement signals</small></div></div>
               <div className="bm-learning-foot"><span>Learning events checked</span><strong>{learningEvents.length} <small>/ 100 recent</small></strong></div>
-              <p className="bm-data-note">Social-platform reach, impressions and engagement are not connected yet. This dashboard only displays metrics supported by your workspace data.</p>
+              <p className="bm-data-note">Real post performance is synced for Facebook, Instagram, X and Bluesky. TikTok and LinkedIn performance still require additional provider permissions/integration.</p>
             </article>
           </section>
 
-          <section className="bm-data-boundary"><div><span className="bm-analytics-eyebrow">TRANSPARENT BY DESIGN</span><h2>What BrandMind knows today</h2><p>Real workflow data now. Provider performance metrics when the relevant integrations are available.</p></div><div className="bm-boundary-chips"><span><i className="state-available" /> Content workflow</span><span><i className="state-pending" /> External analytics pending</span><span className="bm-workspace-chip">{activeWorkspace?.name ?? "No workspace"}</span></div></section>
+          <section className="bm-data-boundary"><div><span className="bm-analytics-eyebrow">TRANSPARENT BY DESIGN</span><h2>What BrandMind knows today</h2><p>Workflow data and synced post performance are stored in your workspace. Provider coverage expands as permissions are added.</p></div><div className="bm-boundary-chips"><span><i className="state-available" /> Content workflow</span><span><i className="state-available" /> Social performance</span><span className="bm-workspace-chip">{activeWorkspace?.name ?? "No workspace"}</span></div></section>
         </>}
       </div>
     </main>
   );
 }
 
-function MetricCard({ label, value, detail, tone, icon }: { label: string; value: number; detail: string; tone: string; icon: string }) {
+function MetricCard({ label, value, detail, tone, icon }: { label: string; value: number | string; detail: string; tone: string; icon: string }) {
   return <article className={`bm-metric-card tone-${tone}`}><div className="bm-metric-top"><span>{label}</span><i>{icon}</i></div><strong>{value}</strong><p>{detail}</p><div className="bm-metric-spark" aria-hidden="true"><span /><span /><span /><span /><span /><span /><span /></div></article>;
 }
 function EmptyState({ title, detail }: { title: string; detail: string }) {
