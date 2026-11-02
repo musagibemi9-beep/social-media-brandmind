@@ -36,10 +36,14 @@ type AnalyticsHealth = {
   message: string | null;
 };
 
-function classifyAnalyticsError(message: string): "permission_required" | "error" {
-  return /permission|scope|access|authori[sz]|app review|reviewable feature|not allowed|forbidden/i.test(message)
-    ? "permission_required"
-    : "error";
+function classifyAnalyticsError(message: string): "permission_required" | "unavailable" | "error" {
+  if (/permission|scope|access|authori[sz]|app review|reviewable feature|not allowed|forbidden/i.test(message)) {
+    return "permission_required";
+  }
+  if (/unavailable|not found|deleted|no longer exists/i.test(message)) {
+    return "unavailable";
+  }
+  return "error";
 }
 
 function existingAnalyticsHealth(account: SocialAccount): AnalyticsHealth | null {
@@ -295,8 +299,11 @@ async function fetchBlueskyMetrics(providerPostId: string): Promise<NormalizedPo
   url.searchParams.append("uris", providerPostId);
   const response = await fetch(url, { cache: "no-store" });
   const payload = await response.json().catch(() => ({})) as { posts?: Array<Record<string, unknown>> };
-  if (!response.ok || !Array.isArray(payload.posts) || !payload.posts[0]) {
+  if (!response.ok) {
     throw new Error(`Bluesky analytics request failed (${response.status}).`);
+  }
+  if (!Array.isArray(payload.posts) || !payload.posts[0]) {
+    throw new Error("Bluesky post is unavailable or was deleted.");
   }
   const post = payload.posts[0];
 
@@ -429,7 +436,7 @@ export async function syncSocialPostPerformance(input: {
   const results: Array<{
     targetId: string;
     platform: string | null;
-    status: "synced" | "failed" | "unsupported" | "skipped";
+    status: "synced" | "failed" | "unsupported" | "unavailable" | "skipped";
     error?: string;
   }> = [];
   const accountHealth = new Map<string, {
@@ -569,7 +576,7 @@ export async function syncSocialPostPerformance(input: {
       results.push({
         targetId: target.id,
         platform: account.platform,
-        status: "failed",
+        status: classification === "unavailable" ? "unavailable" : "failed",
         error: message,
       });
     }
@@ -600,6 +607,7 @@ export async function syncSocialPostPerformance(input: {
     synced: results.filter((result) => result.status === "synced").length,
     failed: results.filter((result) => result.status === "failed").length,
     unsupported: results.filter((result) => result.status === "unsupported").length,
+    unavailable: results.filter((result) => result.status === "unavailable").length,
     skipped: results.filter((result) => result.status === "skipped").length,
     results,
   };
