@@ -173,3 +173,36 @@
     animation:none!important;
   }
 }
+
+
+/* Home: intentional entrance and data visualization motion. */
+@keyframes bm-home-enter{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes bm-home-bar-grow{from{transform:scaleY(.04)}to{transform:scaleY(1)}}
+.bm-dashboard-v4 .bm-v4-heading,
+.bm-dashboard-v4 .bm-v4-hero,
+.bm-dashboard-v4 .bm-v4-metrics,
+.bm-dashboard-v4 .bm-v4-quick,
+.bm-dashboard-v4 .bm-v4-main-grid,
+.bm-dashboard-v4 .bm-v4-bottom-grid{
+ animation:bm-home-enter .45s ease-out both;
+}
+.bm-dashboard-v4 .bm-v4-hero{animation-delay:.06s}
+.bm-dashboard-v4 .bm-v4-metrics{animation-delay:.11s}
+.bm-dashboard-v4 .bm-v4-quick{animation-delay:.16s}
+.bm-dashboard-v4 .bm-v4-main-grid{animation-delay:.2s}
+.bm-dashboard-v4 .bm-v4-bottom-grid{animation-delay:.25s}
+.bm-dashboard-v4 .bm-v4-bar-pair>span{
+ transform-origin:bottom;
+ animation:bm-home-bar-grow .65s cubic-bezier(.2,.8,.2,1) both;
+}
+.bm-dashboard-v4 .bm-v4-bar-group:nth-child(2n) .bm-v4-bar-pair>span{animation-delay:.12s}
+.bm-dashboard-v4 .bm-v4-bar-group:nth-child(3n) .bm-v4-bar-pair>span{animation-delay:.2s}
+@media(prefers-reduced-motion:reduce){
+ .bm-dashboard-v4 .bm-v4-heading,
+ .bm-dashboard-v4 .bm-v4-hero,
+ .bm-dashboard-v4 .bm-v4-metrics,
+ .bm-dashboard-v4 .bm-v4-quick,
+ .bm-dashboard-v4 .bm-v4-main-grid,
+ .bm-dashboard-v4 .bm-v4-bottom-grid,
+ .bm-dashboard-v4 .bm-v4-bar-pair>span{animation:none!important}
+}
