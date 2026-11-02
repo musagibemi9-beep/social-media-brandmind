@@ -539,15 +539,66 @@ export async function getMcpAttentionItems(userId: string, input: { brandId?: st
 
   const incidents = await listOpenOperationalEvents({ brandIds, limit });
   const contentById = new Map((content ?? []).map((item) => [item.id, item]));
+  const socialAccountIds = [...new Set((targets ?? []).map((target) => target.social_account_id).filter(Boolean))];
+  const { data: accounts, error: accountsError } = socialAccountIds.length
+    ? await admin
+        .from("social_accounts")
+        .select("id,brand_id,platform,account_name,username,status,last_error,token_expires_at,updated_at")
+        .in("id", socialAccountIds)
+        .in("brand_id", brandIds)
+    : { data: [], error: null };
+  if (accountsError) throw new Error(accountsError.message);
 
-  return {
-    publishingTargets: (targets ?? []).map((target) => ({
+  const accountById = new Map((accounts ?? []).map((account) => [account.id, account]));
+  const now = Date.now();
+
+  const publishingTargets = (targets ?? []).map((target) => {
+    const account = accountById.get(target.social_account_id) ?? null;
+    const updatedAtMs = target.updated_at ? new Date(target.updated_at).getTime() : 0;
+    const stuckPublishing = target.status === "publishing" && updatedAtMs > 0 && now - updatedAtMs > 10 * 60 * 1000;
+
+    let recoveryAction: "retry_publish" | "reconnect_account" | "inspect_stuck_publish" | "wait" = "wait";
+    let recoveryReason = "This destination is still processing.";
+
+    if (!account || ["expired", "revoked", "error", "disconnected"].includes(account.status)) {
+      recoveryAction = "reconnect_account";
+      recoveryReason = "The destination authorization is not currently usable. Reconnect the social account before retrying.";
+    } else if (target.status === "failed") {
+      recoveryAction = "retry_publish";
+      recoveryReason = "The destination is connected now. Review the previous provider error, then retry only with user approval.";
+    } else if (stuckPublishing) {
+      recoveryAction = "inspect_stuck_publish";
+      recoveryReason = "This destination has remained in publishing for more than 10 minutes and should be inspected before retrying.";
+    }
+
+    return {
       ...target,
       content: contentById.get(target.content_id) ?? null,
-    })),
+      account: account ? {
+        id: account.id,
+        platform: account.platform,
+        accountName: account.account_name,
+        username: account.username,
+        status: account.status,
+        lastError: account.last_error,
+        tokenExpiresAt: account.token_expires_at,
+      } : null,
+      recovery: {
+        action: recoveryAction,
+        reason: recoveryReason,
+        requiresUserApproval: recoveryAction === "retry_publish",
+      },
+    };
+  });
+
+  return {
+    publishingTargets,
     incidents,
     summary: {
-      failedOrPublishingTargets: (targets ?? []).length,
+      failedOrPublishingTargets: publishingTargets.length,
+      retryableTargets: publishingTargets.filter((target) => target.recovery.action === "retry_publish").length,
+      reconnectRequiredTargets: publishingTargets.filter((target) => target.recovery.action === "reconnect_account").length,
+      stuckPublishingTargets: publishingTargets.filter((target) => target.recovery.action === "inspect_stuck_publish").length,
       openIncidents: incidents.length,
       criticalIncidents: incidents.filter((item) => item.severity === "critical").length,
       errorIncidents: incidents.filter((item) => item.severity === "error").length,
