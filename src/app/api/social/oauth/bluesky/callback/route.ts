@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { recordOperationalEvent, resolveOperationalEvent } from "@/lib/operations/monitoring";
 import { createClient } from "@/lib/supabase/server";
 import { BLUESKY_OAUTH_SCOPE, getBlueskyOAuthClient } from "@/lib/social/bluesky-oauth";
 import { saveSocialAccount } from "@/lib/social/social-account-persistence";
@@ -94,15 +95,23 @@ export async function GET(request: Request) {
       },
     });
 
+    await resolveOperationalEvent("oauth:" + brandId + ":bluesky");
     return NextResponse.redirect(
       new URL("/dashboard/brands/" + brandId + "/social-accounts?connected=bluesky", request.url),
     );
   } catch (error) {
     const message = error instanceof Error ? error.message : "Bluesky OAuth failed.";
-    console.error("Bluesky OAuth callback failed", {
+    await recordOperationalEvent({
+      dedupeKey: "oauth:" + (brandIdForRedirect ?? "unknown") + ":bluesky",
+      category: "oauth",
+      severity: "error",
+      source: "api/social/oauth/bluesky/callback",
+      summary: message,
       brandId: brandIdForRedirect,
-      statePresent: Boolean(stateParam),
-      error: message,
+      details: {
+        provider: "bluesky",
+        statePresent: Boolean(stateParam),
+      },
     });
 
     const destination = brandIdForRedirect
