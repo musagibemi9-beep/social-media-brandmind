@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { verifyAccessToken } from "@/lib/oauth/server";
+import { addMcpPlanIdeas, createMcpCampaignPlan, getMcpBrandContext, getMcpPlan, loadMcpWorkspaceScope } from "@/lib/mcp/ai-actions";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const PROTOCOL_VERSION = "2025-06-18";
 const SERVER_NAME = "brandmind";
-const SERVER_VERSION = "0.2.2";
+const SERVER_VERSION = "0.3.0";
 
 type JsonRpcRequest = {
   jsonrpc?: string;
@@ -47,6 +48,106 @@ const tools = [
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
     securitySchemes: [{ type: "oauth2", scopes: ["brandmind:read"] }],
+  },
+  {
+    name: "brandmind_get_brand_context",
+    title: "Get BrandMind brand intelligence",
+    description: "Read the approved BrandMind profile, identity, colors, fonts, voice, audience, content pillars, vocabulary rules, and approved brand knowledge for one accessible brand. Use this before creating tailored content or campaign ideas.",
+    inputSchema: {
+      type: "object",
+      required: ["brandId"],
+      properties: { brandId: { type: "string", description: "BrandMind brand ID." } },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+    securitySchemes: [{ type: "oauth2", scopes: ["brandmind:read"] }],
+  },
+  {
+    name: "brandmind_get_plan",
+    title: "Read BrandMind Plan Studio",
+    description: "Read saved Plan Studio boards and cards for the workspace containing a selected brand. Use this to understand existing ideas, campaigns, plans, dates, and relationships before adding new planning work.",
+    inputSchema: {
+      type: "object",
+      required: ["brandId"],
+      properties: {
+        brandId: { type: "string" },
+        boardId: { type: "string", description: "Optional Plan Studio board ID." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+    securitySchemes: [{ type: "oauth2", scopes: ["brandmind:read"] }],
+  },
+  {
+    name: "brandmind_add_plan_ideas",
+    title: "Add ideas to BrandMind Plan Studio",
+    description: "Save one or more structured ideas into a BrandMind planning board. This does not schedule or publish anything.",
+    inputSchema: {
+      type: "object",
+      required: ["brandId", "ideas"],
+      properties: {
+        brandId: { type: "string" },
+        boardId: { type: "string" },
+        boardName: { type: "string" },
+        ideas: {
+          type: "array",
+          minItems: 1,
+          maxItems: 50,
+          items: {
+            type: "object",
+            required: ["title"],
+            properties: {
+              title: { type: "string" },
+              body: { type: "string" },
+              category: { type: "string" },
+              platform: { type: "string" },
+              priority: { type: "string" },
+              date: { type: "string" },
+              tags: { type: "array", items: { type: "string" } },
+            },
+            additionalProperties: false,
+          },
+        },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
+    securitySchemes: [{ type: "oauth2", scopes: ["brandmind:write"] }],
+  },
+  {
+    name: "brandmind_create_campaign_plan",
+    title: "Create a BrandMind campaign plan",
+    description: "Create a new campaign board in Plan Studio with a campaign root card and optional connected idea cards. This saves planning work only; it does not publish or schedule posts.",
+    inputSchema: {
+      type: "object",
+      required: ["brandId", "campaignName"],
+      properties: {
+        brandId: { type: "string" },
+        campaignName: { type: "string" },
+        objective: { type: "string" },
+        audience: { type: "string" },
+        startDate: { type: "string" },
+        endDate: { type: "string" },
+        ideas: {
+          type: "array",
+          maxItems: 40,
+          items: {
+            type: "object",
+            required: ["title"],
+            properties: {
+              title: { type: "string" },
+              body: { type: "string" },
+              platform: { type: "string" },
+              date: { type: "string" },
+            },
+            additionalProperties: false,
+          },
+        },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
+    securitySchemes: [{ type: "oauth2", scopes: ["brandmind:write"] }],
   },
   {
     name: "brandmind_list_accounts",
@@ -174,14 +275,7 @@ function authenticate(request: Request) {
 }
 
 async function workspaceSnapshot(userId: string) {
-  const admin = createAdminClient();
-  const { data: workspaces, error } = await admin
-    .from("workspaces")
-    .select("id,name,slug,brands(id,name,slug,status,website_url)")
-    .eq("owner_id", userId)
-    .order("created_at", { ascending: true });
-  if (error) throw new Error(error.message);
-  return workspaces ?? [];
+  return loadMcpWorkspaceScope(userId);
 }
 
 async function handleTool(name: string, args: Record<string, unknown>, userId: string) {
@@ -197,6 +291,49 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
   const brands = workspaces.flatMap((item) => Array.isArray(item.brands) ? item.brands : []);
   const brandIds = brands.map((brand) => brand.id);
   if (!workspaceIds.length) throw new Error("No BrandMind workspace is available for this connection.");
+
+  if (name === "brandmind_get_brand_context") {
+    const brandId = typeof args.brandId === "string" ? args.brandId : "";
+    if (!brandId) throw new Error("brandId is required.");
+    return getMcpBrandContext(userId, brandId);
+  }
+
+  if (name === "brandmind_get_plan") {
+    const brandId = typeof args.brandId === "string" ? args.brandId : "";
+    if (!brandId) throw new Error("brandId is required.");
+    return getMcpPlan(userId, {
+      brandId,
+      boardId: typeof args.boardId === "string" ? args.boardId : undefined,
+    });
+  }
+
+  if (name === "brandmind_add_plan_ideas") {
+    const brandId = typeof args.brandId === "string" ? args.brandId : "";
+    const ideas = Array.isArray(args.ideas) ? args.ideas : [];
+    if (!brandId) throw new Error("brandId is required.");
+    return addMcpPlanIdeas(userId, {
+      brandId,
+      boardId: typeof args.boardId === "string" ? args.boardId : undefined,
+      boardName: typeof args.boardName === "string" ? args.boardName : undefined,
+      ideas: ideas as Array<{ title: string; body?: string; category?: string; platform?: string; priority?: string; date?: string; tags?: string[] }>,
+    });
+  }
+
+  if (name === "brandmind_create_campaign_plan") {
+    const brandId = typeof args.brandId === "string" ? args.brandId : "";
+    if (!brandId) throw new Error("brandId is required.");
+    return createMcpCampaignPlan(userId, {
+      brandId,
+      campaignName: typeof args.campaignName === "string" ? args.campaignName : "",
+      objective: typeof args.objective === "string" ? args.objective : undefined,
+      audience: typeof args.audience === "string" ? args.audience : undefined,
+      startDate: typeof args.startDate === "string" ? args.startDate : undefined,
+      endDate: typeof args.endDate === "string" ? args.endDate : undefined,
+      ideas: Array.isArray(args.ideas)
+        ? args.ideas as Array<{ title: string; body?: string; platform?: string; date?: string }>
+        : undefined,
+    });
+  }
 
   if (name === "brandmind_list_accounts") {
     const requestedBrandId = typeof args.brandId === "string" ? args.brandId : null;
@@ -429,7 +566,7 @@ export async function POST(request: Request) {
       protocolVersion: PROTOCOL_VERSION,
       capabilities: { tools: {} },
       serverInfo: { name: SERVER_NAME, version: SERVER_VERSION },
-      instructions: "BrandMind is an automated social publishing operating system. Use read tools to inspect the connected workspace. Before publishing, list accounts and require the user to clearly request publication.",
+      instructions: "BrandMind is a brand-aware social planning and publishing operating system. Read Brand Intelligence before creating tailored work, inspect Plan Studio before changing plans, and use planning tools to save ideas or campaigns. Before publishing, list accounts and require the user to clearly request publication.",
     });
   }
 
@@ -456,9 +593,15 @@ export async function POST(request: Request) {
     const params = body.params ?? {};
     const name = typeof params.name === "string" ? params.name : "";
     const args = params.arguments && typeof params.arguments === "object" ? params.arguments as Record<string, unknown> : {};
-    const requiredScope = name === "brandmind_profile" || name === "brandmind_list_accounts" || name === "brandmind_list_content" || name === "brandmind_check_account"
-      ? "brandmind:read"
-      : "brandmind:write";
+    const readOnlyTools = new Set([
+      "brandmind_profile",
+      "brandmind_get_brand_context",
+      "brandmind_get_plan",
+      "brandmind_list_accounts",
+      "brandmind_list_content",
+      "brandmind_check_account",
+    ]);
+    const requiredScope = readOnlyTools.has(name) ? "brandmind:read" : "brandmind:write";
 
     if (!auth.scopes.has(requiredScope)) {
       return jsonRpc(id, {
