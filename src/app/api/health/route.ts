@@ -9,10 +9,10 @@ type CheckResult = {
   error?: string;
 };
 
-async function checkTable(table: string): Promise<CheckResult> {
+async function checkTable(table: string, column = "id"): Promise<CheckResult> {
   try {
     const admin = createAdminClient();
-    const { error } = await admin.from(table).select("id", { head: true, count: "exact" }).limit(1);
+    const { error } = await admin.from(table).select(column, { head: true, count: "exact" }).limit(1);
     if (error) return { ok: false, error: error.message.slice(0, 200) };
     return { ok: true };
   } catch (error) {
@@ -29,7 +29,7 @@ export async function GET() {
     brands: await checkTable("brands"),
     content: await checkTable("content_items"),
     socialAccounts: await checkTable("social_accounts"),
-    learning: await checkTable("brandmind_learning_profiles"),
+    learning: await checkTable("brandmind_learning_profiles", "brand_id"),
     analytics: await checkTable("social_post_metrics"),
     operationalEvents: await checkTable("operational_events"),
   };
