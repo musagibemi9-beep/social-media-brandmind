@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
 import SocialAccountsControl from "./social-accounts-control";
 import { listMyWorkspacesAndBrands, getActiveWorkspace } from "@/lib/workspaces/workspace-service";
+import { inferAnalyticsPermissionState, normalizeSocialScopes } from "@/lib/social/social-scopes";
 
 const platformMark = (platform: string) =>
   platform === "instagram" ? "◎" : platform === "facebook" ? "f" : platform === "linkedin" ? "in" : "•";
@@ -34,7 +35,7 @@ export default async function SocialAccountsPage({ searchParams }: { searchParam
   const { data: accounts } = activeBrandId
     ? await supabase
         .from("social_accounts")
-        .select("id,brand_id,platform,account_name,username,status,token_expires_at,metadata")
+        .select("id,brand_id,platform,account_name,username,status,token_expires_at,scopes,metadata")
         .eq("brand_id", activeBrandId)
         .order("created_at", { ascending: false })
     : { data: [] };
@@ -68,26 +69,29 @@ export default async function SocialAccountsPage({ searchParams }: { searchParam
           activeBrandId={activeBrandId ?? ""}
           accounts={(accounts ?? [])
             .filter((account: any) => !(account.metadata && typeof account.metadata === "object" && account.metadata.brandmindArchived === true))
-            .map((account: any) => ({
-            id: account.id,
-            brand_id: account.brand_id,
-            platform: account.platform,
-            account_name: account.account_name,
-            username: account.username,
-            status: account.status,
-            token_expires_at: account.token_expires_at,
-            analytics_status:
-              account.metadata && typeof account.metadata === "object" && !Array.isArray(account.metadata) &&
-              account.metadata.analyticsHealth && typeof account.metadata.analyticsHealth === "object" && !Array.isArray(account.metadata.analyticsHealth)
-                ? String((account.metadata.analyticsHealth as Record<string, unknown>).status ?? "unchecked")
-                : "unchecked",
-            analytics_message:
-              account.metadata && typeof account.metadata === "object" && !Array.isArray(account.metadata) &&
-              account.metadata.analyticsHealth && typeof account.metadata.analyticsHealth === "object" && !Array.isArray(account.metadata.analyticsHealth) &&
-              typeof (account.metadata.analyticsHealth as Record<string, unknown>).message === "string"
-                ? String((account.metadata.analyticsHealth as Record<string, unknown>).message)
-                : null,
-          }))}
+            .map((account: any) => {
+              const scopes = normalizeSocialScopes(account.scopes);
+              const inferred = inferAnalyticsPermissionState(account.platform, scopes);
+              const analytics =
+                account.metadata && typeof account.metadata === "object" && !Array.isArray(account.metadata) &&
+                account.metadata.analyticsHealth && typeof account.metadata.analyticsHealth === "object" && !Array.isArray(account.metadata.analyticsHealth)
+                  ? account.metadata.analyticsHealth as Record<string, unknown>
+                  : null;
+              return {
+                id: account.id,
+                brand_id: account.brand_id,
+                platform: account.platform,
+                account_name: account.account_name,
+                username: account.username,
+                status: account.status,
+                token_expires_at: account.token_expires_at,
+                analytics_status: analytics ? String(analytics.status ?? inferred.status) : inferred.status,
+                analytics_message:
+                  analytics && typeof analytics.message === "string"
+                    ? String(analytics.message)
+                    : inferred.message,
+              };
+            })}
         />
       </div>
     </main>
