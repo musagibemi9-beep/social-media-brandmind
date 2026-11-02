@@ -5,6 +5,16 @@ import type { SocialAccountSummary, SocialPlatform } from "./social-account-type
 import { encryptSocialToken } from "./social-token-crypto";
 
 function mapAccount(data: Record<string, unknown>): SocialAccountSummary {
+  const metadata = data.metadata && typeof data.metadata === "object" && !Array.isArray(data.metadata)
+    ? data.metadata as Record<string, unknown>
+    : {};
+  const rawAnalytics = metadata.analyticsHealth && typeof metadata.analyticsHealth === "object" && !Array.isArray(metadata.analyticsHealth)
+    ? metadata.analyticsHealth as Record<string, unknown>
+    : {};
+  const analyticsStatus = ["ready", "permission_required", "error", "unsupported"].includes(String(rawAnalytics.status))
+    ? rawAnalytics.status as SocialAccountSummary["analyticsStatus"]
+    : "unchecked";
+
   return {
     id: String(data.id), platform: data.platform as SocialPlatform,
     providerAccountId: String(data.provider_account_id),
@@ -15,6 +25,10 @@ function mapAccount(data: Record<string, unknown>): SocialAccountSummary {
     tokenExpiresAt: typeof data.token_expires_at === "string" ? data.token_expires_at : null,
     scopes: Array.isArray(data.scopes) ? data.scopes.filter((x): x is string => typeof x === "string") : [],
     lastError: typeof data.last_error === "string" ? data.last_error : null,
+    analyticsStatus,
+    analyticsMessage: typeof rawAnalytics.message === "string" ? rawAnalytics.message : null,
+    analyticsLastCheckedAt: typeof rawAnalytics.lastCheckedAt === "string" ? rawAnalytics.lastCheckedAt : null,
+    analyticsLastSuccessfulSyncAt: typeof rawAnalytics.lastSuccessfulSyncAt === "string" ? rawAnalytics.lastSuccessfulSyncAt : null,
     createdAt: String(data.created_at), updatedAt: String(data.updated_at),
   };
 }
@@ -32,7 +46,7 @@ async function requireBrandAccess(brandId: string) {
 
 export async function listSocialAccounts(brandId: string): Promise<SocialAccountSummary[]> {
   const { supabase } = await requireBrandAccess(brandId);
-  const { data, error } = await supabase.from("social_accounts").select("id, platform, provider_account_id, account_name, username, profile_url, status, token_expires_at, scopes, last_error, created_at, updated_at").eq("brand_id", brandId).order("created_at", { ascending: true });
+  const { data, error } = await supabase.from("social_accounts").select("id, platform, provider_account_id, account_name, username, profile_url, status, token_expires_at, scopes, metadata, last_error, created_at, updated_at").eq("brand_id", brandId).order("created_at", { ascending: true });
   if (error) throw new Error("Unable to load social accounts.");
   return (data ?? []).map(mapAccount);
 }
@@ -51,7 +65,7 @@ export async function saveSocialAccount(input: {
     status: "connected", access_token_encrypted: accessTokenEncrypted, refresh_token_encrypted: refreshTokenEncrypted,
     token_expires_at: input.tokenExpiresAt ?? null, refresh_token_expires_at: input.refreshTokenExpiresAt ?? null,
     scopes: input.scopes ?? [], metadata: input.metadata ?? {}, last_error: null,
-  }, { onConflict: "brand_id,platform,provider_account_id" }).select("id, platform, provider_account_id, account_name, username, profile_url, status, token_expires_at, scopes, last_error, created_at, updated_at").single();
+  }, { onConflict: "brand_id,platform,provider_account_id" }).select("id, platform, provider_account_id, account_name, username, profile_url, status, token_expires_at, scopes, metadata, last_error, created_at, updated_at").single();
   if (error || !data) throw new Error("Unable to save social account.");
   return mapAccount(data);
 }
