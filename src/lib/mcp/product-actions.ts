@@ -513,30 +513,46 @@ export async function getMcpOperationalAnalytics(userId: string, input: {
 export async function getMcpAttentionItems(userId: string, input: { brandId?: string; limit?: number }) {
   const scope = await userScope(userId);
   const brandIds = input.brandId ? [input.brandId] : scope.brandIds;
-  if (input.brandId && !scope.brandIds.includes(input.brandId)) throw new Error("Brand is not in the connected BrandMind workspace.");
+  if (input.brandId && !scope.brandIds.includes(input.brandId)) {
+    throw new Error("Brand is not in the connected BrandMind workspace.");
+  }
+
+  const limit = Math.min(Math.max(Number(input.limit ?? 50), 1), 100);
   const admin = createAdminClient();
   const { data: content, error: contentError } = await admin
     .from("content_items")
     .select("id,brand_id,title,status")
     .in("brand_id", brandIds);
   if (contentError) throw new Error(contentError.message);
-  const contentIds = (content ?? []).map((item) => item.id);
-  if (!contentIds.length) return { items: [] };
 
-  const { data: targets, error } = await admin
-    .from("content_targets")
-    .select("id,content_id,social_account_id,status,scheduled_at,last_error,attempt_count,updated_at")
-    .in("content_id", contentIds)
-    .in("status", ["failed", "publishing"])
-    .order("updated_at", { ascending: false })
-    .limit(Math.min(Math.max(Number(input.limit ?? 50), 1), 100));
-  if (error) throw new Error(error.message);
+  const contentIds = (content ?? []).map((item) => item.id);
+  const { data: targets, error: targetsError } = contentIds.length
+    ? await admin
+        .from("content_targets")
+        .select("id,content_id,social_account_id,status,scheduled_at,last_error,attempt_count,updated_at")
+        .in("content_id", contentIds)
+        .in("status", ["failed", "publishing"])
+        .order("updated_at", { ascending: false })
+        .limit(limit)
+    : { data: [], error: null };
+  if (targetsError) throw new Error(targetsError.message);
+
+  const incidents = await listOpenOperationalEvents({ brandIds, limit });
   const contentById = new Map((content ?? []).map((item) => [item.id, item]));
+
   return {
-    items: (targets ?? []).map((target) => ({
+    publishingTargets: (targets ?? []).map((target) => ({
       ...target,
       content: contentById.get(target.content_id) ?? null,
     })),
+    incidents,
+    summary: {
+      failedOrPublishingTargets: (targets ?? []).length,
+      openIncidents: incidents.length,
+      criticalIncidents: incidents.filter((item) => item.severity === "critical").length,
+      errorIncidents: incidents.filter((item) => item.severity === "error").length,
+      warningIncidents: incidents.filter((item) => item.severity === "warning").length,
+    },
   };
 }
 

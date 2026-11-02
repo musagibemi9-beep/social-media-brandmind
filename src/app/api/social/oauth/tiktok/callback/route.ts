@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { recordOperationalEvent, resolveOperationalEvent } from "@/lib/operations/monitoring";
 import { createClient } from "@/lib/supabase/server";
 import { exchangeTikTokCode, fetchTikTokCreatorInfo, fetchTikTokUser, getTikTokRedirectUri, verifyTikTokState } from "@/lib/social/tiktok-oauth";
 import { saveSocialAccount } from "@/lib/social/social-account-persistence";
@@ -72,9 +73,19 @@ export async function GET(request: Request) {
       },
     });
 
+    await resolveOperationalEvent("oauth:" + brandId + ":tiktok");
     return NextResponse.redirect(new URL("/dashboard/brands/" + brandId + "/social-accounts?connected=tiktok", request.url));
   } catch (error) {
     const message = error instanceof Error ? error.message : "TikTok OAuth failed.";
+    await recordOperationalEvent({
+      dedupeKey: "oauth:" + (brandId ?? "unknown") + ":tiktok",
+      category: "oauth",
+      severity: "error",
+      source: "api/social/oauth/tiktok/callback",
+      summary: message,
+      brandId,
+      details: { provider: "tiktok" },
+    });
     const destination = brandId
       ? "/dashboard/brands/" + brandId + "/social-accounts?error=" + encodeURIComponent(message)
       : "/dashboard/brands?error=" + encodeURIComponent(message);
