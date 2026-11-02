@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { publishToSocialAccount, SocialPublishError } from "@/lib/social/social-publishing";
 import { recordOperationalEvent, resolveOperationalEvent } from "@/lib/operations/monitoring";
+import { markWorkerFailed, markWorkerStarted, markWorkerSucceeded } from "@/lib/operations/worker-heartbeats";
 
 export const maxDuration = 60;
 
@@ -28,6 +29,8 @@ async function isAuthorizedScheduler(request: Request) {
 
 async function processScheduledPosts(request: Request) {
   if (!(await isAuthorizedScheduler(request))) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+  const startedAtMs = Date.now();
+  await markWorkerStarted("publishing-processor");
   try {
     const supabase = createAdminClient();
     const now = new Date().toISOString();
@@ -78,9 +81,11 @@ async function processScheduledPosts(request: Request) {
       }
     }
     await resolveOperationalEvent("worker:publishing-processor");
+    await markWorkerSucceeded("publishing-processor", startedAtMs, { processed: results.length, published: results.filter((item) => item.status === "published").length, failed: results.filter((item) => item.status === "failed").length });
     return NextResponse.json({ processed: results.length, results });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Publishing processor failed.";
+    await markWorkerFailed("publishing-processor", startedAtMs, message);
     await recordOperationalEvent({
       dedupeKey: "worker:publishing-processor",
       category: "scheduler",
