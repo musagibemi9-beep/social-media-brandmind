@@ -3,7 +3,10 @@ import { createClient } from "@/lib/supabase/server";
 import { createOAuthState, createPKCEChallenge, createPKCEVerifier, getOAuthRedirectBaseUrl, requireInstagramDirectProvider, requireProviderClient } from "@/lib/social/social-oauth";
 import type { SocialPlatform } from "@/lib/social/social-account-types";
 
-const LINKEDIN_SCOPES = ["openid", "profile", "email", "w_member_social"];
+const LINKEDIN_BASE_SCOPES = ["openid", "profile", "email", "w_member_social"];
+const LINKEDIN_SCOPES = process.env.LINKEDIN_ENABLE_POST_ANALYTICS === "true"
+  ? [...LINKEDIN_BASE_SCOPES, "r_member_postAnalytics"]
+  : LINKEDIN_BASE_SCOPES;
 const INSTAGRAM_DIRECT_SCOPES = ["instagram_business_basic", "instagram_business_content_publish"];
 const X_SCOPES = ["tweet.read", "tweet.write", "users.read", "offline.access", "media.write"];
 

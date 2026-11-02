@@ -86,7 +86,7 @@ Analytics:
 The MCP server currently exposes 37 authenticated BrandMind tools across workspace access, Brand Intelligence, Plan Studio, Content Studio, Calendar, publishing, social accounts, monitoring, and analytics. It exposes every current BrandMind backend capability that can be safely represented as an authenticated tool. It does not fabricate capabilities that the product backend does not yet have.
 
 Current gaps that still require product implementation:
-- Provider performance ingestion is implemented for published posts on Facebook, Instagram, X, and Bluesky. TikTok and LinkedIn still require additional provider permissions/integration. Account-level follower growth and some provider-specific watch-time/click metrics remain incomplete.
+- Provider performance ingestion is implemented for published posts on Facebook, Instagram, X, Bluesky, TikTok, and LinkedIn. TikTok analytics requires the `video.list` scope. LinkedIn member post analytics requires the restricted `r_member_postAnalytics` permission and remains unavailable until the LinkedIn app is approved and the account reconnects with that scope. Account-level follower growth and some provider-specific watch-time/click metrics remain incomplete.
 - Team invitation lifecycle and role administration UX.
 - Billing/subscription management.
 - Brand asset upload/registration beyond the existing media uploader.

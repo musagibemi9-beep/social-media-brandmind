@@ -5,6 +5,7 @@ import { getValidSocialAccessToken } from "@/lib/social/social-token-lifecycle";
 import { recordOperationalEvent, resolveOperationalEvent } from "@/lib/operations/monitoring";
 
 const META_VERSION = process.env.META_GRAPH_API_VERSION || "v24.0";
+const LINKEDIN_VERSION = process.env.LINKEDIN_API_VERSION || "202608";
 
 type SocialAccount = {
   id: string;
@@ -16,6 +17,7 @@ type SocialAccount = {
   token_expires_at: string | null;
   refresh_token_expires_at: string | null;
   metadata: Record<string, unknown> | null;
+  scopes: string[] | null;
   status: string;
 };
 
@@ -294,6 +296,180 @@ async function fetchXMetrics(providerPostId: string, token: string): Promise<Nor
   };
 }
 
+
+function engagementRateByViews(metrics: {
+  likes: number;
+  comments: number;
+  shares: number;
+  saves: number;
+  clicks: number;
+  videoViews: number;
+}) {
+  if (!metrics.videoViews) return null;
+  const engagement = metrics.likes + metrics.comments + metrics.shares + metrics.saves + metrics.clicks;
+  return Math.round((engagement / metrics.videoViews) * 10000) / 100;
+}
+
+async function fetchTikTokMetrics(
+  account: SocialAccount,
+  providerPostId: string,
+  token: string,
+): Promise<NormalizedPostMetrics> {
+  if (!Array.isArray(account.scopes) || !account.scopes.includes("video.list")) {
+    throw new Error("TikTok analytics requires the video.list scope. Reconnect the TikTok account and approve video.list.");
+  }
+
+  const url = new URL("https://open.tiktokapis.com/v2/video/query/");
+  url.searchParams.set("fields", "id,like_count,comment_count,share_count,view_count");
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + token,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ filters: { video_ids: [providerPostId] } }),
+    cache: "no-store",
+  });
+  const payload = await response.json().catch(() => ({})) as Record<string, any>;
+  const errorCode = typeof payload?.error?.code === "string" ? payload.error.code : null;
+  if (!response.ok || (errorCode && errorCode !== "ok")) {
+    const message =
+      typeof payload?.error?.message === "string" && payload.error.message.trim()
+        ? payload.error.message.trim()
+        : "TikTok video analytics request failed.";
+    if (/scope|permission|authori[sz]/i.test(message) || errorCode === "scope_not_authorized") {
+      throw new Error("TikTok analytics permission is required: " + message);
+    }
+    throw new Error("TikTok analytics request failed (" + response.status + "): " + message);
+  }
+
+  const videos = Array.isArray(payload?.data?.videos) ? payload.data.videos : [];
+  const video = videos.find((item: Record<string, unknown>) => String(item?.id ?? "") === providerPostId) ?? videos[0];
+  if (!video) throw new Error("TikTok video is unavailable or was deleted.");
+
+  const baseMetrics = {
+    impressions: 0,
+    reach: 0,
+    likes: count(video.like_count),
+    comments: count(video.comment_count),
+    shares: count(video.share_count),
+    saves: 0,
+    clicks: 0,
+    videoViews: count(video.view_count),
+  };
+
+  return {
+    ...baseMetrics,
+    engagementRate: engagementRateByViews(baseMetrics),
+    raw: {
+      provider: "tiktok",
+      video,
+    },
+  };
+}
+
+function normalizeLinkedInPostUrn(providerPostId: string) {
+  const trimmed = providerPostId.trim();
+  if (trimmed.startsWith("urn:li:ugcPost:") || trimmed.startsWith("urn:li:share:")) return trimmed;
+  if (/^\d+$/.test(trimmed)) return "urn:li:share:" + trimmed;
+  throw new Error("LinkedIn analytics cannot identify the published post URN.");
+}
+
+async function fetchLinkedInMetric(
+  postUrn: string,
+  token: string,
+  queryType: "IMPRESSION" | "MEMBERS_REACHED" | "RESHARE" | "REACTION" | "COMMENT" | "POST_SAVE" | "LINK_CLICKS",
+) {
+  const entityType = postUrn.startsWith("urn:li:ugcPost:") ? "ugc" : "share";
+  const entity = "(" + entityType + ":" + encodeURIComponent(postUrn) + ")";
+  const url =
+    "https://api.linkedin.com/rest/memberCreatorPostAnalytics" +
+    "?q=entity" +
+    "&entity=" + entity +
+    "&queryType=" + encodeURIComponent(queryType) +
+    "&aggregation=TOTAL";
+
+  const response = await fetch(url, {
+    headers: {
+      Authorization: "Bearer " + token,
+      "X-Restli-Protocol-Version": "2.0.0",
+      "Linkedin-Version": LINKEDIN_VERSION,
+      "Content-Type": "application/json",
+    },
+    cache: "no-store",
+  });
+  const payload = await response.json().catch(() => ({})) as Record<string, any>;
+
+  if (!response.ok) {
+    const providerMessage =
+      typeof payload?.message === "string" ? payload.message :
+      typeof payload?.error_description === "string" ? payload.error_description :
+      "LinkedIn member post analytics request failed.";
+    if (response.status === 401 || response.status === 403 || /permission|scope|access|authori[sz]/i.test(providerMessage)) {
+      throw new Error("LinkedIn analytics requires the r_member_postAnalytics permission: " + providerMessage);
+    }
+    throw new Error("LinkedIn analytics request failed (" + response.status + "): " + providerMessage);
+  }
+
+  const elements = Array.isArray(payload.elements) ? payload.elements : [];
+  return {
+    count: elements.reduce<number>((sum, element) => sum + count(element?.count), 0),
+    payload,
+  };
+}
+
+async function fetchLinkedInMetrics(
+  account: SocialAccount,
+  providerPostId: string,
+  token: string,
+): Promise<NormalizedPostMetrics> {
+  if (!Array.isArray(account.scopes) || !account.scopes.includes("r_member_postAnalytics")) {
+    throw new Error("LinkedIn analytics requires the r_member_postAnalytics permission. The connected account currently has publishing access only.");
+  }
+
+  const postUrn = normalizeLinkedInPostUrn(providerPostId);
+  const metricTypes = [
+    "IMPRESSION",
+    "MEMBERS_REACHED",
+    "RESHARE",
+    "REACTION",
+    "COMMENT",
+    "POST_SAVE",
+    "LINK_CLICKS",
+  ] as const;
+
+  const values = new Map<string, number>();
+  const rawMetrics: Record<string, unknown> = {};
+
+  for (const metricType of metricTypes) {
+    const result = await fetchLinkedInMetric(postUrn, token, metricType);
+    values.set(metricType, result.count);
+    rawMetrics[metricType] = result.payload;
+  }
+
+  const baseMetrics = {
+    impressions: values.get("IMPRESSION") ?? 0,
+    reach: values.get("MEMBERS_REACHED") ?? 0,
+    likes: values.get("REACTION") ?? 0,
+    comments: values.get("COMMENT") ?? 0,
+    shares: values.get("RESHARE") ?? 0,
+    saves: values.get("POST_SAVE") ?? 0,
+    clicks: values.get("LINK_CLICKS") ?? 0,
+    videoViews: 0,
+  };
+
+  return {
+    ...baseMetrics,
+    engagementRate: engagementRate(baseMetrics),
+    raw: {
+      provider: "linkedin",
+      linkedinVersion: LINKEDIN_VERSION,
+      postUrn,
+      metrics: rawMetrics,
+    },
+  };
+}
+
 async function fetchBlueskyMetrics(providerPostId: string): Promise<NormalizedPostMetrics> {
   const url = new URL("https://public.api.bsky.app/xrpc/app.bsky.feed.getPosts");
   url.searchParams.append("uris", providerPostId);
@@ -340,6 +516,8 @@ async function fetchProviderMetrics(account: SocialAccount, providerPostId: stri
   if (account.platform === "facebook") return fetchFacebookMetrics(account, providerPostId, token);
   if (account.platform === "instagram") return fetchInstagramMetrics(account, providerPostId, token);
   if (account.platform === "x") return fetchXMetrics(providerPostId, token);
+  if (account.platform === "tiktok") return fetchTikTokMetrics(account, providerPostId, token);
+  if (account.platform === "linkedin") return fetchLinkedInMetrics(account, providerPostId, token);
 
   throw new Error(`Performance sync is not yet supported for ${account.platform}.`);
 }
@@ -383,7 +561,7 @@ export async function syncSocialPostPerformance(input: {
   const [{ data: accounts, error: accountError }, { data: content, error: contentError }] = await Promise.all([
     admin
       .from("social_accounts")
-      .select("id,brand_id,platform,provider_account_id,access_token_encrypted,refresh_token_encrypted,token_expires_at,refresh_token_expires_at,metadata,status")
+      .select("id,brand_id,platform,provider_account_id,access_token_encrypted,refresh_token_encrypted,token_expires_at,refresh_token_expires_at,metadata,scopes,status")
       .in("id", accountIds),
     admin
       .from("content_items")
@@ -461,7 +639,7 @@ export async function syncSocialPostPerformance(input: {
       continue;
     }
 
-    if (!["facebook", "instagram", "x", "bluesky"].includes(account.platform)) {
+    if (!["facebook", "instagram", "x", "bluesky", "tiktok", "linkedin"].includes(account.platform)) {
       const message = `Performance sync is not yet supported for ${account.platform}.`;
       healthFor(account.id).unsupported = true;
       results.push({
