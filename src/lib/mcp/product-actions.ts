@@ -4,6 +4,7 @@ import { loadMcpWorkspaceScope } from "@/lib/mcp/ai-actions";
 import { decryptSocialToken } from "@/lib/social/social-token-crypto";
 import { getLatestSocialPerformance, getSocialAnalyticsHealth, getTopContentPerformance, syncSocialPostPerformance } from "@/lib/analytics/social-performance";
 import { listOpenOperationalEvents, resolveOperationalEvent } from "@/lib/operations/monitoring";
+import { getPublishingRecoveryGuidance } from "@/lib/publishing/recovery-guidance";
 
 type Scope = {
   workspaceIds: string[];
