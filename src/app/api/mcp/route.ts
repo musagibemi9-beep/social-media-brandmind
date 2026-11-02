@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { verifyAccessToken } from "@/lib/oauth/server";
 import { addMcpPlanIdeas, createMcpCampaignPlan, getMcpBrandContext, getMcpPlan, loadMcpWorkspaceScope } from "@/lib/mcp/ai-actions";
-import { cancelMcpSchedule, deleteMcpContent, disconnectMcpSocialAccount, getMcpAttentionItems, getMcpCalendar, getMcpContent, getMcpOperationalAnalytics, getMcpPublishingStatus, rescheduleMcpTarget, retryMcpPublishing, scheduleMcpContent, updateMcpContent } from "@/lib/mcp/product-actions";
+import { cancelMcpSchedule, deleteMcpContent, disconnectMcpSocialAccount, getMcpAttentionItems, getMcpCalendar, getMcpContent, getMcpOperationalAnalytics, getMcpPublishingStatus, getMcpSocialConnectionLink, rescheduleMcpTarget, retryMcpPublishing, scheduleMcpContent, updateMcpContent } from "@/lib/mcp/product-actions";
 import { addMcpBrandKnowledge, listMcpBrandAssets, listMcpBrandKnowledge, listMcpWorkspaceMembers, reviewMcpBrandKnowledge, updateMcpBrandIdentity, updateMcpBrandProfile } from "@/lib/mcp/brand-actions";
 
 export const runtime = "nodejs";
@@ -485,6 +485,23 @@ const tools = [
     securitySchemes: [{ type: "oauth2", scopes: ["brandmind:read"] }],
   },
   {
+    name: "brandmind_get_account_connection_link",
+    title: "Connect social account to BrandMind",
+    description: "Return a BrandMind OAuth connection URL for a social platform. The user must open the URL and personally complete the provider consent flow.",
+    inputSchema: {
+      type: "object",
+      required: ["brandId", "provider"],
+      properties: {
+        brandId: { type: "string" },
+        provider: { type: "string", enum: ["facebook", "instagram", "instagram-direct", "linkedin", "x", "tiktok", "bluesky"] },
+        handle: { type: "string", description: "Required only for Bluesky." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, openWorldHint: true, destructiveHint: false },
+    securitySchemes: [{ type: "oauth2", scopes: ["brandmind:read"] }],
+  },
+  {
     name: "brandmind_disconnect_account",
     title: "Disconnect BrandMind social account",
     description: "Disconnect one social account from a BrandMind brand. This can stop future publishing to that destination and should only be used when the user clearly requests disconnection.",
@@ -890,6 +907,19 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
     });
   }
 
+  if (name === "brandmind_get_account_connection_link") {
+    const brandId = typeof args.brandId === "string" ? args.brandId : "";
+    const provider = args.provider;
+    if (!brandId || !["facebook", "instagram", "instagram-direct", "linkedin", "x", "tiktok", "bluesky"].includes(String(provider))) {
+      throw new Error("brandId and a supported provider are required.");
+    }
+    return getMcpSocialConnectionLink(userId, {
+      brandId,
+      provider: provider as "facebook" | "instagram" | "instagram-direct" | "linkedin" | "x" | "tiktok" | "bluesky",
+      handle: typeof args.handle === "string" ? args.handle : undefined,
+    });
+  }
+
   if (name === "brandmind_disconnect_account") {
     const brandId = typeof args.brandId === "string" ? args.brandId : "";
     const socialAccountId = typeof args.socialAccountId === "string" ? args.socialAccountId : "";
@@ -1115,6 +1145,7 @@ export async function POST(request: Request) {
       "brandmind_get_publishing_status",
       "brandmind_get_analytics",
       "brandmind_get_attention_items",
+      "brandmind_get_account_connection_link",
       "brandmind_check_account",
     ]);
     const requiredScope = readOnlyTools.has(name) ? "brandmind:read" : "brandmind:write";
