@@ -35,6 +35,22 @@ export async function GET() {
   };
 
   const healthy = Object.values(checks).every((check) => check.ok);
+  const admin = createAdminClient();
+  const { data: incidents } = await admin
+    .from("operational_events")
+    .select("severity,last_seen_at")
+    .eq("status", "open")
+    .order("last_seen_at", { ascending: false })
+    .limit(100);
+
+  const incidentSummary = {
+    open: incidents?.length ?? 0,
+    critical: (incidents ?? []).filter((item) => item.severity === "critical").length,
+    error: (incidents ?? []).filter((item) => item.severity === "error").length,
+    warning: (incidents ?? []).filter((item) => item.severity === "warning").length,
+    latestAt: incidents?.[0]?.last_seen_at ?? null,
+  };
+
   const commit = process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.GITHUB_SHA ?? null;
 
   return NextResponse.json({
@@ -48,6 +64,7 @@ export async function GET() {
         check.ok ? { ok: true } : { ok: false, error: check.error },
       ]),
     ),
+    incidents: incidentSummary,
     responseTimeMs: Date.now() - startedAt,
     checkedAt: new Date().toISOString(),
   }, {
