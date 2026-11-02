@@ -840,6 +840,7 @@ export async function getMcpSystemHealth(userId: string, input: {
     { data: accountIssues, error: accountError },
     { data: content, error: contentError },
     { count: pendingLearningEvents, error: learningError },
+    { data: heartbeatRows, error: heartbeatError },
   ] = await Promise.all([
     listOpenOperationalEvents({ brandIds, limit }),
     admin
@@ -858,11 +859,16 @@ export async function getMcpSystemHealth(userId: string, input: {
       .select("id", { head: true, count: "exact" })
       .in("brand_id", brandIds)
       .is("processed_at", null),
+    admin
+      .from("operational_heartbeats")
+      .select("worker_key,status,last_started_at,last_succeeded_at,last_failed_at,last_error,last_duration_ms,metadata,updated_at")
+      .order("worker_key"),
   ]);
 
   if (accountError) throw new Error(accountError.message);
   if (contentError) throw new Error(contentError.message);
   if (learningError) throw new Error(learningError.message);
+  if (heartbeatError) throw new Error(heartbeatError.message);
 
   const contentById = new Map((content ?? []).map((item) => [item.id, item]));
   const contentIds = [...contentById.keys()];
@@ -877,15 +883,30 @@ export async function getMcpSystemHealth(userId: string, input: {
     : { data: [], error: null };
   if (failedTargetsError) throw new Error(failedTargetsError.message);
 
-  const hasCritical = openIncidents.some((event) => event.severity === "critical");
+  const workerHealth = evaluateWorkerHeartbeats((heartbeatRows ?? []) as WorkerHeartbeatRow[]);
+  const unhealthyWorkers = workerHealth.filter((worker) => !worker.ok);
+  const hasCritical =
+    openIncidents.some((event) => event.severity === "critical") ||
+    unhealthyWorkers.some((worker) => worker.status === "error" || worker.status === "missing");
   const hasIssues =
     openIncidents.length > 0 ||
+    unhealthyWorkers.length > 0 ||
     (accountIssues ?? []).length > 0 ||
     (failedTargets ?? []).length > 0 ||
     Number(pendingLearningEvents ?? 0) > 0;
 
   return {
     status: hasCritical ? "critical" : hasIssues ? "degraded" : "healthy",
+    workers: workerHealth.map((worker) => ({
+      key: worker.key,
+      ok: worker.ok,
+      status: worker.status,
+      lastSucceededAt: worker.lastSucceededAt,
+      ageMs: worker.ageMs,
+      maxAgeMs: worker.maxAgeMs,
+      lastDurationMs: worker.lastDurationMs,
+      lastError: worker.lastError,
+    })),
     openIncidents,
     accountIssues: accountIssues ?? [],
     failedPublishing: (failedTargets ?? []).map((target) => ({
