@@ -2,6 +2,7 @@ import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
 import type { SocialAccountSummary, SocialPlatform } from "./social-account-types";
+import { inferAnalyticsPermissionState, normalizeSocialScopes } from "./social-scopes";
 import { encryptSocialToken } from "./social-token-crypto";
 
 function mapAccount(data: Record<string, unknown>): SocialAccountSummary {
@@ -11,9 +12,11 @@ function mapAccount(data: Record<string, unknown>): SocialAccountSummary {
   const rawAnalytics = metadata.analyticsHealth && typeof metadata.analyticsHealth === "object" && !Array.isArray(metadata.analyticsHealth)
     ? metadata.analyticsHealth as Record<string, unknown>
     : {};
+  const normalizedScopes = normalizeSocialScopes(data.scopes);
+  const inferredAnalytics = inferAnalyticsPermissionState(String(data.platform), normalizedScopes);
   const analyticsStatus = ["ready", "permission_required", "error", "unsupported"].includes(String(rawAnalytics.status))
     ? rawAnalytics.status as SocialAccountSummary["analyticsStatus"]
-    : "unchecked";
+    : inferredAnalytics.status;
 
   return {
     id: String(data.id), platform: data.platform as SocialPlatform,
@@ -23,10 +26,10 @@ function mapAccount(data: Record<string, unknown>): SocialAccountSummary {
     profileUrl: typeof data.profile_url === "string" ? data.profile_url : null,
     status: data.status as SocialAccountSummary["status"],
     tokenExpiresAt: typeof data.token_expires_at === "string" ? data.token_expires_at : null,
-    scopes: Array.isArray(data.scopes) ? data.scopes.filter((x): x is string => typeof x === "string") : [],
+    scopes: normalizedScopes,
     lastError: typeof data.last_error === "string" ? data.last_error : null,
     analyticsStatus,
-    analyticsMessage: typeof rawAnalytics.message === "string" ? rawAnalytics.message : null,
+    analyticsMessage: typeof rawAnalytics.message === "string" ? rawAnalytics.message : inferredAnalytics.message,
     analyticsLastCheckedAt: typeof rawAnalytics.lastCheckedAt === "string" ? rawAnalytics.lastCheckedAt : null,
     analyticsLastSuccessfulSyncAt: typeof rawAnalytics.lastSuccessfulSyncAt === "string" ? rawAnalytics.lastSuccessfulSyncAt : null,
     createdAt: String(data.created_at), updatedAt: String(data.updated_at),
@@ -69,7 +72,7 @@ export async function saveSocialAccount(input: {
     account_name: input.accountName ?? null, username: input.username ?? null, profile_url: input.profileUrl ?? null,
     status: "connected", access_token_encrypted: accessTokenEncrypted, refresh_token_encrypted: refreshTokenEncrypted,
     token_expires_at: input.tokenExpiresAt ?? null, refresh_token_expires_at: input.refreshTokenExpiresAt ?? null,
-    scopes: input.scopes ?? [], metadata: input.metadata ?? {}, last_error: null,
+    scopes: normalizeSocialScopes(input.scopes ?? []), metadata: input.metadata ?? {}, last_error: null,
   }, { onConflict: "brand_id,platform,provider_account_id" }).select("id, platform, provider_account_id, account_name, username, profile_url, status, token_expires_at, scopes, metadata, last_error, created_at, updated_at").single();
   if (error || !data) throw new Error("Unable to save social account.");
   return mapAccount(data);
