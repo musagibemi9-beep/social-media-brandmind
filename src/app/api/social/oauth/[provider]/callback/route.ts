@@ -4,6 +4,7 @@ import { getInstagramDirectProviderConfig, requireInstagramDirectProvider, requi
 import { saveSocialAccount } from "@/lib/social/social-account-persistence";
 import { encryptSocialToken } from "@/lib/social/social-token-crypto";
 import type { SocialPlatform } from "@/lib/social/social-account-types";
+import { recordOperationalEvent, resolveOperationalEvent } from "@/lib/operations/monitoring";
 
 function redirectToAccounts(request: Request, brandId: string, params: Record<string, string>) {
   const url = new URL("/dashboard/brands/" + brandId + "/social-accounts", request.url);
@@ -176,6 +177,7 @@ export async function GET(request: Request, context: { params: Promise<{ provide
         },
       });
 
+      await resolveOperationalEvent("oauth:" + oauthState.brand_id + ":instagram");
       return redirectToAccounts(request, oauthState.brand_id, { connected: "instagram" });
     }
 
@@ -240,9 +242,23 @@ export async function GET(request: Request, context: { params: Promise<{ provide
       }
       if (!saved) throw new Error(platform === "instagram" ? "No Instagram business account was found on the connected Pages." : "No Facebook Page could be connected.");
     }
+    await resolveOperationalEvent("oauth:" + oauthState.brand_id + ":" + platform);
     if (platform === "facebook" || platform === "instagram") return redirectToAccounts(request, oauthState.brand_id, { select: platform });
     return redirectToAccounts(request, oauthState.brand_id, { connected: platform });
   } catch (error) {
-    return redirectToAccounts(request, oauthState.brand_id, { error: error instanceof Error ? error.message : "Social account connection failed." });
+    const message = error instanceof Error ? error.message : "Social account connection failed.";
+    await recordOperationalEvent({
+      dedupeKey: "oauth:" + oauthState.brand_id + ":" + platform,
+      category: "oauth",
+      severity: "error",
+      source: "api/social/oauth/callback",
+      summary: message,
+      brandId: oauthState.brand_id,
+      details: {
+        provider: platform,
+        directInstagram,
+      },
+    });
+    return redirectToAccounts(request, oauthState.brand_id, { error: message });
   }
 }
