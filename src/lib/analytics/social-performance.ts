@@ -1,0 +1,484 @@
+import "server-only";
+
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getValidSocialAccessToken } from "@/lib/social/social-token-lifecycle";
+
+const META_VERSION = process.env.META_GRAPH_API_VERSION || "v24.0";
+
+type SocialAccount = {
+  id: string;
+  brand_id: string;
+  platform: string;
+  provider_account_id: string;
+  access_token_encrypted: string | null;
+  refresh_token_encrypted: string | null;
+  token_expires_at: string | null;
+  refresh_token_expires_at: string | null;
+  metadata: Record<string, unknown> | null;
+  status: string;
+};
+
+type ContentTarget = {
+  id: string;
+  content_id: string;
+  social_account_id: string;
+  provider_post_id: string;
+  published_at: string | null;
+};
+
+export type NormalizedPostMetrics = {
+  impressions: number;
+  reach: number;
+  likes: number;
+  comments: number;
+  shares: number;
+  saves: number;
+  clicks: number;
+  videoViews: number;
+  engagementRate: number | null;
+  raw: Record<string, unknown>;
+};
+
+function count(value: unknown): number {
+  if (typeof value === "number" && Number.isFinite(value)) return Math.max(0, Math.round(value));
+  if (typeof value === "string") {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) return Math.max(0, Math.round(parsed));
+  }
+  return 0;
+}
+
+function summaryCount(value: unknown): number {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return 0;
+  const record = value as Record<string, unknown>;
+  if (record.summary && typeof record.summary === "object" && !Array.isArray(record.summary)) {
+    return count((record.summary as Record<string, unknown>).total_count);
+  }
+  return 0;
+}
+
+function insightValue(payload: unknown, metric: string): number {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return 0;
+  const data = (payload as Record<string, unknown>).data;
+  if (!Array.isArray(data)) return 0;
+  const row = data.find((item) => item && typeof item === "object" && !Array.isArray(item) && (item as Record<string, unknown>).name === metric) as Record<string, unknown> | undefined;
+  if (!row || !Array.isArray(row.values) || !row.values.length) return 0;
+  const latest = row.values[row.values.length - 1];
+  if (!latest || typeof latest !== "object" || Array.isArray(latest)) return 0;
+  const value = (latest as Record<string, unknown>).value;
+  if (typeof value === "number" || typeof value === "string") return count(value);
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    return Object.values(value as Record<string, unknown>).reduce<number>((sum, item) => sum + count(item), 0);
+  }
+  return 0;
+}
+
+function engagementRate(metrics: Omit<NormalizedPostMetrics, "engagementRate" | "raw">) {
+  const engagement = metrics.likes + metrics.comments + metrics.shares + metrics.saves + metrics.clicks;
+  const denominator = metrics.reach || metrics.impressions;
+  if (!denominator) return null;
+  return Math.round((engagement / denominator) * 10000) / 100;
+}
+
+async function graphJson(url: URL, token: string) {
+  url.searchParams.set("access_token", token);
+  const response = await fetch(url, { cache: "no-store" });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const record = payload && typeof payload === "object" && !Array.isArray(payload) ? payload as Record<string, unknown> : {};
+    const error = record.error && typeof record.error === "object" && !Array.isArray(record.error) ? record.error as Record<string, unknown> : null;
+    const message = typeof error?.message === "string" ? error.message : `Provider analytics request failed (${response.status}).`;
+    throw new Error(message);
+  }
+  return payload as Record<string, unknown>;
+}
+
+async function optionalInsights(base: string, objectId: string, token: string, metrics: string[]) {
+  const url = new URL(`${base}/${encodeURIComponent(objectId)}/insights`);
+  url.searchParams.set("metric", metrics.join(","));
+  try {
+    return await graphJson(url, token);
+  } catch {
+    const rows: unknown[] = [];
+    for (const metric of metrics) {
+      const single = new URL(`${base}/${encodeURIComponent(objectId)}/insights`);
+      single.searchParams.set("metric", metric);
+      try {
+        const payload = await graphJson(single, token);
+        if (Array.isArray(payload.data)) rows.push(...payload.data);
+      } catch {
+        // Metrics differ by media type and Graph API version. Unsupported
+        // metrics are skipped so one provider change cannot block the sync.
+      }
+    }
+    return { data: rows };
+  }
+}
+
+async function fetchFacebookMetrics(account: SocialAccount, providerPostId: string, token: string): Promise<NormalizedPostMetrics> {
+  const base = `https://graph.facebook.com/${META_VERSION}`;
+  const objectUrl = new URL(`${base}/${encodeURIComponent(providerPostId)}`);
+  objectUrl.searchParams.set("fields", "reactions.limit(0).summary(true),comments.limit(0).summary(true),shares");
+  const object = await graphJson(objectUrl, token);
+
+  const insights = await optionalInsights(base, providerPostId, token, [
+    "post_impressions",
+    "post_impressions_unique",
+    "post_clicks",
+    "post_video_views",
+  ]);
+
+  const shares = object.shares && typeof object.shares === "object" && !Array.isArray(object.shares)
+    ? count((object.shares as Record<string, unknown>).count)
+    : 0;
+
+  const baseMetrics = {
+    impressions: insightValue(insights, "post_impressions"),
+    reach: insightValue(insights, "post_impressions_unique"),
+    likes: summaryCount(object.reactions),
+    comments: summaryCount(object.comments),
+    shares,
+    saves: 0,
+    clicks: insightValue(insights, "post_clicks"),
+    videoViews: insightValue(insights, "post_video_views"),
+  };
+
+  return {
+    ...baseMetrics,
+    engagementRate: engagementRate(baseMetrics),
+    raw: {
+      provider: "facebook",
+      graphVersion: META_VERSION,
+      accountId: account.provider_account_id,
+      object,
+      insights,
+    },
+  };
+}
+
+async function fetchInstagramMetrics(account: SocialAccount, providerPostId: string, token: string): Promise<NormalizedPostMetrics> {
+  const directInstagram = account.metadata?.connectionMethod === "instagram_login";
+  const base = directInstagram
+    ? `https://graph.instagram.com/${META_VERSION}`
+    : `https://graph.facebook.com/${META_VERSION}`;
+
+  const objectUrl = new URL(`${base}/${encodeURIComponent(providerPostId)}`);
+  objectUrl.searchParams.set("fields", "like_count,comments_count,media_type,permalink,timestamp");
+  const object = await graphJson(objectUrl, token);
+  const mediaType = typeof object.media_type === "string" ? object.media_type.toUpperCase() : "";
+
+  const insights = await optionalInsights(base, providerPostId, token, [
+    "impressions",
+    "reach",
+    "saved",
+    "shares",
+    "views",
+    "total_interactions",
+  ]);
+
+  const baseMetrics = {
+    impressions: insightValue(insights, "impressions"),
+    reach: insightValue(insights, "reach"),
+    likes: count(object.like_count),
+    comments: count(object.comments_count),
+    shares: insightValue(insights, "shares"),
+    saves: insightValue(insights, "saved"),
+    clicks: 0,
+    videoViews: mediaType === "VIDEO" || mediaType === "REELS" ? insightValue(insights, "views") : 0,
+  };
+
+  return {
+    ...baseMetrics,
+    engagementRate: engagementRate(baseMetrics),
+    raw: {
+      provider: "instagram",
+      graphVersion: META_VERSION,
+      connectionMethod: directInstagram ? "instagram_login" : "facebook_login",
+      object,
+      insights,
+    },
+  };
+}
+
+async function fetchXMetrics(providerPostId: string, token: string): Promise<NormalizedPostMetrics> {
+  const url = new URL(`https://api.x.com/2/tweets/${encodeURIComponent(providerPostId)}`);
+  url.searchParams.set("tweet.fields", "public_metrics");
+  const response = await fetch(url, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
+  const payload = await response.json().catch(() => ({})) as Record<string, unknown>;
+  if (!response.ok) throw new Error(`X analytics request failed (${response.status}).`);
+
+  const data = payload.data && typeof payload.data === "object" && !Array.isArray(payload.data)
+    ? payload.data as Record<string, unknown>
+    : {};
+  const publicMetrics = data.public_metrics && typeof data.public_metrics === "object" && !Array.isArray(data.public_metrics)
+    ? data.public_metrics as Record<string, unknown>
+    : {};
+
+  const baseMetrics = {
+    impressions: count(publicMetrics.impression_count),
+    reach: 0,
+    likes: count(publicMetrics.like_count),
+    comments: count(publicMetrics.reply_count),
+    shares: count(publicMetrics.retweet_count) + count(publicMetrics.quote_count),
+    saves: count(publicMetrics.bookmark_count),
+    clicks: 0,
+    videoViews: 0,
+  };
+
+  return {
+    ...baseMetrics,
+    engagementRate: engagementRate(baseMetrics),
+    raw: { provider: "x", publicMetrics },
+  };
+}
+
+async function fetchBlueskyMetrics(providerPostId: string): Promise<NormalizedPostMetrics> {
+  const url = new URL("https://public.api.bsky.app/xrpc/app.bsky.feed.getPosts");
+  url.searchParams.append("uris", providerPostId);
+  const response = await fetch(url, { cache: "no-store" });
+  const payload = await response.json().catch(() => ({})) as { posts?: Array<Record<string, unknown>> };
+  if (!response.ok || !Array.isArray(payload.posts) || !payload.posts[0]) {
+    throw new Error(`Bluesky analytics request failed (${response.status}).`);
+  }
+  const post = payload.posts[0];
+
+  const baseMetrics = {
+    impressions: 0,
+    reach: 0,
+    likes: count(post.likeCount),
+    comments: count(post.replyCount),
+    shares: count(post.repostCount) + count(post.quoteCount),
+    saves: 0,
+    clicks: 0,
+    videoViews: 0,
+  };
+
+  return {
+    ...baseMetrics,
+    engagementRate: null,
+    raw: {
+      provider: "bluesky",
+      likeCount: post.likeCount ?? 0,
+      replyCount: post.replyCount ?? 0,
+      repostCount: post.repostCount ?? 0,
+      quoteCount: post.quoteCount ?? 0,
+    },
+  };
+}
+
+async function fetchProviderMetrics(account: SocialAccount, providerPostId: string): Promise<NormalizedPostMetrics> {
+  if (account.platform === "bluesky") {
+    return fetchBlueskyMetrics(providerPostId);
+  }
+
+  const token = await getValidSocialAccessToken(account);
+  if (account.platform === "facebook") return fetchFacebookMetrics(account, providerPostId, token);
+  if (account.platform === "instagram") return fetchInstagramMetrics(account, providerPostId, token);
+  if (account.platform === "x") return fetchXMetrics(providerPostId, token);
+
+  throw new Error(`Performance sync is not yet supported for ${account.platform}.`);
+}
+
+export async function syncSocialPostPerformance(input: {
+  brandIds?: string[];
+  socialAccountId?: string;
+  targetId?: string;
+  limit?: number;
+}) {
+  const admin = createAdminClient();
+  const limit = Math.min(Math.max(Number(input.limit ?? 40), 1), 100);
+
+  let query = admin
+    .from("content_targets")
+    .select("id,content_id,social_account_id,provider_post_id,published_at")
+    .eq("status", "published")
+    .not("provider_post_id", "is", null)
+    .order("published_at", { ascending: false })
+    .limit(limit);
+
+  if (input.targetId) query = query.eq("id", input.targetId);
+  if (input.socialAccountId) query = query.eq("social_account_id", input.socialAccountId);
+
+  const { data: rawTargets, error: targetError } = await query;
+  if (targetError) throw new Error(targetError.message);
+
+  const targets = (rawTargets ?? [])
+    .filter((target): target is ContentTarget => typeof target.provider_post_id === "string" && target.provider_post_id.length > 0);
+
+  if (!targets.length) {
+    return { attempted: 0, synced: 0, failed: 0, unsupported: 0, results: [] };
+  }
+
+  const accountIds = [...new Set(targets.map((target) => target.social_account_id))];
+  const contentIds = [...new Set(targets.map((target) => target.content_id))];
+
+  const [{ data: accounts, error: accountError }, { data: content, error: contentError }] = await Promise.all([
+    admin
+      .from("social_accounts")
+      .select("id,brand_id,platform,provider_account_id,access_token_encrypted,refresh_token_encrypted,token_expires_at,refresh_token_expires_at,metadata,status")
+      .in("id", accountIds),
+    admin
+      .from("content_items")
+      .select("id,brand_id,title")
+      .in("id", contentIds),
+  ]);
+
+  if (accountError) throw new Error(accountError.message);
+  if (contentError) throw new Error(contentError.message);
+
+  const accountById = new Map((accounts ?? []).map((account) => [account.id, account as SocialAccount]));
+  const contentById = new Map((content ?? []).map((item) => [item.id, item]));
+  const allowedBrands = Array.isArray(input.brandIds) && input.brandIds.length ? new Set(input.brandIds) : null;
+  const metricDate = new Date().toISOString().slice(0, 10);
+
+  const results: Array<{
+    targetId: string;
+    platform: string | null;
+    status: "synced" | "failed" | "unsupported" | "skipped";
+    error?: string;
+  }> = [];
+
+  for (const target of targets) {
+    const account = accountById.get(target.social_account_id);
+    const contentItem = contentById.get(target.content_id);
+
+    if (!account || !contentItem || (allowedBrands && !allowedBrands.has(contentItem.brand_id))) {
+      results.push({ targetId: target.id, platform: account?.platform ?? null, status: "skipped" });
+      continue;
+    }
+
+    if (!["facebook", "instagram", "x", "bluesky"].includes(account.platform)) {
+      results.push({
+        targetId: target.id,
+        platform: account.platform,
+        status: "unsupported",
+        error: `Performance sync is not yet supported for ${account.platform}.`,
+      });
+      continue;
+    }
+
+    try {
+      const metrics = await fetchProviderMetrics(account, target.provider_post_id);
+      const { error } = await admin
+        .from("social_post_metrics")
+        .upsert({
+          social_account_id: account.id,
+          content_target_id: target.id,
+          provider_post_id: target.provider_post_id,
+          metric_date: metricDate,
+          impressions: metrics.impressions,
+          reach: metrics.reach,
+          likes: metrics.likes,
+          comments: metrics.comments,
+          shares: metrics.shares,
+          saves: metrics.saves,
+          clicks: metrics.clicks,
+          video_views: metrics.videoViews,
+          engagement_rate: metrics.engagementRate,
+          raw: metrics.raw,
+          updated_at: new Date().toISOString(),
+        }, { onConflict: "social_account_id,provider_post_id,metric_date" });
+      if (error) throw new Error(error.message);
+      results.push({ targetId: target.id, platform: account.platform, status: "synced" });
+    } catch (error) {
+      results.push({
+        targetId: target.id,
+        platform: account.platform,
+        status: "failed",
+        error: error instanceof Error ? error.message.slice(0, 500) : "Performance sync failed.",
+      });
+    }
+  }
+
+  return {
+    attempted: results.length,
+    synced: results.filter((result) => result.status === "synced").length,
+    failed: results.filter((result) => result.status === "failed").length,
+    unsupported: results.filter((result) => result.status === "unsupported").length,
+    skipped: results.filter((result) => result.status === "skipped").length,
+    results,
+  };
+}
+
+export async function getLatestSocialPerformance(input: {
+  brandIds: string[];
+  days?: number;
+}) {
+  const admin = createAdminClient();
+  const brandIds = [...new Set(input.brandIds.filter(Boolean))];
+  if (!brandIds.length) {
+    return {
+      totals: { impressions: 0, reach: 0, likes: 0, comments: 0, shares: 0, saves: 0, clicks: 0, videoViews: 0 },
+      engagementRate: null,
+      postsWithMetrics: 0,
+      lastSyncedAt: null,
+      latest: [],
+    };
+  }
+
+  const { data: accounts, error: accountError } = await admin
+    .from("social_accounts")
+    .select("id,brand_id,platform,account_name,username")
+    .in("brand_id", brandIds);
+  if (accountError) throw new Error(accountError.message);
+  const accountIds = (accounts ?? []).map((account) => account.id);
+  if (!accountIds.length) {
+    return {
+      totals: { impressions: 0, reach: 0, likes: 0, comments: 0, shares: 0, saves: 0, clicks: 0, videoViews: 0 },
+      engagementRate: null,
+      postsWithMetrics: 0,
+      lastSyncedAt: null,
+      latest: [],
+    };
+  }
+
+  const days = Math.min(Math.max(Number(input.days ?? 90), 1), 365);
+  const since = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+  const { data: rows, error } = await admin
+    .from("social_post_metrics")
+    .select("id,social_account_id,content_target_id,provider_post_id,metric_date,impressions,reach,likes,comments,shares,saves,clicks,video_views,engagement_rate,updated_at")
+    .in("social_account_id", accountIds)
+    .gte("metric_date", since)
+    .order("metric_date", { ascending: false })
+    .order("updated_at", { ascending: false });
+  if (error) throw new Error(error.message);
+
+  const latestByPost = new Map<string, Record<string, unknown>>();
+  for (const row of rows ?? []) {
+    const key = `${row.social_account_id}:${row.provider_post_id}`;
+    if (!latestByPost.has(key)) latestByPost.set(key, row as Record<string, unknown>);
+  }
+
+  const latest = [...latestByPost.values()];
+  const totals = latest.reduce<{ impressions: number; reach: number; likes: number; comments: number; shares: number; saves: number; clicks: number; videoViews: number }>((acc, row) => {
+    acc.impressions += count(row.impressions);
+    acc.reach += count(row.reach);
+    acc.likes += count(row.likes);
+    acc.comments += count(row.comments);
+    acc.shares += count(row.shares);
+    acc.saves += count(row.saves);
+    acc.clicks += count(row.clicks);
+    acc.videoViews += count(row.video_views);
+    return acc;
+  }, { impressions: 0, reach: 0, likes: 0, comments: 0, shares: 0, saves: 0, clicks: 0, videoViews: 0 });
+
+  const engagements = totals.likes + totals.comments + totals.shares + totals.saves + totals.clicks;
+  const denominator = totals.reach || totals.impressions;
+  const aggregateEngagementRate = denominator ? Math.round((engagements / denominator) * 10000) / 100 : null;
+  const lastSyncedAt = latest
+    .map((row) => typeof row.updated_at === "string" ? row.updated_at : null)
+    .filter((value): value is string => Boolean(value))
+    .sort()
+    .at(-1) ?? null;
+
+  return {
+    totals,
+    engagementRate: aggregateEngagementRate,
+    postsWithMetrics: latest.length,
+    lastSyncedAt,
+    latest,
+  };
+}

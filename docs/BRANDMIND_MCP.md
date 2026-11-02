@@ -75,14 +75,15 @@ Social accounts:
 - `brandmind_disconnect_account`
 
 Analytics:
+- `brandmind_sync_social_performance`
 - `brandmind_get_analytics`
 
 ### Capability boundaries
 
-The MCP server currently exposes 33 authenticated BrandMind tools across workspace access, Brand Intelligence, Plan Studio, Content Studio, Calendar, publishing, social accounts, monitoring, and analytics. It exposes every current BrandMind backend capability that can be safely represented as an authenticated tool. It does not fabricate capabilities that the product backend does not yet have.
+The MCP server currently exposes 34 authenticated BrandMind tools across workspace access, Brand Intelligence, Plan Studio, Content Studio, Calendar, publishing, social accounts, monitoring, and analytics. It exposes every current BrandMind backend capability that can be safely represented as an authenticated tool. It does not fabricate capabilities that the product backend does not yet have.
 
 Current gaps that still require product implementation:
-- Provider engagement analytics ingestion: reach, impressions, views, comments, clicks, saves, follower growth, watch time, and similar provider metrics.
+- Provider performance ingestion is implemented for published posts on Facebook, Instagram, X, and Bluesky. TikTok and LinkedIn still require additional provider permissions/integration. Account-level follower growth and some provider-specific watch-time/click metrics remain incomplete.
 - Team invitation lifecycle and role administration UX.
 - Billing/subscription management.
 - Brand asset upload/registration beyond the existing media uploader.

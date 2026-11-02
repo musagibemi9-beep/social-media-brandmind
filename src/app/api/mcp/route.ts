@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { verifyAccessToken } from "@/lib/oauth/server";
 import { addMcpPlanIdeas, createMcpCampaignPlan, getMcpBrandContext, getMcpPlan, loadMcpWorkspaceScope } from "@/lib/mcp/ai-actions";
-import { cancelMcpSchedule, connectMcpConnectionCandidates, deleteMcpContent, disconnectMcpSocialAccount, getMcpAttentionItems, getMcpCalendar, getMcpContent, getMcpOperationalAnalytics, getMcpPublishingStatus, getMcpSocialConnectionLink, listMcpConnectionCandidates, rescheduleMcpTarget, retryMcpPublishing, scheduleMcpContent, updateMcpContent } from "@/lib/mcp/product-actions";
+import { cancelMcpSchedule, connectMcpConnectionCandidates, deleteMcpContent, disconnectMcpSocialAccount, getMcpAttentionItems, getMcpCalendar, getMcpContent, getMcpOperationalAnalytics, getMcpPublishingStatus, getMcpSocialConnectionLink, listMcpConnectionCandidates, rescheduleMcpTarget, retryMcpPublishing, scheduleMcpContent, syncMcpSocialPerformance, updateMcpContent } from "@/lib/mcp/product-actions";
 import { addMcpBrandKnowledge, listMcpBrandAssets, listMcpBrandKnowledge, listMcpWorkspaceMembers, reviewMcpBrandKnowledge, updateMcpBrandIdentity, updateMcpBrandProfile } from "@/lib/mcp/brand-actions";
 
 export const runtime = "nodejs";
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 const PROTOCOL_VERSION = "2025-06-18";
 const SERVER_NAME = "brandmind";
-const SERVER_VERSION = "0.6.0";
+const SERVER_VERSION = "0.7.0";
 
 type JsonRpcRequest = {
   jsonrpc?: string;
@@ -452,6 +452,23 @@ const tools = [
       additionalProperties: false,
     },
     annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: true },
+    securitySchemes: [{ type: "oauth2", scopes: ["brandmind:write"] }],
+  },
+  {
+    name: "brandmind_sync_social_performance",
+    title: "Sync real social post performance",
+    description: "Fetch fresh post performance from supported connected social providers and store normalized metrics in BrandMind. Supported now: Facebook, Instagram, X, and Bluesky. This does not publish or modify social posts.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        brandId: { type: "string" },
+        targetId: { type: "string" },
+        socialAccountId: { type: "string" },
+        limit: { type: "integer", minimum: 1, maximum: 100, default: 40 },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: false },
     securitySchemes: [{ type: "oauth2", scopes: ["brandmind:write"] }],
   },
   {
@@ -920,6 +937,15 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
     const targetId = typeof args.targetId === "string" ? args.targetId : "";
     if (!targetId) throw new Error("targetId is required.");
     return retryMcpPublishing(userId, { targetId });
+  }
+
+  if (name === "brandmind_sync_social_performance") {
+    return syncMcpSocialPerformance(userId, {
+      brandId: typeof args.brandId === "string" ? args.brandId : undefined,
+      targetId: typeof args.targetId === "string" ? args.targetId : undefined,
+      socialAccountId: typeof args.socialAccountId === "string" ? args.socialAccountId : undefined,
+      limit: typeof args.limit === "number" ? args.limit : undefined,
+    });
   }
 
   if (name === "brandmind_get_analytics") {
