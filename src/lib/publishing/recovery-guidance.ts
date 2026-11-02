@@ -1,0 +1,77 @@
+export type PublishingRecoveryAction =
+  | "retry_publish"
+  | "reconnect_account"
+  | "inspect_stuck_publish"
+  | "wait";
+
+export type PublishingRecoveryInput = {
+  targetStatus: string;
+  targetUpdatedAt?: string | null;
+  accountStatus?: string | null;
+};
+
+export type PublishingRecoveryGuidance = {
+  action: PublishingRecoveryAction;
+  reason: string;
+  requiresUserApproval: boolean;
+};
+
+const UNUSABLE_ACCOUNT_STATES = new Set([
+  "expired",
+  "revoked",
+  "error",
+  "disconnected",
+]);
+
+export function getPublishingRecoveryGuidance(
+  input: PublishingRecoveryInput,
+  nowMs = Date.now(),
+): PublishingRecoveryGuidance {
+  const accountStatus = input.accountStatus ?? null;
+
+  if (!accountStatus || UNUSABLE_ACCOUNT_STATES.has(accountStatus)) {
+    return {
+      action: "reconnect_account",
+      reason: "The destination authorization is not currently usable. Reconnect the social account before retrying.",
+      requiresUserApproval: false,
+    };
+  }
+
+  if (input.targetStatus === "failed") {
+    return {
+      action: "retry_publish",
+      reason: "The destination is connected now. Review the previous provider error, then retry only with user approval.",
+      requiresUserApproval: true,
+    };
+  }
+
+  if (input.targetStatus === "publishing") {
+    const updatedAtMs = input.targetUpdatedAt
+      ? new Date(input.targetUpdatedAt).getTime()
+      : 0;
+    const stuck =
+      Number.isFinite(updatedAtMs) &&
+      updatedAtMs > 0 &&
+      nowMs - updatedAtMs > 10 * 60 * 1000;
+
+    if (stuck) {
+      return {
+        action: "inspect_stuck_publish",
+        reason: "This destination has remained in publishing for more than 10 minutes and should be inspected before retrying.",
+        requiresUserApproval: false,
+      };
+    }
+
+    return {
+      action: "wait",
+      reason: "This destination is still processing.",
+      requiresUserApproval: false,
+    };
+  }
+
+  return {
+    action: "wait",
+    reason: "No recovery action is required for this destination right now.",
+    requiresUserApproval: false,
+  };
+}

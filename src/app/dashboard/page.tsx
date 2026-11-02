@@ -21,8 +21,9 @@ export default async function DashboardPage() {
       : Promise.resolve({ data: [] }),
   ]);
 
-  const connectedAccounts = (accounts ?? []).filter((account) => account.status === "connected");
-  const accountIds = connectedAccounts.map((account) => account.id);
+  const allAccounts = accounts ?? [];
+  const connectedAccounts = allAccounts.filter((account) => account.status === "connected");
+  const accountIds = allAccounts.map((account) => account.id);
   const contentIds = (contentItems ?? []).map((item) => item.id);
 
   const { data: targets } = accountIds.length && contentIds.length
@@ -37,7 +38,7 @@ export default async function DashboardPage() {
   const failed = targetRows.filter((target) => target.status === "failed").length;
   const upcoming = targetRows.filter((target) => target.status === "queued" && target.scheduled_at && new Date(target.scheduled_at) >= new Date()).slice(0, 5);
   const contentById = new Map(items.map((item) => [item.id, item]));
-  const accountById = new Map(connectedAccounts.map((account) => [account.id, account]));
+  const accountById = new Map(allAccounts.map((account) => [account.id, account]));
   const activityDays = Array.from({ length: 7 }, (_, index) => {
     const date = new Date();
     date.setHours(0, 0, 0, 0);

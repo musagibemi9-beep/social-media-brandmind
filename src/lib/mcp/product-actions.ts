@@ -4,6 +4,7 @@ import { loadMcpWorkspaceScope } from "@/lib/mcp/ai-actions";
 import { decryptSocialToken } from "@/lib/social/social-token-crypto";
 import { getLatestSocialPerformance, getSocialAnalyticsHealth, getTopContentPerformance, syncSocialPostPerformance } from "@/lib/analytics/social-performance";
 import { listOpenOperationalEvents, resolveOperationalEvent } from "@/lib/operations/monitoring";
+import { getPublishingRecoveryGuidance } from "@/lib/publishing/recovery-guidance";
 
 type Scope = {
   workspaceIds: string[];
@@ -550,26 +551,14 @@ export async function getMcpAttentionItems(userId: string, input: { brandId?: st
   if (accountsError) throw new Error(accountsError.message);
 
   const accountById = new Map((accounts ?? []).map((account) => [account.id, account]));
-  const now = Date.now();
 
   const publishingTargets = (targets ?? []).map((target) => {
     const account = accountById.get(target.social_account_id) ?? null;
-    const updatedAtMs = target.updated_at ? new Date(target.updated_at).getTime() : 0;
-    const stuckPublishing = target.status === "publishing" && updatedAtMs > 0 && now - updatedAtMs > 10 * 60 * 1000;
-
-    let recoveryAction: "retry_publish" | "reconnect_account" | "inspect_stuck_publish" | "wait" = "wait";
-    let recoveryReason = "This destination is still processing.";
-
-    if (!account || ["expired", "revoked", "error", "disconnected"].includes(account.status)) {
-      recoveryAction = "reconnect_account";
-      recoveryReason = "The destination authorization is not currently usable. Reconnect the social account before retrying.";
-    } else if (target.status === "failed") {
-      recoveryAction = "retry_publish";
-      recoveryReason = "The destination is connected now. Review the previous provider error, then retry only with user approval.";
-    } else if (stuckPublishing) {
-      recoveryAction = "inspect_stuck_publish";
-      recoveryReason = "This destination has remained in publishing for more than 10 minutes and should be inspected before retrying.";
-    }
+    const recovery = getPublishingRecoveryGuidance({
+      targetStatus: target.status,
+      targetUpdatedAt: target.updated_at,
+      accountStatus: account?.status ?? null,
+    });
 
     return {
       ...target,
@@ -583,11 +572,7 @@ export async function getMcpAttentionItems(userId: string, input: { brandId?: st
         lastError: account.last_error,
         tokenExpiresAt: account.token_expires_at,
       } : null,
-      recovery: {
-        action: recoveryAction,
-        reason: recoveryReason,
-        requiresUserApproval: recoveryAction === "retry_publish",
-      },
+      recovery,
     };
   });
 
