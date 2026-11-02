@@ -4,6 +4,7 @@ import { verifyAccessToken } from "@/lib/oauth/server";
 import { addMcpPlanIdeas, createMcpCampaignPlan, getMcpBrandContext, getMcpPlan, loadMcpWorkspaceScope } from "@/lib/mcp/ai-actions";
 import { cancelMcpSchedule, connectMcpConnectionCandidates, deleteMcpContent, dismissMcpFailedPublishing, disconnectMcpSocialAccount, getMcpAnalyticsHealth, getMcpAttentionItems, getMcpCalendar, getMcpContent, getMcpOperationalAnalytics, getMcpPublishingStatus, getMcpSystemHealth, getMcpSocialConnectionLink, listMcpConnectionCandidates, rescheduleMcpTarget, retryMcpPublishing, scheduleMcpContent, syncMcpSocialPerformance, updateMcpContent } from "@/lib/mcp/product-actions";
 import { addMcpBrandKnowledge, listMcpBrandAssets, listMcpBrandKnowledge, listMcpWorkspaceMembers, reviewMcpBrandKnowledge, updateMcpBrandIdentity, updateMcpBrandProfile } from "@/lib/mcp/brand-actions";
+import { recordOperationalEvent, resolveOperationalEvent } from "@/lib/operations/monitoring";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -889,6 +890,8 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
       .maybeSingle();
     if (error || !account) throw new Error("Social account not found.");
     if (!brandIds.includes(account.brand_id)) throw new Error("Social account is not in the connected BrandMind workspace.");
+    const healthIncidentKey = "oauth:" + account.brand_id + ":" + account.platform;
+
     const accountSummary = {
       id: account.id,
       platform: account.platform,
@@ -909,6 +912,7 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
         const session = await oauthClient.restore(account.provider_account_id);
         const agent = new (await import("@atproto/api")).Agent(session);
         const profile = await agent.getProfile({ actor: account.provider_account_id });
+        await resolveOperationalEvent(healthIncidentKey);
         return {
           account: accountSummary,
           provider: {
@@ -938,6 +942,7 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
         const response = await fetch(pageUrl, { cache: "no-store" });
         const data = await response.json().catch(() => ({}));
         const providerId = typeof data?.id === "string" ? data.id : null;
+        await resolveOperationalEvent(healthIncidentKey);
         return {
           account: accountSummary,
           provider: {
@@ -981,6 +986,7 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
           { headers: { Authorization: "Bearer " + token }, cache: "no-store" },
         );
         const data = await response.json().catch(() => ({}));
+        await resolveOperationalEvent(healthIncidentKey);
         return {
           account: accountSummary,
           provider: {
@@ -998,6 +1004,7 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
           { headers: { Authorization: "Bearer " + token }, cache: "no-store" },
         );
         const data = await response.json().catch(() => ({}));
+        await resolveOperationalEvent(healthIncidentKey);
         return {
           account: accountSummary,
           provider: {
@@ -1009,6 +1016,7 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
         };
       }
 
+      await resolveOperationalEvent(healthIncidentKey);
       return {
         account: accountSummary,
         provider: {
@@ -1031,6 +1039,20 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
           // persisting the account status fails.
         }
       }
+
+      await recordOperationalEvent({
+        dedupeKey: healthIncidentKey,
+        category: "oauth",
+        severity: authorizationFailure ? "warning" : "error",
+        source: "mcp/brandmind_check_account",
+        summary: message,
+        brandId: account.brand_id,
+        socialAccountId: account.id,
+        details: {
+          platform: account.platform,
+          needsReconnect: authorizationFailure,
+        },
+      });
 
       return {
         account: { ...accountSummary, status: authorizationFailure ? "expired" : accountSummary.status },
