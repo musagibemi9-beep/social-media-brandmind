@@ -13,6 +13,8 @@ type Account = {
   username: string | null;
   status: string;
   token_expires_at: string | null;
+  analytics_status: string;
+  analytics_message: string | null;
 };
 
 const networks = [
@@ -48,6 +50,21 @@ function statusTone(status: string) {
 
 function statusLabel(status: string) {
   return status ? status.charAt(0).toUpperCase() + status.slice(1) : "Unknown";
+}
+
+function analyticsLabel(status: string) {
+  if (status === "ready") return "Analytics ready";
+  if (status === "permission_required") return "Analytics permission required";
+  if (status === "unsupported") return "Analytics not supported";
+  if (status === "error") return "Analytics error";
+  return "Analytics not checked";
+}
+
+function analyticsTone(status: string) {
+  if (status === "ready") return "text-emerald-200/75";
+  if (status === "permission_required") return "text-amber-200/85";
+  if (status === "error") return "text-rose-200/80";
+  return "text-white/35";
 }
 
 export default function SocialAccountsControl({
@@ -128,6 +145,14 @@ export default function SocialAccountsControl({
                     <span className={`inline-flex items-center gap-1.5 font-semibold ${state.text}`}><span className={`h-1.5 w-1.5 rounded-full ${state.dot}`} />{statusLabel(account.status)}</span>
                   </div>
                   {account.status !== "connected" ? <p className="mt-2 text-[11px] leading-4 text-rose-200/65">Reconnect this destination before scheduling or retrying posts.</p> : null}
+                  <p className={`mt-2 text-[11px] font-semibold ${analyticsTone(account.analytics_status)}`}>
+                    {analyticsLabel(account.analytics_status)}
+                  </p>
+                  {account.analytics_status === "permission_required" ? (
+                    <p className="mt-1 text-[11px] leading-4 text-amber-100/55">
+                      Publishing is connected, but this provider still requires analytics permission or app review.
+                    </p>
+                  ) : null}
                 </div>
               </div>
               <Link href={`/dashboard/brands/${account.brand_id}/social-accounts`} className="mt-4 inline-flex w-full items-center justify-center rounded-xl border border-white/[0.09] bg-white/[0.025] px-4 py-2.5 text-xs font-semibold text-white/60 hover:border-white/[0.16] hover:bg-white/[0.07] hover:text-white">
