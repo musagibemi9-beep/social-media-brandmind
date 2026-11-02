@@ -491,3 +491,35 @@ export async function disconnectMcpSocialAccount(userId: string, input: { brandI
   if (error) throw new Error(error.message);
   return { disconnected: true, account: { ...account, status: "disconnected" } };
 }
+
+
+export async function getMcpSocialConnectionLink(userId: string, input: {
+  brandId: string;
+  provider: "facebook" | "instagram" | "instagram-direct" | "linkedin" | "x" | "tiktok" | "bluesky";
+  handle?: string;
+}) {
+  await requireBrand(userId, input.brandId);
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "");
+  if (!baseUrl) throw new Error("NEXT_PUBLIC_APP_URL is not configured.");
+
+  let path = "";
+  if (input.provider === "tiktok") {
+    path = "/api/social/oauth/tiktok/start?brandId=" + encodeURIComponent(input.brandId);
+  } else if (input.provider === "bluesky") {
+    const handle = typeof input.handle === "string" ? input.handle.trim().replace(/^@+/, "") : "";
+    if (!handle) throw new Error("A Bluesky handle is required to start Bluesky connection.");
+    path = "/api/social/oauth/bluesky/start?brandId=" + encodeURIComponent(input.brandId) + "&handle=" + encodeURIComponent(handle);
+  } else if (input.provider === "instagram-direct") {
+    path = "/api/social/oauth/instagram/start?mode=direct&brandId=" + encodeURIComponent(input.brandId);
+  } else {
+    path = "/api/social/oauth/" + encodeURIComponent(input.provider) + "/start?brandId=" + encodeURIComponent(input.brandId);
+  }
+
+  return {
+    provider: input.provider,
+    brandId: input.brandId,
+    connectionUrl: baseUrl + path,
+    requiresUserInteraction: true,
+    note: "Open this URL in the user's browser. The social network requires the user to authenticate and grant permissions; an AI assistant must not bypass that provider consent step.",
+  };
+}
