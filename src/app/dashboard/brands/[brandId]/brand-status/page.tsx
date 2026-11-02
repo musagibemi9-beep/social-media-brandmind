@@ -97,6 +97,9 @@ export default async function BrandStatusPage({
       ["permission_required", "error"].includes(analyticsStatus);
   });
 
+  const activeAccountIds = new Set(activeAccounts.map((account) => account.id));
+  const activeTargets = (targets ?? []).filter((target) => activeAccountIds.has(target.social_account_id));
+
   const critical = incidents.filter((item) => item.severity === "critical").length;
   const errors = incidents.filter((item) => item.severity === "error").length;
   const overallHealthy =
@@ -104,7 +107,7 @@ export default async function BrandStatusPage({
     errors === 0 &&
     unhealthyWorkers.length === 0 &&
     unhealthyAccounts.length === 0 &&
-    (targets ?? []).length === 0;
+    activeTargets.length === 0;
 
   return (
     <main className="min-h-[calc(100vh-4.25rem)] bg-[radial-gradient(circle_at_78%_0%,rgba(124,58,237,.14),transparent_30rem),radial-gradient(circle_at_10%_20%,rgba(34,211,238,.05),transparent_25rem)] px-4 py-8 text-white sm:px-6 lg:px-8">
@@ -129,7 +132,7 @@ export default async function BrandStatusPage({
         <section className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Metric label="Connected accounts" value={activeAccounts.filter((item) => item.status === "connected").length} detail={`${activeAccounts.length} active destinations`} />
           <Metric label="Account issues" value={unhealthyAccounts.length} detail={unhealthyAccounts.length ? "Reconnect or review permissions" : "No account action required"} />
-          <Metric label="Publishing issues" value={(targets ?? []).length} detail={(targets ?? []).length ? "Failed or currently stuck" : "Queue is clear"} />
+          <Metric label="Publishing issues" value={activeTargets.length} detail={activeTargets.length ? "Failed or currently stuck" : "Queue is clear"} />
           <Metric label="Open incidents" value={incidents.length} detail={critical ? `${critical} critical` : errors ? `${errors} errors` : "No critical incidents"} />
         </section>
 
@@ -212,7 +215,7 @@ export default async function BrandStatusPage({
 
           <StatusPanel title="Publishing recovery" subtitle="Failed or in-progress destinations">
             <div className="space-y-3">
-              {(targets ?? []).length ? (targets ?? []).map((target) => (
+              {activeTargets.length ? activeTargets.map((target) => (
                 <div key={target.id} className="rounded-2xl border border-white/[0.07] bg-black/10 p-4">
                   <div className="flex items-center justify-between gap-4">
                     <p className="text-sm font-semibold text-white/70">Destination {target.id.slice(0, 8)}</p>
