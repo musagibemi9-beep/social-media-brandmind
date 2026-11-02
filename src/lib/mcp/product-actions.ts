@@ -2,7 +2,7 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadMcpWorkspaceScope } from "@/lib/mcp/ai-actions";
 import { decryptSocialToken } from "@/lib/social/social-token-crypto";
-import { getLatestSocialPerformance, getSocialAnalyticsHealth, syncSocialPostPerformance } from "@/lib/analytics/social-performance";
+import { getLatestSocialPerformance, getSocialAnalyticsHealth, getTopContentPerformance, syncSocialPostPerformance } from "@/lib/analytics/social-performance";
 
 type Scope = {
   workspaceIds: string[];
@@ -419,9 +419,10 @@ export async function getMcpOperationalAnalytics(userId: string, input: {
     return acc;
   }, {});
 
-  const [socialPerformance, analyticsHealth] = await Promise.all([
+  const [socialPerformance, analyticsHealth, performanceIntelligence] = await Promise.all([
     getLatestSocialPerformance({ brandIds, days }),
     getSocialAnalyticsHealth({ brandIds }),
+    getTopContentPerformance({ brandIds, days, limit: 10 }),
   ]);
 
   return {
@@ -455,6 +456,7 @@ export async function getMcpOperationalAnalytics(userId: string, input: {
     },
     socialPerformance,
     analyticsHealth,
+    performanceIntelligence,
     limitation: "Real post performance is synced for Facebook, Instagram, X, and Bluesky. TikTok and LinkedIn provider performance still require additional provider permissions/integration.",
   };
 }

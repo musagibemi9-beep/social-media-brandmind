@@ -680,3 +680,140 @@ export async function getSocialAnalyticsHealth(input: { brandIds: string[] }) {
     accounts: normalized,
   };
 }
+
+
+export async function getTopContentPerformance(input: {
+  brandIds: string[];
+  days?: number;
+  limit?: number;
+}) {
+  const admin = createAdminClient();
+  const brandIds = [...new Set(input.brandIds.filter(Boolean))];
+  const days = Math.min(Math.max(Number(input.days ?? 90), 1), 365);
+  const limit = Math.min(Math.max(Number(input.limit ?? 10), 1), 30);
+  if (!brandIds.length) {
+    return { periodDays: days, measuredPosts: 0, topByEngagements: [], topByReach: [], topByVideoViews: [] };
+  }
+
+  const { data: accounts, error: accountError } = await admin
+    .from("social_accounts")
+    .select("id,brand_id,platform,account_name,username")
+    .in("brand_id", brandIds);
+  if (accountError) throw new Error(accountError.message);
+  const accountIds = (accounts ?? []).map((account) => account.id);
+  if (!accountIds.length) {
+    return { periodDays: days, measuredPosts: 0, topByEngagements: [], topByReach: [], topByVideoViews: [] };
+  }
+
+  const since = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+  const { data: metricRows, error: metricError } = await admin
+    .from("social_post_metrics")
+    .select("social_account_id,content_target_id,provider_post_id,metric_date,impressions,reach,likes,comments,shares,saves,clicks,video_views,engagement_rate,updated_at")
+    .in("social_account_id", accountIds)
+    .gte("metric_date", since)
+    .order("metric_date", { ascending: false })
+    .order("updated_at", { ascending: false });
+  if (metricError) throw new Error(metricError.message);
+
+  const latestByPost = new Map<string, Record<string, unknown>>();
+  for (const row of metricRows ?? []) {
+    const key = `${row.social_account_id}:${row.provider_post_id}`;
+    if (!latestByPost.has(key)) latestByPost.set(key, row as Record<string, unknown>);
+  }
+
+  const latest = [...latestByPost.values()].filter((row) => typeof row.content_target_id === "string");
+  const targetIds = latest.map((row) => row.content_target_id as string);
+  if (!targetIds.length) {
+    return { periodDays: days, measuredPosts: 0, topByEngagements: [], topByReach: [], topByVideoViews: [] };
+  }
+
+  const { data: targets, error: targetError } = await admin
+    .from("content_targets")
+    .select("id,content_id,social_account_id,provider_post_id,published_at")
+    .in("id", targetIds);
+  if (targetError) throw new Error(targetError.message);
+  const targetById = new Map((targets ?? []).map((target) => [target.id, target]));
+  const contentIds = [...new Set((targets ?? []).map((target) => target.content_id))];
+
+  const { data: content, error: contentError } = contentIds.length
+    ? await admin
+        .from("content_items")
+        .select("id,brand_id,title,caption,hashtags,platform,format,objective,published_at,media_urls")
+        .in("id", contentIds)
+    : { data: [], error: null };
+  if (contentError) throw new Error(contentError.message);
+
+  const contentById = new Map((content ?? []).map((item) => [item.id, item]));
+  const accountById = new Map((accounts ?? []).map((account) => [account.id, account]));
+
+  const rows = latest.flatMap((metric) => {
+    const target = targetById.get(metric.content_target_id as string);
+    if (!target) return [];
+    const item = contentById.get(target.content_id);
+    const account = accountById.get(target.social_account_id);
+    if (!item || !account || !brandIds.includes(item.brand_id)) return [];
+
+    const likes = count(metric.likes);
+    const comments = count(metric.comments);
+    const shares = count(metric.shares);
+    const saves = count(metric.saves);
+    const clicks = count(metric.clicks);
+    const engagements = likes + comments + shares + saves + clicks;
+    const reach = count(metric.reach);
+    const impressions = count(metric.impressions);
+    const videoViews = count(metric.video_views);
+    const rate = typeof metric.engagement_rate === "number"
+      ? metric.engagement_rate
+      : typeof metric.engagement_rate === "string" && Number.isFinite(Number(metric.engagement_rate))
+        ? Number(metric.engagement_rate)
+        : null;
+
+    return [{
+      contentId: item.id,
+      targetId: target.id,
+      brandId: item.brand_id,
+      title: item.title,
+      caption: item.caption,
+      hashtags: Array.isArray(item.hashtags) ? item.hashtags : [],
+      objective: item.objective,
+      format: item.format,
+      contentPlatform: item.platform,
+      destinationPlatform: account.platform,
+      accountName: account.account_name,
+      username: account.username,
+      publishedAt: target.published_at ?? item.published_at,
+      metrics: {
+        impressions,
+        reach,
+        likes,
+        comments,
+        shares,
+        saves,
+        clicks,
+        videoViews,
+        engagements,
+        engagementRate: rate,
+      },
+    }];
+  });
+
+  const topByEngagements = [...rows]
+    .sort((a, b) => b.metrics.engagements - a.metrics.engagements || b.metrics.reach - a.metrics.reach)
+    .slice(0, limit);
+  const topByReach = [...rows]
+    .filter((row) => row.metrics.reach > 0)
+    .sort((a, b) => b.metrics.reach - a.metrics.reach || b.metrics.engagements - a.metrics.engagements)
+    .slice(0, limit);
+  const topByVideoViews = [...rows]
+    .filter((row) => row.metrics.videoViews > 0)
+    .sort((a, b) => b.metrics.videoViews - a.metrics.videoViews)
+    .slice(0, limit);
+
+  return {
+    periodDays: days,
+    measuredPosts: rows.length,
+    topByEngagements,
+    topByReach,
+    topByVideoViews,
+  };
+}
