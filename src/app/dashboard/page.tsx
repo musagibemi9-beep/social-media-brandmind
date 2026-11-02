@@ -60,7 +60,7 @@ export default async function DashboardPage() {
     {title:"Create",detail:"Write and publish",href:"/dashboard/content-studio",icon:"✎"},
     {title:"Plan Studio",detail:"Build your content plan",href:"/plan-studio",icon:"▦"},
     {title:"Ideas",detail:"Develop campaign concepts",href:"/plan-studio",icon:"✳"},
-    {title:"AI Assistant",detail:"Explore assisted creation",href:"/dashboard/content-studio",icon:"✦"},
+    {title:"AI Assistant",detail:"Explore assisted creation",href:"/dashboard/intelligence",icon:"✦"},
   ];
   const metrics = [
     {label:"Drafts",value:drafts,href:"/dashboard/content?status=draft",icon:"✎",tone:"violet"},
