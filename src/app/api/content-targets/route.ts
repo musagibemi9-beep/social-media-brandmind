@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { inspectBlueskyText } from "@/lib/social/bluesky-text";
 
 export async function GET(request: Request) {
   try {
@@ -46,7 +47,7 @@ export async function POST(request: Request) {
 
     const { data: content, error: contentLookupError } = await supabase
       .from("content_items")
-      .select("id,brand_id")
+      .select("id,brand_id,caption")
       .eq("id", contentId)
       .maybeSingle();
     if (contentLookupError) throw new Error(contentLookupError.message);
@@ -54,7 +55,7 @@ export async function POST(request: Request) {
 
     const { data: accounts, error: accountsError } = await supabase
       .from("social_accounts")
-      .select("id,brand_id,status")
+      .select("id,brand_id,status,platform")
       .in("id", accountIds);
     if (accountsError) throw new Error(accountsError.message);
     if (!accounts || accounts.length !== accountIds.length) {
@@ -65,6 +66,12 @@ export async function POST(request: Request) {
     }
     if (accounts.some((account) => account.status !== "connected")) {
       return NextResponse.json({ error: "Reconnect any destination that is not currently connected before scheduling." }, { status: 409 });
+    }
+    if (accounts.some((account) => account.platform === "bluesky")) {
+      const validation = inspectBlueskyText(content.caption ?? "");
+      if (!validation.valid) {
+        return NextResponse.json({ error: validation.error, code: "BLUESKY_TEXT_TOO_LONG" }, { status: 400 });
+      }
     }
 
     const rows = accountIds.map((socialAccountId) => ({

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { publishToSocialAccount, SocialPublishError } from "@/lib/social/social-publishing";
+import { inspectBlueskyText } from "@/lib/social/bluesky-text";
 import { recordOperationalEvent, resolveOperationalEvent } from "@/lib/operations/monitoring";
 
 export async function POST(request: Request) {
@@ -55,6 +56,25 @@ export async function POST(request: Request) {
     if (!brand || ownerId !== userId) return NextResponse.json({ error: "Brand not found or access denied." }, { status: 404 });
 
     const fullCaption = publishedLink && !caption.includes(publishedLink) ? `${caption.trim()}\n\n${publishedLink}` : caption.trim();
+
+    // Validate full outgoing text, including any appended link, BEFORE changing
+    // the content item or creating publishing attempts.
+    const { data: destinationPlatforms, error: destinationsError } = await db
+      .from("social_accounts")
+      .select("id,platform,status")
+      .eq("brand_id", brandId)
+      .in("id", socialAccountIds);
+    if (destinationsError) throw new Error(destinationsError.message);
+    if (!destinationPlatforms || destinationPlatforms.length !== new Set(socialAccountIds).size ||
+        destinationPlatforms.some((account) => account.status !== "connected")) {
+      return NextResponse.json({ error: "One or more selected publishing destinations are unavailable for this brand." }, { status: 400 });
+    }
+    if (destinationPlatforms.some((account) => account.platform === "bluesky")) {
+      const validation = inspectBlueskyText(fullCaption);
+      if (!validation.valid) {
+        return NextResponse.json({ error: validation.error, code: "BLUESKY_TEXT_TOO_LONG" }, { status: 400 });
+      }
+    }
     const contentId = typeof body.contentId === "string" ? body.contentId : null;
     let content;
     if (contentId) {

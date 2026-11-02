@@ -2,6 +2,7 @@ import "server-only";
 
 import { getValidSocialAccessToken, markSocialAccountError } from "./social-token-lifecycle";
 import { getBlueskyOAuthClient } from "./bluesky-oauth";
+import { inspectBlueskyText } from "./bluesky-text";
 
 type SocialAccount = {
   id: string;
@@ -39,29 +40,14 @@ const LINKEDIN_HEADERS = {
 };
 const META_VERSION = process.env.META_GRAPH_API_VERSION || "v24.0";
 
-const BLUESKY_MAX_GRAPHEMES = 300;
-
-function countGraphemes(value: string) {
-  if (typeof Intl !== "undefined" && "Segmenter" in Intl) {
-    const Segmenter = Intl.Segmenter;
-    const segmenter = new Segmenter(undefined, { granularity: "grapheme" });
-    return Array.from(segmenter.segment(value)).length;
-  }
-  return Array.from(value).length;
-}
-
 function validateBlueskyText(text: string) {
-  const graphemes = countGraphemes(text);
-  if (graphemes > BLUESKY_MAX_GRAPHEMES) {
-    throw new SocialPublishError(
-      `Bluesky posts can contain at most ${BLUESKY_MAX_GRAPHEMES} characters. Your caption has ${graphemes}.`,
-      400,
-      {
-        code: "BLUESKY_TEXT_TOO_LONG",
-        graphemes,
-        maxGraphemes: BLUESKY_MAX_GRAPHEMES,
-      },
-    );
+  const result = inspectBlueskyText(text);
+  if (!result.valid) {
+    throw new SocialPublishError(result.error ?? "Bluesky post is too long.", 400, {
+      code: "BLUESKY_TEXT_TOO_LONG",
+      graphemes: result.graphemes,
+      bytes: result.bytes,
+    });
   }
 }
 
@@ -693,13 +679,10 @@ export async function publishToSocialAccount(
   content: Content,
 ) {
   if (account.platform === "bluesky") {
-    try {
-      return await publishBluesky(account, content, Array.isArray(content.media_urls) ? content.media_urls.filter(Boolean) : []);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Bluesky authorization failed.";
-      await markSocialAccountError(account.id, message, "error");
-      throw error;
-    }
+    // Content errors (including Bluesky's 300-character limit), media errors,
+    // and temporary provider failures affect the publishing target, NOT the
+    // account's OAuth connection. Never disconnect an account for a bad post.
+    return await publishBluesky(account, content, Array.isArray(content.media_urls) ? content.media_urls.filter(Boolean) : []);
   }
 
   let token: string;

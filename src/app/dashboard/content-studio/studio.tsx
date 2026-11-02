@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import SocialPlatformIcon from "@/components/social-platform-icon";
+import { BLUESKY_MAX_GRAPHEMES, inspectBlueskyText } from "@/lib/social/bluesky-text";
 
 type Brand = { id: string; name: string; websiteUrl: string | null };
 type Account = { id: string; brand_id: string; platform: string; account_name: string | null; username: string | null; status: string };
@@ -24,8 +25,6 @@ const networkOptions = [
   { id: "reddit", label: "Reddit" },
   { id: "snapchat", label: "Snapchat" },
 ] as const;
-
-const BLUESKY_MAX_GRAPHEMES = 300;
 
 function toLocalDateTimeInput(value: string | Date) {
   const date = new Date(value);
@@ -235,8 +234,12 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
   const blueskySelected = selectedAccounts.some(
     (id) => brandAccounts.find((account) => account.id === id)?.platform === "bluesky",
   );
-  const captionGraphemes = countGraphemes(caption);
-  const blueskyCaptionTooLong = blueskySelected && captionGraphemes > BLUESKY_MAX_GRAPHEMES;
+  const outgoingBlueskyCaption = publishedLink && !caption.includes(publishedLink)
+    ? `${caption.trim()}\n\n${publishedLink}`
+    : caption.trim();
+  const blueskyValidation = inspectBlueskyText(outgoingBlueskyCaption);
+  const captionGraphemes = blueskySelected ? blueskyValidation.graphemes : countGraphemes(caption);
+  const blueskyCaptionTooLong = blueskySelected && !blueskyValidation.valid;
 
   function toggleAccount(id: string) {
     setSelectedAccounts((current) => current.includes(id) ? current.filter((x) => x !== id) : [...current, id]);
@@ -364,7 +367,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
 
   async function publishEverywhere() {
     if (blueskyCaptionTooLong) {
-      setStatus(`Bluesky posts are limited to ${BLUESKY_MAX_GRAPHEMES} characters. Shorten the caption before publishing.`);
+      setStatus(blueskyValidation.error ?? "Shorten the Bluesky post before publishing.");
       return;
     }
     if (!brandId || !caption.trim()) {
@@ -420,6 +423,10 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
   }
 
   async function scheduleContent() {
+    if (blueskyCaptionTooLong) {
+      setStatus(blueskyValidation.error ?? "Shorten the Bluesky post before scheduling.");
+      return;
+    }
     if (!brandId || !caption.trim()) { setStatus("Write something for your post first."); return; }
     const postTitle = title.trim() || caption.trim().slice(0, 80) || "Social post";
     if (!selectedAccounts.length) { setStatus("Select at least one destination."); return; }
@@ -582,11 +589,11 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
             <div className="mt-2 flex items-center justify-between gap-3 text-[11px]">
               <span className={blueskyCaptionTooLong ? "text-red-300" : "text-white/25"}>
                 {blueskySelected
-                  ? `Bluesky: ${captionGraphemes}/${BLUESKY_MAX_GRAPHEMES}`
+                  ? `Bluesky (including link): ${captionGraphemes}/${BLUESKY_MAX_GRAPHEMES}`
                   : `${captionGraphemes} characters`}
               </span>
               {blueskyCaptionTooLong && (
-                <span className="font-semibold text-red-300">Caption is too long for Bluesky.</span>
+                <span className="font-semibold text-red-300">{blueskyValidation.error}</span>
               )}
             </div>
             <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]">
@@ -716,7 +723,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
             <label className="mt-4 block text-xs font-semibold text-[#6f6d86]">Date and time</label>
             <input type="datetime-local" min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)} value={scheduleAt} onChange={(e) => setScheduleAt(e.target.value)} className="mt-2 w-full rounded-xl border border-violet-100 bg-white px-3 py-3 text-sm text-[#292644]" />
             <p className="mt-3 text-xs text-[#77768f]">Choose one or more accounts below. You can schedule multiple posts on the same day.</p>
-            <button onClick={async () => { setLoading(true); setStatus("Scheduling…"); try { await scheduleContent(); } catch (error) { setStatus(error instanceof Error ? error.message : "Scheduling failed."); } finally { setLoading(false); } }} disabled={loading || !selectedAccounts.length || !scheduleAt} className="bm-action-primary mt-4 w-full rounded-xl bg-white px-5 py-3 text-sm font-bold text-zinc-950 disabled:opacity-40">{loading ? "Scheduling…" : "Confirm schedule"}</button>
+            <button onClick={async () => { setLoading(true); setStatus("Scheduling…"); try { await scheduleContent(); } catch (error) { setStatus(error instanceof Error ? error.message : "Scheduling failed."); } finally { setLoading(false); } }} disabled={loading || !selectedAccounts.length || !scheduleAt || blueskyCaptionTooLong} className="bm-action-primary mt-4 w-full rounded-xl bg-white px-5 py-3 text-sm font-bold text-zinc-950 disabled:opacity-40">{loading ? "Scheduling…" : "Confirm schedule"}</button>
           </section>
           )}
 
@@ -756,7 +763,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
                 <input id="schedule-panel" type="datetime-local" min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)} value={scheduleAt} onChange={(e) => setScheduleAt(e.target.value)} className="w-full rounded-xl border border-white/[0.08] bg-black/10 px-3 py-3 text-sm text-white outline-none [color-scheme:dark]" />
                 <p className="mt-2 text-[11px] text-white/30">{selectedAccounts.length ? `Will publish to ${selectedAccounts.length} selected account${selectedAccounts.length === 1 ? "" : "s"}.` : "Select at least one account before scheduling."}</p>
               </div>
-              <button onClick={async () => { setLoading(true); setStatus("Scheduling…"); try { await scheduleContent(); } catch (error) { setStatus(error instanceof Error ? error.message : "Scheduling failed."); } finally { setLoading(false); } }} disabled={loading || !selectedAccounts.length} className="bm-action-primary rounded-xl border border-white/[0.09] bg-white/[0.035] px-5 py-3 text-sm font-semibold text-white/75 disabled:opacity-40">Schedule post</button>
+              <button onClick={async () => { setLoading(true); setStatus("Scheduling…"); try { await scheduleContent(); } catch (error) { setStatus(error instanceof Error ? error.message : "Scheduling failed."); } finally { setLoading(false); } }} disabled={loading || !selectedAccounts.length || blueskyCaptionTooLong} className="bm-action-primary rounded-xl border border-white/[0.09] bg-white/[0.035] px-5 py-3 text-sm font-semibold text-white/75 disabled:opacity-40">Schedule post</button>
             </div>
           </details>
           )}
