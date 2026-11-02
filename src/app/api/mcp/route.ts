@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { verifyAccessToken } from "@/lib/oauth/server";
 import { addMcpPlanIdeas, createMcpCampaignPlan, getMcpBrandContext, getMcpPlan, loadMcpWorkspaceScope } from "@/lib/mcp/ai-actions";
-import { cancelMcpSchedule, connectMcpConnectionCandidates, deleteMcpContent, disconnectMcpSocialAccount, getMcpAnalyticsHealth, getMcpAttentionItems, getMcpCalendar, getMcpContent, getMcpOperationalAnalytics, getMcpPublishingStatus, getMcpSocialConnectionLink, listMcpConnectionCandidates, rescheduleMcpTarget, retryMcpPublishing, scheduleMcpContent, syncMcpSocialPerformance, updateMcpContent } from "@/lib/mcp/product-actions";
+import { cancelMcpSchedule, connectMcpConnectionCandidates, deleteMcpContent, disconnectMcpSocialAccount, getMcpAnalyticsHealth, getMcpAttentionItems, getMcpCalendar, getMcpContent, getMcpOperationalAnalytics, getMcpPublishingStatus, getMcpSystemHealth, getMcpSocialConnectionLink, listMcpConnectionCandidates, rescheduleMcpTarget, retryMcpPublishing, scheduleMcpContent, syncMcpSocialPerformance, updateMcpContent } from "@/lib/mcp/product-actions";
 import { addMcpBrandKnowledge, listMcpBrandAssets, listMcpBrandKnowledge, listMcpWorkspaceMembers, reviewMcpBrandKnowledge, updateMcpBrandIdentity, updateMcpBrandProfile } from "@/lib/mcp/brand-actions";
 
 export const runtime = "nodejs";
@@ -484,6 +484,21 @@ const tools = [
     },
     annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: false },
     securitySchemes: [{ type: "oauth2", scopes: ["brandmind:write"] }],
+  },
+  {
+    name: "brandmind_get_system_health",
+    title: "Get BrandMind system health",
+    description: "Return workspace-scoped operational health: unresolved incidents, expired/error social accounts, failed publishing destinations, and pending learning backlog. Read-only.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        brandId: { type: "string" },
+        limit: { type: "integer", minimum: 1, maximum: 100, default: 50 },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+    securitySchemes: [{ type: "oauth2", scopes: ["brandmind:read"] }],
   },
   {
     name: "brandmind_get_analytics",
@@ -1073,6 +1088,13 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
       brandId: typeof args.brandId === "string" ? args.brandId : undefined,
       targetId: typeof args.targetId === "string" ? args.targetId : undefined,
       socialAccountId: typeof args.socialAccountId === "string" ? args.socialAccountId : undefined,
+      limit: typeof args.limit === "number" ? args.limit : undefined,
+    });
+  }
+
+  if (name === "brandmind_get_system_health") {
+    return getMcpSystemHealth(userId, {
+      brandId: typeof args.brandId === "string" ? args.brandId : undefined,
       limit: typeof args.limit === "number" ? args.limit : undefined,
     });
   }
