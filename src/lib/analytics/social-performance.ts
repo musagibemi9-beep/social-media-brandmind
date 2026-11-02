@@ -639,6 +639,17 @@ export async function syncSocialPostPerformance(input: {
       continue;
     }
 
+    if (account.status !== "connected") {
+      await resolveOperationalEvent("analytics-target:" + target.id);
+      results.push({
+        targetId: target.id,
+        platform: account.platform,
+        status: "skipped",
+        error: "Analytics sync skipped because the social account is " + account.status + ".",
+      });
+      continue;
+    }
+
     if (!["facebook", "instagram", "x", "bluesky", "tiktok", "linkedin"].includes(account.platform)) {
       const message = `Performance sync is not yet supported for ${account.platform}.`;
       healthFor(account.id).unsupported = true;
