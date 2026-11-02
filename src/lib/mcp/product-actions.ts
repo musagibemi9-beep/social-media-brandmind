@@ -1,6 +1,7 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadMcpWorkspaceScope } from "@/lib/mcp/ai-actions";
+import { decryptSocialToken } from "@/lib/social/social-token-crypto";
 
 type Scope = {
   workspaceIds: string[];
@@ -522,4 +523,108 @@ export async function getMcpSocialConnectionLink(userId: string, input: {
     requiresUserInteraction: true,
     note: "Open this URL in the user's browser. The social network requires the user to authenticate and grant permissions; an AI assistant must not bypass that provider consent step.",
   };
+}
+
+
+export async function listMcpConnectionCandidates(userId: string, input: { brandId: string }) {
+  await requireBrand(userId, input.brandId);
+  const admin = createAdminClient();
+  const { data, error } = await admin
+    .from("social_connection_candidates")
+    .select("id,brand_id,platform,provider_account_id,account_name,username,profile_url,metadata,expires_at,created_at")
+    .eq("brand_id", input.brandId)
+    .eq("user_id", userId)
+    .is("selected_at", null)
+    .gt("expires_at", new Date().toISOString())
+    .order("created_at", { ascending: false });
+  if (error) throw new Error(error.message);
+  return { candidates: data ?? [] };
+}
+
+export async function connectMcpConnectionCandidates(userId: string, input: {
+  brandId: string;
+  candidateIds: string[];
+}) {
+  await requireBrand(userId, input.brandId);
+  const ids = [...new Set(
+    input.candidateIds
+      .filter((value) => typeof value === "string" && value.trim())
+      .map((value) => value.trim()),
+  )];
+  if (!ids.length) throw new Error("Select at least one connection candidate.");
+
+  const admin = createAdminClient();
+  const { data: candidates, error } = await admin
+    .from("social_connection_candidates")
+    .select("*")
+    .eq("brand_id", input.brandId)
+    .eq("user_id", userId)
+    .in("id", ids)
+    .is("selected_at", null)
+    .gt("expires_at", new Date().toISOString());
+  if (error) throw new Error(error.message);
+  if (!candidates || candidates.length !== ids.length) {
+    throw new Error("One or more selected connection candidates are missing, expired, or already used.");
+  }
+
+  const connected: Array<{ id: string; platform: string; accountName: string | null; username: string | null }> = [];
+  for (const candidate of candidates) {
+    if (candidate.platform === "facebook") {
+      const token = await decryptSocialToken(candidate.access_token_encrypted);
+      const response = await fetch(
+        "https://graph.facebook.com/v24.0/" +
+          encodeURIComponent(candidate.provider_account_id) +
+          "?fields=id,name&access_token=" +
+          encodeURIComponent(token),
+        { cache: "no-store" },
+      );
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || data?.id !== candidate.provider_account_id) {
+        const providerMessage =
+          typeof data?.error?.message === "string"
+            ? data.error.message
+            : "Meta account verification failed.";
+        throw new Error("Facebook Page verification failed: " + providerMessage);
+      }
+    }
+
+    const { data: account, error: accountError } = await admin
+      .from("social_accounts")
+      .upsert({
+        brand_id: candidate.brand_id,
+        platform: candidate.platform,
+        provider_account_id: candidate.provider_account_id,
+        account_name: candidate.account_name,
+        username: candidate.username,
+        profile_url: candidate.profile_url,
+        status: "connected",
+        access_token_encrypted: candidate.access_token_encrypted,
+        refresh_token_encrypted: null,
+        token_expires_at: candidate.token_expires_at,
+        refresh_token_expires_at: null,
+        scopes: candidate.scopes ?? [],
+        metadata: candidate.metadata ?? {},
+        last_error: null,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: "brand_id,platform,provider_account_id" })
+      .select("id,platform,account_name,username")
+      .single();
+    if (accountError || !account) throw new Error(accountError?.message ?? "Unable to connect selected account.");
+    connected.push({
+      id: account.id,
+      platform: account.platform,
+      accountName: account.account_name,
+      username: account.username,
+    });
+  }
+
+  const { error: selectedError } = await admin
+    .from("social_connection_candidates")
+    .update({ selected_at: new Date().toISOString() })
+    .in("id", ids)
+    .eq("user_id", userId)
+    .eq("brand_id", input.brandId);
+  if (selectedError) throw new Error(selectedError.message);
+
+  return { connected: connected.length, accounts: connected };
 }
