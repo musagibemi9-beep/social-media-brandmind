@@ -65,7 +65,7 @@ export async function GET(request: Request) {
       refreshToken,
       tokenExpiresAt: expiresAt,
       refreshTokenExpiresAt: refreshExpiresAt,
-      scopes: typeof token.scope === "string" ? token.scope.split(",").filter(Boolean) : ["user.info.basic", "video.publish"],
+      scopes: typeof token.scope === "string" ? token.scope.split(",").filter(Boolean) : ["user.info.basic", "video.publish", "video.list"],
       metadata: {
         provider: "tiktok",
         creatorInfo: creator,
