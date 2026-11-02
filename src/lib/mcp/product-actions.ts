@@ -2,7 +2,7 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadMcpWorkspaceScope } from "@/lib/mcp/ai-actions";
 import { decryptSocialToken } from "@/lib/social/social-token-crypto";
-import { getLatestSocialPerformance, syncSocialPostPerformance } from "@/lib/analytics/social-performance";
+import { getLatestSocialPerformance, getSocialAnalyticsHealth, syncSocialPostPerformance } from "@/lib/analytics/social-performance";
 
 type Scope = {
   workspaceIds: string[];
@@ -368,6 +368,15 @@ export async function retryMcpPublishing(userId: string, input: { targetId: stri
   return { queued: true, target: data };
 }
 
+export async function getMcpAnalyticsHealth(userId: string, input: { brandId?: string }) {
+  const scope = await userScope(userId);
+  const brandIds = input.brandId ? [input.brandId] : scope.brandIds;
+  if (input.brandId && !scope.brandIds.includes(input.brandId)) {
+    throw new Error("Brand is not in the connected BrandMind workspace.");
+  }
+  return getSocialAnalyticsHealth({ brandIds });
+}
+
 export async function getMcpOperationalAnalytics(userId: string, input: {
   brandId?: string;
   days?: number;
@@ -410,7 +419,10 @@ export async function getMcpOperationalAnalytics(userId: string, input: {
     return acc;
   }, {});
 
-  const socialPerformance = await getLatestSocialPerformance({ brandIds, days });
+  const [socialPerformance, analyticsHealth] = await Promise.all([
+    getLatestSocialPerformance({ brandIds, days }),
+    getSocialAnalyticsHealth({ brandIds }),
+  ]);
 
   return {
     period: { days, since },
@@ -442,6 +454,7 @@ export async function getMcpOperationalAnalytics(userId: string, input: {
       }, {}),
     },
     socialPerformance,
+    analyticsHealth,
     limitation: "Real post performance is synced for Facebook, Instagram, X, and Bluesky. TikTok and LinkedIn provider performance still require additional provider permissions/integration.",
   };
 }

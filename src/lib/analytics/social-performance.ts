@@ -26,6 +26,60 @@ type ContentTarget = {
   published_at: string | null;
 };
 
+type AnalyticsHealthStatus = "ready" | "permission_required" | "error" | "unsupported";
+
+type AnalyticsHealth = {
+  status: AnalyticsHealthStatus;
+  lastCheckedAt: string;
+  lastSuccessfulSyncAt: string | null;
+  message: string | null;
+};
+
+function classifyAnalyticsError(message: string): "permission_required" | "error" {
+  return /permission|scope|access|authori[sz]|app review|reviewable feature|not allowed|forbidden/i.test(message)
+    ? "permission_required"
+    : "error";
+}
+
+function existingAnalyticsHealth(account: SocialAccount): AnalyticsHealth | null {
+  const value = account.metadata?.analyticsHealth;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  const status = record.status;
+  if (status !== "ready" && status !== "permission_required" && status !== "error" && status !== "unsupported") return null;
+  return {
+    status,
+    lastCheckedAt: typeof record.lastCheckedAt === "string" ? record.lastCheckedAt : "",
+    lastSuccessfulSyncAt: typeof record.lastSuccessfulSyncAt === "string" ? record.lastSuccessfulSyncAt : null,
+    message: typeof record.message === "string" ? record.message : null,
+  };
+}
+
+async function saveAnalyticsHealth(
+  account: SocialAccount,
+  input: { status: AnalyticsHealthStatus; message?: string | null; successful?: boolean },
+) {
+  const admin = createAdminClient();
+  const now = new Date().toISOString();
+  const previous = existingAnalyticsHealth(account);
+  const analyticsHealth: AnalyticsHealth = {
+    status: input.status,
+    lastCheckedAt: now,
+    lastSuccessfulSyncAt: input.successful ? now : previous?.lastSuccessfulSyncAt ?? null,
+    message: input.message ? input.message.slice(0, 700) : null,
+  };
+  const metadata = {
+    ...(account.metadata ?? {}),
+    analyticsHealth,
+  };
+  const { error } = await admin
+    .from("social_accounts")
+    .update({ metadata, updated_at: now })
+    .eq("id", account.id);
+  if (error) throw new Error(error.message);
+  account.metadata = metadata;
+}
+
 export type NormalizedPostMetrics = {
   impressions: number;
   reach: number;
@@ -377,6 +431,18 @@ export async function syncSocialPostPerformance(input: {
     status: "synced" | "failed" | "unsupported" | "skipped";
     error?: string;
   }> = [];
+  const accountHealth = new Map<string, {
+    successes: number;
+    permissionErrors: string[];
+    errors: string[];
+    unsupported: boolean;
+  }>();
+
+  const healthFor = (accountId: string) => {
+    const current = accountHealth.get(accountId) ?? { successes: 0, permissionErrors: [], errors: [], unsupported: false };
+    accountHealth.set(accountId, current);
+    return current;
+  };
 
   for (const target of selectedTargets) {
     const account = accountById.get(target.social_account_id);
@@ -388,11 +454,13 @@ export async function syncSocialPostPerformance(input: {
     }
 
     if (!["facebook", "instagram", "x", "bluesky"].includes(account.platform)) {
+      const message = `Performance sync is not yet supported for ${account.platform}.`;
+      healthFor(account.id).unsupported = true;
       results.push({
         targetId: target.id,
         platform: account.platform,
         status: "unsupported",
-        error: `Performance sync is not yet supported for ${account.platform}.`,
+        error: message,
       });
       continue;
     }
@@ -419,14 +487,39 @@ export async function syncSocialPostPerformance(input: {
           updated_at: new Date().toISOString(),
         }, { onConflict: "social_account_id,provider_post_id,metric_date" });
       if (error) throw new Error(error.message);
+      healthFor(account.id).successes += 1;
       results.push({ targetId: target.id, platform: account.platform, status: "synced" });
     } catch (error) {
+      const message = error instanceof Error ? error.message.slice(0, 500) : "Performance sync failed.";
+      const classification = classifyAnalyticsError(message);
+      const health = healthFor(account.id);
+      if (classification === "permission_required") health.permissionErrors.push(message);
+      else health.errors.push(message);
       results.push({
         targetId: target.id,
         platform: account.platform,
         status: "failed",
-        error: error instanceof Error ? error.message.slice(0, 500) : "Performance sync failed.",
+        error: message,
       });
+    }
+  }
+
+  for (const [accountId, health] of accountHealth) {
+    const account = accountById.get(accountId);
+    if (!account) continue;
+    try {
+      if (health.successes > 0) {
+        await saveAnalyticsHealth(account, { status: "ready", successful: true });
+      } else if (health.permissionErrors.length > 0) {
+        await saveAnalyticsHealth(account, { status: "permission_required", message: health.permissionErrors[0] });
+      } else if (health.unsupported) {
+        await saveAnalyticsHealth(account, { status: "unsupported", message: `Performance sync is not yet supported for ${account.platform}.` });
+      } else if (health.errors.length > 0) {
+        await saveAnalyticsHealth(account, { status: "error", message: health.errors[0] });
+      }
+    } catch {
+      // Analytics health metadata is diagnostic only. A metadata write failure
+      // must not turn a successful provider sync into a failed metrics sync.
     }
   }
 
@@ -518,5 +611,72 @@ export async function getLatestSocialPerformance(input: {
     postsWithMetrics: latest.length,
     lastSyncedAt,
     latest,
+  };
+}
+
+
+export async function getSocialAnalyticsHealth(input: { brandIds: string[] }) {
+  const admin = createAdminClient();
+  const brandIds = [...new Set(input.brandIds.filter(Boolean))];
+  if (!brandIds.length) return { summary: { ready: 0, permissionRequired: 0, error: 0, unsupported: 0, unchecked: 0 }, accounts: [] };
+
+  const { data: accounts, error } = await admin
+    .from("social_accounts")
+    .select("id,brand_id,platform,account_name,username,status,scopes,metadata,updated_at")
+    .in("brand_id", brandIds)
+    .order("created_at", { ascending: true });
+  if (error) throw new Error(error.message);
+
+  const accountIds = (accounts ?? []).map((account) => account.id);
+  const { data: metricRows, error: metricError } = accountIds.length
+    ? await admin
+        .from("social_post_metrics")
+        .select("social_account_id,updated_at")
+        .in("social_account_id", accountIds)
+        .order("updated_at", { ascending: false })
+    : { data: [], error: null };
+  if (metricError) throw new Error(metricError.message);
+
+  const lastMetricByAccount = new Map<string, string>();
+  for (const row of metricRows ?? []) {
+    if (!lastMetricByAccount.has(row.social_account_id)) lastMetricByAccount.set(row.social_account_id, row.updated_at);
+  }
+
+  const normalized = (accounts ?? []).map((account) => {
+    const metadata = account.metadata && typeof account.metadata === "object" && !Array.isArray(account.metadata)
+      ? account.metadata as Record<string, unknown>
+      : {};
+    const rawHealth = metadata.analyticsHealth && typeof metadata.analyticsHealth === "object" && !Array.isArray(metadata.analyticsHealth)
+      ? metadata.analyticsHealth as Record<string, unknown>
+      : null;
+    const healthStatus = rawHealth?.status;
+    const status: AnalyticsHealthStatus | "unchecked" =
+      healthStatus === "ready" || healthStatus === "permission_required" || healthStatus === "error" || healthStatus === "unsupported"
+        ? healthStatus
+        : "unchecked";
+    return {
+      id: account.id,
+      brandId: account.brand_id,
+      platform: account.platform,
+      accountName: account.account_name,
+      username: account.username,
+      connectionStatus: account.status,
+      scopes: Array.isArray(account.scopes) ? account.scopes : [],
+      analyticsStatus: status,
+      lastCheckedAt: typeof rawHealth?.lastCheckedAt === "string" ? rawHealth.lastCheckedAt : null,
+      lastSuccessfulSyncAt: typeof rawHealth?.lastSuccessfulSyncAt === "string" ? rawHealth.lastSuccessfulSyncAt : lastMetricByAccount.get(account.id) ?? null,
+      message: typeof rawHealth?.message === "string" ? rawHealth.message : null,
+    };
+  });
+
+  return {
+    summary: {
+      ready: normalized.filter((account) => account.analyticsStatus === "ready").length,
+      permissionRequired: normalized.filter((account) => account.analyticsStatus === "permission_required").length,
+      error: normalized.filter((account) => account.analyticsStatus === "error").length,
+      unsupported: normalized.filter((account) => account.analyticsStatus === "unsupported").length,
+      unchecked: normalized.filter((account) => account.analyticsStatus === "unchecked").length,
+    },
+    accounts: normalized,
   };
 }

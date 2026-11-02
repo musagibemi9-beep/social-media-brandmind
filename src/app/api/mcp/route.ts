@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { verifyAccessToken } from "@/lib/oauth/server";
 import { addMcpPlanIdeas, createMcpCampaignPlan, getMcpBrandContext, getMcpPlan, loadMcpWorkspaceScope } from "@/lib/mcp/ai-actions";
-import { cancelMcpSchedule, connectMcpConnectionCandidates, deleteMcpContent, disconnectMcpSocialAccount, getMcpAttentionItems, getMcpCalendar, getMcpContent, getMcpOperationalAnalytics, getMcpPublishingStatus, getMcpSocialConnectionLink, listMcpConnectionCandidates, rescheduleMcpTarget, retryMcpPublishing, scheduleMcpContent, syncMcpSocialPerformance, updateMcpContent } from "@/lib/mcp/product-actions";
+import { cancelMcpSchedule, connectMcpConnectionCandidates, deleteMcpContent, disconnectMcpSocialAccount, getMcpAnalyticsHealth, getMcpAttentionItems, getMcpCalendar, getMcpContent, getMcpOperationalAnalytics, getMcpPublishingStatus, getMcpSocialConnectionLink, listMcpConnectionCandidates, rescheduleMcpTarget, retryMcpPublishing, scheduleMcpContent, syncMcpSocialPerformance, updateMcpContent } from "@/lib/mcp/product-actions";
 import { addMcpBrandKnowledge, listMcpBrandAssets, listMcpBrandKnowledge, listMcpWorkspaceMembers, reviewMcpBrandKnowledge, updateMcpBrandIdentity, updateMcpBrandProfile } from "@/lib/mcp/brand-actions";
 
 export const runtime = "nodejs";
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 const PROTOCOL_VERSION = "2025-06-18";
 const SERVER_NAME = "brandmind";
-const SERVER_VERSION = "0.7.0";
+const SERVER_VERSION = "0.8.0";
 
 type JsonRpcRequest = {
   jsonrpc?: string;
@@ -453,6 +453,20 @@ const tools = [
     },
     annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: true },
     securitySchemes: [{ type: "oauth2", scopes: ["brandmind:write"] }],
+  },
+  {
+    name: "brandmind_get_analytics_health",
+    title: "Check BrandMind analytics permission health",
+    description: "Inspect each connected social account's analytics readiness, last successful performance sync, declared scopes, and the latest provider permission/error message. Use this when reach, impressions, views, or engagement data are missing.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        brandId: { type: "string" },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+    securitySchemes: [{ type: "oauth2", scopes: ["brandmind:read"] }],
   },
   {
     name: "brandmind_sync_social_performance",
@@ -939,6 +953,12 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
     return retryMcpPublishing(userId, { targetId });
   }
 
+  if (name === "brandmind_get_analytics_health") {
+    return getMcpAnalyticsHealth(userId, {
+      brandId: typeof args.brandId === "string" ? args.brandId : undefined,
+    });
+  }
+
   if (name === "brandmind_sync_social_performance") {
     return syncMcpSocialPerformance(userId, {
       brandId: typeof args.brandId === "string" ? args.brandId : undefined,
@@ -1214,6 +1234,7 @@ export async function POST(request: Request) {
       "brandmind_get_calendar",
       "brandmind_get_publishing_status",
       "brandmind_get_analytics",
+      "brandmind_get_analytics_health",
       "brandmind_get_attention_items",
       "brandmind_get_account_connection_link",
       "brandmind_list_connection_candidates",
