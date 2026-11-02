@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { recordOperationalEvent, resolveOperationalEvent } from "@/lib/operations/monitoring";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -38,8 +39,19 @@ async function processLearning(request: Request) {
       batch_limit: 200,
     });
     if (error) throw error;
+    await resolveOperationalEvent("worker:learning-processor");
     return NextResponse.json({ ok: true, ...(data as Record<string, number>) });
-  } catch {
+  } catch (error) {
+    const message = error instanceof Error
+      ? error.message
+      : "BrandMind learning cycle failed; pending events were retained for retry.";
+    await recordOperationalEvent({
+      dedupeKey: "worker:learning-processor",
+      category: "scheduler",
+      severity: "critical",
+      source: "api/cron/brandmind-learning",
+      summary: message,
+    });
     return NextResponse.json({
       error: "BrandMind learning cycle failed; pending events were retained for retry.",
     }, { status: 500 });
