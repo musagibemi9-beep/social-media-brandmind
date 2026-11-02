@@ -2,6 +2,7 @@ import "server-only";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getValidSocialAccessToken } from "@/lib/social/social-token-lifecycle";
+import { normalizeSocialScopes } from "@/lib/social/social-scopes";
 import { recordOperationalEvent, resolveOperationalEvent } from "@/lib/operations/monitoring";
 
 const META_VERSION = process.env.META_GRAPH_API_VERSION || "v24.0";
@@ -315,7 +316,7 @@ async function fetchTikTokMetrics(
   providerPostId: string,
   token: string,
 ): Promise<NormalizedPostMetrics> {
-  if (!Array.isArray(account.scopes) || !account.scopes.includes("video.list")) {
+  if (!normalizeSocialScopes(account.scopes).includes("video.list")) {
     throw new Error("TikTok analytics requires the video.list scope. Reconnect the TikTok account and approve video.list.");
   }
 
@@ -423,7 +424,7 @@ async function fetchLinkedInMetrics(
   providerPostId: string,
   token: string,
 ): Promise<NormalizedPostMetrics> {
-  if (!Array.isArray(account.scopes) || !account.scopes.includes("r_member_postAnalytics")) {
+  if (!normalizeSocialScopes(account.scopes).includes("r_member_postAnalytics")) {
     throw new Error("LinkedIn analytics requires the r_member_postAnalytics permission. The connected account currently has publishing access only.");
   }
 
