@@ -69,7 +69,7 @@ export default async function BrandStatusPage({
   const { data: targets, error: targetsError } = contentIds.length
     ? await admin
         .from("content_targets")
-        .select("id,status,last_error,updated_at")
+        .select("id,social_account_id,status,last_error,updated_at")
         .in("content_id", contentIds)
         .in("status", ["failed", "publishing"])
         .order("updated_at", { ascending: false })
