@@ -4,6 +4,7 @@ import { verifyAccessToken } from "@/lib/oauth/server";
 import { addMcpPlanIdeas, createMcpCampaignPlan, getMcpBrandContext, getMcpPlan, loadMcpWorkspaceScope } from "@/lib/mcp/ai-actions";
 import { cancelMcpSchedule, connectMcpConnectionCandidates, deleteMcpContent, dismissMcpFailedPublishing, disconnectMcpSocialAccount, getMcpAnalyticsHealth, getMcpAttentionItems, getMcpCalendar, getMcpContent, getMcpOperationalAnalytics, getMcpPublishingStatus, getMcpSystemHealth, getMcpSocialConnectionLink, listMcpConnectionCandidates, rescheduleMcpTarget, retryMcpPublishing, scheduleMcpContent, syncMcpSocialPerformance, updateMcpContent } from "@/lib/mcp/product-actions";
 import { addMcpBrandKnowledge, listMcpBrandAssets, listMcpBrandKnowledge, listMcpWorkspaceMembers, reviewMcpBrandKnowledge, updateMcpBrandIdentity, updateMcpBrandProfile } from "@/lib/mcp/brand-actions";
+import { recordOperationalEvent, resolveOperationalEvent } from "@/lib/operations/monitoring";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -889,6 +890,8 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
       .maybeSingle();
     if (error || !account) throw new Error("Social account not found.");
     if (!brandIds.includes(account.brand_id)) throw new Error("Social account is not in the connected BrandMind workspace.");
+    const healthIncidentKey = "oauth:" + account.brand_id + ":" + account.platform;
+
     const accountSummary = {
       id: account.id,
       platform: account.platform,
@@ -909,15 +912,15 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
         const session = await oauthClient.restore(account.provider_account_id);
         const agent = new (await import("@atproto/api")).Agent(session);
         const profile = await agent.getProfile({ actor: account.provider_account_id });
+        if (!profile.success) throw new Error("Unable to load Bluesky profile.");
+        await resolveOperationalEvent(healthIncidentKey);
         return {
           account: accountSummary,
           provider: {
-            ok: Boolean(profile.success),
-            status: profile.success ? 200 : null,
-            profile: profile.success
-              ? { did: profile.data.did ?? account.provider_account_id, handle: profile.data.handle ?? null }
-              : null,
-            error: profile.success ? null : "Unable to load Bluesky profile.",
+            ok: true,
+            status: 200,
+            profile: { did: profile.data.did ?? account.provider_account_id, handle: profile.data.handle ?? null },
+            error: null,
           },
         };
       }
@@ -938,13 +941,17 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
         const response = await fetch(pageUrl, { cache: "no-store" });
         const data = await response.json().catch(() => ({}));
         const providerId = typeof data?.id === "string" ? data.id : null;
+        if (!response.ok || providerId !== account.provider_account_id) {
+          throw new Error("Facebook account verification failed (HTTP " + response.status + ").");
+        }
+        await resolveOperationalEvent(healthIncidentKey);
         return {
           account: accountSummary,
           provider: {
-            ok: response.ok && providerId === account.provider_account_id,
+            ok: true,
             status: response.status,
-            profile: response.ok ? { id: providerId, name: data?.name ?? null } : null,
-            error: response.ok ? null : data?.error ?? data,
+            profile: { id: providerId, name: data?.name ?? null },
+            error: null,
           },
         };
       }
@@ -962,15 +969,17 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
           typeof data?.user_id === "string" ? data.user_id :
           typeof data?.id === "string" ? data.id :
           null;
+        if (!response.ok || providerId !== account.provider_account_id) {
+          throw new Error("Instagram account verification failed (HTTP " + response.status + ").");
+        }
+        await resolveOperationalEvent(healthIncidentKey);
         return {
           account: accountSummary,
           provider: {
-            ok: response.ok && providerId === account.provider_account_id,
+            ok: true,
             status: response.status,
-            profile: response.ok
-              ? { id: providerId, username: data?.username ?? null, name: data?.name ?? null }
-              : null,
-            error: response.ok ? null : data?.error ?? data,
+            profile: { id: providerId, username: data?.username ?? null, name: data?.name ?? null },
+            error: null,
           },
         };
       }
@@ -981,13 +990,15 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
           { headers: { Authorization: "Bearer " + token }, cache: "no-store" },
         );
         const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error("X account verification failed (HTTP " + response.status + ").");
+        await resolveOperationalEvent(healthIncidentKey);
         return {
           account: accountSummary,
           provider: {
-            ok: response.ok,
+            ok: true,
             status: response.status,
             profile: data?.data ?? null,
-            error: response.ok ? null : data,
+            error: null,
           },
         };
       }
@@ -998,17 +1009,20 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
           { headers: { Authorization: "Bearer " + token }, cache: "no-store" },
         );
         const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error("LinkedIn account verification failed (HTTP " + response.status + ").");
+        await resolveOperationalEvent(healthIncidentKey);
         return {
           account: accountSummary,
           provider: {
-            ok: response.ok,
+            ok: true,
             status: response.status,
-            profile: response.ok ? { sub: data?.sub ?? null, name: data?.name ?? null } : null,
-            error: response.ok ? null : data,
+            profile: { sub: data?.sub ?? null, name: data?.name ?? null },
+            error: null,
           },
         };
       }
 
+      await resolveOperationalEvent(healthIncidentKey);
       return {
         account: accountSummary,
         provider: {
@@ -1031,6 +1045,20 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
           // persisting the account status fails.
         }
       }
+
+      await recordOperationalEvent({
+        dedupeKey: healthIncidentKey,
+        category: "oauth",
+        severity: authorizationFailure ? "warning" : "error",
+        source: "mcp/brandmind_check_account",
+        summary: message,
+        brandId: account.brand_id,
+        socialAccountId: account.id,
+        details: {
+          platform: account.platform,
+          needsReconnect: authorizationFailure,
+        },
+      });
 
       return {
         account: { ...accountSummary, status: authorizationFailure ? "expired" : accountSummary.status },
