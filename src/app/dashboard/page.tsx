@@ -138,47 +138,18 @@ export default async function DashboardPage() {
             </article>
           </section>
 
-          <section className="mt-7 grid gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(300px,.8fr)]">
-            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-              <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 sm:px-6">
-                <div><h2 className="text-base font-bold text-slate-900">Publishing queue</h2><p className="mt-1 text-xs text-slate-500">What's coming up next</p></div>
-                <Link href="/dashboard/calendar" className="text-sm font-semibold text-[#3157D5] hover:text-[#2748B7]">Open calendar →</Link>
-              </div>
-              {!upcoming.length ? (
-                <div className="px-6 py-12 text-center">
-                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-xl text-slate-500">◷</div>
-                  <p className="mt-4 text-sm font-semibold text-slate-800">Nothing scheduled yet</p>
-                  <p className="mt-1 text-sm text-slate-500">Create a post and choose when it should go live.</p>
-                  <Link href="/dashboard/content-studio" className="mt-4 inline-flex text-sm font-semibold text-[#3157D5]">Create a post →</Link>
-                </div>
-              ) : (
-                <div className="divide-y divide-slate-100">
-                  {upcoming.map((target) => {
-                    const content = contentById.get(target.content_id);
-                    const account = accountById.get(target.social_account_id);
-                    return <div key={target.id} className="flex items-center gap-3 px-5 py-4 sm:px-6">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700"><SocialPlatformIcon platform={account?.platform || ""} size={19} /></span>
-                      <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-slate-800">{content?.title || "Untitled content"}</p><p className="mt-1 truncate text-xs text-slate-500">{account?.account_name || account?.username || "Connected account"} · {account?.platform || "destination"}</p></div>
-                      <time className="shrink-0 rounded-md bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-600">{formatDate(target.scheduled_at)}</time>
-                    </div>;
-                  })}
-                </div>
-              )}
+          <section aria-label="Creative workspace" className="bm-creative-workspace mt-5 grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(280px,.8fr)]">
+            <div className="bm-creative-panel overflow-hidden rounded-2xl border border-slate-200 bg-white">
+              <div className="flex items-center justify-between border-b border-slate-100 p-5"><div><h2 className="text-base font-bold text-slate-900">Recent & upcoming content</h2><p className="mt-1 text-xs text-slate-500">Your latest real posts and drafts</p></div><Link href="/dashboard/content" className="text-sm font-semibold text-indigo-600">View library →</Link></div>
+              {items.length === 0 ? <p className="p-8 text-sm text-slate-500">No content yet. Create your first post to begin.</p> : <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3">{items.slice(0,6).map(item=><Link key={item.id} href="/dashboard/content" className="bm-post-preview group flex min-h-40 flex-col justify-between rounded-xl border border-slate-200 bg-gradient-to-br from-indigo-50 via-white to-violet-50 p-4 transition hover:border-indigo-300 hover:shadow-md"><span className="w-fit rounded-full bg-white px-2.5 py-1 text-[10px] font-bold uppercase text-indigo-700">{item.status}</span><div><h3 className="mt-4 line-clamp-2 text-sm font-bold text-slate-900">{item.title || "Untitled post"}</h3><p className="mt-2 line-clamp-2 text-xs text-slate-600">{item.caption || "No caption yet"}</p></div><span className="mt-4 text-[10px] text-slate-500">{formatDate(item.updated_at)}</span></Link>)}</div>}
             </div>
-
-            <div className="rounded-2xl border border-slate-200 bg-white">
-              <div className="border-b border-slate-100 px-5 py-4"><h2 className="text-base font-bold text-slate-900">Quick actions</h2><p className="mt-1 text-xs text-slate-500">Keep your workflow moving</p></div>
-              <div className="grid gap-2 p-4">
-                <ActionLink href="/dashboard/ideas" label="Plan ideas" icon="✳" />
-                <ActionLink href="/dashboard/content-studio" label="Create content" icon="✦" />
-                <ActionLink href="/dashboard/calendar" label="Schedule a post" icon="◷" />
-                <ActionLink href="/dashboard/social-accounts" label="Manage channels" icon="◎" />
-                <ActionLink href="/dashboard/analytics" label="View analytics" icon="↗" />
-              </div>
-              <div className="mx-4 mb-4 rounded-xl bg-indigo-50 p-4"><p className="text-xs font-semibold text-[#3157D5]">Your workspace</p><p className="mt-1 text-sm font-bold text-slate-900">{activeWorkspace?.name ?? "Workspace"}</p><p className="mt-1 text-xs text-slate-500">{brands.length} brand{brands.length === 1 ? "" : "s"} · {connectedAccounts.length} connected channel{connectedAccounts.length === 1 ? "" : "s"}</p></div>
+            <div className="bm-creative-panel rounded-2xl border border-slate-200 bg-white p-5">
+              <div className="flex items-center justify-between"><h2 className="text-base font-bold text-slate-900">Publishing calendar</h2><Link href="/dashboard/calendar" className="text-xs font-bold text-indigo-600">Open →</Link></div>
+              <p className="mt-1 text-xs text-slate-500">Next scheduled destinations</p>
+              <div className="mt-5 space-y-3">{upcoming.length?upcoming.map(target=>{const item=contentById.get(target.content_id);const account=accountById.get(target.social_account_id);return <div key={target.id} className="flex items-center gap-3 rounded-xl bg-indigo-50/70 p-3"><span className="rounded-lg bg-white p-2 text-indigo-600"><SocialPlatformIcon platform={account?.platform || ""} size={18}/></span><div className="min-w-0"><p className="truncate text-xs font-bold text-slate-900">{item?.title || "Untitled post"}</p><p className="text-[11px] text-slate-500">{formatDate(target.scheduled_at)}</p></div></div>}) : <div className="rounded-xl border border-dashed border-indigo-200 p-5 text-center"><p className="text-sm font-semibold text-slate-700">Your schedule is clear</p><Link href="/dashboard/calendar" className="mt-3 inline-block text-xs font-bold text-indigo-600">Plan a post →</Link></div>}</div>
             </div>
           </section>
-
+          <section className="bm-creative-assistant mt-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl p-5 text-white"><div><p className="text-xs font-bold uppercase tracking-widest text-violet-200">BrandMind AI + Ideas</p><h2 className="mt-1 text-xl font-bold">From an idea to a published story</h2><p className="mt-1 text-sm text-violet-100">Develop ideas in Plan Studio, then prepare posts for your channels.</p></div><div className="flex flex-wrap gap-2"><Link href="/dashboard/ideas" className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-indigo-800">Open Plan Studio</Link><Link href="/dashboard/content-studio" className="rounded-xl border border-white/40 px-4 py-2.5 text-sm font-bold text-white">Create post →</Link></div></section>
           <section aria-label="Planning and creative workflow" className="mt-6 grid gap-4 lg:grid-cols-3">
         <Link href="/dashboard/ideas" className="group rounded-2xl border border-violet-200 bg-gradient-to-br from-violet-100 via-white to-indigo-50 p-5 shadow-sm transition hover:border-violet-400 hover:shadow-md">
           <span className="text-xs font-bold uppercase tracking-widest text-violet-700">Plan Studio</span>
