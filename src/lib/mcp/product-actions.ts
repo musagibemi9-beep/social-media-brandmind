@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { loadMcpWorkspaceScope } from "@/lib/mcp/ai-actions";
 import { decryptSocialToken } from "@/lib/social/social-token-crypto";
 import { getLatestSocialPerformance, getSocialAnalyticsHealth, getTopContentPerformance, syncSocialPostPerformance } from "@/lib/analytics/social-performance";
+import { listOpenOperationalEvents } from "@/lib/operations/monitoring";
 
 type Scope = {
   workspaceIds: string[];
@@ -681,4 +682,88 @@ export async function syncMcpSocialPerformance(userId: string, input: {
     socialAccountId: input.socialAccountId,
     limit: input.limit,
   });
+}
+
+
+export async function getMcpSystemHealth(userId: string, input: {
+  brandId?: string;
+  limit?: number;
+}) {
+  const scope = await userScope(userId);
+  const brandIds = input.brandId ? [input.brandId] : scope.brandIds;
+  if (input.brandId && !scope.brandIds.includes(input.brandId)) {
+    throw new Error("Brand is not in the connected BrandMind workspace.");
+  }
+  if (!brandIds.length) {
+    return {
+      status: "healthy",
+      openIncidents: [],
+      accountIssues: [],
+      failedPublishing: [],
+      pendingLearningEvents: 0,
+    };
+  }
+
+  const admin = createAdminClient();
+  const limit = Math.min(Math.max(Number(input.limit ?? 50), 1), 100);
+
+  const [
+    openIncidents,
+    { data: accountIssues, error: accountError },
+    { data: content, error: contentError },
+    { count: pendingLearningEvents, error: learningError },
+  ] = await Promise.all([
+    listOpenOperationalEvents({ brandIds, limit }),
+    admin
+      .from("social_accounts")
+      .select("id,brand_id,platform,account_name,username,status,last_error,updated_at")
+      .in("brand_id", brandIds)
+      .in("status", ["expired", "error"])
+      .order("updated_at", { ascending: false })
+      .limit(limit),
+    admin
+      .from("content_items")
+      .select("id,brand_id,title")
+      .in("brand_id", brandIds),
+    admin
+      .from("brandmind_learning_events")
+      .select("id", { head: true, count: "exact" })
+      .in("brand_id", brandIds)
+      .is("processed_at", null),
+  ]);
+
+  if (accountError) throw new Error(accountError.message);
+  if (contentError) throw new Error(contentError.message);
+  if (learningError) throw new Error(learningError.message);
+
+  const contentById = new Map((content ?? []).map((item) => [item.id, item]));
+  const contentIds = [...contentById.keys()];
+  const { data: failedTargets, error: failedTargetsError } = contentIds.length
+    ? await admin
+        .from("content_targets")
+        .select("id,content_id,social_account_id,status,last_error,attempt_count,updated_at")
+        .in("content_id", contentIds)
+        .eq("status", "failed")
+        .order("updated_at", { ascending: false })
+        .limit(limit)
+    : { data: [], error: null };
+  if (failedTargetsError) throw new Error(failedTargetsError.message);
+
+  const hasCritical = openIncidents.some((event) => event.severity === "critical");
+  const hasIssues =
+    openIncidents.length > 0 ||
+    (accountIssues ?? []).length > 0 ||
+    (failedTargets ?? []).length > 0 ||
+    Number(pendingLearningEvents ?? 0) > 0;
+
+  return {
+    status: hasCritical ? "critical" : hasIssues ? "degraded" : "healthy",
+    openIncidents,
+    accountIssues: accountIssues ?? [],
+    failedPublishing: (failedTargets ?? []).map((target) => ({
+      ...target,
+      content: contentById.get(target.content_id) ?? null,
+    })),
+    pendingLearningEvents: pendingLearningEvents ?? 0,
+  };
 }
