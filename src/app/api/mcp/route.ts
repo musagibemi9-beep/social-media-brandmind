@@ -3,13 +3,14 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { verifyAccessToken } from "@/lib/oauth/server";
 import { addMcpPlanIdeas, createMcpCampaignPlan, getMcpBrandContext, getMcpPlan, loadMcpWorkspaceScope } from "@/lib/mcp/ai-actions";
 import { cancelMcpSchedule, deleteMcpContent, disconnectMcpSocialAccount, getMcpAttentionItems, getMcpCalendar, getMcpContent, getMcpOperationalAnalytics, getMcpPublishingStatus, rescheduleMcpTarget, retryMcpPublishing, scheduleMcpContent, updateMcpContent } from "@/lib/mcp/product-actions";
+import { addMcpBrandKnowledge, listMcpBrandAssets, listMcpBrandKnowledge, listMcpWorkspaceMembers, reviewMcpBrandKnowledge, updateMcpBrandIdentity, updateMcpBrandProfile } from "@/lib/mcp/brand-actions";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const PROTOCOL_VERSION = "2025-06-18";
 const SERVER_NAME = "brandmind";
-const SERVER_VERSION = "0.4.0";
+const SERVER_VERSION = "0.5.0";
 
 type JsonRpcRequest = {
   jsonrpc?: string;
@@ -58,6 +59,141 @@ const tools = [
       type: "object",
       required: ["brandId"],
       properties: { brandId: { type: "string", description: "BrandMind brand ID." } },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+    securitySchemes: [{ type: "oauth2", scopes: ["brandmind:read"] }],
+  },
+  {
+    name: "brandmind_update_brand_profile",
+    title: "Update BrandMind brand profile",
+    description: "Update a BrandMind brand's website, mission, vision, audience, positioning, tone, values, content pillars, and vocabulary rules.",
+    inputSchema: {
+      type: "object",
+      required: ["brandId"],
+      properties: {
+        brandId: { type: "string" },
+        websiteUrl: { type: ["string", "null"] },
+        mission: { type: ["string", "null"] },
+        vision: { type: ["string", "null"] },
+        audience: { type: ["string", "null"] },
+        positioning: { type: ["string", "null"] },
+        toneOfVoice: { type: ["string", "null"] },
+        values: { type: "array", items: { type: "string" } },
+        contentPillars: { type: "array", items: { type: "string" } },
+        preferredVocabulary: { type: "array", items: { type: "string" } },
+        prohibitedVocabulary: { type: "array", items: { type: "string" } },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
+    securitySchemes: [{ type: "oauth2", scopes: ["brandmind:write"] }],
+  },
+  {
+    name: "brandmind_update_brand_identity",
+    title: "Update BrandMind visual identity",
+    description: "Update a brand's logo URL, colors, fonts, visual style, imagery rules, and logo rules.",
+    inputSchema: {
+      type: "object",
+      required: ["brandId"],
+      properties: {
+        brandId: { type: "string" },
+        logoUrl: { type: ["string", "null"] },
+        primaryColor: { type: ["string", "null"] },
+        secondaryColor: { type: ["string", "null"] },
+        accentColor: { type: ["string", "null"] },
+        backgroundColor: { type: ["string", "null"] },
+        textColor: { type: ["string", "null"] },
+        headingFont: { type: ["string", "null"] },
+        bodyFont: { type: ["string", "null"] },
+        visualStyle: { type: ["string", "null"] },
+        imageryRules: { type: ["string", "null"] },
+        logoRules: { type: ["string", "null"] },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
+    securitySchemes: [{ type: "oauth2", scopes: ["brandmind:write"] }],
+  },
+  {
+    name: "brandmind_list_brand_knowledge",
+    title: "List BrandMind brand knowledge",
+    description: "Read approved, pending, or rejected brand knowledge and research saved for a brand.",
+    inputSchema: {
+      type: "object",
+      required: ["brandId"],
+      properties: {
+        brandId: { type: "string" },
+        reviewStatus: { type: "string", enum: ["approved", "pending", "rejected"] },
+        limit: { type: "integer", minimum: 1, maximum: 300, default: 100 },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+    securitySchemes: [{ type: "oauth2", scopes: ["brandmind:read"] }],
+  },
+  {
+    name: "brandmind_add_brand_knowledge",
+    title: "Save BrandMind brand research",
+    description: "Save research or knowledge into a BrandMind brand. AI-added knowledge is always stored as pending until explicitly approved.",
+    inputSchema: {
+      type: "object",
+      required: ["brandId", "content"],
+      properties: {
+        brandId: { type: "string" },
+        title: { type: "string" },
+        knowledgeType: { type: "string" },
+        content: { type: "string" },
+        sourceUrl: { type: ["string", "null"] },
+        sourceType: { type: "string", enum: ["manual", "website", "document", "asset", "research"] },
+        metadata: { type: "object", additionalProperties: true },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: false },
+    securitySchemes: [{ type: "oauth2", scopes: ["brandmind:write"] }],
+  },
+  {
+    name: "brandmind_review_brand_knowledge",
+    title: "Review BrandMind brand knowledge",
+    description: "Approve, reject, or return a saved BrandMind knowledge item to pending. Approved knowledge becomes part of trusted brand context.",
+    inputSchema: {
+      type: "object",
+      required: ["brandId", "knowledgeId", "reviewStatus"],
+      properties: {
+        brandId: { type: "string" },
+        knowledgeId: { type: "string" },
+        reviewStatus: { type: "string", enum: ["approved", "rejected", "pending"] },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: true },
+    securitySchemes: [{ type: "oauth2", scopes: ["brandmind:write"] }],
+  },
+  {
+    name: "brandmind_list_brand_assets",
+    title: "List BrandMind brand assets",
+    description: "List logos, images, videos, documents, templates, fonts, and other registered assets for one BrandMind brand.",
+    inputSchema: {
+      type: "object",
+      required: ["brandId"],
+      properties: {
+        brandId: { type: "string" },
+        limit: { type: "integer", minimum: 1, maximum: 300, default: 100 },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+    securitySchemes: [{ type: "oauth2", scopes: ["brandmind:read"] }],
+  },
+  {
+    name: "brandmind_list_workspace_members",
+    title: "List BrandMind workspace members",
+    description: "Read the members and roles in a BrandMind workspace accessible to the connected user.",
+    inputSchema: {
+      type: "object",
+      required: ["workspaceId"],
+      properties: { workspaceId: { type: "string" } },
       additionalProperties: false,
     },
     annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
@@ -488,6 +624,91 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
     return getMcpBrandContext(userId, brandId);
   }
 
+  if (name === "brandmind_update_brand_profile") {
+    const brandId = typeof args.brandId === "string" ? args.brandId : "";
+    if (!brandId) throw new Error("brandId is required.");
+    return updateMcpBrandProfile(userId, {
+      brandId,
+      websiteUrl: args.websiteUrl === null ? null : typeof args.websiteUrl === "string" ? args.websiteUrl : undefined,
+      mission: args.mission === null ? null : typeof args.mission === "string" ? args.mission : undefined,
+      vision: args.vision === null ? null : typeof args.vision === "string" ? args.vision : undefined,
+      audience: args.audience === null ? null : typeof args.audience === "string" ? args.audience : undefined,
+      positioning: args.positioning === null ? null : typeof args.positioning === "string" ? args.positioning : undefined,
+      toneOfVoice: args.toneOfVoice === null ? null : typeof args.toneOfVoice === "string" ? args.toneOfVoice : undefined,
+      values: Array.isArray(args.values) ? args.values.filter((value): value is string => typeof value === "string") : undefined,
+      contentPillars: Array.isArray(args.contentPillars) ? args.contentPillars.filter((value): value is string => typeof value === "string") : undefined,
+      preferredVocabulary: Array.isArray(args.preferredVocabulary) ? args.preferredVocabulary.filter((value): value is string => typeof value === "string") : undefined,
+      prohibitedVocabulary: Array.isArray(args.prohibitedVocabulary) ? args.prohibitedVocabulary.filter((value): value is string => typeof value === "string") : undefined,
+    });
+  }
+
+  if (name === "brandmind_update_brand_identity") {
+    const brandId = typeof args.brandId === "string" ? args.brandId : "";
+    if (!brandId) throw new Error("brandId is required.");
+    return updateMcpBrandIdentity(userId, {
+      brandId,
+      logoUrl: args.logoUrl === null ? null : typeof args.logoUrl === "string" ? args.logoUrl : undefined,
+      primaryColor: args.primaryColor === null ? null : typeof args.primaryColor === "string" ? args.primaryColor : undefined,
+      secondaryColor: args.secondaryColor === null ? null : typeof args.secondaryColor === "string" ? args.secondaryColor : undefined,
+      accentColor: args.accentColor === null ? null : typeof args.accentColor === "string" ? args.accentColor : undefined,
+      backgroundColor: args.backgroundColor === null ? null : typeof args.backgroundColor === "string" ? args.backgroundColor : undefined,
+      textColor: args.textColor === null ? null : typeof args.textColor === "string" ? args.textColor : undefined,
+      headingFont: args.headingFont === null ? null : typeof args.headingFont === "string" ? args.headingFont : undefined,
+      bodyFont: args.bodyFont === null ? null : typeof args.bodyFont === "string" ? args.bodyFont : undefined,
+      visualStyle: args.visualStyle === null ? null : typeof args.visualStyle === "string" ? args.visualStyle : undefined,
+      imageryRules: args.imageryRules === null ? null : typeof args.imageryRules === "string" ? args.imageryRules : undefined,
+      logoRules: args.logoRules === null ? null : typeof args.logoRules === "string" ? args.logoRules : undefined,
+    });
+  }
+
+  if (name === "brandmind_list_brand_knowledge") {
+    const brandId = typeof args.brandId === "string" ? args.brandId : "";
+    if (!brandId) throw new Error("brandId is required.");
+    return listMcpBrandKnowledge(userId, {
+      brandId,
+      reviewStatus: args.reviewStatus === "approved" || args.reviewStatus === "pending" || args.reviewStatus === "rejected" ? args.reviewStatus : undefined,
+      limit: typeof args.limit === "number" ? args.limit : undefined,
+    });
+  }
+
+  if (name === "brandmind_add_brand_knowledge") {
+    const brandId = typeof args.brandId === "string" ? args.brandId : "";
+    const content = typeof args.content === "string" ? args.content : "";
+    if (!brandId || !content.trim()) throw new Error("brandId and content are required.");
+    return addMcpBrandKnowledge(userId, {
+      brandId,
+      title: typeof args.title === "string" ? args.title : undefined,
+      knowledgeType: typeof args.knowledgeType === "string" ? args.knowledgeType : undefined,
+      content,
+      sourceUrl: args.sourceUrl === null ? null : typeof args.sourceUrl === "string" ? args.sourceUrl : undefined,
+      sourceType: args.sourceType === "manual" || args.sourceType === "website" || args.sourceType === "document" || args.sourceType === "asset" || args.sourceType === "research" ? args.sourceType : undefined,
+      metadata: args.metadata && typeof args.metadata === "object" && !Array.isArray(args.metadata) ? args.metadata as Record<string, unknown> : undefined,
+    });
+  }
+
+  if (name === "brandmind_review_brand_knowledge") {
+    const brandId = typeof args.brandId === "string" ? args.brandId : "";
+    const knowledgeId = typeof args.knowledgeId === "string" ? args.knowledgeId : "";
+    const reviewStatus = args.reviewStatus === "approved" || args.reviewStatus === "rejected" || args.reviewStatus === "pending" ? args.reviewStatus : null;
+    if (!brandId || !knowledgeId || !reviewStatus) throw new Error("brandId, knowledgeId and reviewStatus are required.");
+    return reviewMcpBrandKnowledge(userId, { brandId, knowledgeId, reviewStatus });
+  }
+
+  if (name === "brandmind_list_brand_assets") {
+    const brandId = typeof args.brandId === "string" ? args.brandId : "";
+    if (!brandId) throw new Error("brandId is required.");
+    return listMcpBrandAssets(userId, {
+      brandId,
+      limit: typeof args.limit === "number" ? args.limit : undefined,
+    });
+  }
+
+  if (name === "brandmind_list_workspace_members") {
+    const workspaceId = typeof args.workspaceId === "string" ? args.workspaceId : "";
+    if (!workspaceId) throw new Error("workspaceId is required.");
+    return listMcpWorkspaceMembers(userId, { workspaceId });
+  }
+
   if (name === "brandmind_get_plan") {
     const brandId = typeof args.brandId === "string" ? args.brandId : "";
     if (!brandId) throw new Error("brandId is required.");
@@ -883,6 +1104,9 @@ export async function POST(request: Request) {
     const readOnlyTools = new Set([
       "brandmind_profile",
       "brandmind_get_brand_context",
+      "brandmind_list_brand_knowledge",
+      "brandmind_list_brand_assets",
+      "brandmind_list_workspace_members",
       "brandmind_get_plan",
       "brandmind_list_accounts",
       "brandmind_list_content",
