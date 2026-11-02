@@ -961,13 +961,26 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
         },
       };
     } catch (healthError) {
+      const message = healthError instanceof Error ? healthError.message : "Provider authorization check failed.";
+      const authorizationFailure = /authorization refresh failed|authorization has expired|refresh authorization has expired|no access token|invalid token|token was invalid/i.test(message);
+
+      if (authorizationFailure) {
+        try {
+          const { markSocialAccountError } = await import("@/lib/social/social-token-lifecycle");
+          await markSocialAccountError(account.id, message, "expired");
+        } catch {
+          // Health reporting must still return the provider failure even if
+          // persisting the account status fails.
+        }
+      }
+
       return {
-        account: accountSummary,
+        account: { ...accountSummary, status: authorizationFailure ? "expired" : accountSummary.status },
         provider: {
           ok: false,
           status: null,
-          error: healthError instanceof Error ? healthError.message : "Provider authorization check failed.",
-          needsReconnect: true,
+          error: message,
+          needsReconnect: authorizationFailure,
         },
       };
     }
