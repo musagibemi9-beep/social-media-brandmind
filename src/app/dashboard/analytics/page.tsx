@@ -2,7 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
 import SocialPlatformIcon from "@/components/social-platform-icon";
 import { listMyWorkspacesAndBrands, getActiveWorkspace } from "@/lib/workspaces/workspace-service";
-import { getLatestSocialPerformance } from "@/lib/analytics/social-performance";
+import { getLatestSocialPerformance, getSocialAnalyticsHealth } from "@/lib/analytics/social-performance";
 import AnalyticsSyncButton from "./analytics-sync-button";
 
 type ContentItem = { id: string; status: string; platform: string | null; created_at: string; published_at: string | null };
@@ -28,7 +28,10 @@ export default async function AnalyticsPage() {
   ]);
   const all = (items ?? []) as ContentItem[];
   const accounts = (rawAccounts ?? []) as SocialAccount[];
-  const performance = await getLatestSocialPerformance({ brandIds, days: 90 });
+  const [performance, analyticsHealth] = await Promise.all([
+    getLatestSocialPerformance({ brandIds, days: 90 }),
+    getSocialAnalyticsHealth({ brandIds }),
+  ]);
   const contentIds = all.map((item) => item.id);
   const accountIds = accounts.map((account) => account.id);
   const { data: rawTargets } = contentIds.length && accountIds.length
@@ -156,6 +159,65 @@ export default async function AnalyticsPage() {
               <div className="bm-learning-foot"><span>Learning events checked</span><strong>{learningEvents.length} <small>/ 100 recent</small></strong></div>
               <p className="bm-data-note">Real post performance is synced for Facebook, Instagram, X and Bluesky. TikTok and LinkedIn performance still require additional provider permissions/integration.</p>
             </article>
+          </section>
+
+          <section className="bm-analytics-panel mt-5">
+            <div className="bm-panel-heading">
+              <div>
+                <span className="bm-analytics-eyebrow">CONNECTION HEALTH</span>
+                <h2>Analytics permission health</h2>
+                <p>See which connected accounts can return performance data and which need attention.</p>
+              </div>
+              <span className="bm-count-pill">{analyticsHealth.summary.ready} ready</span>
+            </div>
+            {analyticsHealth.accounts.length ? (
+              <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                {analyticsHealth.accounts.map((account) => {
+                  const label = account.accountName || account.username || account.platform;
+                  const statusLabel =
+                    account.analyticsStatus === "ready" ? "Ready" :
+                    account.analyticsStatus === "permission_required" ? "Permission needed" :
+                    account.analyticsStatus === "unsupported" ? "Not supported yet" :
+                    account.analyticsStatus === "error" ? "Provider error" : "Not checked yet";
+                  const statusClass =
+                    account.analyticsStatus === "ready" ? "border-emerald-200 bg-emerald-50 text-emerald-800" :
+                    account.analyticsStatus === "permission_required" ? "border-amber-200 bg-amber-50 text-amber-800" :
+                    account.analyticsStatus === "unsupported" ? "border-slate-200 bg-slate-50 text-slate-700" :
+                    account.analyticsStatus === "error" ? "border-red-200 bg-red-50 text-red-800" :
+                    "border-blue-200 bg-blue-50 text-blue-800";
+                  return (
+                    <article key={account.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <SocialPlatformIcon platform={account.platform} size={18} />
+                            <strong className="truncate text-sm text-slate-900">{label}</strong>
+                          </div>
+                          <p className="mt-1 text-xs capitalize text-slate-500">{account.platform}</p>
+                        </div>
+                        <span className={`shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-bold ${statusClass}`}>{statusLabel}</span>
+                      </div>
+                      <p className="mt-3 line-clamp-3 text-xs leading-5 text-slate-600">
+                        {account.message || (account.analyticsStatus === "ready"
+                          ? "BrandMind can sync supported post-performance metrics for this account."
+                          : "Run performance sync to test this connection.")}
+                      </p>
+                      <div className="mt-3 flex items-center justify-between gap-3 border-t border-slate-100 pt-3 text-[10px] text-slate-400">
+                        <span>{account.scopes.length} declared scope{account.scopes.length === 1 ? "" : "s"}</span>
+                        <span>{account.lastSuccessfulSyncAt ? `Last sync ${new Date(account.lastSuccessfulSyncAt).toLocaleDateString("en-UG")}` : "No successful sync yet"}</span>
+                      </div>
+                      {account.analyticsStatus === "permission_required" ? (
+                        <Link href={`/dashboard/brands/${account.brandId}/social-accounts`} className="mt-3 inline-flex text-xs font-bold text-blue-700 hover:underline">
+                          Review connection →
+                        </Link>
+                      ) : null}
+                    </article>
+                  );
+                })}
+              </div>
+            ) : (
+              <EmptyState title="No connected accounts to check" detail="Connect a social account and BrandMind will track analytics readiness here." />
+            )}
           </section>
 
           <section className="bm-data-boundary"><div><span className="bm-analytics-eyebrow">TRANSPARENT BY DESIGN</span><h2>What BrandMind knows today</h2><p>Workflow data and synced post performance are stored in your workspace. Provider coverage expands as permissions are added.</p></div><div className="bm-boundary-chips"><span><i className="state-available" /> Content workflow</span><span><i className="state-available" /> Social performance</span><span className="bm-workspace-chip">{activeWorkspace?.name ?? "No workspace"}</span></div></section>
