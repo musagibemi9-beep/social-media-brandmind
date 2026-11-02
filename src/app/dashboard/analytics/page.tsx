@@ -212,7 +212,7 @@ export default async function AnalyticsPage() {
               <div className="bm-panel-heading"><div><span className="bm-analytics-eyebrow">LOCAL AI FEEDBACK</span><h2>Creative learning signals</h2><p>Your feedback helps guide future local generation</p></div><span className="bm-panel-icon pink">✧</span></div>
               <div className="bm-feedback-grid"><div className="bm-feedback-card useful"><span>✦ Useful</span><strong>{positiveFeedback}</strong><small>positive signals</small></div><div className="bm-feedback-card improve"><span>↗ Needs work</span><strong>{negativeFeedback}</strong><small>improvement signals</small></div></div>
               <div className="bm-learning-foot"><span>Learning events checked</span><strong>{learningEvents.length} <small>/ 100 recent</small></strong></div>
-              <p className="bm-data-note">Real post performance is synced for Facebook, Instagram, X and Bluesky. TikTok and LinkedIn performance still require additional provider permissions/integration.</p>
+              <p className="bm-data-note">Real post performance is supported for Facebook, Instagram, X, Bluesky, TikTok and LinkedIn. TikTok needs video.list; LinkedIn needs r_member_postAnalytics.</p>
             </article>
           </section>
 
