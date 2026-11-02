@@ -2,6 +2,7 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadMcpWorkspaceScope } from "@/lib/mcp/ai-actions";
 import { decryptSocialToken } from "@/lib/social/social-token-crypto";
+import { getLatestSocialPerformance, syncSocialPostPerformance } from "@/lib/analytics/social-performance";
 
 type Scope = {
   workspaceIds: string[];
@@ -409,6 +410,8 @@ export async function getMcpOperationalAnalytics(userId: string, input: {
     return acc;
   }, {});
 
+  const socialPerformance = await getLatestSocialPerformance({ brandIds, days });
+
   return {
     period: { days, since },
     content: {
@@ -438,7 +441,8 @@ export async function getMcpOperationalAnalytics(userId: string, input: {
         return acc;
       }, {}),
     },
-    limitation: "These are BrandMind operational analytics. Provider engagement metrics such as reach, impressions, comments, clicks and follower growth require separate social-platform analytics ingestion.",
+    socialPerformance,
+    limitation: "Real post performance is synced for Facebook, Instagram, X, and Bluesky. TikTok and LinkedIn provider performance still require additional provider permissions/integration.",
   };
 }
 
@@ -627,4 +631,24 @@ export async function connectMcpConnectionCandidates(userId: string, input: {
   if (selectedError) throw new Error(selectedError.message);
 
   return { connected: connected.length, accounts: connected };
+}
+
+
+export async function syncMcpSocialPerformance(userId: string, input: {
+  brandId?: string;
+  targetId?: string;
+  socialAccountId?: string;
+  limit?: number;
+}) {
+  const scope = await userScope(userId);
+  const brandIds = input.brandId ? [input.brandId] : scope.brandIds;
+  if (input.brandId && !scope.brandIds.includes(input.brandId)) {
+    throw new Error("Brand is not in the connected BrandMind workspace.");
+  }
+  return syncSocialPostPerformance({
+    brandIds,
+    targetId: input.targetId,
+    socialAccountId: input.socialAccountId,
+    limit: input.limit,
+  });
 }
