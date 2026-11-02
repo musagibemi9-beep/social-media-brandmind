@@ -3,6 +3,7 @@ import Link from "next/link";
 import RetryPublishingButton from "./retry-publishing-button";
 import ContentLibraryActions from "./content-library-actions";
 import { getActiveWorkspace, listMyWorkspacesAndBrands } from "@/lib/workspaces/workspace-service";
+import { getPublishingRecoveryGuidance } from "@/lib/publishing/recovery-guidance";
 
 const filters = [
   ["All", "all"],
@@ -37,10 +38,12 @@ function mediaList(value: unknown): string[] {
 type FailedTarget = {
   id: string;
   content_id: string;
+  status: string;
+  updated_at: string | null;
   last_error: string | null;
   social_accounts:
-    | { platform: string; account_name: string | null; username: string | null }
-    | { platform: string; account_name: string | null; username: string | null }[]
+    | { id: string; platform: string; account_name: string | null; username: string | null; status: string; last_error: string | null }
+    | { id: string; platform: string; account_name: string | null; username: string | null; status: string; last_error: string | null }[]
     | null;
 };
 
@@ -171,7 +174,7 @@ export default async function ContentLibraryPage({
   if (status === "failed") {
     const { data: failedTargets } = await supabase
       .from("content_targets")
-      .select("id,content_id,last_error,social_accounts(platform,account_name,username)")
+      .select("id,content_id,status,updated_at,last_error,social_accounts(id,platform,account_name,username,status,last_error)")
       .eq("status", "failed");
     failedTargetsForDisplay = (failedTargets ?? []) as FailedTarget[];
     const failedContentIds = Array.from(new Set(failedTargetsForDisplay.map((target) => target.content_id)));
@@ -238,14 +241,31 @@ export default async function ContentLibraryPage({
                       <p className="mt-2 line-clamp-3 whitespace-pre-wrap break-words text-sm leading-5 text-white/45">{item.caption || "No caption yet."}</p>
                       {status === "failed" && failedTargetsForDisplay.filter((target) => target.content_id === item.id).map((target) => {
                         const account = Array.isArray(target.social_accounts) ? target.social_accounts[0] : target.social_accounts;
+                        const recovery = getPublishingRecoveryGuidance({
+                          targetStatus: target.status,
+                          targetUpdatedAt: target.updated_at,
+                          accountStatus: account?.status ?? null,
+                        });
+                        const brandId = Array.isArray(item.brands) ? item.brands[0]?.id : item.brands?.id;
                         return (
                           <div key={target.id} className="mt-4 rounded-2xl border border-red-300/15 bg-red-300/[0.045] p-4">
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <p className="text-xs font-semibold text-red-100">{platformLabel(account?.platform ?? null)} · {account?.account_name || account?.username || "Connected account"}</p>
+                              <p className="text-xs font-semibold text-red-100">{platformLabel(account?.platform ?? null)} · {account?.account_name || account?.username || "Social account"}</p>
                               <span className="rounded-lg border border-red-300/15 bg-red-300/[0.06] px-2 py-1 text-[10px] font-semibold text-red-200">Needs attention</span>
                             </div>
-                            <p className="mt-2 break-words text-xs leading-5 text-red-100/65">{target.last_error || "The platform did not complete publishing. Retry or reconnect the account if the problem continues."}</p>
-                            <RetryPublishingButton targetId={target.id} />
+                            <p className="mt-2 break-words text-xs leading-5 text-red-100/65">{target.last_error || "The platform did not complete publishing."}</p>
+                            <p className="mt-2 text-[11px] leading-5 text-white/45">{recovery.reason}</p>
+                            {recovery.action === "retry_publish" ? (
+                              <RetryPublishingButton targetId={target.id} />
+                            ) : recovery.action === "reconnect_account" && brandId ? (
+                              <Link href={`/dashboard/brands/${brandId}/social-accounts`} className="mt-3 inline-flex rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-zinc-950">
+                                Reconnect account →
+                              </Link>
+                            ) : (
+                              <Link href="/dashboard/social-accounts" className="mt-3 inline-flex rounded-xl border border-white/[0.10] px-3.5 py-2 text-xs font-semibold text-white/65">
+                                Manage social accounts →
+                              </Link>
+                            )}
                           </div>
                         );
                       })}
