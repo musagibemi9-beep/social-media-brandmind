@@ -6,6 +6,7 @@ import { getLatestSocialPerformance, getSocialAnalyticsHealth, getTopContentPerf
 import { listOpenOperationalEvents, resolveOperationalEvent } from "@/lib/operations/monitoring";
 import { getPublishingRecoveryGuidance } from "@/lib/publishing/recovery-guidance";
 import { evaluateWorkerHeartbeats, type WorkerHeartbeatRow } from "@/lib/operations/health";
+import { inferAnalyticsPermissionState } from "@/lib/social/social-scopes";
 
 type Scope = {
   workspaceIds: string[];
@@ -544,7 +545,7 @@ export async function getMcpAttentionItems(userId: string, input: { brandId?: st
   const { data: workspaceAccounts, error: accountsError } = brandIds.length
     ? await admin
         .from("social_accounts")
-        .select("id,brand_id,platform,account_name,username,status,last_error,token_expires_at,updated_at,metadata")
+        .select("id,brand_id,platform,account_name,username,status,last_error,token_expires_at,updated_at,scopes,metadata")
         .in("brand_id", brandIds)
         .order("updated_at", { ascending: false })
     : { data: [], error: null };
@@ -583,8 +584,9 @@ export async function getMcpAttentionItems(userId: string, input: { brandId?: st
     const analyticsRecord = analyticsHealth && typeof analyticsHealth === "object" && !Array.isArray(analyticsHealth)
       ? analyticsHealth as Record<string, unknown>
       : null;
-    const analyticsStatus = typeof analyticsRecord?.status === "string" ? analyticsRecord.status : null;
-    const analyticsMessage = typeof analyticsRecord?.message === "string" ? analyticsRecord.message : null;
+    const inferredAnalytics = inferAnalyticsPermissionState(account.platform, account.scopes);
+    const analyticsStatus = typeof analyticsRecord?.status === "string" ? analyticsRecord.status : inferredAnalytics.status;
+    const analyticsMessage = typeof analyticsRecord?.message === "string" ? analyticsRecord.message : inferredAnalytics.message;
 
     const connectionNeedsAttention = account.status === "expired" || account.status === "error" || account.status === "revoked";
     const analyticsNeedsAttention = analyticsStatus === "permission_required" || analyticsStatus === "error";
