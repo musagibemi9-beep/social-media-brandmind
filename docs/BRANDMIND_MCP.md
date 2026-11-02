@@ -64,6 +64,7 @@ Publishing and monitoring:
 - `brandmind_publish_now`
 - `brandmind_get_publishing_status`
 - `brandmind_retry_publish`
+- `brandmind_dismiss_failed_publish`
 - `brandmind_get_attention_items`
 
 Social accounts:
@@ -82,7 +83,7 @@ Analytics:
 
 ### Capability boundaries
 
-The MCP server currently exposes 36 authenticated BrandMind tools across workspace access, Brand Intelligence, Plan Studio, Content Studio, Calendar, publishing, social accounts, monitoring, and analytics. It exposes every current BrandMind backend capability that can be safely represented as an authenticated tool. It does not fabricate capabilities that the product backend does not yet have.
+The MCP server currently exposes 37 authenticated BrandMind tools across workspace access, Brand Intelligence, Plan Studio, Content Studio, Calendar, publishing, social accounts, monitoring, and analytics. It exposes every current BrandMind backend capability that can be safely represented as an authenticated tool. It does not fabricate capabilities that the product backend does not yet have.
 
 Current gaps that still require product implementation:
 - Provider performance ingestion is implemented for published posts on Facebook, Instagram, X, and Bluesky. TikTok and LinkedIn still require additional provider permissions/integration. Account-level follower growth and some provider-specific watch-time/click metrics remain incomplete.
@@ -140,3 +141,10 @@ BrandMind stores structured production incidents in a service-role-only `operati
 The public `/api/health` endpoint exposes only non-sensitive service status, component health booleans/errors, environment, response time, and deployed Git commit. It does not expose user content, social tokens, secrets, or account records.
 
 A GitHub production smoke workflow waits for the canonical BrandMind production domain to serve the exact `main` commit, requires `/api/health` to report healthy, and verifies the canonical application route.
+
+
+### Failed-publish recovery
+
+Retries and reschedules require the destination social account to still be connected. BrandMind will not requeue a failed post to an expired, disconnected, or error-state account.
+
+`brandmind_dismiss_failed_publish` safely cancels a stale failed destination without publishing or deleting the content item. A dismissed destination remains available to be scheduled again explicitly later.
