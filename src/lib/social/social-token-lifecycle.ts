@@ -111,8 +111,14 @@ export async function getValidSocialAccessToken(account: {
       body,
       cache: "no-store",
     });
-    const data = await response.json() as Record<string, unknown>;
-    if (!response.ok || typeof data.access_token !== "string") throw new Error("X authorization refresh failed. Reconnect the account.");
+    const data = await response.json().catch(() => ({})) as Record<string, unknown>;
+    if (!response.ok || typeof data.access_token !== "string") {
+      const detail =
+        typeof data.error_description === "string" ? data.error_description :
+        typeof data.error === "string" ? data.error :
+        `HTTP ${response.status}`;
+      throw new Error("X authorization refresh failed: " + detail.slice(0, 240) + ". Reconnect the account if this persists.");
+    }
     const supabase = createAdminClient();
     const tokenExpiresAt = typeof data.expires_in === "number"
       ? new Date(Date.now() + data.expires_in * 1000).toISOString()
