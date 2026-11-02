@@ -778,3 +778,57 @@ body {
 @media(prefers-reduced-motion:reduce) {
   .bm-brands-page>div>div>section:nth-child(2)>div.mt-4>article { animation:none!important;transition:none!important; }
 }
+
+
+/* Plan Studio recovery: preserve the canvas while containing controls and
+   preventing legacy dashboard forced-light selectors from whitening text. */
+.bm-app:has(.bm-plan-studio) .bm-sidebar{
+  background:#151b3d!important;color:#f5f6ff!important;
+  border-right:1px solid #30395e!important;
+}
+.bm-app:has(.bm-plan-studio) .bm-sidebar nav a,
+.bm-app:has(.bm-plan-studio) .bm-sidebar nav a span,
+.bm-app:has(.bm-plan-studio) .bm-sidebar nav a svg{
+  color:#e8eafb!important;
+}
+.bm-app:has(.bm-plan-studio) .bm-sidebar nav a:hover{
+  background:#ffffff1b!important;
+}
+.bm-app:has(.bm-plan-studio) .bm-sidebar nav a[aria-current="page"]{
+  background:#4d46a5!important;color:#fff!important;
+}
+.bm-app:has(.bm-plan-studio) .bm-sidebar nav a[aria-current="page"] span{color:#fff!important}
+.bm-app:has(.bm-plan-studio) main{min-width:0}
+.bm-app:has(.bm-plan-studio) main .bm-plan-studio{
+  background:#f3f5fa!important;color:#1a2741!important;
+  min-width:0;max-width:100%;
+}
+.bm-app:has(.bm-plan-studio) .bm-plan-studio header{
+  position:relative!important;top:auto!important;
+  background:#fff!important;border-color:#dce3ee!important;
+}
+.bm-plan-studio > div{min-width:0}
+.bm-plan-studio section{min-width:0}
+.bm-plan-studio section > div{min-width:0}
+.bm-plan-studio section button,
+.bm-plan-studio section select,
+.bm-plan-studio section summary{
+  flex-shrink:0;min-height:34px;
+}
+.bm-plan-studio section > div.flex.flex-wrap{
+  row-gap:10px!important;
+}
+.bm-plan-studio :is(button,a,summary):focus-visible{
+  outline:3px solid #4d46c5;outline-offset:2px;
+}
+.bm-plan-studio :is(button,a,summary){
+  transition:background-color .18s ease,border-color .18s ease,transform .18s ease,box-shadow .18s ease;
+}
+.bm-plan-studio :is(button,a,summary):hover{box-shadow:0 3px 12px #26365d12}
+@media(max-width:1100px){
+  .bm-plan-studio > div.grid{grid-template-columns:minmax(0,1fr)!important}
+  .bm-plan-studio > div.grid > aside{max-width:100%}
+}
+@media(prefers-reduced-motion:reduce){
+  .bm-plan-studio :is(button,a,summary){transition:none!important}
+}
