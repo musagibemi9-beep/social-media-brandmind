@@ -5,6 +5,7 @@ import { decryptSocialToken } from "@/lib/social/social-token-crypto";
 import { getLatestSocialPerformance, getSocialAnalyticsHealth, getTopContentPerformance, syncSocialPostPerformance } from "@/lib/analytics/social-performance";
 import { listOpenOperationalEvents, resolveOperationalEvent } from "@/lib/operations/monitoring";
 import { getPublishingRecoveryGuidance } from "@/lib/publishing/recovery-guidance";
+import { evaluateWorkerHeartbeats, type WorkerHeartbeatRow } from "@/lib/operations/health";
 
 type Scope = {
   workspaceIds: string[];
@@ -540,17 +541,53 @@ export async function getMcpAttentionItems(userId: string, input: { brandId?: st
 
   const incidents = await listOpenOperationalEvents({ brandIds, limit });
   const contentById = new Map((content ?? []).map((item) => [item.id, item]));
-  const socialAccountIds = [...new Set((targets ?? []).map((target) => target.social_account_id).filter(Boolean))];
-  const { data: accounts, error: accountsError } = socialAccountIds.length
+
+  const { data: workspaceAccounts, error: accountsError } = brandIds.length
     ? await admin
         .from("social_accounts")
-        .select("id,brand_id,platform,account_name,username,status,last_error,token_expires_at,updated_at")
-        .in("id", socialAccountIds)
+        .select("id,brand_id,platform,account_name,username,status,last_error,token_expires_at,updated_at,metadata")
         .in("brand_id", brandIds)
+        .order("updated_at", { ascending: false })
     : { data: [], error: null };
   if (accountsError) throw new Error(accountsError.message);
 
-  const accountById = new Map((accounts ?? []).map((account) => [account.id, account]));
+  const accountById = new Map((workspaceAccounts ?? []).map((account) => [account.id, account]));
+  const unhealthyAccounts = (workspaceAccounts ?? []).flatMap((account) => {
+    const analyticsHealth = account.metadata && typeof account.metadata === "object" && !Array.isArray(account.metadata)
+      ? (account.metadata as Record<string, unknown>).analyticsHealth
+      : null;
+    const analyticsRecord = analyticsHealth && typeof analyticsHealth === "object" && !Array.isArray(analyticsHealth)
+      ? analyticsHealth as Record<string, unknown>
+      : null;
+    const analyticsStatus = typeof analyticsRecord?.status === "string" ? analyticsRecord.status : null;
+    const analyticsMessage = typeof analyticsRecord?.message === "string" ? analyticsRecord.message : null;
+
+    const connectionNeedsAttention = account.status === "expired" || account.status === "error" || account.status === "revoked";
+    const analyticsNeedsAttention = analyticsStatus === "permission_required" || analyticsStatus === "error";
+    if (!connectionNeedsAttention && !analyticsNeedsAttention) return [];
+
+    return [{
+      id: account.id,
+      brandId: account.brand_id,
+      platform: account.platform,
+      accountName: account.account_name,
+      username: account.username,
+      status: account.status,
+      lastError: account.last_error,
+      tokenExpiresAt: account.token_expires_at,
+      analyticsStatus,
+      analyticsMessage,
+      action: connectionNeedsAttention ? "reconnect_account" : "review_provider_permissions",
+    }];
+  });
+
+  const { data: heartbeatRows, error: heartbeatError } = await admin
+    .from("operational_heartbeats")
+    .select("worker_key,status,last_started_at,last_succeeded_at,last_failed_at,last_error,last_duration_ms,metadata,updated_at")
+    .order("worker_key");
+  if (heartbeatError) throw new Error(heartbeatError.message);
+  const workerHealth = evaluateWorkerHeartbeats((heartbeatRows ?? []) as WorkerHeartbeatRow[]);
+  const unhealthyWorkers = workerHealth.filter((worker) => !worker.ok);
 
   const publishingTargets = (targets ?? []).map((target) => {
     const account = accountById.get(target.social_account_id) ?? null;
@@ -579,6 +616,8 @@ export async function getMcpAttentionItems(userId: string, input: { brandId?: st
   return {
     publishingTargets,
     incidents,
+    accounts: unhealthyAccounts,
+    workers: unhealthyWorkers,
     summary: {
       failedOrPublishingTargets: publishingTargets.length,
       retryableTargets: publishingTargets.filter((target) => target.recovery.action === "retry_publish").length,
@@ -588,6 +627,10 @@ export async function getMcpAttentionItems(userId: string, input: { brandId?: st
       criticalIncidents: incidents.filter((item) => item.severity === "critical").length,
       errorIncidents: incidents.filter((item) => item.severity === "error").length,
       warningIncidents: incidents.filter((item) => item.severity === "warning").length,
+      unhealthyAccounts: unhealthyAccounts.length,
+      reconnectRequiredAccounts: unhealthyAccounts.filter((item) => item.action === "reconnect_account").length,
+      providerPermissionAccounts: unhealthyAccounts.filter((item) => item.action === "review_provider_permissions").length,
+      unhealthyWorkers: unhealthyWorkers.length,
     },
   };
 }
