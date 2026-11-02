@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { recordOperationalEvent, resolveOperationalEvent } from "@/lib/operations/monitoring";
+import { markWorkerFailed, markWorkerStarted, markWorkerSucceeded } from "@/lib/operations/worker-heartbeats";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -31,6 +32,8 @@ async function processLearning(request: Request) {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   }
 
+  const startedAtMs = Date.now();
+  await markWorkerStarted("learning-processor");
   try {
     const supabase = createAdminClient();
     // Processing, aggregation, and marking events complete happen in one database transaction.
@@ -40,11 +43,13 @@ async function processLearning(request: Request) {
     });
     if (error) throw error;
     await resolveOperationalEvent("worker:learning-processor");
+    await markWorkerSucceeded("learning-processor", startedAtMs, data as Record<string, unknown>);
     return NextResponse.json({ ok: true, ...(data as Record<string, number>) });
   } catch (error) {
     const message = error instanceof Error
       ? error.message
       : "BrandMind learning cycle failed; pending events were retained for retry.";
+    await markWorkerFailed("learning-processor", startedAtMs, message);
     await recordOperationalEvent({
       dedupeKey: "worker:learning-processor",
       category: "scheduler",
