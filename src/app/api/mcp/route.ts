@@ -862,7 +862,11 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
       .in("brand_id", ids)
       .order("created_at", { ascending: true });
     if (error) throw new Error(error.message);
-    return { accounts: data ?? [] };
+    return { accounts: (data ?? []).filter((account) =>
+      !(account.metadata && typeof account.metadata === "object" &&
+        !Array.isArray(account.metadata) &&
+        (account.metadata as Record<string, unknown>).brandmindArchived === true)
+    ) };
   }
 
   if (name === "brandmind_list_content") {

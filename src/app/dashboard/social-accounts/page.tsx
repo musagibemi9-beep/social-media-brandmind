@@ -66,7 +66,9 @@ export default async function SocialAccountsPage({ searchParams }: { searchParam
         <SocialAccountsControl
           brands={brands.map((brand) => ({ id: brand.id, name: brand.name }))}
           activeBrandId={activeBrandId ?? ""}
-          accounts={(accounts ?? []).map((account: any) => ({
+          accounts={(accounts ?? [])
+            .filter((account: any) => !(account.metadata && typeof account.metadata === "object" && account.metadata.brandmindArchived === true))
+            .map((account: any) => ({
             id: account.id,
             brand_id: account.brand_id,
             platform: account.platform,

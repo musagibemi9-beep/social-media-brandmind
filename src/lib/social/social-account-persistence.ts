@@ -48,7 +48,12 @@ export async function listSocialAccounts(brandId: string): Promise<SocialAccount
   const { supabase } = await requireBrandAccess(brandId);
   const { data, error } = await supabase.from("social_accounts").select("id, platform, provider_account_id, account_name, username, profile_url, status, token_expires_at, scopes, metadata, last_error, created_at, updated_at").eq("brand_id", brandId).order("created_at", { ascending: true });
   if (error) throw new Error("Unable to load social accounts.");
-  return (data ?? []).map(mapAccount);
+  // Archived historical account assignments remain in the database so old
+  // publishing attempts and analytics are preserved, but must not appear
+  // as selectable destinations for this brand.
+  return (data ?? [])
+    .filter((account) => !(account.metadata as Record<string, unknown> | null)?.brandmindArchived)
+    .map(mapAccount);
 }
 
 export async function saveSocialAccount(input: {
