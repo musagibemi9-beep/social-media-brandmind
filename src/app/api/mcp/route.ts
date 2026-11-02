@@ -558,7 +558,7 @@ const tools = [
       },
       additionalProperties: false,
     },
-    annotations: { readOnlyHint: true, openWorldHint: true, destructiveHint: false },
+    annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: false },
     securitySchemes: [{ type: "oauth2", scopes: ["brandmind:read"] }],
   },
   {
@@ -598,7 +598,7 @@ const tools = [
   {
     name: "brandmind_check_account",
     title: "Check social account health",
-    description: "Check a connected social account and report provider authorization details needed for publishing. Read-only diagnostic tool.",
+    description: "Check a connected social account and report real provider authorization health needed for publishing. Expiring OAuth tokens may be refreshed as part of the diagnostic.",
     inputSchema: {
       type: "object",
       required: ["socialAccountId"],
@@ -856,25 +856,121 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
     if (!socialAccountId) throw new Error("socialAccountId is required.");
     const { data: account, error } = await admin
       .from("social_accounts")
-      .select("id,brand_id,platform,provider_account_id,access_token_encrypted,status,account_name,metadata")
+      .select("id,brand_id,platform,provider_account_id,access_token_encrypted,refresh_token_encrypted,token_expires_at,refresh_token_expires_at,status,account_name,username,scopes,metadata")
       .eq("id", socialAccountId)
       .maybeSingle();
     if (error || !account) throw new Error("Social account not found.");
     if (!brandIds.includes(account.brand_id)) throw new Error("Social account is not in the connected BrandMind workspace.");
     if (!account.access_token_encrypted) throw new Error("Social account has no access token.");
 
-    if (account.platform === "facebook" || account.platform === "instagram") {
-      const { decryptSocialToken } = await import("@/lib/social/social-token-crypto");
-      const token = await decryptSocialToken(account.access_token_encrypted);
-      const response = await fetch("https://graph.facebook.com/v24.0/me/permissions?access_token=" + encodeURIComponent(token), { cache: "no-store" });
-      const data = await response.json().catch(() => ({}));
+    const accountSummary = {
+      id: account.id,
+      platform: account.platform,
+      accountName: account.account_name,
+      username: account.username,
+      providerAccountId: account.provider_account_id,
+      status: account.status,
+      scopes: Array.isArray(account.scopes) ? account.scopes : [],
+      tokenExpiresAt: account.token_expires_at,
+      refreshTokenExpiresAt: account.refresh_token_expires_at,
+      hasRefreshToken: Boolean(account.refresh_token_encrypted),
+    };
+
+    try {
+      const { getValidSocialAccessToken } = await import("@/lib/social/social-token-lifecycle");
+      const token = await getValidSocialAccessToken(account);
+
+      if (account.platform === "facebook" || account.platform === "instagram") {
+        const response = await fetch(
+          "https://graph.facebook.com/v24.0/me/permissions?access_token=" + encodeURIComponent(token),
+          { cache: "no-store" },
+        );
+        const data = await response.json().catch(() => ({}));
+        return {
+          account: accountSummary,
+          provider: {
+            ok: response.ok,
+            status: response.status,
+            permissions: data?.data ?? [],
+            error: data?.error ?? null,
+          },
+        };
+      }
+
+      if (account.platform === "x") {
+        const response = await fetch(
+          "https://api.x.com/2/users/me?user.fields=id,name,username",
+          { headers: { Authorization: "Bearer " + token }, cache: "no-store" },
+        );
+        const data = await response.json().catch(() => ({}));
+        return {
+          account: accountSummary,
+          provider: {
+            ok: response.ok,
+            status: response.status,
+            profile: data?.data ?? null,
+            error: response.ok ? null : data,
+          },
+        };
+      }
+
+      if (account.platform === "linkedin") {
+        const response = await fetch(
+          "https://api.linkedin.com/v2/userinfo",
+          { headers: { Authorization: "Bearer " + token }, cache: "no-store" },
+        );
+        const data = await response.json().catch(() => ({}));
+        return {
+          account: accountSummary,
+          provider: {
+            ok: response.ok,
+            status: response.status,
+            profile: response.ok ? { sub: data?.sub ?? null, name: data?.name ?? null } : null,
+            error: response.ok ? null : data,
+          },
+        };
+      }
+
+      if (account.platform === "bluesky") {
+        const service = typeof account.metadata?.service === "string" ? account.metadata.service : "https://public.api.bsky.app";
+        const url = new URL(service.replace(/\/$/, "") + "/xrpc/app.bsky.actor.getProfile");
+        url.searchParams.set("actor", account.provider_account_id);
+        const response = await fetch(url, {
+          headers: { Authorization: "Bearer " + token },
+          cache: "no-store",
+        });
+        const data = await response.json().catch(() => ({}));
+        return {
+          account: accountSummary,
+          provider: {
+            ok: response.ok,
+            status: response.status,
+            profile: response.ok ? { did: data?.did ?? null, handle: data?.handle ?? null } : null,
+            error: response.ok ? null : data,
+          },
+        };
+      }
+
       return {
-        account: { id: account.id, platform: account.platform, accountName: account.account_name, providerAccountId: account.provider_account_id, status: account.status },
-        provider: { ok: response.ok, status: response.status, permissions: data?.data ?? [], error: data?.error ?? null },
+        account: accountSummary,
+        provider: {
+          ok: true,
+          status: null,
+          tokenLifecycle: "valid",
+          error: null,
+        },
+      };
+    } catch (healthError) {
+      return {
+        account: accountSummary,
+        provider: {
+          ok: false,
+          status: null,
+          error: healthError instanceof Error ? healthError.message : "Provider authorization check failed.",
+          needsReconnect: true,
+        },
       };
     }
-
-    return { account: { id: account.id, platform: account.platform, accountName: account.account_name, providerAccountId: account.provider_account_id, status: account.status }, provider: { ok: true, status: null, permissions: [], error: null } };
   }
 
   if (name === "brandmind_get_content") {
