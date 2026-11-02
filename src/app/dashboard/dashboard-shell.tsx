@@ -32,6 +32,7 @@ const mainNavigation = [
   { label: "Calendar", href: "/dashboard/calendar", icon: "◷" },
   { label: "Accounts", href: "/dashboard/social-accounts", icon: "◎" },
   { label: "Analytics", href: "/dashboard/analytics", icon: "◒" },
+  { label: "AI Assistant", href: "/dashboard/intelligence", icon: "✧" },
   { label: "Brands", href: "/dashboard/brands", icon: "◇" },
 ];
 
