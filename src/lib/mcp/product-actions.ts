@@ -613,29 +613,38 @@ export async function getMcpAttentionItems(userId: string, input: { brandId?: st
   const workerHealth = evaluateWorkerHeartbeats((heartbeatRows ?? []) as WorkerHeartbeatRow[]);
   const unhealthyWorkers = workerHealth.filter((worker) => !worker.ok);
 
-  const publishingTargets = (targets ?? []).map((target) => {
-    const account = accountById.get(target.social_account_id) ?? null;
-    const recovery = getPublishingRecoveryGuidance({
-      targetStatus: target.status,
-      targetUpdatedAt: target.updated_at,
-      accountStatus: account?.status ?? null,
-    });
+  const publishingTargets = (targets ?? [])
+    .filter((target) => {
+      const account = accountById.get(target.social_account_id) ?? null;
+      if (!account) return true;
+      const metadata = account.metadata && typeof account.metadata === "object" && !Array.isArray(account.metadata)
+        ? account.metadata as Record<string, unknown>
+        : null;
+      return account.status !== "disconnected" && metadata?.brandmindArchived !== true;
+    })
+    .map((target) => {
+      const account = accountById.get(target.social_account_id) ?? null;
+      const recovery = getPublishingRecoveryGuidance({
+        targetStatus: target.status,
+        targetUpdatedAt: target.updated_at,
+        accountStatus: account?.status ?? null,
+      });
 
-    return {
-      ...target,
-      content: contentById.get(target.content_id) ?? null,
-      account: account ? {
-        id: account.id,
-        platform: account.platform,
-        accountName: account.account_name,
-        username: account.username,
-        status: account.status,
-        lastError: account.last_error,
-        tokenExpiresAt: account.token_expires_at,
-      } : null,
-      recovery,
-    };
-  });
+      return {
+        ...target,
+        content: contentById.get(target.content_id) ?? null,
+        account: account ? {
+          id: account.id,
+          platform: account.platform,
+          accountName: account.account_name,
+          username: account.username,
+          status: account.status,
+          lastError: account.last_error,
+          tokenExpiresAt: account.token_expires_at,
+        } : null,
+        recovery,
+      };
+    });
 
   return {
     publishingTargets,
