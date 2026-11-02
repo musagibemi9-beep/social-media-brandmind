@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import "./brandmind-product-ui.css";
 import "./brandmind-creative-home.css";
+import "./brandmind-home-v4.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
