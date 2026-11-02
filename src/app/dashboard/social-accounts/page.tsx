@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { notFound } from "next/navigation";
 import SocialAccountsControl from "./social-accounts-control";
 import { listMyWorkspacesAndBrands, getActiveWorkspace } from "@/lib/workspaces/workspace-service";
 
@@ -15,7 +16,7 @@ const platformTone = (platform: string) => {
   return "from-white/10 to-white/[0.03] border-white/10";
 };
 
-export default async function SocialAccountsPage() {
+export default async function SocialAccountsPage({ searchParams }: { searchParams: Promise<{ brandId?: string }> }) {
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
 
@@ -26,17 +27,17 @@ export default async function SocialAccountsPage() {
   const workspaces = await listMyWorkspacesAndBrands();
   const activeWorkspace = await getActiveWorkspace(workspaces);
   const brands = activeWorkspace?.brands ?? [];
-  const brandIds = brands.map((brand) => brand.id);
-
-  const { data: accounts } = brandIds.length
+  const requestedBrandId = (await searchParams).brandId;
+  if (requestedBrandId && !brands.some((brand) => brand.id === requestedBrandId)) notFound();
+  const activeBrandId = requestedBrandId ?? brands[0]?.id ?? null;
+  const activeBrand = brands.find((brand) => brand.id === activeBrandId);
+  const { data: accounts } = activeBrandId
     ? await supabase
         .from("social_accounts")
         .select("id,brand_id,platform,account_name,username,status,token_expires_at,metadata")
-        .in("brand_id", brandIds)
+        .eq("brand_id", activeBrandId)
         .order("created_at", { ascending: false })
     : { data: [] };
-
-  const byBrand = new Map(brands.map((brand) => [brand.id, brand]));
 
   return (
     <main className="bm-accounts-page min-h-[calc(100vh-4.25rem)] bg-[radial-gradient(circle_at_78%_0%,rgba(124,58,237,.13),transparent_28rem),radial-gradient(circle_at_12%_22%,rgba(34,211,238,.06),transparent_24rem)] px-4 py-6 text-white sm:px-6 lg:px-8 lg:py-8">
@@ -48,22 +49,23 @@ export default async function SocialAccountsPage() {
             <div>
               <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/10 bg-black/15 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-white/55">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 shadow-[0_0_12px_rgba(110,231,183,.8)]" />
-                Workspace channels
+                Brand channels
               </div>
               <h1 className="text-3xl font-semibold tracking-[-0.045em] sm:text-4xl">Social Accounts</h1>
               <p className="mt-3 max-w-2xl text-sm leading-6 text-white/45">
-                Manage every social destination from one workspace. Brand Intelligence stays available as connection context when needed.
+                Manage connected social destinations for the selected brand only.
               </p>
             </div>
             <div className="rounded-2xl border border-white/10 bg-white/[0.045] px-4 py-3 text-right">
-              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/30">Active workspace</p>
-              <p className="mt-1 text-sm font-semibold text-white/80">{activeWorkspace?.name ?? "Workspace"}</p>
+              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/30">Selected brand</p>
+              <p className="mt-1 text-sm font-semibold text-white/80">{activeBrand?.name ?? "No brand selected"}</p>
             </div>
           </div>
         </section>
 
         <SocialAccountsControl
           brands={brands.map((brand) => ({ id: brand.id, name: brand.name }))}
+          activeBrandId={activeBrandId ?? ""}
           accounts={(accounts ?? []).map((account: any) => ({
             id: account.id,
             brand_id: account.brand_id,

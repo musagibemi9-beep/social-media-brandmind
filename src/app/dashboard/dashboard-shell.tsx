@@ -4,16 +4,18 @@ import Link from "next/link";
 import SocialPlatformIcon from "@/components/social-platform-icon";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { resolveAccountScope, visibleSocialAccounts } from "@/lib/social/brand-account-scope";
 
 type Account = {
   id: string;
+  brand_id: string;
   platform: string;
   account_name: string | null;
   username: string | null;
 };
 
-type Workspace = { id: string; name: string };
+type Workspace = { id: string; name: string; brandIds: string[] };
 
 type DashboardShellProps = {
   children: React.ReactNode;
@@ -78,6 +80,16 @@ export default function DashboardShell({
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const syncWorkspaceRef = useRef<string | null>(null);
+  const accountScope = resolveAccountScope(pathname, workspaces, workspaceId);
+  const activeBrandId = accountScope.brandId;
+  const activeWorkspaceId = accountScope.workspace?.id ?? workspaceId;
+  const activeWorkspaceName = accountScope.workspace?.name ?? workspaceName;
+  const visibleAccounts = visibleSocialAccounts(accounts, accountScope);
+  const accountsUrl = accountScope.accountsHref;
+  const contextNavigation = mainNavigation.map((item) =>
+    item.label === "Accounts" ? { ...item, href: accountsUrl } : item
+  );
 
   useEffect(() => {
     const saved = window.localStorage.getItem("brandmind-theme");
@@ -92,13 +104,32 @@ export default function DashboardShell({
     window.localStorage.setItem("brandmind-theme", theme);
   }, [theme]);
 
+  // Visiting a brand directly also updates the workspace used by Create, Calendar and Analytics.
+  useEffect(() => {
+    if (!activeBrandId || !accountScope.workspace || accountScope.workspace.id === workspaceId) {
+      syncWorkspaceRef.current = null;
+      return;
+    }
+    const nextId = accountScope.workspace.id;
+    if (syncWorkspaceRef.current === nextId) return;
+    syncWorkspaceRef.current = nextId;
+    void fetch("/api/workspace/switch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ workspaceId: nextId }),
+    }).then((response) => {
+      if (!response.ok) throw new Error("Unable to select the current brand workspace.");
+      router.refresh();
+    }).catch(() => { syncWorkspaceRef.current = null; });
+  }, [activeBrandId, accountScope.workspace?.id, workspaceId, router]);
+
   function selectTheme(nextTheme: typeof theme) {
     setTheme(nextTheme);
     setThemeOpen(false);
   }
 
   async function switchWorkspace(nextId: string) {
-    if (!nextId || nextId === workspaceId) return;
+    if (!nextId || nextId === activeWorkspaceId) return;
     setSwitching(true);
     try {
       const response = await fetch("/api/workspace/switch", {
@@ -107,6 +138,7 @@ export default function DashboardShell({
         body: JSON.stringify({ workspaceId: nextId }),
       });
       if (!response.ok) throw new Error("Could not switch workspace.");
+      router.push("/dashboard");
       router.refresh();
     } finally {
       setSwitching(false);
@@ -124,7 +156,7 @@ export default function DashboardShell({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const searchableItems = [...mainNavigation, ...workspaceNavigation];
+  const searchableItems = [...contextNavigation, ...workspaceNavigation];
   const filteredItems = searchableItems.filter((item) => `${item.label} ${item.href}`.toLowerCase().includes(searchQuery.toLowerCase()));
 
   return (
@@ -157,7 +189,7 @@ export default function DashboardShell({
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 shadow-[0_0_12px_rgba(110,231,183,.7)]" />
               </div>
               <select
-                value={workspaceId}
+                value={activeWorkspaceId}
                 disabled={switching}
                 onChange={(event) => switchWorkspace(event.target.value)}
                 className="mt-1.5 w-full appearance-none rounded-lg bg-transparent pr-5 text-sm font-semibold text-white outline-none focus-visible:ring-2 focus-visible:ring-violet-300/70"
@@ -174,7 +206,7 @@ export default function DashboardShell({
             <NavGroup>
               <SectionLabel>Workspace</SectionLabel>
               <div className="mt-2">
-              {mainNavigation.map((item) => (
+              {contextNavigation.map((item) => (
                 <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} />
               ))}
               </div>
@@ -183,11 +215,11 @@ export default function DashboardShell({
             <div className="mt-8">
               <div className="flex items-center justify-between px-2">
                 <SectionLabel>Connected</SectionLabel>
-                <Link href="/dashboard/social-accounts" className="text-[10px] font-semibold text-white/35 hover:text-white/70">Manage</Link>
+                <Link href={accountsUrl} className="text-[10px] font-semibold text-white/35 hover:text-white/70">Manage</Link>
               </div>
               <div className="mt-2 space-y-1">
-                {accounts.length ? accounts.slice(0, 5).map((account) => (
-                  <Link key={account.id} href="/dashboard/social-accounts" className="group flex items-center gap-2.5 rounded-xl border border-transparent px-2.5 py-2 text-sm text-white/55 transition hover:border-white/[0.06] hover:bg-white/[0.045] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80">
+                {visibleAccounts.length ? visibleAccounts.slice(0, 5).map((account) => (
+                  <Link key={account.id} href={accountsUrl} className="group flex items-center gap-2.5 rounded-xl border border-transparent px-2.5 py-2 text-sm text-white/55 transition hover:border-white/[0.06] hover:bg-white/[0.045] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80">
                     <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.035] text-[10px] font-bold text-white/80 transition group-hover:border-white/15"><SocialPlatformIcon platform={account.platform} size={16} /></span>
                     <span className="min-w-0">
                       <span className="block truncate text-xs font-medium">{account.account_name || account.username || platformLabel(account.platform)}</span>
@@ -195,7 +227,7 @@ export default function DashboardShell({
                     </span>
                   </Link>
                 )) : (
-                  <Link href="/dashboard/social-accounts" className="block rounded-xl border border-dashed border-white/10 px-3 py-3 text-xs leading-5 text-white/35 hover:border-white/20 hover:text-white/55">
+                  <Link href={accountsUrl} className="block rounded-xl border border-dashed border-white/10 px-3 py-3 text-xs leading-5 text-white/35 hover:border-white/20 hover:text-white/55">
                     Connect your first channel to activate publishing.
                   </Link>
                 )}
@@ -235,7 +267,7 @@ export default function DashboardShell({
               <div className="hidden min-w-0 items-center gap-3 lg:flex">
                 <span className="text-xs text-white/30">Workspace</span>
                 <span className="h-1 w-1 rounded-full bg-white/20" />
-                <span className="max-w-[260px] truncate text-sm font-medium text-white/80">{workspaceName}</span>
+                <span className="max-w-[260px] truncate text-sm font-medium text-white/80">{activeWorkspaceName}</span>
               </div>
               <button type="button" onClick={() => setSearchOpen(true)} aria-label="Search BrandMind (Ctrl or Command K)" className="mx-auto hidden w-full max-w-[560px] items-center rounded-2xl border border-white/[0.09] bg-white/[0.035] px-4 py-2.5 text-left text-sm text-white/35 shadow-[inset_0_1px_0_rgba(255,255,255,.03)] transition hover:border-white/[0.14] hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 lg:flex">
                 <span className="mr-3 text-white/45">⌕</span>
@@ -275,7 +307,7 @@ export default function DashboardShell({
                 </div>
                 <div className="relative hidden sm:block">
                   <button type="button" aria-expanded={notificationsOpen} aria-haspopup="dialog" onClick={() => setNotificationsOpen((open) => !open)} className="relative rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2 text-sm text-white/55 transition hover:border-white/15 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80" aria-label="Notifications">⌁<span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-cyan-300" /></button>
-                  {notificationsOpen && <div role="dialog" aria-label="Workspace status" className="absolute right-0 top-[calc(100%+10px)] z-[80] w-[min(88vw,320px)] rounded-2xl border border-white/10 bg-[#101219] p-4 shadow-[0_24px_70px_rgba(0,0,0,.45)]"><div className="flex items-center justify-between"><p className="text-sm font-semibold text-white">Workspace status</p><button type="button" onClick={() => setNotificationsOpen(false)} className="rounded-md px-2 py-1 text-white/40 hover:bg-white/5" aria-label="Close notifications">×</button></div><div className="mt-3 flex gap-3 rounded-xl border border-white/[0.07] bg-white/[0.025] p-3"><span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-cyan-300" /><div><p className="text-xs font-semibold text-white/80">{accounts.length} connected channel{accounts.length===1?"":"s"}</p><p className="mt-1 text-[11px] leading-5 text-white/40">{accounts.length ? "Review account health and publishing permissions before scheduling." : "Connect a social account to unlock publishing and channel-level status."}</p><Link href="/dashboard/social-accounts" onClick={() => setNotificationsOpen(false)} className="mt-2 inline-flex text-[11px] font-semibold text-cyan-200 hover:text-white">Review accounts →</Link></div></div><p className="mt-3 text-[10px] leading-4 text-white/25">This panel shows account setup status only; it does not claim to monitor live provider incidents.</p></div>}
+                  {notificationsOpen && <div role="dialog" aria-label="Workspace status" className="absolute right-0 top-[calc(100%+10px)] z-[80] w-[min(88vw,320px)] rounded-2xl border border-white/10 bg-[#101219] p-4 shadow-[0_24px_70px_rgba(0,0,0,.45)]"><div className="flex items-center justify-between"><p className="text-sm font-semibold text-white">Workspace status</p><button type="button" onClick={() => setNotificationsOpen(false)} className="rounded-md px-2 py-1 text-white/40 hover:bg-white/5" aria-label="Close notifications">×</button></div><div className="mt-3 flex gap-3 rounded-xl border border-white/[0.07] bg-white/[0.025] p-3"><span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-cyan-300" /><div><p className="text-xs font-semibold text-white/80">{visibleAccounts.length} connected channel{visibleAccounts.length===1?"":"s"}</p><p className="mt-1 text-[11px] leading-5 text-white/40">{visibleAccounts.length ? "Review account health and publishing permissions before scheduling." : "Connect a social account to unlock publishing and channel-level status."}</p><Link href={accountsUrl} onClick={() => setNotificationsOpen(false)} className="mt-2 inline-flex text-[11px] font-semibold text-cyan-200 hover:text-white">Review accounts →</Link></div></div><p className="mt-3 text-[10px] leading-4 text-white/25">This panel shows account setup status only; it does not claim to monitor live provider incidents.</p></div>}
                 </div>
                 <Link href="/dashboard/content-studio" className="bm-action-primary rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 shadow-[0_8px_30px_rgba(255,255,255,.08)] transition hover:-translate-y-0.5 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#08090c]">
                   + Create
@@ -308,15 +340,15 @@ export default function DashboardShell({
             <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-5">
               <div>
                 <div className="flex items-center gap-2.5"><span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-lg bg-white p-0.5"><Image src="/brandmind-logo.webp" alt="" width={30} height={30} className="h-full w-full object-contain" /></span><p className="text-lg font-bold">BrandMind</p></div>
-                <select value={workspaceId} disabled={switching} onChange={(event) => switchWorkspace(event.target.value)} className="mt-1 max-w-[220px] rounded-lg bg-transparent text-xs font-semibold text-white/55 outline-none focus-visible:ring-2 focus-visible:ring-violet-300/70">
+                <select value={activeWorkspaceId} disabled={switching} onChange={(event) => switchWorkspace(event.target.value)} className="mt-1 max-w-[220px] rounded-lg bg-transparent text-xs font-semibold text-white/55 outline-none focus-visible:ring-2 focus-visible:ring-violet-300/70">
                   {workspaces.map((workspace) => <option key={workspace.id} value={workspace.id} className="bg-[#11131a] text-white">{workspace.name}</option>)}
                 </select>
               </div>
               <button type="button" onClick={closeMobile} className="rounded-xl border border-white/10 px-3 py-2 text-white/60">×</button>
             </div>
             <nav className="bm-scrollbar flex-1 overflow-y-auto px-4 py-5">
-              <NavGroup>{mainNavigation.map((item) => <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} onClick={closeMobile} />)}</NavGroup>
-              <div className="mt-7"><SectionLabel>Connected</SectionLabel><div className="mt-2 space-y-1">{accounts.slice(0,5).map((account) => <Link key={account.id} href="/dashboard/social-accounts" onClick={closeMobile} className="flex items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-sm text-white/55 hover:bg-white/[0.05]"><span className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 text-[10px] font-bold"><SocialPlatformIcon platform={account.platform} size={15} /></span><span className="truncate">{account.account_name || account.username || platformLabel(account.platform)}</span></Link>)}{!accounts.length && <Link href="/dashboard/social-accounts" onClick={closeMobile} className="block rounded-xl border border-dashed border-white/10 px-3 py-3 text-xs text-white/35">Connect your first channel.</Link>}</div></div>
+              <NavGroup>{contextNavigation.map((item) => <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} onClick={closeMobile} />)}</NavGroup>
+              <div className="mt-7"><SectionLabel>Connected</SectionLabel><div className="mt-2 space-y-1">{visibleAccounts.slice(0,5).map((account) => <Link key={account.id} href={accountsUrl} onClick={closeMobile} className="flex items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-sm text-white/55 hover:bg-white/[0.05]"><span className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 text-[10px] font-bold"><SocialPlatformIcon platform={account.platform} size={15} /></span><span className="truncate">{account.account_name || account.username || platformLabel(account.platform)}</span></Link>)}{!visibleAccounts.length && <Link href={accountsUrl} onClick={closeMobile} className="block rounded-xl border border-dashed border-white/10 px-3 py-3 text-xs text-white/35">Connect your first channel.</Link>}</div></div>
               <div className="mt-7"><SectionLabel>Workspace</SectionLabel><div className="mt-2 space-y-1">{workspaceNavigation.map((item) => <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} compact onClick={closeMobile} />)}</div></div>
             </nav>
             <div className="border-t border-white/[0.07] p-4"><p className="truncate text-xs text-white/45">{email}</p><form action="/auth/signout" method="post" className="mt-3"><button type="submit" className="w-full rounded-xl border border-white/10 px-3 py-2 text-sm font-semibold text-white/70">Sign out</button></form></div>

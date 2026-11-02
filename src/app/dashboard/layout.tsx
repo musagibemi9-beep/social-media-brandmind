@@ -13,8 +13,8 @@ export default async function DashboardLayout({
 
   const workspaces = await listMyWorkspacesAndBrands();
   const activeWorkspace = await getActiveWorkspace(workspaces);
-  const brands = activeWorkspace?.brands ?? [];
-  const brandIds = brands.map((brand) => brand.id);
+  // Only brands the authenticated user can access, with UI filtered by active brand.
+  const brandIds = workspaces.flatMap((workspace) => workspace.brands.map((brand) => brand.id));
 
   const { data: accounts } = brandIds.length
     ? await supabase
@@ -29,10 +29,11 @@ export default async function DashboardLayout({
     <DashboardShell
       workspaceName={activeWorkspace?.name ?? "Workspace"}
       workspaceId={activeWorkspace?.id ?? ""}
-      workspaces={workspaces.map((workspace) => ({ id: workspace.id, name: workspace.name }))}
+      workspaces={workspaces.map((workspace) => ({ id: workspace.id, name: workspace.name, brandIds: workspace.brands.map((brand) => brand.id) }))}
       email={email}
       accounts={(accounts ?? []).map((account) => ({
         id: account.id,
+        brand_id: account.brand_id,
         platform: account.platform,
         account_name: account.account_name,
         username: account.username,

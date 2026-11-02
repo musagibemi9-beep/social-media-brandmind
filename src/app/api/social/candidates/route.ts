@@ -24,14 +24,24 @@ export async function POST(request: Request) {
     const userId = claims?.claims?.sub;
     if (!userId) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
     const body = await request.json();
+    const brandId = typeof body.brandId === "string" ? body.brandId : "";
+    if (!brandId) return NextResponse.json({ error: "brandId is required." }, { status: 400 });
     const ids = Array.isArray(body.candidateIds) ? body.candidateIds.filter((v: unknown): v is string => typeof v === "string") : [];
     if (!ids.length) return NextResponse.json({ error: "Select at least one account." }, { status: 400 });
 
+    const { data: brand, error: brandError } = await supabase.from("brands")
+      .select("workspace_id").eq("id", brandId).maybeSingle();
+    if (brandError || !brand) return NextResponse.json({ error: "Brand not found." }, { status: 404 });
+    const { data: membership, error: membershipError } = await supabase.from("workspace_members")
+      .select("workspace_id").eq("workspace_id", brand.workspace_id).eq("user_id", userId).maybeSingle();
+    if (membershipError || !membership) return NextResponse.json({ error: "Brand access denied." }, { status: 403 });
+
     const { data: candidates, error } = await supabase.from("social_connection_candidates").select("*")
-      .eq("user_id", userId).in("id", ids).is("selected_at", null);
+      .eq("user_id", userId).eq("brand_id", brandId).in("id", ids)
+      .is("selected_at", null).gt("expires_at", new Date().toISOString());
     if (error) throw new Error(error.message);
     const selected = candidates ?? [];
-    if (!selected.length) return NextResponse.json({ error: "No valid candidates found." }, { status: 404 });
+    if (selected.length !== new Set(ids).size) return NextResponse.json({ error: "Some selected accounts are not available for this brand. Reload and try again." }, { status: 400 });
 
     for (const candidate of selected) {
       const token = await decryptSocialToken(candidate.access_token_encrypted);
@@ -52,7 +62,7 @@ export async function POST(request: Request) {
       }
 
       await saveSocialAccount({
-        brandId: candidate.brand_id,
+        brandId,
         platform: candidate.platform as "facebook" | "instagram",
         providerAccountId: candidate.provider_account_id,
         accountName: candidate.account_name,
@@ -64,7 +74,7 @@ export async function POST(request: Request) {
         metadata: candidate.metadata ?? {},
       });
     }
-    await supabase.from("social_connection_candidates").update({ selected_at: new Date().toISOString() }).in("id", ids).eq("user_id", userId);
+    await supabase.from("social_connection_candidates").update({ selected_at: new Date().toISOString() }).in("id", ids).eq("brand_id", brandId).eq("user_id", userId);
     return NextResponse.json({ connected: selected.length });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Unable to connect selected accounts." }, { status: 500 });
