@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sanitizeOperationalDetails } from "./monitoring";
+import { sanitizeOperationalDetails } from "./monitoring-sanitize";
 
 describe("sanitizeOperationalDetails", () => {
   it("redacts sensitive keys recursively", () => {
