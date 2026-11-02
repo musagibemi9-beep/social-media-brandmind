@@ -22,7 +22,7 @@ const networks = [
   { id: "tiktok", name: "TikTok", mark: "♪", category: "Video", live: true },
   { id: "x", name: "X", mark: "𝕏", category: "Conversation", live: true },
   { id: "pinterest", name: "Pinterest", mark: "P", category: "Discovery", live: false },
-  { id: "bluesky", name: "Bluesky", mark: "✦", category: "Conversation", live: false },
+  { id: "bluesky", name: "Bluesky", mark: "✦", category: "Conversation", live: true },
   { id: "threads", name: "Threads", mark: "@", category: "Conversation", live: false },
   { id: "youtube", name: "YouTube", mark: "▶", category: "Video", live: false },
   { id: "reddit", name: "Reddit", mark: "r/", category: "Community", live: false },
@@ -40,6 +40,16 @@ function tone(platform: string) {
   return "from-white/10 to-white/[0.03] border-white/10";
 }
 
+function statusTone(status: string) {
+  if (status === "connected") return { text: "text-emerald-200/80", dot: "bg-emerald-300", border: "border-white/[0.08]" };
+  if (status === "expired" || status === "revoked" || status === "error") return { text: "text-rose-200/90", dot: "bg-rose-300", border: "border-rose-300/20" };
+  return { text: "text-amber-200/85", dot: "bg-amber-300", border: "border-amber-300/15" };
+}
+
+function statusLabel(status: string) {
+  return status ? status.charAt(0).toUpperCase() + status.slice(1) : "Unknown";
+}
+
 export default function SocialAccountsControl({
   brands,
   accounts,
@@ -51,8 +61,11 @@ export default function SocialAccountsControl({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [selectedPlatform, setSelectedPlatform] = useState<string | null>(null);
   const [selectedBrand, setSelectedBrand] = useState(brands[0]?.id ?? "");
+  const [blueskyHandle, setBlueskyHandle] = useState("");
 
-  const connected = useMemo(() => new Set(accounts.map((account) => account.platform)), [accounts]);
+  const platformPresence = useMemo(() => new Set(accounts.map((account) => account.platform)), [accounts]);
+  const healthyCount = accounts.filter((account) => account.status === "connected").length;
+  const attentionCount = accounts.length - healthyCount;
   const filtered = networks.filter((network) =>
     [network.name, network.category].some((value) => value.toLowerCase().includes(query.toLowerCase().trim())),
   );
@@ -60,10 +73,17 @@ export default function SocialAccountsControl({
   function openConnect(platform: string) {
     setSelectedPlatform(platform);
     setSelectedBrand(brands[0]?.id ?? "");
+    setBlueskyHandle("");
   }
 
   function continueConnect() {
     if (!selectedPlatform || !selectedBrand) return;
+    if (selectedPlatform === "bluesky") {
+      const handle = blueskyHandle.trim().replace(/^@+/, "");
+      if (!handle) return;
+      window.location.href = `/api/social/oauth/bluesky/start?brandId=${encodeURIComponent(selectedBrand)}&handle=${encodeURIComponent(handle)}`;
+      return;
+    }
     window.location.href = `/api/social/oauth/${selectedPlatform}/start?brandId=${encodeURIComponent(selectedBrand)}`;
   }
 
@@ -76,7 +96,7 @@ export default function SocialAccountsControl({
             <h2 className="mt-1 text-xl font-semibold tracking-[-0.025em]">Connected accounts</h2>
           </div>
           <div className="flex items-center gap-2">
-            <span className="rounded-full border border-white/10 bg-white/[0.06] px-3 py-1.5 text-xs font-bold text-white/65">{accounts.length} connected</span>
+            <span className="rounded-full border border-white/10 bg-white/[0.06] px-3 py-1.5 text-xs font-bold text-white/65">{healthyCount} connected{attentionCount ? ` · ${attentionCount} need attention` : ""}</span>
             <button type="button" onClick={() => setPickerOpen(true)} className="rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-zinc-950 shadow-[0_8px_28px_rgba(255,255,255,.08)] hover:-translate-y-0.5">
               + Add social account
             </button>
@@ -94,24 +114,27 @@ export default function SocialAccountsControl({
                 <button type="button" onClick={() => setPickerOpen(true)} className="relative mt-5 inline-flex rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 hover:-translate-y-0.5">Add a social account</button>
               </div>
             </div>
-          ) : accounts.map((account) => (
-            <article key={account.id} className="bm-account-card group rounded-2xl border border-white/[0.08] bg-white/[0.025] p-4 transition hover:border-violet-200/70 hover:bg-white/[0.045] sm:p-5">
+          ) : accounts.map((account) => {
+            const state = statusTone(account.status);
+            return (
+            <article key={account.id} className={`bm-account-card group rounded-2xl border ${state.border} bg-white/[0.025] p-4 transition hover:border-violet-200/70 hover:bg-white/[0.045] sm:p-5`}>
               <div className="flex min-w-0 items-center gap-4">
                 <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border bg-gradient-to-br text-sm font-black text-white ${tone(account.platform)}`}><SocialPlatformIcon platform={account.platform} size={23} /></div>
                 <div className="min-w-0">
-                  <p className="truncate font-semibold text-white/90">{account.account_name || account.username || "Connected account"}</p>
+                  <p className="truncate font-semibold text-white/90">{account.account_name || account.username || "Social account"}</p>
                   <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-white/35">
                     <span>{label(account.platform)}</span>
                     <span>·</span>
-                    <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-200/75"><span className="h-1.5 w-1.5 rounded-full bg-emerald-300" />{account.status}</span>
+                    <span className={`inline-flex items-center gap-1.5 font-semibold ${state.text}`}><span className={`h-1.5 w-1.5 rounded-full ${state.dot}`} />{statusLabel(account.status)}</span>
                   </div>
+                  {account.status !== "connected" ? <p className="mt-2 text-[11px] leading-4 text-rose-200/65">Reconnect this destination before scheduling or retrying posts.</p> : null}
                 </div>
               </div>
               <Link href={`/dashboard/brands/${account.brand_id}/social-accounts`} className="mt-4 inline-flex w-full items-center justify-center rounded-xl border border-white/[0.09] bg-white/[0.025] px-4 py-2.5 text-xs font-semibold text-white/60 hover:border-white/[0.16] hover:bg-white/[0.07] hover:text-white">
-                Manage <span className="ml-2">→</span>
+                {account.status === "connected" ? "Manage" : "Manage & reconnect"} <span className="ml-2">→</span>
               </Link>
             </article>
-          ))}
+          )})}
         </div>
       </section>
 
@@ -129,10 +152,10 @@ export default function SocialAccountsControl({
             </div>
             <div className="mt-5 grid gap-2 sm:grid-cols-2">
               {filtered.map((network) => (
-                <button key={network.id} type="button" disabled={!network.live || connected.has(network.id)} onClick={() => openConnect(network.id)} className="flex items-center gap-3 rounded-xl border border-violet-100 bg-white p-3 text-left transition hover:border-violet-300 hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-45">
+                <button key={network.id} type="button" disabled={!network.live} onClick={() => openConnect(network.id)} className="flex items-center gap-3 rounded-xl border border-violet-100 bg-white p-3 text-left transition hover:border-violet-300 hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-45">
                   <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-violet-100 bg-violet-50 text-violet-700"><SocialPlatformIcon platform={network.id} size={20} /></span>
-                  <span className="flex-1"><span className="block text-sm font-semibold text-[#25213f]">{network.name}</span><span className="block text-[10px] text-[#85849c]">{connected.has(network.id) ? "Already connected" : network.live ? "API connection available" : "Integration not enabled yet"}</span></span>
-                  <span className="text-xs text-white/35">{connected.has(network.id) ? "✓" : network.live ? "Connect →" : "Soon"}</span>
+                  <span className="flex-1"><span className="block text-sm font-semibold text-[#25213f]">{network.name}</span><span className="block text-[10px] text-[#85849c]">{platformPresence.has(network.id) ? "Connected in workspace · add another" : network.live ? "API connection available" : "Integration not enabled yet"}</span></span>
+                  <span className="text-xs text-white/35">{network.live ? (platformPresence.has(network.id) ? "Add another →" : "Connect →") : "Soon"}</span>
                 </button>
               ))}
             </div>
@@ -151,9 +174,13 @@ export default function SocialAccountsControl({
             <select value={selectedBrand} onChange={(event) => setSelectedBrand(event.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-3 text-sm text-white outline-none focus:border-violet-300/40">
               {brands.map((brand) => <option key={brand.id} value={brand.id} className="bg-[#11131a] text-white">{brand.name}</option>)}
             </select>
+            {selectedPlatform === "bluesky" ? <>
+              <label className="mt-4 block text-xs font-semibold text-white/60">Bluesky handle</label>
+              <input value={blueskyHandle} onChange={(event) => setBlueskyHandle(event.target.value)} placeholder="yourname.bsky.social" className="mt-2 w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-3 text-sm text-white outline-none placeholder:text-white/20 focus:border-violet-300/40" />
+            </> : null}
             <div className="mt-6 flex justify-end gap-2">
               <button type="button" onClick={() => setSelectedPlatform(null)} className="rounded-xl border border-white/10 px-4 py-2.5 text-sm font-semibold text-white/55 hover:text-white">Cancel</button>
-              <button type="button" disabled={!selectedBrand} onClick={continueConnect} className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 disabled:opacity-40">Continue to {label(selectedPlatform)}</button>
+              <button type="button" disabled={!selectedBrand || (selectedPlatform === "bluesky" && !blueskyHandle.trim())} onClick={continueConnect} className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 disabled:opacity-40">Continue to {label(selectedPlatform)}</button>
             </div>
           </div>
         </div>

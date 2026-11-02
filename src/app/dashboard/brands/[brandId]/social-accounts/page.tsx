@@ -6,8 +6,15 @@ import type { SocialAccountSummary, SocialPlatform } from "@/lib/social/social-a
 const platforms: Array<{ id: SocialPlatform; name: string; description: string }> = [
   { id: "linkedin", name: "LinkedIn", description: "Connect a LinkedIn account for publishing." },
   { id: "x", name: "X", description: "Connect X for publishing." },
+  { id: "tiktok", name: "TikTok", description: "Connect TikTok for video publishing." },
   { id: "bluesky", name: "Bluesky", description: "Connect Bluesky securely with OAuth." },
 ];
+
+function accountStateTone(status: string) {
+  if (status === "connected") return "text-emerald-200/75";
+  if (status === "expired" || status === "revoked" || status === "error") return "text-rose-200/80";
+  return "text-amber-200/75";
+}
 
 export default function SocialAccountsPage({ params }: { params: Promise<{ brandId: string }> }) {
   const { brandId } = use(params);
@@ -83,10 +90,20 @@ export default function SocialAccountsPage({ params }: { params: Promise<{ brand
 
   function connect(platform: SocialPlatform) {
     if (platform === "bluesky") {
-      setError("Bluesky connection is not enabled yet.");
+      setBlueskyOpen(true);
       return;
     }
     window.location.href = `/api/social/oauth/${platform}/start?brandId=${encodeURIComponent(brandId)}`;
+  }
+
+  function reconnect(account: SocialAccountSummary) {
+    setError("");
+    if (account.platform === "bluesky") {
+      setBlueskyIdentifier(account.username ?? "");
+      setBlueskyOpen(true);
+      return;
+    }
+    connect(account.platform);
   }
 
   function connectBluesky() {
@@ -156,12 +173,18 @@ export default function SocialAccountsPage({ params }: { params: Promise<{ brand
           </div>
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
             {loading ? <p className="text-sm text-white/30">Loading…</p> : metaAccounts.length === 0 ? <p className="text-sm text-white/30">No Meta accounts connected.</p> : metaAccounts.map((account) => (
-              <div key={account.id} className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.02] p-3">
-                <div>
-                  <p className="text-sm font-medium text-white/75">{account.accountName ?? account.username ?? account.providerAccountId}</p>
-                  <p className="text-xs text-white/35">{account.platform === "facebook" ? "Facebook Page" : "Instagram account"} · {account.status}</p>
+              <div key={account.id} className={`rounded-xl border ${account.status === "connected" ? "border-white/[0.08]" : "border-rose-300/20"} bg-white/[0.02] p-3`}>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-white/75">{account.accountName ?? account.username ?? account.providerAccountId}</p>
+                    <p className={`mt-1 text-xs ${accountStateTone(account.status)}`}>{account.platform === "facebook" ? "Facebook Page" : "Instagram account"} · {account.status}</p>
+                    {account.lastError ? <p className="mt-2 text-[11px] leading-4 text-rose-200/55">{account.lastError}</p> : null}
+                  </div>
+                  <div className="flex shrink-0 gap-2">
+                    {account.status !== "connected" ? <button onClick={() => connect("facebook")} className="rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-zinc-950">Reconnect</button> : null}
+                    <button disabled={busy === account.id} onClick={() => disconnect(account.id)} className="rounded-lg border border-white/[0.09] bg-white/[0.03] px-3 py-1.5 text-xs text-white/50 transition hover:bg-white/[0.08] hover:text-white disabled:opacity-50">{busy === account.id ? "Disconnecting…" : "Disconnect"}</button>
+                  </div>
                 </div>
-                <button disabled={busy === account.id} onClick={() => disconnect(account.id)} className="rounded-lg border border-white/[0.09] bg-white/[0.03] px-3 py-1.5 text-xs text-white/50 transition hover:bg-white/[0.08] hover:text-white disabled:opacity-50">{busy === account.id ? "Disconnecting…" : "Disconnect"}</button>
               </div>
             ))}
           </div>
@@ -181,12 +204,18 @@ export default function SocialAccountsPage({ params }: { params: Promise<{ brand
               {platform.id === "bluesky" && blueskyOpen && <div className="mt-5 rounded-xl border border-white/[0.08] bg-white/[0.03] p-4"><p className="text-xs text-white/40">Enter your Bluesky handle. BrandMind will send you to Bluesky to authorize access.</p><input value={blueskyIdentifier} onChange={(e) => setBlueskyIdentifier(e.target.value)} placeholder="yourname.bsky.social" className="mt-3 w-full rounded-lg border border-white/[0.1] bg-black/20 px-3 py-2 text-sm text-white outline-none" /><button onClick={connectBluesky} disabled={!blueskyIdentifier.trim()} className="mt-3 rounded-lg bg-white px-4 py-2 text-sm font-bold text-zinc-950 disabled:opacity-50">Continue to Bluesky</button></div>}
               <div className="mt-5 space-y-3">
                 {loading ? <p className="text-sm text-white/30">Loading…</p> : connected.length === 0 ? <p className="text-sm text-white/30">Not connected.</p> : connected.map((account) => (
-                  <div key={account.id} className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.02] p-3">
-                    <div>
-                      <p className="text-sm font-medium text-white/75">{account.accountName ?? account.username ?? account.providerAccountId}</p>
-                      <p className="text-xs text-white/35">{account.status}</p>
+                  <div key={account.id} className={`rounded-xl border ${account.status === "connected" ? "border-white/[0.08]" : "border-rose-300/20"} bg-white/[0.02] p-3`}>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-white/75">{account.accountName ?? account.username ?? account.providerAccountId}</p>
+                        <p className={`mt-1 text-xs ${accountStateTone(account.status)}`}>{account.status}</p>
+                        {account.lastError ? <p className="mt-2 text-[11px] leading-4 text-rose-200/55">{account.lastError}</p> : null}
+                      </div>
+                      <div className="flex shrink-0 gap-2">
+                        {account.status !== "connected" ? <button onClick={() => reconnect(account)} className="rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-zinc-950">Reconnect</button> : null}
+                        <button disabled={busy === account.id} onClick={() => disconnect(account.id)} className="rounded-lg border border-white/[0.09] bg-white/[0.03] px-3 py-1.5 text-xs text-white/50 transition hover:bg-white/[0.08] hover:text-white disabled:opacity-50">{busy === account.id ? "Disconnecting…" : "Disconnect"}</button>
+                      </div>
                     </div>
-                    <button disabled={busy === account.id} onClick={() => disconnect(account.id)} className="rounded-lg border border-white/[0.09] bg-white/[0.03] px-3 py-1.5 text-xs text-white/50 transition hover:bg-white/[0.08] hover:text-white disabled:opacity-50">{busy === account.id ? "Disconnecting…" : "Disconnect"}</button>
                   </div>
                 ))}
               </div>
