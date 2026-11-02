@@ -501,7 +501,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
   }
 
   return (
-    <main className="bm-content-studio bm-create-modal fixed inset-0 z-[100] overflow-y-auto bg-slate-950/45 px-3 py-4 backdrop-blur-md sm:px-6 sm:py-6 lg:px-8">
+    <main className={`bm-content-studio bm-create-modal min-w-0 overflow-x-hidden overflow-y-auto px-3 py-4 sm:px-6 sm:py-6 lg:px-8 ${onClose ? "fixed inset-0 z-[100] max-h-[100dvh] bg-slate-950/65 backdrop-blur-md" : "relative z-0 min-h-[calc(100dvh-6rem)] w-full bg-[#f3f5fb]"}`}> 
       <div className="mx-auto max-w-4xl">
         <header className="flex items-center justify-between gap-4 border-b border-white/[0.07] pb-5">
           <div>
@@ -513,6 +513,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
             <select value={brandId} onChange={(e) => { setBrandId(e.target.value); setSelectedAccounts([]); }} className="max-w-[170px] rounded-xl border border-violet-100 bg-white px-3 py-2.5 text-sm font-semibold text-[#292644] outline-none">
               {brands.map((brand) => <option key={brand.id} value={brand.id} className="bg-[#11131a]">{brand.name}</option>)}
             </select>
+            <a href="/dashboard/ideas" target="_blank" rel="noopener noreferrer" aria-label="Open Plan Studio in a new tab" className="rounded-xl border border-violet-200 bg-violet-50 px-3.5 py-2.5 text-xs font-semibold text-violet-800 transition duration-200 hover:-translate-y-0.5 hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600">↗ New planning area</a>
             <Link href="/dashboard/content" className="rounded-xl border border-violet-100 bg-white px-3.5 py-2.5 text-xs font-semibold text-violet-700 hover:bg-violet-50">Library</Link>
           </div>
         </header>
@@ -538,7 +539,6 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
                   <select value={aiTask} onChange={(e) => setAiTask(e.target.value as typeof aiTask)} className="mt-1 block w-full rounded-xl border border-white/[0.08] bg-[#11131a] px-3 py-3 text-xs text-white outline-none">
                     <option value="draft">Draft a post</option>
                     <option value="ideas">Generate content ideas</option>
-                    <option value="campaign">Plan a content series</option>
                     <option value="rewrite">Improve my current draft</option>
                   </select>
                 </label>
