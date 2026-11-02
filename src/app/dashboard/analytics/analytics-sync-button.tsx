@@ -25,14 +25,17 @@ export default function AnalyticsSyncButton() {
       const synced = typeof result.synced === "number" ? result.synced : 0;
       const failed = typeof result.failed === "number" ? result.failed : 0;
       const unsupported = typeof result.unsupported === "number" ? result.unsupported : 0;
+      const unavailable = typeof result.unavailable === "number" ? result.unavailable : 0;
       setMessage(
         synced
-          ? `Synced ${synced} post${synced === 1 ? "" : "s"}${failed ? `; ${failed} failed` : ""}${unsupported ? `; ${unsupported} unsupported` : ""}.`
+          ? `Synced ${synced} post${synced === 1 ? "" : "s"}${failed ? `; ${failed} failed` : ""}${unavailable ? `; ${unavailable} unavailable` : ""}${unsupported ? `; ${unsupported} unsupported` : ""}.`
           : failed
-            ? `No posts synced; ${failed} provider request${failed === 1 ? "" : "s"} failed.`
-            : unsupported
-              ? `No supported published posts found; ${unsupported} unsupported.`
-              : "No published posts need performance syncing yet.",
+            ? `No posts synced; ${failed} provider request${failed === 1 ? "" : "s"} failed${unavailable ? `; ${unavailable} unavailable` : ""}.`
+            : unavailable
+              ? `${unavailable} published post${unavailable === 1 ? " is" : "s are"} no longer available at the provider.`
+              : unsupported
+                ? `No supported published posts found; ${unsupported} unsupported.`
+                : "No published posts need performance syncing yet.",
       );
       router.refresh();
     } catch (error) {
