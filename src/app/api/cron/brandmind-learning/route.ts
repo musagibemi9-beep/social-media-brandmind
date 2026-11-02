@@ -4,12 +4,29 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-export async function GET(request: Request) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) {
-    return NextResponse.json({ error: "CRON_SECRET is not configured." }, { status: 503 });
+async function isAuthorizedScheduler(request: Request) {
+  const authorization = request.headers.get("authorization") ?? "";
+  const cronSecret = process.env.CRON_SECRET;
+  if (cronSecret && authorization === `Bearer ${cronSecret}`) return true;
+
+  const candidateToken = authorization.startsWith("Bearer ")
+    ? authorization.slice(7).trim()
+    : "";
+  if (!candidateToken) return false;
+
+  try {
+    const client = createAdminClient();
+    const { data, error } = await client.rpc("verify_brandmind_learning_cron_token", {
+      candidate_token: candidateToken,
+    });
+    return !error && data === true;
+  } catch {
+    return false;
   }
-  if (request.headers.get("authorization") !== `Bearer ${secret}`) {
+}
+
+async function processLearning(request: Request) {
+  if (!(await isAuthorizedScheduler(request))) {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   }
 
@@ -27,4 +44,12 @@ export async function GET(request: Request) {
       error: "BrandMind learning cycle failed; pending events were retained for retry.",
     }, { status: 500 });
   }
+}
+
+export async function GET(request: Request) {
+  return processLearning(request);
+}
+
+export async function POST(request: Request) {
+  return processLearning(request);
 }

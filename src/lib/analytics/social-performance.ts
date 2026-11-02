@@ -379,7 +379,7 @@ export async function syncSocialPostPerformance(input: {
       .in("id", accountIds),
     admin
       .from("content_items")
-      .select("id,brand_id,title")
+      .select("id,brand_id,title,created_by,platform,format,objective")
       .in("id", contentIds),
   ]);
 
@@ -487,6 +487,57 @@ export async function syncSocialPostPerformance(input: {
           updated_at: new Date().toISOString(),
         }, { onConflict: "social_account_id,provider_post_id,metric_date" });
       if (error) throw new Error(error.message);
+
+      try {
+        const { data: existingLearningEvent, error: learningLookupError } = await admin
+          .from("brandmind_learning_events")
+          .select("id")
+          .eq("content_item_id", contentItem.id)
+          .eq("event_type", "performance_observed")
+          .contains("metadata", {
+            contentTargetId: target.id,
+            metricDate,
+          })
+          .limit(1)
+          .maybeSingle();
+
+        if (learningLookupError) throw new Error(learningLookupError.message);
+
+        if (!existingLearningEvent) {
+          const { error: learningInsertError } = await admin
+            .from("brandmind_learning_events")
+            .insert({
+              brand_id: contentItem.brand_id,
+              content_item_id: contentItem.id,
+              created_by: contentItem.created_by,
+              event_type: "performance_observed",
+              event_source: "analytics",
+              feedback_text: null,
+              metadata: {
+                platform: account.platform,
+                objective: contentItem.objective ?? null,
+                format: contentItem.format ?? null,
+                contentTargetId: target.id,
+                socialAccountId: account.id,
+                metricDate,
+                impressions: metrics.impressions,
+                reach: metrics.reach,
+                likes: metrics.likes,
+                comments: metrics.comments,
+                shares: metrics.shares,
+                saves: metrics.saves,
+                clicks: metrics.clicks,
+                videoViews: metrics.videoViews,
+                engagementRate: metrics.engagementRate,
+              },
+            });
+          if (learningInsertError) throw new Error(learningInsertError.message);
+        }
+      } catch {
+        // Learning signals are non-blocking. Provider metrics remain valid even
+        // if the learning pipeline is temporarily unavailable.
+      }
+
       healthFor(account.id).successes += 1;
       results.push({ targetId: target.id, platform: account.platform, status: "synced" });
     } catch (error) {
