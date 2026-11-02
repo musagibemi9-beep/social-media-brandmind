@@ -912,16 +912,15 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
         const session = await oauthClient.restore(account.provider_account_id);
         const agent = new (await import("@atproto/api")).Agent(session);
         const profile = await agent.getProfile({ actor: account.provider_account_id });
+        if (!profile.success) throw new Error("Unable to load Bluesky profile.");
         await resolveOperationalEvent(healthIncidentKey);
         return {
           account: accountSummary,
           provider: {
-            ok: Boolean(profile.success),
-            status: profile.success ? 200 : null,
-            profile: profile.success
-              ? { did: profile.data.did ?? account.provider_account_id, handle: profile.data.handle ?? null }
-              : null,
-            error: profile.success ? null : "Unable to load Bluesky profile.",
+            ok: true,
+            status: 200,
+            profile: { did: profile.data.did ?? account.provider_account_id, handle: profile.data.handle ?? null },
+            error: null,
           },
         };
       }
@@ -942,14 +941,17 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
         const response = await fetch(pageUrl, { cache: "no-store" });
         const data = await response.json().catch(() => ({}));
         const providerId = typeof data?.id === "string" ? data.id : null;
+        if (!response.ok || providerId !== account.provider_account_id) {
+          throw new Error("Facebook account verification failed (HTTP " + response.status + ").");
+        }
         await resolveOperationalEvent(healthIncidentKey);
         return {
           account: accountSummary,
           provider: {
-            ok: response.ok && providerId === account.provider_account_id,
+            ok: true,
             status: response.status,
-            profile: response.ok ? { id: providerId, name: data?.name ?? null } : null,
-            error: response.ok ? null : data?.error ?? data,
+            profile: { id: providerId, name: data?.name ?? null },
+            error: null,
           },
         };
       }
@@ -967,15 +969,17 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
           typeof data?.user_id === "string" ? data.user_id :
           typeof data?.id === "string" ? data.id :
           null;
+        if (!response.ok || providerId !== account.provider_account_id) {
+          throw new Error("Instagram account verification failed (HTTP " + response.status + ").");
+        }
+        await resolveOperationalEvent(healthIncidentKey);
         return {
           account: accountSummary,
           provider: {
-            ok: response.ok && providerId === account.provider_account_id,
+            ok: true,
             status: response.status,
-            profile: response.ok
-              ? { id: providerId, username: data?.username ?? null, name: data?.name ?? null }
-              : null,
-            error: response.ok ? null : data?.error ?? data,
+            profile: { id: providerId, username: data?.username ?? null, name: data?.name ?? null },
+            error: null,
           },
         };
       }
@@ -986,14 +990,15 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
           { headers: { Authorization: "Bearer " + token }, cache: "no-store" },
         );
         const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error("X account verification failed (HTTP " + response.status + ").");
         await resolveOperationalEvent(healthIncidentKey);
         return {
           account: accountSummary,
           provider: {
-            ok: response.ok,
+            ok: true,
             status: response.status,
             profile: data?.data ?? null,
-            error: response.ok ? null : data,
+            error: null,
           },
         };
       }
@@ -1004,14 +1009,15 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
           { headers: { Authorization: "Bearer " + token }, cache: "no-store" },
         );
         const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error("LinkedIn account verification failed (HTTP " + response.status + ").");
         await resolveOperationalEvent(healthIncidentKey);
         return {
           account: accountSummary,
           provider: {
-            ok: response.ok,
+            ok: true,
             status: response.status,
-            profile: response.ok ? { sub: data?.sub ?? null, name: data?.name ?? null } : null,
-            error: response.ok ? null : data,
+            profile: { sub: data?.sub ?? null, name: data?.name ?? null },
+            error: null,
           },
         };
       }
