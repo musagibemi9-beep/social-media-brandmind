@@ -508,7 +508,7 @@ export async function getMcpOperationalAnalytics(userId: string, input: {
     socialPerformance,
     analyticsHealth,
     performanceIntelligence,
-    limitation: "Real post performance is synced for Facebook, Instagram, X, and Bluesky. TikTok and LinkedIn provider performance still require additional provider permissions/integration.",
+    limitation: "Real post performance is supported for Facebook, Instagram, X, Bluesky, TikTok, and LinkedIn. TikTok requires video.list; LinkedIn requires r_member_postAnalytics. Accounts without those provider scopes are reported as permission-required.",
   };
 }
 
