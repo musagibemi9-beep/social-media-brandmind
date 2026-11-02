@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { listMyWorkspacesAndBrands } from "@/lib/workspaces/workspace-service";
 import { evaluateWorkerHeartbeats, type WorkerHeartbeatRow } from "@/lib/operations/health";
 import { listOpenOperationalEvents } from "@/lib/operations/monitoring";
+import { inferAnalyticsPermissionState } from "@/lib/social/social-scopes";
 
 function formatAge(value: string | null) {
   if (!value) return "Never";
@@ -47,7 +48,7 @@ export default async function BrandStatusPage({
   ] = await Promise.all([
     admin
       .from("social_accounts")
-      .select("id,platform,account_name,username,status,last_error,token_expires_at,metadata,updated_at")
+      .select("id,platform,account_name,username,status,last_error,token_expires_at,scopes,metadata,updated_at")
       .eq("brand_id", brandId)
       .order("platform"),
     admin
@@ -90,9 +91,10 @@ export default async function BrandStatusPage({
     const health = account.metadata && typeof account.metadata === "object" && !Array.isArray(account.metadata)
       ? (account.metadata as Record<string, unknown>).analyticsHealth
       : null;
+    const inferredAnalytics = inferAnalyticsPermissionState(account.platform, account.scopes);
     const analyticsStatus = health && typeof health === "object" && !Array.isArray(health)
-      ? String((health as Record<string, unknown>).status ?? "")
-      : "";
+      ? String((health as Record<string, unknown>).status ?? inferredAnalytics.status)
+      : inferredAnalytics.status;
     return ["expired", "error", "revoked"].includes(account.status) ||
       ["permission_required", "error"].includes(analyticsStatus);
   });
@@ -162,7 +164,9 @@ export default async function BrandStatusPage({
                 const analytics = health && typeof health === "object" && !Array.isArray(health)
                   ? health as Record<string, unknown>
                   : null;
-                const analyticsStatus = typeof analytics?.status === "string" ? analytics.status : "unchecked";
+                const inferredAnalytics = inferAnalyticsPermissionState(account.platform, account.scopes);
+                const analyticsStatus = typeof analytics?.status === "string" ? analytics.status : inferredAnalytics.status;
+                const analyticsMessage = typeof analytics?.message === "string" ? analytics.message : inferredAnalytics.message;
                 const badConnection = ["expired", "error", "revoked"].includes(account.status);
                 const status = badConnection ? account.status : analyticsStatus === "permission_required" || analyticsStatus === "error" ? analyticsStatus : account.status;
                 return (
@@ -177,8 +181,8 @@ export default async function BrandStatusPage({
                       </span>
                     </div>
                     {badConnection && account.last_error ? <p className="mt-2 text-xs leading-5 text-rose-200/60">{account.last_error}</p> : null}
-                    {!badConnection && analyticsStatus === "permission_required" && typeof analytics?.message === "string"
-                      ? <p className="mt-2 text-xs leading-5 text-amber-200/60">{String(analytics.message).slice(0, 240)}</p>
+                    {!badConnection && analyticsStatus === "permission_required" && analyticsMessage
+                      ? <p className="mt-2 text-xs leading-5 text-amber-200/60">{analyticsMessage.slice(0, 240)}</p>
                       : null}
                     {badConnection ? (
                       <Link href={`/dashboard/brands/${brandId}/social-accounts`} className="mt-3 inline-flex text-xs font-semibold text-violet-200/70 hover:text-violet-100">
