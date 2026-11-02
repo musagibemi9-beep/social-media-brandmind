@@ -14,3 +14,18 @@
 .bm-dashboard-v3 section[aria-label="Planning and creative workflow"] a{display:block;text-decoration:none;min-height:176px}
 .bm-dashboard-v3 section[aria-label="Planning and creative workflow"] a:hover{transform:translateY(-3px)}
 @media(prefers-reduced-motion:reduce){.bm-dashboard-v3 section[aria-label="Planning and creative workflow"] a:hover{transform:none}}
+
+/* Full dashboard shell correction: overcome legacy forced-light sidebar. */
+.bm-app .bm-sidebar,.bm-app:has(.bm-dashboard-v3) .bm-sidebar{background:linear-gradient(175deg,#0c1230 0%,#17183e 68%,#241448 100%)!important;border-right:1px solid #37305d!important;color:#f7f5ff!important}
+.bm-app .bm-sidebar nav a,.bm-app .bm-sidebar nav a span,.bm-app .bm-sidebar nav a svg,.bm-app .bm-sidebar>div p,.bm-app .bm-sidebar select{color:#eeeaff!important}
+.bm-app .bm-sidebar nav a{background:transparent!important;border:1px solid transparent!important;opacity:1!important}
+.bm-app .bm-sidebar nav a:hover{background:#ffffff17!important;border-color:#ffffff16!important}
+.bm-app .bm-sidebar nav a[aria-current="page"],.bm-app .bm-sidebar nav a[data-active="true"]{background:#6738d5!important;color:#fff!important}
+.bm-app .bm-sidebar>div>div{border-color:#ffffff20!important}
+.bm-app .bm-sidebar option{background:#151b38!important;color:#fff!important}
+.bm-app .bm-sidebar .text-white\/35{color:#b9b6d8!important}
+.bm-app:has(.bm-dashboard-v3) .bm-topbar{background:#ffffffed!important;border-color:#e8e5f5!important;box-shadow:0 3px 20px #2e226b0b!important}
+.bm-creative-workspace .bm-creative-panel{box-shadow:0 7px 24px #2920660a!important}
+.bm-creative-assistant{background:linear-gradient(115deg,#211b66,#5e35b4 60%,#a448cb)!important;box-shadow:0 12px 30px #462f8b24!important}
+.bm-dashboard-v3 .bm-post-preview{min-height:172px}
+@media(max-width:1023px){.bm-app .bm-sidebar{background:#111633!important}}
