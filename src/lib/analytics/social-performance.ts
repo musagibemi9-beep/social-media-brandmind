@@ -290,6 +290,9 @@ export async function syncSocialPostPerformance(input: {
 }) {
   const admin = createAdminClient();
   const limit = Math.min(Math.max(Number(input.limit ?? 40), 1), 100);
+  const candidateLimit = input.targetId || input.socialAccountId
+    ? limit
+    : Math.min(Math.max(limit * 5, 60), 300);
 
   let query = admin
     .from("content_targets")
@@ -297,7 +300,7 @@ export async function syncSocialPostPerformance(input: {
     .eq("status", "published")
     .not("provider_post_id", "is", null)
     .order("published_at", { ascending: false })
-    .limit(limit);
+    .limit(candidateLimit);
 
   if (input.targetId) query = query.eq("id", input.targetId);
   if (input.socialAccountId) query = query.eq("social_account_id", input.socialAccountId);
@@ -334,6 +337,40 @@ export async function syncSocialPostPerformance(input: {
   const allowedBrands = Array.isArray(input.brandIds) && input.brandIds.length ? new Set(input.brandIds) : null;
   const metricDate = new Date().toISOString().slice(0, 10);
 
+  const providerPostIds = [...new Set(targets.map((target) => target.provider_post_id))];
+  const { data: existingMetrics, error: existingMetricsError } = accountIds.length && providerPostIds.length
+    ? await admin
+        .from("social_post_metrics")
+        .select("social_account_id,provider_post_id,updated_at")
+        .in("social_account_id", accountIds)
+        .in("provider_post_id", providerPostIds)
+        .order("updated_at", { ascending: false })
+    : { data: [], error: null };
+  if (existingMetricsError) throw new Error(existingMetricsError.message);
+
+  const lastSyncByPost = new Map<string, number>();
+  for (const row of existingMetrics ?? []) {
+    const key = `${row.social_account_id}:${row.provider_post_id}`;
+    if (!lastSyncByPost.has(key)) {
+      lastSyncByPost.set(key, new Date(row.updated_at).getTime());
+    }
+  }
+
+  const selectedTargets = [...targets]
+    .filter((target) => {
+      const contentItem = contentById.get(target.content_id);
+      return Boolean(contentItem) && (!allowedBrands || allowedBrands.has(contentItem!.brand_id));
+    })
+    .sort((a, b) => {
+      const aSynced = lastSyncByPost.get(`${a.social_account_id}:${a.provider_post_id}`) ?? 0;
+      const bSynced = lastSyncByPost.get(`${b.social_account_id}:${b.provider_post_id}`) ?? 0;
+      if (aSynced !== bSynced) return aSynced - bSynced;
+      const aPublished = a.published_at ? new Date(a.published_at).getTime() : 0;
+      const bPublished = b.published_at ? new Date(b.published_at).getTime() : 0;
+      return bPublished - aPublished;
+    })
+    .slice(0, limit);
+
   const results: Array<{
     targetId: string;
     platform: string | null;
@@ -341,7 +378,7 @@ export async function syncSocialPostPerformance(input: {
     error?: string;
   }> = [];
 
-  for (const target of targets) {
+  for (const target of selectedTargets) {
     const account = accountById.get(target.social_account_id);
     const contentItem = contentById.get(target.content_id);
 
@@ -395,6 +432,7 @@ export async function syncSocialPostPerformance(input: {
 
   return {
     attempted: results.length,
+    candidatesScanned: targets.length,
     synced: results.filter((result) => result.status === "synced").length,
     failed: results.filter((result) => result.status === "failed").length,
     unsupported: results.filter((result) => result.status === "unsupported").length,
