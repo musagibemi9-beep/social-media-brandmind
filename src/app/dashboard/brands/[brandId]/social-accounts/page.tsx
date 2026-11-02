@@ -36,6 +36,7 @@ export default function SocialAccountsPage({ params }: { params: Promise<{ brand
   const [accounts, setAccounts] = useState<SocialAccountSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
+  const [checking, setChecking] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [candidates, setCandidates] = useState<Array<{ id: string; platform: string; account_name: string | null; username: string | null; provider_account_id: string; profile_url: string | null }>>([]);
@@ -142,6 +143,30 @@ export default function SocialAccountsPage({ params }: { params: Promise<{ brand
     }
   }
 
+  async function checkConnection(accountId: string) {
+    setChecking(accountId);
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch(`/api/social/accounts/${encodeURIComponent(accountId)}/health?brandId=${encodeURIComponent(brandId)}`, { method: "POST" });
+      const data = await response.json() as {
+        provider?: { ok?: boolean; needsReconnect?: boolean; error?: unknown };
+        error?: string;
+      };
+      if (!response.ok) throw new Error(data.error ?? "Unable to check social account.");
+
+      if (data.provider?.ok) setMessage("Connection verified with the provider.");
+      else if (data.provider?.needsReconnect) setError("Authorization is no longer valid. Reconnect this account.");
+      else setError(typeof data.provider?.error === "string" ? data.provider.error : "The provider health check failed.");
+
+      await loadAccounts();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Unable to check social account.");
+    } finally {
+      setChecking(null);
+    }
+  }
+
   const metaAccounts = accounts.filter((account) => account.platform === "facebook" || account.platform === "instagram");
 
   return (
@@ -199,6 +224,7 @@ export default function SocialAccountsPage({ params }: { params: Promise<{ brand
                     {account.lastError ? <p className="mt-2 text-[11px] leading-4 text-rose-200/55">{account.lastError}</p> : null}
                   </div>
                   <div className="flex shrink-0 gap-2">
+                    <button disabled={checking === account.id} onClick={() => checkConnection(account.id)} className="rounded-lg border border-white/[0.09] bg-white/[0.03] px-3 py-1.5 text-xs text-white/55 transition hover:bg-white/[0.08] hover:text-white disabled:opacity-50">{checking === account.id ? "Checking…" : "Check"}</button>
                     {account.status !== "connected" ? <button onClick={() => connect("facebook")} className="rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-zinc-950">Reconnect</button> : null}
                     <button disabled={busy === account.id} onClick={() => disconnect(account.id)} className="rounded-lg border border-white/[0.09] bg-white/[0.03] px-3 py-1.5 text-xs text-white/50 transition hover:bg-white/[0.08] hover:text-white disabled:opacity-50">{busy === account.id ? "Disconnecting…" : "Disconnect"}</button>
                   </div>
@@ -233,6 +259,7 @@ export default function SocialAccountsPage({ params }: { params: Promise<{ brand
                         {account.lastError ? <p className="mt-2 text-[11px] leading-4 text-rose-200/55">{account.lastError}</p> : null}
                       </div>
                       <div className="flex shrink-0 gap-2">
+                        <button disabled={checking === account.id} onClick={() => checkConnection(account.id)} className="rounded-lg border border-white/[0.09] bg-white/[0.03] px-3 py-1.5 text-xs text-white/55 transition hover:bg-white/[0.08] hover:text-white disabled:opacity-50">{checking === account.id ? "Checking…" : "Check"}</button>
                         {account.status !== "connected" ? <button onClick={() => reconnect(account)} className="rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-zinc-950">Reconnect</button> : null}
                         <button disabled={busy === account.id} onClick={() => disconnect(account.id)} className="rounded-lg border border-white/[0.09] bg-white/[0.03] px-3 py-1.5 text-xs text-white/50 transition hover:bg-white/[0.08] hover:text-white disabled:opacity-50">{busy === account.id ? "Disconnecting…" : "Disconnect"}</button>
                       </div>

@@ -1,0 +1,224 @@
+import "server-only";
+
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getValidSocialAccessToken, markSocialAccountError } from "@/lib/social/social-token-lifecycle";
+
+type HealthAccount = {
+  id: string;
+  platform: string;
+  provider_account_id: string;
+  account_name: string | null;
+  username: string | null;
+  status: string;
+  scopes: string[] | null;
+  access_token_encrypted: string | null;
+  refresh_token_encrypted: string | null;
+  token_expires_at: string | null;
+  refresh_token_expires_at: string | null;
+  metadata: Record<string, unknown> | null;
+};
+
+export type SocialAccountHealthResult = {
+  account: {
+    id: string;
+    platform: string;
+    accountName: string | null;
+    username: string | null;
+    providerAccountId: string;
+    status: string;
+    scopes: string[];
+    tokenExpiresAt: string | null;
+    refreshTokenExpiresAt: string | null;
+    hasRefreshToken: boolean;
+  };
+  provider: {
+    ok: boolean;
+    status: number | null;
+    profile?: Record<string, unknown> | null;
+    permissions?: unknown[];
+    error: unknown;
+    needsReconnect?: boolean;
+  };
+};
+
+function summary(account: HealthAccount, overrideStatus?: string) {
+  return {
+    id: account.id,
+    platform: account.platform,
+    accountName: account.account_name,
+    username: account.username,
+    providerAccountId: account.provider_account_id,
+    status: overrideStatus ?? account.status,
+    scopes: Array.isArray(account.scopes) ? account.scopes : [],
+    tokenExpiresAt: account.token_expires_at,
+    refreshTokenExpiresAt: account.refresh_token_expires_at,
+    hasRefreshToken: Boolean(account.refresh_token_encrypted),
+  };
+}
+
+function authFailure(message: string) {
+  return /authorization refresh failed|authorization has expired|refresh authorization has expired|no access token|invalid token|token was invalid|invalid_grant|unauthorized|forbidden/i.test(message);
+}
+
+async function json(response: Response) {
+  return response.json().catch(() => ({})) as Promise<Record<string, any>>;
+}
+
+export async function checkSocialAccountProviderHealth(account: HealthAccount): Promise<SocialAccountHealthResult> {
+  if (!account.access_token_encrypted) {
+    const message = "Social account has no access token.";
+    await markSocialAccountError(account.id, message, "expired");
+    return {
+      account: summary(account, "expired"),
+      provider: { ok: false, status: null, error: message, needsReconnect: true },
+    };
+  }
+
+  try {
+    const token = await getValidSocialAccessToken(account);
+
+    if (account.platform === "facebook") {
+      const url = new URL(`https://graph.facebook.com/v24.0/${encodeURIComponent(account.provider_account_id)}`);
+      url.searchParams.set("fields", "id,name");
+      url.searchParams.set("access_token", token);
+      const response = await fetch(url, { cache: "no-store" });
+      const data = await json(response);
+      return {
+        account: summary(account),
+        provider: {
+          ok: response.ok,
+          status: response.status,
+          profile: response.ok ? { id: data.id ?? null, name: data.name ?? null } : null,
+          error: response.ok ? null : data?.error ?? data,
+        },
+      };
+    }
+
+    if (account.platform === "instagram") {
+      const direct = account.metadata?.connectionMethod === "instagram_login";
+      const base = direct ? "https://graph.instagram.com/v24.0/me" : `https://graph.facebook.com/v24.0/${encodeURIComponent(account.provider_account_id)}`;
+      const url = new URL(base);
+      url.searchParams.set("fields", direct ? "user_id,username,account_type" : "id,username,name");
+      url.searchParams.set("access_token", token);
+      const response = await fetch(url, { cache: "no-store" });
+      const data = await json(response);
+      return {
+        account: summary(account),
+        provider: {
+          ok: response.ok,
+          status: response.status,
+          profile: response.ok ? data : null,
+          error: response.ok ? null : data?.error ?? data,
+        },
+      };
+    }
+
+    if (account.platform === "x") {
+      const response = await fetch("https://api.x.com/2/users/me?user.fields=id,name,username", {
+        headers: { Authorization: "Bearer " + token },
+        cache: "no-store",
+      });
+      const data = await json(response);
+      return {
+        account: summary(account),
+        provider: {
+          ok: response.ok,
+          status: response.status,
+          profile: response.ok && data.data && typeof data.data === "object" ? data.data : null,
+          error: response.ok ? null : data,
+        },
+      };
+    }
+
+    if (account.platform === "linkedin") {
+      const response = await fetch("https://api.linkedin.com/v2/userinfo", {
+        headers: { Authorization: "Bearer " + token },
+        cache: "no-store",
+      });
+      const data = await json(response);
+      return {
+        account: summary(account),
+        provider: {
+          ok: response.ok,
+          status: response.status,
+          profile: response.ok ? { sub: data.sub ?? null, name: data.name ?? null } : null,
+          error: response.ok ? null : data,
+        },
+      };
+    }
+
+    if (account.platform === "tiktok") {
+      const response = await fetch("https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name", {
+        headers: { Authorization: "Bearer " + token },
+        cache: "no-store",
+      });
+      const data = await json(response);
+      const providerOk = response.ok && data?.error?.code === "ok" && Boolean(data?.data?.user);
+      return {
+        account: summary(account),
+        provider: {
+          ok: providerOk,
+          status: response.status,
+          profile: providerOk ? data.data.user : null,
+          error: providerOk ? null : data?.error ?? data,
+        },
+      };
+    }
+
+    if (account.platform === "bluesky") {
+      const service = typeof account.metadata?.service === "string" ? account.metadata.service : "https://public.api.bsky.app";
+      const url = new URL(service.replace(/\/$/, "") + "/xrpc/app.bsky.actor.getProfile");
+      url.searchParams.set("actor", account.provider_account_id);
+      const response = await fetch(url, {
+        headers: { Authorization: "Bearer " + token },
+        cache: "no-store",
+      });
+      const data = await json(response);
+      return {
+        account: summary(account),
+        provider: {
+          ok: response.ok,
+          status: response.status,
+          profile: response.ok ? { did: data.did ?? null, handle: data.handle ?? null } : null,
+          error: response.ok ? null : data,
+        },
+      };
+    }
+
+    return {
+      account: summary(account),
+      provider: { ok: true, status: null, error: null },
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Provider authorization check failed.";
+    const expired = authFailure(message);
+
+    if (expired) {
+      try {
+        await markSocialAccountError(account.id, message, "expired");
+      } catch {
+        // Health checks must still report provider failure if persistence fails.
+      }
+    } else {
+      try {
+        const admin = createAdminClient();
+        await admin
+          .from("social_accounts")
+          .update({ last_error: message.slice(0, 700), updated_at: new Date().toISOString() })
+          .eq("id", account.id);
+      } catch {
+        // Diagnostic persistence is best-effort.
+      }
+    }
+
+    return {
+      account: summary(account, expired ? "expired" : account.status),
+      provider: {
+        ok: false,
+        status: null,
+        error: message,
+        needsReconnect: expired,
+      },
+    };
+  }
+}
