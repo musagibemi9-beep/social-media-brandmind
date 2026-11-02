@@ -75,12 +75,13 @@ Social accounts:
 - `brandmind_disconnect_account`
 
 Analytics:
+- `brandmind_get_analytics_health`
 - `brandmind_sync_social_performance`
 - `brandmind_get_analytics`
 
 ### Capability boundaries
 
-The MCP server currently exposes 34 authenticated BrandMind tools across workspace access, Brand Intelligence, Plan Studio, Content Studio, Calendar, publishing, social accounts, monitoring, and analytics. It exposes every current BrandMind backend capability that can be safely represented as an authenticated tool. It does not fabricate capabilities that the product backend does not yet have.
+The MCP server currently exposes 35 authenticated BrandMind tools across workspace access, Brand Intelligence, Plan Studio, Content Studio, Calendar, publishing, social accounts, monitoring, and analytics. It exposes every current BrandMind backend capability that can be safely represented as an authenticated tool. It does not fabricate capabilities that the product backend does not yet have.
 
 Current gaps that still require product implementation:
 - Provider performance ingestion is implemented for published posts on Facebook, Instagram, X, and Bluesky. TikTok and LinkedIn still require additional provider permissions/integration. Account-level follower growth and some provider-specific watch-time/click metrics remain incomplete.
@@ -113,3 +114,17 @@ The long-term action surface should cover the full workflow:
 Brand Intelligence → Plan Studio → Content Studio → Calendar → Publishing → Analytics.
 
 Every action must remain tenant-bound and permission-controlled. Destructive or externally visible actions such as publishing require stricter authorization than reading or saving planning work.
+
+
+### Analytics health
+
+BrandMind persists provider analytics health on each connected social account. Health is derived from actual sync results rather than hard-coded assumptions about provider permissions.
+
+Possible states:
+- `ready`: at least one supported post synced successfully.
+- `permission_required`: the provider returned an authorization, scope, access, app-review, or feature restriction.
+- `error`: the provider request failed for another reason.
+- `unsupported`: BrandMind does not yet implement provider performance syncing for that platform.
+- `unchecked`: no analytics sync has tested the connection yet.
+
+Use `brandmind_get_analytics_health` when performance data is missing before assuming the account has no engagement.
