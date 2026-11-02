@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { getPublishingRecoveryGuidance } from "@/lib/publishing/recovery-guidance";
 
 export async function POST(request: Request) {
   const supabase = await createClient();
@@ -18,6 +19,43 @@ export async function POST(request: Request) {
   const targetId = typeof body.targetId === "string" ? body.targetId.trim() : "";
   if (!targetId) {
     return NextResponse.json({ error: "A targetId is required." }, { status: 400 });
+  }
+
+  const { data: target, error: targetError } = await supabase
+    .from("content_targets")
+    .select("id,status,updated_at,social_account_id,social_accounts(status,account_name,username,platform)")
+    .eq("id", targetId)
+    .maybeSingle();
+
+  if (targetError) {
+    return NextResponse.json({ error: "Could not check this destination. Refresh and try again." }, { status: 500 });
+  }
+  if (!target) {
+    return NextResponse.json({ error: "Publishing destination not found." }, { status: 404 });
+  }
+
+  const rawAccount = Array.isArray(target.social_accounts)
+    ? target.social_accounts[0]
+    : target.social_accounts;
+  const recovery = getPublishingRecoveryGuidance({
+    targetStatus: target.status,
+    targetUpdatedAt: target.updated_at,
+    accountStatus: rawAccount?.status ?? null,
+  });
+
+  if (recovery.action === "reconnect_account") {
+    const accountLabel = rawAccount?.account_name || rawAccount?.username || rawAccount?.platform || "social account";
+    return NextResponse.json({
+      error: `Reconnect ${accountLabel} before retrying this post.`,
+      recovery,
+    }, { status: 409 });
+  }
+
+  if (recovery.action !== "retry_publish") {
+    return NextResponse.json({
+      error: recovery.reason,
+      recovery,
+    }, { status: 409 });
   }
 
   const now = new Date().toISOString();
