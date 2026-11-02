@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { verifyAccessToken } from "@/lib/oauth/server";
 import { addMcpPlanIdeas, createMcpCampaignPlan, getMcpBrandContext, getMcpPlan, loadMcpWorkspaceScope } from "@/lib/mcp/ai-actions";
-import { cancelMcpSchedule, deleteMcpContent, disconnectMcpSocialAccount, getMcpAttentionItems, getMcpCalendar, getMcpContent, getMcpOperationalAnalytics, getMcpPublishingStatus, getMcpSocialConnectionLink, rescheduleMcpTarget, retryMcpPublishing, scheduleMcpContent, updateMcpContent } from "@/lib/mcp/product-actions";
+import { cancelMcpSchedule, connectMcpConnectionCandidates, deleteMcpContent, disconnectMcpSocialAccount, getMcpAttentionItems, getMcpCalendar, getMcpContent, getMcpOperationalAnalytics, getMcpPublishingStatus, getMcpSocialConnectionLink, listMcpConnectionCandidates, rescheduleMcpTarget, retryMcpPublishing, scheduleMcpContent, updateMcpContent } from "@/lib/mcp/product-actions";
 import { addMcpBrandKnowledge, listMcpBrandAssets, listMcpBrandKnowledge, listMcpWorkspaceMembers, reviewMcpBrandKnowledge, updateMcpBrandIdentity, updateMcpBrandProfile } from "@/lib/mcp/brand-actions";
 
 export const runtime = "nodejs";
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 const PROTOCOL_VERSION = "2025-06-18";
 const SERVER_NAME = "brandmind";
-const SERVER_VERSION = "0.5.0";
+const SERVER_VERSION = "0.6.0";
 
 type JsonRpcRequest = {
   jsonrpc?: string;
@@ -485,6 +485,35 @@ const tools = [
     securitySchemes: [{ type: "oauth2", scopes: ["brandmind:read"] }],
   },
   {
+    name: "brandmind_list_connection_candidates",
+    title: "List pending social account candidates",
+    description: "After a Meta OAuth flow, list Facebook Pages or Instagram accounts that are waiting for the user to choose which ones BrandMind should connect.",
+    inputSchema: {
+      type: "object",
+      required: ["brandId"],
+      properties: { brandId: { type: "string" } },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+    securitySchemes: [{ type: "oauth2", scopes: ["brandmind:read"] }],
+  },
+  {
+    name: "brandmind_connect_candidates",
+    title: "Connect selected social account candidates",
+    description: "Connect user-selected Facebook or Instagram account candidates created by a completed OAuth flow. Only use after the user has chosen the exact accounts to connect.",
+    inputSchema: {
+      type: "object",
+      required: ["brandId", "candidateIds"],
+      properties: {
+        brandId: { type: "string" },
+        candidateIds: { type: "array", minItems: 1, items: { type: "string" } },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: false },
+    securitySchemes: [{ type: "oauth2", scopes: ["brandmind:write"] }],
+  },
+  {
     name: "brandmind_get_account_connection_link",
     title: "Connect social account to BrandMind",
     description: "Return a BrandMind OAuth connection URL for a social platform. The user must open the URL and personally complete the provider consent flow.",
@@ -907,6 +936,21 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
     });
   }
 
+  if (name === "brandmind_list_connection_candidates") {
+    const brandId = typeof args.brandId === "string" ? args.brandId : "";
+    if (!brandId) throw new Error("brandId is required.");
+    return listMcpConnectionCandidates(userId, { brandId });
+  }
+
+  if (name === "brandmind_connect_candidates") {
+    const brandId = typeof args.brandId === "string" ? args.brandId : "";
+    const candidateIds = Array.isArray(args.candidateIds)
+      ? args.candidateIds.filter((value): value is string => typeof value === "string")
+      : [];
+    if (!brandId || !candidateIds.length) throw new Error("brandId and candidateIds are required.");
+    return connectMcpConnectionCandidates(userId, { brandId, candidateIds });
+  }
+
   if (name === "brandmind_get_account_connection_link") {
     const brandId = typeof args.brandId === "string" ? args.brandId : "";
     const provider = args.provider;
@@ -1146,6 +1190,7 @@ export async function POST(request: Request) {
       "brandmind_get_analytics",
       "brandmind_get_attention_items",
       "brandmind_get_account_connection_link",
+      "brandmind_list_connection_candidates",
       "brandmind_check_account",
     ]);
     const requiredScope = readOnlyTools.has(name) ? "brandmind:read" : "brandmind:write";
