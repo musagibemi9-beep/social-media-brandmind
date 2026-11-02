@@ -68,7 +68,7 @@ function insightValue(payload: unknown, metric: string): number {
   const value = (latest as Record<string, unknown>).value;
   if (typeof value === "number" || typeof value === "string") return count(value);
   if (value && typeof value === "object" && !Array.isArray(value)) {
-    return Object.values(value as Record<string, unknown>).reduce((sum, item) => sum + count(item), 0);
+    return Object.values(value as Record<string, unknown>).reduce<number>((sum, item) => sum + count(item), 0);
   }
   return 0;
 }
@@ -453,7 +453,7 @@ export async function getLatestSocialPerformance(input: {
   }
 
   const latest = [...latestByPost.values()];
-  const totals = latest.reduce((acc, row) => {
+  const totals = latest.reduce<{ impressions: number; reach: number; likes: number; comments: number; shares: number; saves: number; clicks: number; videoViews: number }>((acc, row) => {
     acc.impressions += count(row.impressions);
     acc.reach += count(row.reach);
     acc.likes += count(row.likes);
