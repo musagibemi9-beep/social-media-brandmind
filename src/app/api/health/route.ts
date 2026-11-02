@@ -31,6 +31,7 @@ export async function GET() {
     socialAccounts: await checkTable("social_accounts"),
     learning: await checkTable("brandmind_learning_profiles"),
     analytics: await checkTable("social_post_metrics"),
+    operationalEvents: await checkTable("operational_events"),
   };
 
   const healthy = Object.values(checks).every((check) => check.ok);
