@@ -2,7 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
 import SocialPlatformIcon from "@/components/social-platform-icon";
 import { listMyWorkspacesAndBrands, getActiveWorkspace } from "@/lib/workspaces/workspace-service";
-import { getLatestSocialPerformance, getSocialAnalyticsHealth } from "@/lib/analytics/social-performance";
+import { getLatestSocialPerformance, getSocialAnalyticsHealth, getTopContentPerformance } from "@/lib/analytics/social-performance";
 import AnalyticsSyncButton from "./analytics-sync-button";
 
 type ContentItem = { id: string; status: string; platform: string | null; created_at: string; published_at: string | null };
@@ -28,9 +28,10 @@ export default async function AnalyticsPage() {
   ]);
   const all = (items ?? []) as ContentItem[];
   const accounts = (rawAccounts ?? []) as SocialAccount[];
-  const [performance, analyticsHealth] = await Promise.all([
+  const [performance, analyticsHealth, performanceIntelligence] = await Promise.all([
     getLatestSocialPerformance({ brandIds, days: 90 }),
     getSocialAnalyticsHealth({ brandIds }),
+    getTopContentPerformance({ brandIds, days: 90, limit: 6 }),
   ]);
   const contentIds = all.map((item) => item.id);
   const accountIds = accounts.map((account) => account.id);
@@ -117,6 +118,60 @@ export default async function AnalyticsPage() {
             <MetricCard label="Impressions" value={compactNumber(performance.totals.impressions)} detail={performance.lastSyncedAt ? `Updated ${new Date(performance.lastSyncedAt).toLocaleDateString("en-UG")}` : "Sync provider data"} tone="violet" icon="◉" />
             <MetricCard label="Engagements" value={compactNumber(performanceEngagements)} detail={performance.engagementRate !== null ? `${performance.engagementRate}% engagement rate` : "Awaiting reach/impressions"} tone="orange" icon="↗" />
             <MetricCard label="Video views" value={compactNumber(performance.totals.videoViews)} detail="Supported published media" tone="green" icon="▶" />
+          </section>
+
+          <section className="bm-analytics-panel mt-5">
+            <div className="bm-panel-heading">
+              <div>
+                <span className="bm-analytics-eyebrow">PERFORMANCE INTELLIGENCE</span>
+                <h2>What content is working</h2>
+                <p>Ranked from real synced provider engagement—not guesses or placeholder scores.</p>
+              </div>
+              <span className="bm-count-pill">{performanceIntelligence.measuredPosts} measured</span>
+            </div>
+            {performanceIntelligence.topByEngagements.length ? (
+              <div className="mt-5 overflow-x-auto">
+                <table className="w-full min-w-[760px] border-separate border-spacing-0 text-left text-sm">
+                  <thead>
+                    <tr className="text-[10px] uppercase tracking-wider text-slate-400">
+                      <th className="border-b border-slate-200 px-3 py-3">Content</th>
+                      <th className="border-b border-slate-200 px-3 py-3">Platform</th>
+                      <th className="border-b border-slate-200 px-3 py-3 text-right">Engagements</th>
+                      <th className="border-b border-slate-200 px-3 py-3 text-right">Reach</th>
+                      <th className="border-b border-slate-200 px-3 py-3 text-right">Views</th>
+                      <th className="border-b border-slate-200 px-3 py-3 text-right">Rate</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {performanceIntelligence.topByEngagements.map((item, index) => (
+                      <tr key={item.targetId} className="group">
+                        <td className="border-b border-slate-100 px-3 py-3">
+                          <div className="flex items-start gap-3">
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-[11px] font-extrabold text-slate-500">#{index + 1}</span>
+                            <div className="min-w-0">
+                              <strong className="block max-w-[360px] truncate text-slate-900">{item.title || "Untitled content"}</strong>
+                              <span className="mt-1 block max-w-[420px] truncate text-xs text-slate-500">{item.caption || "No caption"}</span>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="border-b border-slate-100 px-3 py-3">
+                          <span className="inline-flex items-center gap-2 capitalize text-slate-700">
+                            <SocialPlatformIcon platform={item.destinationPlatform} size={16} />
+                            {item.destinationPlatform}
+                          </span>
+                        </td>
+                        <td className="border-b border-slate-100 px-3 py-3 text-right font-bold text-slate-900">{compactNumber(item.metrics.engagements)}</td>
+                        <td className="border-b border-slate-100 px-3 py-3 text-right text-slate-600">{compactNumber(item.metrics.reach)}</td>
+                        <td className="border-b border-slate-100 px-3 py-3 text-right text-slate-600">{compactNumber(item.metrics.videoViews)}</td>
+                        <td className="border-b border-slate-100 px-3 py-3 text-right text-slate-600">{item.metrics.engagementRate !== null ? `${item.metrics.engagementRate}%` : "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <EmptyState title="No performance ranking yet" detail="Publish content and sync provider metrics to let BrandMind identify what is working." />
+            )}
           </section>
 
           <section className="bm-analytics-main-grid">
