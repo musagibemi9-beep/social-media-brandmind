@@ -1,0 +1,16 @@
+/* BrandMind creative dashboard — isolated to Home. */
+.bm-app:has(.bm-dashboard-v3) aside{background:linear-gradient(165deg,#0c102a,#191441 80%,#2b1559)!important;border-color:#25224c!important}
+.bm-app:has(.bm-dashboard-v3) aside a,.bm-app:has(.bm-dashboard-v3) aside p,.bm-app:has(.bm-dashboard-v3) aside span,.bm-app:has(.bm-dashboard-v3) aside select{color:#ede9ff!important}
+.bm-app:has(.bm-dashboard-v3) aside a:hover{background:#302063!important}
+.bm-app:has(.bm-dashboard-v3) aside a[aria-current="page"]{background:linear-gradient(100deg,#6234d5,#843de0)!important;color:white!important}
+.bm-app:has(.bm-dashboard-v3) main{background:radial-gradient(ellipse at 75% 0%,#edeaff,transparent 45%),#f7f8fe!important}
+.bm-dashboard-v3{max-width:1680px!important}
+.bm-dashboard-v3 .bm-welcome-banner{background:linear-gradient(112deg,#1b195b,#58319c 48%,#a34cbb 74%,#242768)!important;border-color:#57418e!important;box-shadow:0 15px 38px #38257524!important}
+.bm-dashboard-v3 .bm-welcome-banner h1,.bm-dashboard-v3 .bm-welcome-banner p{color:#fff!important}
+.bm-dashboard-v3 .bm-welcome-chip{background:#ffffff22!important;color:white!important;border:1px solid #ffffff40!important}
+.bm-dashboard-v3 .bm-welcome-create{background:linear-gradient(100deg,#7238e8,#a44af7)!important;color:white!important}
+.bm-dashboard-v3 .bm-metric-card{background:linear-gradient(135deg,#fff,#f8f6ff)!important;border-color:#e8e4f8!important;box-shadow:0 8px 24px #3825750d!important}
+.bm-dashboard-v3 section[aria-label="Planning and creative workflow"]{border:0!important;box-shadow:none!important;animation:none!important}
+.bm-dashboard-v3 section[aria-label="Planning and creative workflow"] a{display:block;text-decoration:none;min-height:176px}
+.bm-dashboard-v3 section[aria-label="Planning and creative workflow"] a:hover{transform:translateY(-3px)}
+@media(prefers-reduced-motion:reduce){.bm-dashboard-v3 section[aria-label="Planning and creative workflow"] a:hover{transform:none}}
