@@ -905,6 +905,7 @@ export async function getSocialAnalyticsHealth(input: { brandIds: string[] }) {
     .from("social_accounts")
     .select("id,brand_id,platform,account_name,username,status,scopes,metadata,updated_at")
     .in("brand_id", brandIds)
+    .eq("status", "connected")
     .order("created_at", { ascending: true });
   if (error) throw new Error(error.message);
 
