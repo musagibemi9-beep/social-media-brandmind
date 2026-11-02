@@ -128,6 +128,7 @@ export async function listOpenOperationalEvents(input: {
 }) {
   const admin = createAdminClient();
   const limit = Math.min(Math.max(Number(input.limit ?? 50), 1), 100);
+  if (Array.isArray(input.brandIds) && input.brandIds.length === 0) return [];
 
   let query = admin
     .from("operational_events")
