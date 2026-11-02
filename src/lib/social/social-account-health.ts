@@ -2,6 +2,7 @@ import "server-only";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getValidSocialAccessToken, markSocialAccountError } from "@/lib/social/social-token-lifecycle";
+import { normalizeSocialScopes } from "@/lib/social/social-scopes";
 
 type HealthAccount = {
   id: string;
@@ -49,7 +50,7 @@ function summary(account: HealthAccount, overrideStatus?: string) {
     username: account.username,
     providerAccountId: account.provider_account_id,
     status: overrideStatus ?? account.status,
-    scopes: Array.isArray(account.scopes) ? account.scopes : [],
+    scopes: normalizeSocialScopes(account.scopes),
     tokenExpiresAt: account.token_expires_at,
     refreshTokenExpiresAt: account.refresh_token_expires_at,
     hasRefreshToken: Boolean(account.refresh_token_encrypted),
