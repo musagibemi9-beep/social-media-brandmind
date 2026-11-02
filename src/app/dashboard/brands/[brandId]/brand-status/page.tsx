@@ -79,7 +79,14 @@ export default async function BrandStatusPage({
 
   const workers = evaluateWorkerHeartbeats((heartbeats ?? []) as WorkerHeartbeatRow[]);
   const unhealthyWorkers = workers.filter((worker) => !worker.ok);
-  const unhealthyAccounts = (accounts ?? []).filter((account) => {
+  const activeAccounts = (accounts ?? []).filter((account) => {
+    const metadata = account.metadata && typeof account.metadata === "object" && !Array.isArray(account.metadata)
+      ? account.metadata as Record<string, unknown>
+      : null;
+    return account.status !== "disconnected" && metadata?.brandmindArchived !== true;
+  });
+
+  const unhealthyAccounts = activeAccounts.filter((account) => {
     const health = account.metadata && typeof account.metadata === "object" && !Array.isArray(account.metadata)
       ? (account.metadata as Record<string, unknown>).analyticsHealth
       : null;
@@ -120,7 +127,7 @@ export default async function BrandStatusPage({
         </section>
 
         <section className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Metric label="Connected accounts" value={(accounts ?? []).filter((item) => item.status === "connected").length} detail={`${(accounts ?? []).length} total destinations`} />
+          <Metric label="Connected accounts" value={activeAccounts.filter((item) => item.status === "connected").length} detail={`${activeAccounts.length} active destinations`} />
           <Metric label="Account issues" value={unhealthyAccounts.length} detail={unhealthyAccounts.length ? "Reconnect or review permissions" : "No account action required"} />
           <Metric label="Publishing issues" value={(targets ?? []).length} detail={(targets ?? []).length ? "Failed or currently stuck" : "Queue is clear"} />
           <Metric label="Open incidents" value={incidents.length} detail={critical ? `${critical} critical` : errors ? `${errors} errors` : "No critical incidents"} />
@@ -145,7 +152,7 @@ export default async function BrandStatusPage({
 
           <StatusPanel title="Connected accounts" subtitle="Provider authorization and analytics health">
             <div className="space-y-3">
-              {(accounts ?? []).length ? (accounts ?? []).map((account) => {
+              {activeAccounts.length ? activeAccounts.map((account) => {
                 const health = account.metadata && typeof account.metadata === "object" && !Array.isArray(account.metadata)
                   ? (account.metadata as Record<string, unknown>).analyticsHealth
                   : null;
