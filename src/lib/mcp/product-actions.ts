@@ -3,7 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { loadMcpWorkspaceScope } from "@/lib/mcp/ai-actions";
 import { decryptSocialToken } from "@/lib/social/social-token-crypto";
 import { getLatestSocialPerformance, getSocialAnalyticsHealth, getTopContentPerformance, syncSocialPostPerformance } from "@/lib/analytics/social-performance";
-import { listOpenOperationalEvents } from "@/lib/operations/monitoring";
+import { listOpenOperationalEvents, resolveOperationalEvent } from "@/lib/operations/monitoring";
 
 type Scope = {
   workspaceIds: string[];
@@ -68,6 +68,22 @@ async function requireTarget(userId: string, targetId: string) {
     throw new Error("Publishing destination is outside the connected BrandMind workspace.");
   }
   return { scope, target, content };
+}
+
+async function requireConnectedTargetAccount(target: { social_account_id: string }) {
+  const admin = createAdminClient();
+  const { data: account, error } = await admin
+    .from("social_accounts")
+    .select("id,platform,account_name,username,status,last_error")
+    .eq("id", target.social_account_id)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!account) throw new Error("The publishing destination's social account no longer exists.");
+  if (account.status !== "connected") {
+    const label = account.account_name || account.username || account.platform;
+    throw new Error(`Reconnect ${label} before retrying or rescheduling this destination. Current account status: ${account.status}.`);
+  }
+  return account;
 }
 
 export async function getMcpContent(userId: string, input: { contentId: string }) {
@@ -263,6 +279,7 @@ export async function rescheduleMcpTarget(userId: string, input: { targetId: str
   if (target.status === "published" || target.status === "publishing") {
     throw new Error("Published or currently publishing destinations cannot be rescheduled.");
   }
+  await requireConnectedTargetAccount(target);
 
   const admin = createAdminClient();
   const value = new Date(timestamp).toISOString();
@@ -354,6 +371,7 @@ export async function getMcpPublishingStatus(userId: string, input: {
 export async function retryMcpPublishing(userId: string, input: { targetId: string }) {
   const { target } = await requireTarget(userId, input.targetId);
   if (target.status !== "failed") throw new Error("Only failed publishing destinations can be retried.");
+  await requireConnectedTargetAccount(target);
 
   const admin = createAdminClient();
   const now = new Date().toISOString();
@@ -367,6 +385,21 @@ export async function retryMcpPublishing(userId: string, input: { targetId: stri
   if (error) throw new Error(error.message);
   if (!data) throw new Error("The publishing destination changed before it could be retried.");
   return { queued: true, target: data };
+}
+
+export async function dismissMcpFailedPublishing(userId: string, input: { targetId: string }) {
+  const { target } = await requireTarget(userId, input.targetId);
+  if (target.status !== "failed") {
+    throw new Error("Only failed publishing destinations can be dismissed.");
+  }
+
+  const result = await cancelMcpSchedule(userId, input);
+  await resolveOperationalEvent("publishing-target:" + target.id);
+  return {
+    dismissed: true,
+    target: result.target,
+    note: "The failed destination was canceled and will not be published unless it is explicitly scheduled again.",
+  };
 }
 
 export async function getMcpAnalyticsHealth(userId: string, input: { brandId?: string }) {

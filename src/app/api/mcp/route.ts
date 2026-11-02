@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { verifyAccessToken } from "@/lib/oauth/server";
 import { addMcpPlanIdeas, createMcpCampaignPlan, getMcpBrandContext, getMcpPlan, loadMcpWorkspaceScope } from "@/lib/mcp/ai-actions";
-import { cancelMcpSchedule, connectMcpConnectionCandidates, deleteMcpContent, disconnectMcpSocialAccount, getMcpAnalyticsHealth, getMcpAttentionItems, getMcpCalendar, getMcpContent, getMcpOperationalAnalytics, getMcpPublishingStatus, getMcpSystemHealth, getMcpSocialConnectionLink, listMcpConnectionCandidates, rescheduleMcpTarget, retryMcpPublishing, scheduleMcpContent, syncMcpSocialPerformance, updateMcpContent } from "@/lib/mcp/product-actions";
+import { cancelMcpSchedule, connectMcpConnectionCandidates, deleteMcpContent, dismissMcpFailedPublishing, disconnectMcpSocialAccount, getMcpAnalyticsHealth, getMcpAttentionItems, getMcpCalendar, getMcpContent, getMcpOperationalAnalytics, getMcpPublishingStatus, getMcpSystemHealth, getMcpSocialConnectionLink, listMcpConnectionCandidates, rescheduleMcpTarget, retryMcpPublishing, scheduleMcpContent, syncMcpSocialPerformance, updateMcpContent } from "@/lib/mcp/product-actions";
 import { addMcpBrandKnowledge, listMcpBrandAssets, listMcpBrandKnowledge, listMcpWorkspaceMembers, reviewMcpBrandKnowledge, updateMcpBrandIdentity, updateMcpBrandProfile } from "@/lib/mcp/brand-actions";
 
 export const runtime = "nodejs";
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 const PROTOCOL_VERSION = "2025-06-18";
 const SERVER_NAME = "brandmind";
-const SERVER_VERSION = "0.8.0";
+const SERVER_VERSION = "0.9.0";
 
 type JsonRpcRequest = {
   jsonrpc?: string;
@@ -440,6 +440,19 @@ const tools = [
     },
     annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
     securitySchemes: [{ type: "oauth2", scopes: ["brandmind:read"] }],
+  },
+  {
+    name: "brandmind_dismiss_failed_publish",
+    title: "Dismiss failed publishing destination",
+    description: "Cancel one failed publishing destination without publishing it. Use when the user wants to clear or abandon a stale failed destination. This does not delete the content item and does not publish anything.",
+    inputSchema: {
+      type: "object",
+      required: ["targetId"],
+      properties: { targetId: { type: "string" } },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: true },
+    securitySchemes: [{ type: "oauth2", scopes: ["brandmind:write"] }],
   },
   {
     name: "brandmind_retry_publish",
@@ -1069,6 +1082,12 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
       status: typeof args.status === "string" ? args.status : undefined,
       limit: typeof args.limit === "number" ? args.limit : undefined,
     });
+  }
+
+  if (name === "brandmind_dismiss_failed_publish") {
+    const targetId = typeof args.targetId === "string" ? args.targetId : "";
+    if (!targetId) throw new Error("targetId is required.");
+    return dismissMcpFailedPublishing(userId, { targetId });
   }
 
   if (name === "brandmind_retry_publish") {
