@@ -539,7 +539,20 @@ export async function getMcpAttentionItems(userId: string, input: { brandId?: st
     : { data: [], error: null };
   if (targetsError) throw new Error(targetsError.message);
 
-  const incidents = await listOpenOperationalEvents({ brandIds, limit });
+  const rawIncidents = await listOpenOperationalEvents({ brandIds, limit });
+  const incidents = rawIncidents.filter((incident) => {
+    if (!incident.social_account_id) return true;
+    const account = (workspaceAccounts ?? []).find((item) => item.id === incident.social_account_id);
+    if (!account) return true;
+    const metadata = account.metadata && typeof account.metadata === "object" && !Array.isArray(account.metadata)
+      ? account.metadata as Record<string, unknown>
+      : null;
+    if (account.status === "disconnected" || metadata?.brandmindArchived === true) {
+      void resolveOperationalEvent(incident.dedupe_key);
+      return false;
+    }
+    return true;
+  });
   const contentById = new Map((content ?? []).map((item) => [item.id, item]));
 
   const { data: workspaceAccounts, error: accountsError } = brandIds.length
@@ -551,8 +564,15 @@ export async function getMcpAttentionItems(userId: string, input: { brandId?: st
     : { data: [], error: null };
   if (accountsError) throw new Error(accountsError.message);
 
+  const activeWorkspaceAccounts = (workspaceAccounts ?? []).filter((account) => {
+    const metadata = account.metadata && typeof account.metadata === "object" && !Array.isArray(account.metadata)
+      ? account.metadata as Record<string, unknown>
+      : null;
+    return account.status !== "disconnected" && metadata?.brandmindArchived !== true;
+  });
+
   const accountById = new Map((workspaceAccounts ?? []).map((account) => [account.id, account]));
-  const unhealthyAccounts = (workspaceAccounts ?? []).flatMap((account) => {
+  const unhealthyAccounts = activeWorkspaceAccounts.flatMap((account) => {
     const analyticsHealth = account.metadata && typeof account.metadata === "object" && !Array.isArray(account.metadata)
       ? (account.metadata as Record<string, unknown>).analyticsHealth
       : null;
