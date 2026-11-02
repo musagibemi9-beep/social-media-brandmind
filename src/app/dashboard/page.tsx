@@ -76,7 +76,7 @@ export default async function DashboardPage() {
       </header>
       <section className="bm-v4-hero" aria-label="Your social growth hub">
         <div className="bm-v4-hero-copy"><p className="bm-v4-eyebrow">YOUR CREATIVE WORKSPACE</p><h2>Your Social Growth Hub</h2><p>From the first idea to your next published post.</p></div>
-        <div className="bm-v4-hero-actions"><Link href="/dashboard/content-studio"><span>＋</span>Create Post</Link><Link href="/plan-studio"><span>▦</span>Plan Content</Link><Link href="/dashboard/calendar"><span>◷</span>Calendar</Link></div>
+        <div className="bm-v4-hero-actions"><Link href="/dashboard/content-studio"><span>＋</span>Create Post</Link><Link href="/plan-studio" target="_blank" rel="noopener noreferrer"><span>▦</span>Plan Content</Link><Link href="/dashboard/calendar"><span>◷</span>Calendar</Link></div>
       </section>
       {brands.length === 0 ? <section className="bm-v4-empty"><h2>Start with your first brand</h2><p>Add a brand to unlock planning, content and publishing.</p><Link href="/dashboard/brands">Create a brand →</Link></section> : <>
       <section className="bm-v4-metrics" aria-label="Publishing metrics from recent content">{metrics.map(m=><Link href={m.href} key={m.label} className={"bm-v4-metric bm-v4-"+m.tone}><span className="bm-v4-metric-icon">{m.icon}</span><span><small>{m.label}</small><strong>{m.value}</strong></span></Link>)}</section>
@@ -96,7 +96,7 @@ export default async function DashboardPage() {
       </div>
       <div className="bm-v4-bottom-grid">
         <section className="bm-v4-panel bm-v4-performance"><div className="bm-v4-panel-head"><div><h2>Publishing Activity</h2><p>Last seven days · saved publishing destinations</p></div><Link href="/dashboard/analytics">Analytics →</Link></div><div className="bm-v4-bars">{activityDays.map(day=><div key={day.label} className="bm-v4-bar-group"><div className="bm-v4-bar-pair"><span style={{height:`${Math.max(3,(day.published/activityMax)*100)}%`}} title={`${day.published} published`}/><span style={{height:`${Math.max(3,(day.scheduled/activityMax)*100)}%`}} title={`${day.scheduled} scheduled`}/></div><small>{day.label}</small></div>)}</div><p className="bm-v4-legend"><span>● Published</span><span>● Scheduled</span></p></section>
-        <section className="bm-v4-panel bm-v4-next"><div className="bm-v4-panel-head"><div><h2>Next Steps</h2><p>Keep your content moving</p></div></div><Link href="/plan-studio">✳ Develop your ideas <span>›</span></Link><Link href="/dashboard/content-studio">✎ Prepare a new post <span>›</span></Link><Link href="/dashboard/calendar">▦ Review your schedule <span>›</span></Link>{failed>0&&<Link href="/dashboard/content?status=failed">! Review failed destinations <span>›</span></Link>}</section>
+        <section className="bm-v4-panel bm-v4-next"><div className="bm-v4-panel-head"><div><h2>Next Steps</h2><p>Keep your content moving</p></div></div><Link href="/plan-studio" target="_blank" rel="noopener noreferrer">✳ Develop your ideas <span>›</span></Link><Link href="/dashboard/content-studio">✎ Prepare a new post <span>›</span></Link><Link href="/dashboard/calendar">▦ Review your schedule <span>›</span></Link>{failed>0&&<Link href="/dashboard/content?status=failed">! Review failed destinations <span>›</span></Link>}</section>
       </div>
       </>}
     </div>
