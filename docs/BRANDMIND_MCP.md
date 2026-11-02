@@ -77,11 +77,12 @@ Social accounts:
 Analytics:
 - `brandmind_get_analytics_health`
 - `brandmind_sync_social_performance`
+- `brandmind_get_system_health`
 - `brandmind_get_analytics`
 
 ### Capability boundaries
 
-The MCP server currently exposes 35 authenticated BrandMind tools across workspace access, Brand Intelligence, Plan Studio, Content Studio, Calendar, publishing, social accounts, monitoring, and analytics. It exposes every current BrandMind backend capability that can be safely represented as an authenticated tool. It does not fabricate capabilities that the product backend does not yet have.
+The MCP server currently exposes 36 authenticated BrandMind tools across workspace access, Brand Intelligence, Plan Studio, Content Studio, Calendar, publishing, social accounts, monitoring, and analytics. It exposes every current BrandMind backend capability that can be safely represented as an authenticated tool. It does not fabricate capabilities that the product backend does not yet have.
 
 Current gaps that still require product implementation:
 - Provider performance ingestion is implemented for published posts on Facebook, Instagram, X, and Bluesky. TikTok and LinkedIn still require additional provider permissions/integration. Account-level follower growth and some provider-specific watch-time/click metrics remain incomplete.
@@ -128,3 +129,14 @@ Possible states:
 - `unchecked`: no analytics sync has tested the connection yet.
 
 Use `brandmind_get_analytics_health` when performance data is missing before assuming the account has no engagement.
+
+
+## Operational monitoring
+
+BrandMind stores structured production incidents in a service-role-only `operational_events` table. Publishing, analytics, and learning worker failures are deduplicated and retained beyond ephemeral runtime logs. Successful recovery resolves the corresponding incident automatically.
+
+`brandmind_get_system_health` returns only incidents and account/publishing/learning health inside the authenticated user's BrandMind workspace. The internal incident table is not readable by anon or authenticated Supabase clients.
+
+The public `/api/health` endpoint exposes only non-sensitive service status, component health booleans/errors, environment, response time, and deployed Git commit. It does not expose user content, social tokens, secrets, or account records.
+
+A GitHub production smoke workflow waits for the canonical BrandMind production domain to serve the exact `main` commit, requires `/api/health` to report healthy, and verifies the canonical application route.

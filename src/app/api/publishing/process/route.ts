@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { publishToSocialAccount, SocialPublishError } from "@/lib/social/social-publishing";
+import { recordOperationalEvent, resolveOperationalEvent } from "@/lib/operations/monitoring";
 
 export const maxDuration = 60;
 
@@ -38,7 +39,7 @@ async function processScheduledPosts(request: Request) {
       if (!claimed) continue;
       await supabase.from("publishing_attempts").insert({ content_target_id: target.id, status: "started" });
       try {
-        const { data: content } = await supabase.from("content_items").select("title,caption,media_urls").eq("id", target.content_id).single();
+        const { data: content } = await supabase.from("content_items").select("brand_id,title,caption,media_urls").eq("id", target.content_id).single();
         const { data: account } = await supabase.from("social_accounts").select("id,platform,provider_account_id,access_token_encrypted,refresh_token_encrypted,token_expires_at,refresh_token_expires_at,metadata").eq("id", target.social_account_id).single();
         if (!content || !account) throw new Error("Publishing target data could not be loaded.");
         const result = await publishToSocialAccount(account, { title: content.title, caption: content.caption, media_urls: Array.isArray(content.media_urls) ? content.media_urls.filter((value): value is string => typeof value === "string") : [] });
@@ -46,18 +47,48 @@ async function processScheduledPosts(request: Request) {
         await supabase.from("content_targets").update({ status: "published", published_at: publishedAt, provider_post_id: result.providerPostId, last_error: null, updated_at: publishedAt }).eq("id", target.id);
         await supabase.from("publishing_attempts").update({ status: "succeeded", provider_response: result.response }).eq("content_target_id", target.id).eq("status", "started");
         await supabase.from("content_items").update({ status: "published", published_at: publishedAt }).eq("id", target.content_id);
+        await resolveOperationalEvent("publishing-target:" + target.id);
         results.push({ id: target.id, status: "published" });
       } catch (publishError) {
         const message = publishError instanceof Error ? publishError.message : "Publishing failed.";
         const providerResponse = publishError instanceof SocialPublishError ? publishError.providerResponse : null;
         await supabase.from("content_targets").update({ status: "failed", last_error: message, updated_at: new Date().toISOString() }).eq("id", target.id);
         await supabase.from("publishing_attempts").update({ status: "failed", error_message: message, provider_response: providerResponse }).eq("content_target_id", target.id).eq("status", "started");
+        const { data: failedContent } = await supabase
+          .from("content_items")
+          .select("brand_id")
+          .eq("id", target.content_id)
+          .maybeSingle();
+        await recordOperationalEvent({
+          dedupeKey: "publishing-target:" + target.id,
+          category: "publishing",
+          severity: "error",
+          source: "api/publishing/process",
+          summary: message,
+          brandId: failedContent?.brand_id ?? null,
+          contentId: target.content_id,
+          contentTargetId: target.id,
+          socialAccountId: target.social_account_id,
+          details: {
+            providerResponse,
+            attemptCount: (target.attempt_count ?? 0) + 1,
+          },
+        });
         results.push({ id: target.id, status: "failed", error: message });
       }
     }
+    await resolveOperationalEvent("worker:publishing-processor");
     return NextResponse.json({ processed: results.length, results });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Publishing processor failed." }, { status: 500 });
+    const message = error instanceof Error ? error.message : "Publishing processor failed.";
+    await recordOperationalEvent({
+      dedupeKey: "worker:publishing-processor",
+      category: "scheduler",
+      severity: "critical",
+      source: "api/publishing/process",
+      summary: message,
+    });
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 

@@ -2,6 +2,7 @@ import "server-only";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getValidSocialAccessToken } from "@/lib/social/social-token-lifecycle";
+import { recordOperationalEvent, resolveOperationalEvent } from "@/lib/operations/monitoring";
 
 const META_VERSION = process.env.META_GRAPH_API_VERSION || "v24.0";
 
@@ -538,6 +539,7 @@ export async function syncSocialPostPerformance(input: {
         // if the learning pipeline is temporarily unavailable.
       }
 
+      await resolveOperationalEvent("analytics-target:" + target.id);
       healthFor(account.id).successes += 1;
       results.push({ targetId: target.id, platform: account.platform, status: "synced" });
     } catch (error) {
@@ -546,6 +548,24 @@ export async function syncSocialPostPerformance(input: {
       const health = healthFor(account.id);
       if (classification === "permission_required") health.permissionErrors.push(message);
       else health.errors.push(message);
+
+      await recordOperationalEvent({
+        dedupeKey: "analytics-target:" + target.id,
+        category: "analytics",
+        severity: classification === "permission_required" ? "warning" : "error",
+        source: "social-performance-sync",
+        summary: message,
+        brandId: contentItem.brand_id,
+        contentId: contentItem.id,
+        contentTargetId: target.id,
+        socialAccountId: account.id,
+        details: {
+          platform: account.platform,
+          providerPostId: target.provider_post_id,
+          classification,
+        },
+      });
+
       results.push({
         targetId: target.id,
         platform: account.platform,
