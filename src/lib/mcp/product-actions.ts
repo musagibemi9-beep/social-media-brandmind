@@ -388,14 +388,21 @@ export async function getMcpOperationalAnalytics(userId: string, input: {
   const since = new Date(Date.now() - days * 86400000).toISOString();
   const admin = createAdminClient();
 
-  const [{ data: content, error: contentError }, { data: accounts, error: accountError }, { data: learning, error: learningError }] = await Promise.all([
+  const [
+    { data: content, error: contentError },
+    { data: accounts, error: accountError },
+    { data: learning, error: learningError },
+    { data: learningProfiles, error: learningProfilesError },
+  ] = await Promise.all([
     admin.from("content_items").select("id,brand_id,status,platform,created_at,published_at").in("brand_id", brandIds).gte("created_at", since),
     admin.from("social_accounts").select("id,brand_id,platform,status,account_name,username").in("brand_id", brandIds),
     admin.from("brandmind_learning_events").select("brand_id,event_type,metadata,created_at").in("brand_id", brandIds).gte("created_at", since),
+    admin.from("brandmind_learning_profiles").select("brand_id,event_counts,feedback_category_counts,platform_counts,last_event_at,updated_at").in("brand_id", brandIds),
   ]);
   if (contentError) throw new Error(contentError.message);
   if (accountError) throw new Error(accountError.message);
   if (learningError) throw new Error(learningError.message);
+  if (learningProfilesError) throw new Error(learningProfilesError.message);
 
   const contentIds = (content ?? []).map((item) => item.id);
   const { data: targets, error: targetsError } = contentIds.length
@@ -453,6 +460,14 @@ export async function getMcpOperationalAnalytics(userId: string, input: {
         acc[event.event_type] = (acc[event.event_type] ?? 0) + 1;
         return acc;
       }, {}),
+      profiles: (learningProfiles ?? []).map((profile) => ({
+        brandId: profile.brand_id,
+        eventCounts: profile.event_counts ?? {},
+        feedbackCategoryCounts: profile.feedback_category_counts ?? {},
+        platformCounts: profile.platform_counts ?? {},
+        lastEventAt: profile.last_event_at,
+        updatedAt: profile.updated_at,
+      })),
     },
     socialPerformance,
     analyticsHealth,
