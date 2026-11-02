@@ -31,7 +31,7 @@ export default async function SocialAccountsPage() {
   const { data: accounts } = brandIds.length
     ? await supabase
         .from("social_accounts")
-        .select("id,brand_id,platform,account_name,username,status,token_expires_at")
+        .select("id,brand_id,platform,account_name,username,status,token_expires_at,metadata")
         .in("brand_id", brandIds)
         .order("created_at", { ascending: false })
     : { data: [] };
@@ -72,6 +72,17 @@ export default async function SocialAccountsPage() {
             username: account.username,
             status: account.status,
             token_expires_at: account.token_expires_at,
+            analytics_status:
+              account.metadata && typeof account.metadata === "object" && !Array.isArray(account.metadata) &&
+              account.metadata.analyticsHealth && typeof account.metadata.analyticsHealth === "object" && !Array.isArray(account.metadata.analyticsHealth)
+                ? String((account.metadata.analyticsHealth as Record<string, unknown>).status ?? "unchecked")
+                : "unchecked",
+            analytics_message:
+              account.metadata && typeof account.metadata === "object" && !Array.isArray(account.metadata) &&
+              account.metadata.analyticsHealth && typeof account.metadata.analyticsHealth === "object" && !Array.isArray(account.metadata.analyticsHealth) &&
+              typeof (account.metadata.analyticsHealth as Record<string, unknown>).message === "string"
+                ? String((account.metadata.analyticsHealth as Record<string, unknown>).message)
+                : null,
           }))}
         />
       </div>
