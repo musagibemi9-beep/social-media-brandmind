@@ -539,20 +539,6 @@ export async function getMcpAttentionItems(userId: string, input: { brandId?: st
     : { data: [], error: null };
   if (targetsError) throw new Error(targetsError.message);
 
-  const rawIncidents = await listOpenOperationalEvents({ brandIds, limit });
-  const incidents = rawIncidents.filter((incident) => {
-    if (!incident.social_account_id) return true;
-    const account = (workspaceAccounts ?? []).find((item) => item.id === incident.social_account_id);
-    if (!account) return true;
-    const metadata = account.metadata && typeof account.metadata === "object" && !Array.isArray(account.metadata)
-      ? account.metadata as Record<string, unknown>
-      : null;
-    if (account.status === "disconnected" || metadata?.brandmindArchived === true) {
-      void resolveOperationalEvent(incident.dedupe_key);
-      return false;
-    }
-    return true;
-  });
   const contentById = new Map((content ?? []).map((item) => [item.id, item]));
 
   const { data: workspaceAccounts, error: accountsError } = brandIds.length
@@ -563,6 +549,24 @@ export async function getMcpAttentionItems(userId: string, input: { brandId?: st
         .order("updated_at", { ascending: false })
     : { data: [], error: null };
   if (accountsError) throw new Error(accountsError.message);
+
+  const rawIncidents = await listOpenOperationalEvents({ brandIds, limit });
+  const staleIncidentKeys: string[] = [];
+  const incidents = rawIncidents.filter((incident) => {
+    if (!incident.social_account_id) return true;
+    const account = (workspaceAccounts ?? []).find((item) => item.id === incident.social_account_id);
+    if (!account) return true;
+    const metadata = account.metadata && typeof account.metadata === "object" && !Array.isArray(account.metadata)
+      ? account.metadata as Record<string, unknown>
+      : null;
+    const stale = account.status === "disconnected" || metadata?.brandmindArchived === true;
+    if (stale) staleIncidentKeys.push(incident.dedupe_key);
+    return !stale;
+  });
+
+  if (staleIncidentKeys.length) {
+    await Promise.all(staleIncidentKeys.map((key) => resolveOperationalEvent(key)));
+  }
 
   const activeWorkspaceAccounts = (workspaceAccounts ?? []).filter((account) => {
     const metadata = account.metadata && typeof account.metadata === "object" && !Array.isArray(account.metadata)
