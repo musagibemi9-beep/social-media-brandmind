@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { publishToSocialAccount, SocialPublishError } from "@/lib/social/social-publishing";
+import { recordOperationalEvent, resolveOperationalEvent } from "@/lib/operations/monitoring";
 
 export async function POST(request: Request) {
   try {
@@ -103,12 +104,29 @@ export async function POST(request: Request) {
         const publishedAt = new Date().toISOString();
         await db.from("content_targets").update({ status: "published", published_at: publishedAt, provider_post_id: result.providerPostId, last_error: null, updated_at: publishedAt }).eq("id", target.id);
         await db.from("publishing_attempts").update({ status: "succeeded", provider_response: result.response }).eq("content_target_id", target.id).eq("status", "started");
+        await resolveOperationalEvent("publishing-target:" + target.id);
         results.push({ targetId: target.id, accountId: account.id, platform: account.platform, accountName: account.account_name || account.username || "Account", status: "published", providerPostId: result.providerPostId });
       } catch (error) {
         const message = error instanceof Error ? error.message : "Publishing failed.";
         const providerResponse = error instanceof SocialPublishError ? error.providerResponse : null;
         await db.from("content_targets").update({ status: "failed", last_error: message, updated_at: new Date().toISOString() }).eq("id", target.id);
         await db.from("publishing_attempts").update({ status: "failed", error_message: message, provider_response: providerResponse }).eq("content_target_id", target.id).eq("status", "started");
+        await recordOperationalEvent({
+          dedupeKey: "publishing-target:" + target.id,
+          category: "publishing",
+          severity: "error",
+          source: "api/publishing/publish-now",
+          summary: message,
+          brandId,
+          contentId: content.id,
+          contentTargetId: target.id,
+          socialAccountId: account.id,
+          details: {
+            platform: account.platform,
+            providerResponse,
+            attemptCount: target.attempt_count ?? 1,
+          },
+        });
         results.push({ targetId: target.id, accountId: account.id, platform: account.platform, accountName: account.account_name || account.username || "Account", status: "failed", error: message });
       }
     }
@@ -165,6 +183,14 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ contentId: content.id, published, failed, results }, { status: published > 0 ? 200 : 502 });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Publish failed." }, { status: 500 });
+    const message = error instanceof Error ? error.message : "Publish failed.";
+    await recordOperationalEvent({
+      dedupeKey: "publishing-request:" + (typeof crypto?.randomUUID === "function" ? crypto.randomUUID() : Date.now().toString()),
+      category: "publishing",
+      severity: "error",
+      source: "api/publishing/publish-now",
+      summary: message,
+    });
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
