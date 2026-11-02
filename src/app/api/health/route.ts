@@ -82,7 +82,7 @@ export async function GET() {
     checks: Object.fromEntries(
       Object.entries(checks).map(([name, check]) => [
         name,
-        check.ok ? { ok: true } : { ok: false, error: check.error },
+        { ok: check.ok },
       ]),
     ),
     workers: workerHealth.map((worker) => ({
@@ -93,7 +93,6 @@ export async function GET() {
       ageMs: worker.ageMs,
       maxAgeMs: worker.maxAgeMs,
       lastDurationMs: worker.lastDurationMs,
-      lastError: worker.lastError,
     })),
     incidents: incidentSummary,
     responseTimeMs: Date.now() - startedAt,
