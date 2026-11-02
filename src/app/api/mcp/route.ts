@@ -889,8 +889,6 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
       .maybeSingle();
     if (error || !account) throw new Error("Social account not found.");
     if (!brandIds.includes(account.brand_id)) throw new Error("Social account is not in the connected BrandMind workspace.");
-    if (!account.access_token_encrypted) throw new Error("Social account has no access token.");
-
     const accountSummary = {
       id: account.id,
       platform: account.platform,
@@ -905,22 +903,74 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
     };
 
     try {
-      const { getValidSocialAccessToken } = await import("@/lib/social/social-token-lifecycle");
-      const token = await getValidSocialAccessToken(account);
-
-      if (account.platform === "facebook" || account.platform === "instagram") {
-        const response = await fetch(
-          "https://graph.facebook.com/v24.0/me/permissions?access_token=" + encodeURIComponent(token),
-          { cache: "no-store" },
-        );
-        const data = await response.json().catch(() => ({}));
+      if (account.platform === "bluesky") {
+        const { getBlueskyOAuthClient } = await import("@/lib/social/bluesky-oauth");
+        const oauthClient = await getBlueskyOAuthClient();
+        const session = await oauthClient.restore(account.provider_account_id);
+        const agent = new (await import("@atproto/api")).Agent(session);
+        const profile = await agent.getProfile({ actor: account.provider_account_id });
         return {
           account: accountSummary,
           provider: {
-            ok: response.ok,
+            ok: Boolean(profile.success),
+            status: profile.success ? 200 : null,
+            profile: profile.success
+              ? { did: profile.data.did ?? account.provider_account_id, handle: profile.data.handle ?? null }
+              : null,
+            error: profile.success ? null : "Unable to load Bluesky profile.",
+          },
+        };
+      }
+
+      if (!account.access_token_encrypted) {
+        throw new Error("Social account has no access token.");
+      }
+
+      const { getValidSocialAccessToken } = await import("@/lib/social/social-token-lifecycle");
+      const token = await getValidSocialAccessToken(account);
+
+      if (account.platform === "facebook") {
+        const pageUrl = new URL(
+          "https://graph.facebook.com/v24.0/" + encodeURIComponent(account.provider_account_id),
+        );
+        pageUrl.searchParams.set("fields", "id,name");
+        pageUrl.searchParams.set("access_token", token);
+        const response = await fetch(pageUrl, { cache: "no-store" });
+        const data = await response.json().catch(() => ({}));
+        const providerId = typeof data?.id === "string" ? data.id : null;
+        return {
+          account: accountSummary,
+          provider: {
+            ok: response.ok && providerId === account.provider_account_id,
             status: response.status,
-            permissions: data?.data ?? [],
-            error: data?.error ?? null,
+            profile: response.ok ? { id: providerId, name: data?.name ?? null } : null,
+            error: response.ok ? null : data?.error ?? data,
+          },
+        };
+      }
+
+      if (account.platform === "instagram") {
+        const directInstagram = account.metadata?.connectionMethod === "instagram_login";
+        const base = directInstagram ? "https://graph.instagram.com/v24.0" : "https://graph.facebook.com/v24.0";
+        const identifier = directInstagram ? "me" : encodeURIComponent(account.provider_account_id);
+        const profileUrl = new URL(base + "/" + identifier);
+        profileUrl.searchParams.set("fields", directInstagram ? "user_id,username,name" : "id,username,name");
+        profileUrl.searchParams.set("access_token", token);
+        const response = await fetch(profileUrl, { cache: "no-store" });
+        const data = await response.json().catch(() => ({}));
+        const providerId =
+          typeof data?.user_id === "string" ? data.user_id :
+          typeof data?.id === "string" ? data.id :
+          null;
+        return {
+          account: accountSummary,
+          provider: {
+            ok: response.ok && providerId === account.provider_account_id,
+            status: response.status,
+            profile: response.ok
+              ? { id: providerId, username: data?.username ?? null, name: data?.name ?? null }
+              : null,
+            error: response.ok ? null : data?.error ?? data,
           },
         };
       }
@@ -959,26 +1009,6 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
         };
       }
 
-      if (account.platform === "bluesky") {
-        const service = typeof account.metadata?.service === "string" ? account.metadata.service : "https://public.api.bsky.app";
-        const url = new URL(service.replace(/\/$/, "") + "/xrpc/app.bsky.actor.getProfile");
-        url.searchParams.set("actor", account.provider_account_id);
-        const response = await fetch(url, {
-          headers: { Authorization: "Bearer " + token },
-          cache: "no-store",
-        });
-        const data = await response.json().catch(() => ({}));
-        return {
-          account: accountSummary,
-          provider: {
-            ok: response.ok,
-            status: response.status,
-            profile: response.ok ? { did: data?.did ?? null, handle: data?.handle ?? null } : null,
-            error: response.ok ? null : data,
-          },
-        };
-      }
-
       return {
         account: accountSummary,
         provider: {
@@ -990,7 +1020,7 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
       };
     } catch (healthError) {
       const message = healthError instanceof Error ? healthError.message : "Provider authorization check failed.";
-      const authorizationFailure = /authorization refresh failed|authorization has expired|refresh authorization has expired|no access token|invalid token|token was invalid/i.test(message);
+      const authorizationFailure = /authorization refresh failed|authorization has expired|refresh authorization has expired|no access token|invalid token|token was invalid|oauth session|session not found|invalid.*session/i.test(message);
 
       if (authorizationFailure) {
         try {
