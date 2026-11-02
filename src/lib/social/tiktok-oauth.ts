@@ -2,7 +2,7 @@ import "server-only";
 
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-export const TIKTOK_OAUTH_SCOPES = ["user.info.basic", "video.publish"] as const;
+export const TIKTOK_OAUTH_SCOPES = ["user.info.basic", "video.publish", "video.list"] as const;
 
 function secret() {
   const value = process.env.TIKTOK_CLIENT_SECRET;
