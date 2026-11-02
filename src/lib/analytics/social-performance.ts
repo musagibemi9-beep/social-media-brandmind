@@ -553,25 +553,38 @@ export async function syncSocialPostPerformance(input: {
       const message = error instanceof Error ? error.message.slice(0, 500) : "Performance sync failed.";
       const classification = classifyAnalyticsError(message);
       const health = healthFor(account.id);
-      if (classification === "permission_required") health.permissionErrors.push(message);
-      else health.errors.push(message);
+      if (classification === "permission_required") {
+        health.permissionErrors.push(message);
+      } else if (classification === "error") {
+        health.errors.push(message);
+      }
 
-      await recordOperationalEvent({
-        dedupeKey: "analytics-target:" + target.id,
-        category: "analytics",
-        severity: classification === "permission_required" ? "warning" : "error",
-        source: "social-performance-sync",
-        summary: message,
-        brandId: contentItem.brand_id,
-        contentId: contentItem.id,
-        contentTargetId: target.id,
-        socialAccountId: account.id,
-        details: {
-          platform: account.platform,
-          providerPostId: target.provider_post_id,
-          classification,
-        },
-      });
+      if (classification === "unavailable") {
+        await resolveOperationalEvent("analytics-target:" + target.id);
+      } else {
+        await recordOperationalEvent({
+          dedupeKey: "analytics-target:" + target.id,
+          category: "analytics",
+          severity: classification === "permission_required" ? "warning" : "error",
+          source: "social-performance-sync",
+          summary: classification === "permission_required"
+            ? "Provider analytics permission is required for this published post."
+            : message,
+          brandId: contentItem.brand_id,
+          contentId: contentItem.id,
+          contentTargetId: target.id,
+          socialAccountId: account.id,
+          details: {
+            platform: account.platform,
+            providerPostId: target.provider_post_id,
+            classification,
+            providerMessage: message,
+            recommendedAction: classification === "permission_required"
+              ? "Reconnect the account after the provider app has the required analytics permission or review feature."
+              : "Review the provider response and retry the performance sync.",
+          },
+        });
+      }
 
       results.push({
         targetId: target.id,
