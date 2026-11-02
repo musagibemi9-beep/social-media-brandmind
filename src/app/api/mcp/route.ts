@@ -2,13 +2,14 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { verifyAccessToken } from "@/lib/oauth/server";
 import { addMcpPlanIdeas, createMcpCampaignPlan, getMcpBrandContext, getMcpPlan, loadMcpWorkspaceScope } from "@/lib/mcp/ai-actions";
+import { cancelMcpSchedule, deleteMcpContent, disconnectMcpSocialAccount, getMcpAttentionItems, getMcpCalendar, getMcpContent, getMcpOperationalAnalytics, getMcpPublishingStatus, rescheduleMcpTarget, retryMcpPublishing, scheduleMcpContent, updateMcpContent } from "@/lib/mcp/product-actions";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const PROTOCOL_VERSION = "2025-06-18";
 const SERVER_NAME = "brandmind";
-const SERVER_VERSION = "0.3.0";
+const SERVER_VERSION = "0.4.0";
 
 type JsonRpcRequest = {
   jsonrpc?: string;
@@ -173,6 +174,195 @@ const tools = [
       additionalProperties: false,
     },
     annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+  },
+  {
+    name: "brandmind_get_content",
+    title: "Get BrandMind content item",
+    description: "Load one BrandMind content item together with its publishing destinations and status. Use before editing, scheduling, canceling, or diagnosing a post.",
+    inputSchema: {
+      type: "object",
+      required: ["contentId"],
+      properties: { contentId: { type: "string" } },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+    securitySchemes: [{ type: "oauth2", scopes: ["brandmind:read"] }],
+  },
+  {
+    name: "brandmind_update_content",
+    title: "Update BrandMind content",
+    description: "Edit an existing BrandMind draft or approved content item. This does not publish it.",
+    inputSchema: {
+      type: "object",
+      required: ["contentId"],
+      properties: {
+        contentId: { type: "string" },
+        title: { type: "string" },
+        caption: { type: "string" },
+        hashtags: { type: "array", items: { type: "string" } },
+        objective: { type: ["string", "null"] },
+        platform: { type: "string" },
+        format: { type: "string" },
+        sourceUrl: { type: ["string", "null"] },
+        mediaUrls: { type: "array", items: { type: "string", format: "uri" } },
+        status: { type: "string", enum: ["draft", "approved", "archived"] },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
+    securitySchemes: [{ type: "oauth2", scopes: ["brandmind:write"] }],
+  },
+  {
+    name: "brandmind_delete_content",
+    title: "Delete BrandMind content",
+    description: "Delete a BrandMind content item and its BrandMind publishing targets. This cannot remove copies already published on external social networks.",
+    inputSchema: {
+      type: "object",
+      required: ["contentId"],
+      properties: { contentId: { type: "string" } },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: true },
+    securitySchemes: [{ type: "oauth2", scopes: ["brandmind:write"] }],
+  },
+  {
+    name: "brandmind_get_calendar",
+    title: "Read BrandMind calendar",
+    description: "Read scheduled and historical publishing destinations from BrandMind's content calendar, optionally limited to a brand and time window.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        brandId: { type: "string" },
+        start: { type: "string", description: "Optional ISO date-time lower bound." },
+        end: { type: "string", description: "Optional ISO date-time upper bound." },
+        limit: { type: "integer", minimum: 1, maximum: 500, default: 200 },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+    securitySchemes: [{ type: "oauth2", scopes: ["brandmind:read"] }],
+  },
+  {
+    name: "brandmind_schedule_post",
+    title: "Schedule BrandMind post",
+    description: "Schedule an existing BrandMind content item to one or more connected social accounts at a future time.",
+    inputSchema: {
+      type: "object",
+      required: ["contentId", "socialAccountIds", "scheduledAt"],
+      properties: {
+        contentId: { type: "string" },
+        socialAccountIds: { type: "array", minItems: 1, items: { type: "string" } },
+        scheduledAt: { type: "string", description: "Future ISO date-time." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: true },
+    securitySchemes: [{ type: "oauth2", scopes: ["brandmind:write"] }],
+  },
+  {
+    name: "brandmind_reschedule_post",
+    title: "Reschedule BrandMind destination",
+    description: "Move one queued or failed publishing destination to a new future time.",
+    inputSchema: {
+      type: "object",
+      required: ["targetId", "scheduledAt"],
+      properties: {
+        targetId: { type: "string" },
+        scheduledAt: { type: "string", description: "Future ISO date-time." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: true },
+    securitySchemes: [{ type: "oauth2", scopes: ["brandmind:write"] }],
+  },
+  {
+    name: "brandmind_cancel_schedule",
+    title: "Cancel BrandMind scheduled destination",
+    description: "Cancel one BrandMind publishing destination that has not already published or entered publishing.",
+    inputSchema: {
+      type: "object",
+      required: ["targetId"],
+      properties: { targetId: { type: "string" } },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: true },
+    securitySchemes: [{ type: "oauth2", scopes: ["brandmind:write"] }],
+  },
+  {
+    name: "brandmind_get_publishing_status",
+    title: "Get BrandMind publishing status",
+    description: "Inspect queued, publishing, published, failed, or canceled destinations and their publishing attempts.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        contentId: { type: "string" },
+        targetId: { type: "string" },
+        status: { type: "string", enum: ["queued", "publishing", "published", "failed", "canceled"] },
+        limit: { type: "integer", minimum: 1, maximum: 300, default: 100 },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+    securitySchemes: [{ type: "oauth2", scopes: ["brandmind:read"] }],
+  },
+  {
+    name: "brandmind_retry_publish",
+    title: "Retry failed BrandMind publishing",
+    description: "Requeue one failed publishing destination for BrandMind's automatic publishing worker.",
+    inputSchema: {
+      type: "object",
+      required: ["targetId"],
+      properties: { targetId: { type: "string" } },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: true },
+    securitySchemes: [{ type: "oauth2", scopes: ["brandmind:write"] }],
+  },
+  {
+    name: "brandmind_get_analytics",
+    title: "Get BrandMind operational analytics",
+    description: "Return BrandMind operational analytics for content, publishing destinations, connected accounts, and learning events. This currently excludes provider reach, impressions, clicks, comments, and follower growth.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        brandId: { type: "string" },
+        days: { type: "integer", minimum: 1, maximum: 365, default: 30 },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+    securitySchemes: [{ type: "oauth2", scopes: ["brandmind:read"] }],
+  },
+  {
+    name: "brandmind_get_attention_items",
+    title: "Get BrandMind items needing attention",
+    description: "List failed or currently publishing destinations that may need review, retry, or troubleshooting.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        brandId: { type: "string" },
+        limit: { type: "integer", minimum: 1, maximum: 100, default: 50 },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+    securitySchemes: [{ type: "oauth2", scopes: ["brandmind:read"] }],
+  },
+  {
+    name: "brandmind_disconnect_account",
+    title: "Disconnect BrandMind social account",
+    description: "Disconnect one social account from a BrandMind brand. This can stop future publishing to that destination and should only be used when the user clearly requests disconnection.",
+    inputSchema: {
+      type: "object",
+      required: ["brandId", "socialAccountId"],
+      properties: {
+        brandId: { type: "string" },
+        socialAccountId: { type: "string" },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: true },
+    securitySchemes: [{ type: "oauth2", scopes: ["brandmind:write"] }],
   },
   {
     name: "brandmind_upload_media",
@@ -389,6 +579,103 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
     return { account: { id: account.id, platform: account.platform, accountName: account.account_name, providerAccountId: account.provider_account_id, status: account.status }, provider: { ok: true, status: null, permissions: [], error: null } };
   }
 
+  if (name === "brandmind_get_content") {
+    const contentId = typeof args.contentId === "string" ? args.contentId : "";
+    if (!contentId) throw new Error("contentId is required.");
+    return getMcpContent(userId, { contentId });
+  }
+
+  if (name === "brandmind_update_content") {
+    const contentId = typeof args.contentId === "string" ? args.contentId : "";
+    if (!contentId) throw new Error("contentId is required.");
+    return updateMcpContent(userId, {
+      contentId,
+      title: typeof args.title === "string" ? args.title : undefined,
+      caption: typeof args.caption === "string" ? args.caption : undefined,
+      hashtags: Array.isArray(args.hashtags) ? args.hashtags.filter((value): value is string => typeof value === "string") : undefined,
+      objective: args.objective === null ? null : typeof args.objective === "string" ? args.objective : undefined,
+      platform: typeof args.platform === "string" ? args.platform : undefined,
+      format: typeof args.format === "string" ? args.format : undefined,
+      sourceUrl: args.sourceUrl === null ? null : typeof args.sourceUrl === "string" ? args.sourceUrl : undefined,
+      mediaUrls: Array.isArray(args.mediaUrls) ? args.mediaUrls.filter((value): value is string => typeof value === "string") : undefined,
+      status: args.status === "draft" || args.status === "approved" || args.status === "archived" ? args.status : undefined,
+    });
+  }
+
+  if (name === "brandmind_delete_content") {
+    const contentId = typeof args.contentId === "string" ? args.contentId : "";
+    if (!contentId) throw new Error("contentId is required.");
+    return deleteMcpContent(userId, { contentId });
+  }
+
+  if (name === "brandmind_get_calendar") {
+    return getMcpCalendar(userId, {
+      brandId: typeof args.brandId === "string" ? args.brandId : undefined,
+      start: typeof args.start === "string" ? args.start : undefined,
+      end: typeof args.end === "string" ? args.end : undefined,
+      limit: typeof args.limit === "number" ? args.limit : undefined,
+    });
+  }
+
+  if (name === "brandmind_schedule_post") {
+    const contentId = typeof args.contentId === "string" ? args.contentId : "";
+    const scheduledAt = typeof args.scheduledAt === "string" ? args.scheduledAt : "";
+    const socialAccountIds = Array.isArray(args.socialAccountIds)
+      ? args.socialAccountIds.filter((value): value is string => typeof value === "string")
+      : [];
+    if (!contentId || !scheduledAt || !socialAccountIds.length) throw new Error("contentId, socialAccountIds and scheduledAt are required.");
+    return scheduleMcpContent(userId, { contentId, socialAccountIds, scheduledAt });
+  }
+
+  if (name === "brandmind_reschedule_post") {
+    const targetId = typeof args.targetId === "string" ? args.targetId : "";
+    const scheduledAt = typeof args.scheduledAt === "string" ? args.scheduledAt : "";
+    if (!targetId || !scheduledAt) throw new Error("targetId and scheduledAt are required.");
+    return rescheduleMcpTarget(userId, { targetId, scheduledAt });
+  }
+
+  if (name === "brandmind_cancel_schedule") {
+    const targetId = typeof args.targetId === "string" ? args.targetId : "";
+    if (!targetId) throw new Error("targetId is required.");
+    return cancelMcpSchedule(userId, { targetId });
+  }
+
+  if (name === "brandmind_get_publishing_status") {
+    return getMcpPublishingStatus(userId, {
+      contentId: typeof args.contentId === "string" ? args.contentId : undefined,
+      targetId: typeof args.targetId === "string" ? args.targetId : undefined,
+      status: typeof args.status === "string" ? args.status : undefined,
+      limit: typeof args.limit === "number" ? args.limit : undefined,
+    });
+  }
+
+  if (name === "brandmind_retry_publish") {
+    const targetId = typeof args.targetId === "string" ? args.targetId : "";
+    if (!targetId) throw new Error("targetId is required.");
+    return retryMcpPublishing(userId, { targetId });
+  }
+
+  if (name === "brandmind_get_analytics") {
+    return getMcpOperationalAnalytics(userId, {
+      brandId: typeof args.brandId === "string" ? args.brandId : undefined,
+      days: typeof args.days === "number" ? args.days : undefined,
+    });
+  }
+
+  if (name === "brandmind_get_attention_items") {
+    return getMcpAttentionItems(userId, {
+      brandId: typeof args.brandId === "string" ? args.brandId : undefined,
+      limit: typeof args.limit === "number" ? args.limit : undefined,
+    });
+  }
+
+  if (name === "brandmind_disconnect_account") {
+    const brandId = typeof args.brandId === "string" ? args.brandId : "";
+    const socialAccountId = typeof args.socialAccountId === "string" ? args.socialAccountId : "";
+    if (!brandId || !socialAccountId) throw new Error("brandId and socialAccountId are required.");
+    return disconnectMcpSocialAccount(userId, { brandId, socialAccountId });
+  }
+
   if (name === "brandmind_upload_media") {
     const brandId = typeof args.brandId === "string" ? args.brandId : "";
     if (!brandIds.includes(brandId)) throw new Error("Brand is not in the connected BrandMind workspace.");
@@ -566,7 +853,7 @@ export async function POST(request: Request) {
       protocolVersion: PROTOCOL_VERSION,
       capabilities: { tools: {} },
       serverInfo: { name: SERVER_NAME, version: SERVER_VERSION },
-      instructions: "BrandMind is a brand-aware social planning and publishing operating system. Read Brand Intelligence before creating tailored work, inspect Plan Studio before changing plans, and use planning tools to save ideas or campaigns. Before publishing, list accounts and require the user to clearly request publication.",
+      instructions: "BrandMind is a brand-aware social planning and publishing operating system. Read Brand Intelligence before tailored work, inspect Plan Studio before changing plans, and use planning tools to save ideas or campaigns. Content can be created, edited, scheduled, moved, canceled, published, monitored, retried, and analyzed through BrandMind tools. Treat delete, disconnect, schedule, cancel, retry, and publish as consequential actions and follow the connected client confirmation policy. Before publishing, list accounts and require a clear user request or an already-authorized automation.",
     });
   }
 
@@ -599,6 +886,11 @@ export async function POST(request: Request) {
       "brandmind_get_plan",
       "brandmind_list_accounts",
       "brandmind_list_content",
+      "brandmind_get_content",
+      "brandmind_get_calendar",
+      "brandmind_get_publishing_status",
+      "brandmind_get_analytics",
+      "brandmind_get_attention_items",
       "brandmind_check_account",
     ]);
     const requiredScope = readOnlyTools.has(name) ? "brandmind:read" : "brandmind:write";
