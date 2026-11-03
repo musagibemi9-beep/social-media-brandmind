@@ -4,6 +4,7 @@ import { evaluateWorkerHeartbeats, type WorkerHeartbeatRow } from "@/lib/operati
 import { evaluatePublishingQueueHealth } from "@/lib/operations/publishing-queue-health";
 import { recordOperationalEvent, resolveOperationalEvent } from "@/lib/operations/monitoring";
 import { getPublishingAuthorizationHealth } from "@/lib/publishing/recovery-guidance";
+import { markWorkerFailed, markWorkerStarted, markWorkerSucceeded } from "@/lib/operations/worker-heartbeats";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -34,6 +35,9 @@ async function processWatchdog(request: Request) {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   }
 
+  const startedAtMs = Date.now();
+  await markWorkerStarted("production-watchdog");
+
   try {
     const admin = createAdminClient();
     const { data: heartbeatRows, error } = await admin
@@ -42,7 +46,8 @@ async function processWatchdog(request: Request) {
       .order("worker_key");
     if (error) throw error;
 
-    const workerHealth = evaluateWorkerHeartbeats((heartbeatRows ?? []) as WorkerHeartbeatRow[]);
+    const workerHealth = evaluateWorkerHeartbeats((heartbeatRows ?? []) as WorkerHeartbeatRow[])
+      .filter((worker) => worker.key !== "production-watchdog");
 
     for (const worker of workerHealth) {
       const dedupeKey = `watchdog-worker:${worker.key}`;
@@ -202,6 +207,17 @@ async function processWatchdog(request: Request) {
     await resolveOperationalEvent("worker:production-watchdog");
     const hasProblems = unhealthy.length > 0 || queueIssues.length > 0;
 
+    await markWorkerSucceeded("production-watchdog", startedAtMs, {
+      workersChecked: workerHealth.length,
+      unhealthyWorkers: unhealthy.length,
+      accountsChecked: (connectedAccounts ?? []).length,
+      accountsExpiredMarked: expiredAuthorizationAccounts,
+      queueActive: (targetRows ?? []).length,
+      queueOverdue: queueIssues.filter((item) => item.kind === "overdue").length,
+      queueStalled: queueIssues.filter((item) => item.kind === "stalled").length,
+      hasProblems,
+    });
+
     return NextResponse.json({
       ok: !hasProblems,
       checked: workerHealth.length,
@@ -229,6 +245,7 @@ async function processWatchdog(request: Request) {
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Production watchdog failed.";
+    await markWorkerFailed("production-watchdog", startedAtMs, message);
     await recordOperationalEvent({
       dedupeKey: "worker:production-watchdog",
       category: "system",
