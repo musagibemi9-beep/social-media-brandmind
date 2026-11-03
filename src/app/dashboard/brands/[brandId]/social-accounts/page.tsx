@@ -26,7 +26,7 @@ function analyticsStateTone(status: string) {
 function analyticsStateLabel(status: string) {
   if (status === "ready") return "Analytics ready";
   if (status === "permission_required") return "Analytics permission required";
-  if (status === "unsupported") return "Analytics not supported";
+  if (status === "unsupported") return "Analytics not enabled";
   if (status === "error") return "Analytics error";
   return "Analytics not checked";
 }
@@ -219,7 +219,8 @@ export default function SocialAccountsPage({ params }: { params: Promise<{ brand
                     <p className="truncate text-sm font-medium text-white/75">{account.accountName ?? account.username ?? account.providerAccountId}</p>
                     <p className={`mt-1 text-xs ${accountStateTone(account.status)}`}>{account.platform === "facebook" ? "Facebook Page" : "Instagram account"} · {account.status}</p>
                     <p className={`mt-1 text-[11px] font-semibold ${analyticsStateTone(account.analyticsStatus)}`}>{analyticsStateLabel(account.analyticsStatus)}</p>
-                    {account.analyticsStatus === "permission_required" ? <p className="mt-2 text-[11px] leading-4 text-amber-100/60">Publishing is connected. Performance metrics need additional Meta analytics permission or app review. Reconnect after that permission is available.</p> : null}
+                    {account.analyticsStatus === "permission_required" ? <p className="mt-2 text-[11px] leading-4 text-amber-100/60">Publishing is connected. Performance metrics need additional provider permission or app review.</p> : null}
+                    {account.analyticsStatus === "unsupported" && account.analyticsMessage ? <p className="mt-2 text-[11px] leading-4 text-white/40">{account.analyticsMessage}</p> : null}
                     {account.analyticsStatus === "error" && account.analyticsMessage ? <p className="mt-2 text-[11px] leading-4 text-rose-200/55">{account.analyticsMessage}</p> : null}
                     {account.lastError ? <p className="mt-2 text-[11px] leading-4 text-rose-200/55">{account.lastError}</p> : null}
                   </div>
@@ -255,6 +256,7 @@ export default function SocialAccountsPage({ params }: { params: Promise<{ brand
                         <p className={`mt-1 text-xs ${accountStateTone(account.status)}`}>{account.status}</p>
                         <p className={`mt-1 text-[11px] font-semibold ${analyticsStateTone(account.analyticsStatus)}`}>{analyticsStateLabel(account.analyticsStatus)}</p>
                         {account.analyticsStatus === "permission_required" ? <p className="mt-2 text-[11px] leading-4 text-amber-100/60">Publishing is connected, but analytics needs an additional provider permission.</p> : null}
+                        {account.analyticsStatus === "unsupported" && account.analyticsMessage ? <p className="mt-2 text-[11px] leading-4 text-white/40">{account.analyticsMessage}</p> : null}
                         {account.analyticsStatus === "error" && account.analyticsMessage ? <p className="mt-2 text-[11px] leading-4 text-rose-200/55">{account.analyticsMessage}</p> : null}
                         {account.lastError ? <p className="mt-2 text-[11px] leading-4 text-rose-200/55">{account.lastError}</p> : null}
                       </div>
