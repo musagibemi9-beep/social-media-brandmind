@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { evaluateWorkerHeartbeats, type WorkerHeartbeatRow } from "@/lib/operations/health";
+import { evaluateWorkerHeartbeats, incidentsAllowHealthyStatus, type WorkerHeartbeatRow } from "@/lib/operations/health";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -76,7 +76,7 @@ export async function GET() {
       }]
     : evaluateWorkerHeartbeats((heartbeatRows ?? []) as WorkerHeartbeatRow[]);
 
-  const healthy =
+  const infrastructureHealthy =
     Object.values(checks).every((check) => check.ok) &&
     workerHealth.every((worker) => worker.ok);
   const { data: incidents } = await admin
@@ -94,6 +94,7 @@ export async function GET() {
     latestAt: incidents?.[0]?.last_seen_at ?? null,
   };
 
+  const healthy = infrastructureHealthy && incidentsAllowHealthyStatus(incidentSummary);
   const commit = process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.GITHUB_SHA ?? null;
 
   return NextResponse.json({
