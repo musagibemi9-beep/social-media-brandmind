@@ -151,5 +151,20 @@ begin
 end;
 $test_owner_management$;
 
+
+do $test_column_privileges$
+begin
+  if not has_column_privilege('authenticated','public.workspace_members','role','UPDATE')
+     or has_column_privilege('authenticated','public.workspace_members','workspace_id','UPDATE')
+     or has_column_privilege('authenticated','public.workspace_members','user_id','UPDATE')
+     or has_column_privilege('authenticated','public.workspace_members','created_at','UPDATE') then
+    raise exception 'Authenticated membership UPDATE grants are too broad.';
+  end if;
+  if (select auth.uid()) is null then
+    raise exception 'RLS scenario has no authenticated identity.';
+  end if;
+end;
+$test_column_privileges$;
+
 rollback;
 select 'PASS: two workspaces; cross-tenant reads and writes blocked; owner/admin permissions and owner bootstrap preserved; test fixtures rolled back.' as result;

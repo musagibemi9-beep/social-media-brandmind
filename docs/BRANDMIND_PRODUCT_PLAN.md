@@ -322,3 +322,10 @@ Scope: unified content list, status filters, search, preview, edit, publish and 
 **Migration:** `supabase/migrations/20261103043000_fix_workspace_membership_authorization.sql`.
 **Regression:** `supabase/tests/20261103_workspace_membership_isolation.sql`.
 **Release rule:** Do not claim the entire SaaS is tenant-certified until the remaining endpoint and storage tests pass.
+
+
+### P0 follow-up — public membership helper and role-column write permissions
+
+**Applied and verified:** Scoped authenticated UPDATE to `workspace_members.role`; browser roles cannot edit membership identity or `created_at`. Converted the exposed `public.is_workspace_member` SECURITY DEFINER into a SECURITY INVOKER wrapper around a non-exposed helper. All transactional two-tenant RLS regressions pass after both changes. Supabase security advisor no longer flags the exposed definer function. Advisor still flags `pg_net` in public and disabled leaked-password protection (both tracked for separate review).
+
+**Migrations:** `20261103044500_restrict_workspace_membership_update_columns.sql`, `20261103045000_harden_public_membership_helper.sql`.
