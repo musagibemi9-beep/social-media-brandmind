@@ -205,7 +205,10 @@ export default async function ContentLibraryPage({
             <h1 className="mt-2 text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">Library</h1>
             <p className="mt-2 text-sm text-white/35">Everything you have created, scheduled, published or needs attention.</p>
           </div>
-          <Link href="/dashboard/content-studio" className="inline-flex justify-center rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 transition hover:bg-zinc-100">+ Create content</Link>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/dashboard/publishing/recovery" className="inline-flex items-center rounded-xl border border-amber-200/20 px-4 py-2.5 text-xs font-semibold text-amber-100/85">Verify unconfirmed posts →</Link>
+            <Link href="/dashboard/content-studio" className="inline-flex justify-center rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 transition hover:bg-zinc-100">+ Create content</Link>
+          </div>
         </header>
 
         <div className="mt-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
