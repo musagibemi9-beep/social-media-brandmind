@@ -12,7 +12,7 @@ declare
  v_target_b uuid;
  v_state text;
 begin
- select brand_id, min(id), max(id)
+ select brand_id, (array_agg(id order by id::text))[1], (array_agg(id order by id::text))[2]
  into v_brand, v_account_a, v_account_b
  from public.social_accounts
  group by brand_id
