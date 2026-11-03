@@ -2,10 +2,15 @@
 import {useMemo,useState} from "react";
 import {generateRecurrencePreview,type RecurrenceRule} from "@/lib/publishing/recurrence-preview";
 
-type Props={onChooseDate:(localDateTime:string)=>void};
+type Props={onChooseDate:(localDateTime:string)=>void;brands:{id:string;name:string}[]};
 function isoLocal(d:Date){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");}
 const names=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
-export default function RecurringCalendarPlanner({onChooseDate}:Props){
+export default function RecurringCalendarPlanner({onChooseDate,brands}:Props){
+  const [brandId,setBrandId]=useState(brands[0]?.id??"");
+  const [campaignName,setCampaignName]=useState("");
+  const [templateCaption,setTemplateCaption]=useState("");
+  const [saving,setSaving]=useState(false);
+  const [saveMessage,setSaveMessage]=useState("");
   const [opened,setOpened]=useState(false);
   const [frequency,setFrequency]=useState<"daily"|"weekly"|"monthly">("weekly");
   const [weekdays,setWeekdays]=useState<number[]>([1,3,5]);
@@ -24,6 +29,21 @@ export default function RecurringCalendarPlanner({onChooseDate}:Props){
     }catch(e){return {value:null,error:e instanceof Error?e.message:"Invalid recurrence."};}
   },[startDate,endDate,localTime,timeZone,frequency,weekdays,dayOfMonth]);
   const available=preview.value?.occurrences.filter(x=>Date.parse(x.scheduledAt)>Date.now())??[];
+  async function saveDraftPlan(){
+    if(saving)return;
+    setSaving(true);setSaveMessage("");
+    try{
+      const response=await fetch("/api/recurring-campaigns",{
+        method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({brandId,name:campaignName,caption:templateCaption,frequency,
+          weekdays,dayOfMonth,startDate,endDate,localTime,timeZone}),
+      });
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(result.error??"Could not save draft plan.");
+      setSaveMessage("Saved "+result.created+" draft occurrences. Nothing scheduled or published.");
+    }catch(e){setSaveMessage(e instanceof Error?e.message:"Could not save plan.");}
+    finally{setSaving(false);}
+  }
   return <section className="mt-5 rounded-2xl border border-white/10 bg-white/[.035] p-4 sm:p-5">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h2 className="text-sm font-semibold text-white/90">Recurring schedule planner</h2>
@@ -34,6 +54,24 @@ export default function RecurringCalendarPlanner({onChooseDate}:Props){
       </button>
     </div>
     {opened&&<div className="mt-4 space-y-4 border-t border-white/10 pt-4">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="space-y-1 text-xs text-white/65">Brand
+          <select value={brandId} onChange={e=>setBrandId(e.target.value)}
+            className="block w-full rounded-lg border border-white/15 bg-[#161824] p-2 text-white">
+            {brands.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}
+          </select>
+        </label>
+        <label className="space-y-1 text-xs text-white/65">Campaign name
+          <input value={campaignName} maxLength={140} onChange={e=>setCampaignName(e.target.value)}
+            placeholder="e.g. Weekly education series"
+            className="block w-full rounded-lg border border-white/15 bg-[#161824] p-2 text-white"/>
+        </label>
+      </div>
+      <label className="block space-y-1 text-xs text-white/65">Draft caption template
+        <textarea value={templateCaption} maxLength={10000} rows={2} onChange={e=>setTemplateCaption(e.target.value)}
+          placeholder="Describe the recurring content. Review each occurrence before publication."
+          className="block w-full rounded-lg border border-white/15 bg-[#161824] p-2 text-white"/>
+      </label>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <label className="space-y-1 text-xs text-white/65">Frequency
           <select value={frequency} onChange={e=>setFrequency(e.target.value as typeof frequency)}
@@ -85,7 +123,16 @@ export default function RecurringCalendarPlanner({onChooseDate}:Props){
         </div>
         {available.length>60&&<p className="mt-2 text-[11px] text-white/40">Showing the next 60 dates out of {available.length}. Narrow the date range to inspect later dates.</p>}
       </div>}
-      <p className="text-[11px] leading-5 text-amber-100/70">Preview only. Selecting a date opens the existing composer. Each post must be explicitly saved or scheduled; no recurring queue, background worker or automatic publishing is activated here.</p>
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" onClick={()=>void saveDraftPlan()}
+          disabled={saving||!brandId||!campaignName.trim()||!!preview.error||!available.length}
+          className="rounded-xl border border-violet-300/30 bg-violet-300/10 px-4 py-2 text-xs font-semibold text-violet-100 disabled:opacity-40">
+          {saving?"Saving…":"Save draft campaign"}
+        </button>
+        <a href="/dashboard/recurring-campaigns" className="text-xs text-cyan-200 underline">Manage saved campaigns</a>
+      </div>
+      {saveMessage&&<p role="status" className="text-xs text-white/75">{saveMessage}</p>}
+      <p className="text-[11px] leading-5 text-amber-100/70">Draft-only persistence. Saved dates are not publishing targets. Selecting a date opens the composer; no social account is contacted automatically.</p>
     </div>}
   </section>;
 }
