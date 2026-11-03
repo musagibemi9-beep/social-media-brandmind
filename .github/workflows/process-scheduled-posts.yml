@@ -1,12 +1,15 @@
-name: Process scheduled social posts
+name: Manual publishing processor fallback
 
 on:
-  schedule:
-    - cron: "*/5 * * * *"
   workflow_dispatch:
 
+# Production scheduling is owned by Supabase Cron:
+# brandmind-publishing-worker calls /api/publishing/process every minute
+# using a Vault-managed bearer token. This workflow is retained only as a
+# manual fallback and must not duplicate the production schedule.
+
 concurrency:
-  group: brandmind-scheduled-publishing
+  group: brandmind-manual-publishing-fallback
   cancel-in-progress: false
 
 jobs:
@@ -21,7 +24,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -z "${CRON_SECRET}" ]]; then
-            echo "::error::GitHub Actions secret CRON_SECRET is missing. Configure it in repository Settings > Secrets and variables > Actions, and set the matching value in Vercel Production environment variables."
+            echo "::error::Manual fallback requires GitHub Actions secret CRON_SECRET. The normal production scheduler is Supabase Cron and does not depend on this secret."
             exit 1
           fi
 
