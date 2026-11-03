@@ -3,6 +3,7 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getValidSocialAccessToken, markSocialAccountError } from "@/lib/social/social-token-lifecycle";
 import { normalizeSocialScopes } from "@/lib/social/social-scopes";
+import { getBlueskyOAuthClient } from "@/lib/social/bluesky-oauth";
 
 type HealthAccount = {
   id: string;
@@ -58,7 +59,7 @@ function summary(account: HealthAccount, overrideStatus?: string) {
 }
 
 function authFailure(message: string) {
-  return /authorization refresh failed|authorization has expired|refresh authorization has expired|no access token|invalid token|token was invalid|invalid_grant|unauthorized|forbidden/i.test(message);
+  return /authorization refresh failed|authorization has expired|refresh authorization has expired|no access token|invalid token|token was invalid|invalid_grant|unauthorized|forbidden|oauth session|session not found|session expired|invalid.*session/i.test(message);
 }
 
 async function json(response: Response) {
@@ -66,6 +67,60 @@ async function json(response: Response) {
 }
 
 export async function checkSocialAccountProviderHealth(account: HealthAccount): Promise<SocialAccountHealthResult> {
+  if (account.platform === "bluesky") {
+    try {
+      const oauthClient = await getBlueskyOAuthClient();
+      const session = await oauthClient.restore(account.provider_account_id);
+      const agent = new (await import("@atproto/api")).Agent(session);
+      const profile = await agent.getProfile({ actor: account.provider_account_id });
+      if (!profile.success) throw new Error("Unable to load Bluesky profile from the restored OAuth session.");
+
+      const admin = createAdminClient();
+      await admin
+        .from("social_accounts")
+        .update({
+          status: "connected",
+          last_error: null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", account.id);
+
+      return {
+        account: summary(account, "connected"),
+        provider: {
+          ok: true,
+          status: 200,
+          profile: {
+            did: profile.data.did ?? account.provider_account_id,
+            handle: profile.data.handle ?? null,
+          },
+          error: null,
+        },
+      };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Bluesky OAuth session check failed.";
+      const expired = authFailure(message);
+      if (expired) {
+        await markSocialAccountError(account.id, message, "expired");
+      } else {
+        const admin = createAdminClient();
+        await admin
+          .from("social_accounts")
+          .update({ last_error: message.slice(0, 700), updated_at: new Date().toISOString() })
+          .eq("id", account.id);
+      }
+      return {
+        account: summary(account, expired ? "expired" : account.status),
+        provider: {
+          ok: false,
+          status: null,
+          error: message,
+          needsReconnect: expired,
+        },
+      };
+    }
+  }
+
   if (!account.access_token_encrypted) {
     const message = "Social account has no access token.";
     await markSocialAccountError(account.id, message, "expired");
@@ -162,26 +217,6 @@ export async function checkSocialAccountProviderHealth(account: HealthAccount): 
           status: response.status,
           profile: providerOk ? data.data.user : null,
           error: providerOk ? null : data?.error ?? data,
-        },
-      };
-    }
-
-    if (account.platform === "bluesky") {
-      const service = typeof account.metadata?.service === "string" ? account.metadata.service : "https://public.api.bsky.app";
-      const url = new URL(service.replace(/\/$/, "") + "/xrpc/app.bsky.actor.getProfile");
-      url.searchParams.set("actor", account.provider_account_id);
-      const response = await fetch(url, {
-        headers: { Authorization: "Bearer " + token },
-        cache: "no-store",
-      });
-      const data = await json(response);
-      return {
-        account: summary(account),
-        provider: {
-          ok: response.ok,
-          status: response.status,
-          profile: response.ok ? { did: data.did ?? null, handle: data.handle ?? null } : null,
-          error: response.ok ? null : data,
         },
       };
     }
