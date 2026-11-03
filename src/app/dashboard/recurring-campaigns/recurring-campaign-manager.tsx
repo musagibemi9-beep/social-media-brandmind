@@ -1,7 +1,9 @@
 "use client";
 import {useCallback,useEffect,useState} from "react";
+import Link from "next/link";
 
-type Occurrence={id:string;local_date:string;scheduled_at:string;status:string};
+type Occurrence={id:string;local_date:string;scheduled_at:string;status:string;
+  recurring_prepared_drafts:{content_id:string}|{content_id:string}[]|null};
 type Campaign={id:string;name:string;status:"active"|"paused"|"canceled";
   start_date:string;end_date:string;local_time:string;time_zone:string;
   template_caption:string;recurring_draft_occurrences:Occurrence[]};
@@ -9,6 +11,7 @@ type Campaign={id:string;name:string;status:"active"|"paused"|"canceled";
 export default function RecurringCampaignManager(){
   const [campaigns,setCampaigns]=useState<Campaign[]>([]);
   const [busy,setBusy]=useState("");
+  const [preparing,setPreparing]=useState("");
   const [error,setError]=useState("");
   const [loading,setLoading]=useState(true);
   const load=useCallback(async()=>{
@@ -37,6 +40,20 @@ export default function RecurringCampaignManager(){
       setCampaigns(current=>current.map(c=>c.id===id?{...c,status}:c));
     }catch(e){setError(e instanceof Error?e.message:"Unable to change status.");}
     finally{setBusy("");}
+  }
+  async function prepare(occurrenceId:string){
+    if(preparing)return;
+    setPreparing(occurrenceId);setError("");
+    try{
+      const response=await fetch("/api/recurring-campaigns/prepare",{
+        method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({occurrenceId}),
+      });
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(result.error??"Draft preparation failed.");
+      await load();
+    }catch(e){setError(e instanceof Error?e.message:"Draft preparation failed.");}
+    finally{setPreparing("");}
   }
   return <section className="mt-6">
     {error&&<p role="alert" className="mb-4 rounded-xl border border-rose-300/20 bg-rose-300/[.05] p-3 text-sm text-rose-100">{error}</p>}
@@ -68,13 +85,29 @@ export default function RecurringCampaignManager(){
           <summary className="cursor-pointer text-xs font-semibold text-white/65">Preview saved dates</summary>
           <div className="mt-3 max-h-48 space-y-1 overflow-y-auto">
             {(c.recurring_draft_occurrences??[]).slice().sort((a,b)=>a.scheduled_at.localeCompare(b.scheduled_at))
-              .map(o=><p key={o.id} className="text-xs text-white/45">{o.local_date} · {o.status}</p>)}
+              .map(o=>{
+                const prepared=Array.isArray(o.recurring_prepared_drafts)?
+                  o.recurring_prepared_drafts[0]:o.recurring_prepared_drafts;
+                return <div key={o.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[.05] py-2">
+                  <span className="text-xs text-white/55">{o.local_date} · {o.status}</span>
+                  {prepared?.content_id?
+                    <Link className="text-xs font-semibold text-cyan-200 underline" href={"/dashboard/content-studio?contentId="+encodeURIComponent(prepared.content_id)}>
+                      Edit draft
+                    </Link>:
+                    c.status==="active" && o.status==="draft" && new Date(o.scheduled_at).getTime()>Date.now()?
+                    <button type="button" disabled={!!preparing} onClick={()=>void prepare(o.id)}
+                      className="rounded-lg border border-violet-300/30 px-2 py-1 text-xs font-semibold text-violet-200 disabled:opacity-40">
+                      {preparing===o.id?"Preparing…":"Prepare draft"}
+                    </button>:
+                    <span className="text-[11px] text-white/35">Not available</span>}
+                </div>;
+              })}
           </div>
         </details>
       </article>)}
     </div>}
     <p className="mt-5 text-xs leading-5 text-amber-100/65">
-      Resume enables management of this draft plan only. It does not create content targets, start automatic publishing or contact social accounts.
+      Prepare draft creates exactly one editable content item for the selected date. It does not queue, schedule or publish. Review the prepared content in the composer and explicitly choose destinations and a time when ready.
     </p>
   </section>;
 }
