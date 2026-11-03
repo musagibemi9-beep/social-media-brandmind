@@ -82,3 +82,43 @@ for each row execute function public.guard_recurring_campaign_status();
 
 comment on table public.recurring_draft_occurrences is
   'Draft-only recurrence candidates. No automatic publishing or content_targets dispatch.';
+
+-- Transactional creation prevents partially saved plans.
+create or replace function public.create_recurring_draft_campaign(
+  p_brand_id uuid, p_name text, p_caption text, p_rule jsonb,
+  p_time_zone text, p_local_time text, p_start_date date, p_end_date date,
+  p_occurrences jsonb
+) returns uuid
+language plpgsql security invoker set search_path = ''
+as $$
+declare new_id uuid;
+begin
+  if jsonb_typeof(p_occurrences) <> 'array'
+     or jsonb_array_length(p_occurrences) < 1
+     or jsonb_array_length(p_occurrences) > 366 then
+    raise exception 'Expected 1–366 draft occurrences';
+  end if;
+  insert into public.recurring_campaigns(
+    brand_id,created_by,name,template_caption,rule,time_zone,
+    local_time,start_date,end_date,status
+  ) values (
+    p_brand_id,(select auth.uid()),p_name,p_caption,p_rule,p_time_zone,
+    p_local_time,p_start_date,p_end_date,'paused'
+  ) returning id into new_id;
+  insert into public.recurring_draft_occurrences(campaign_id,local_date,scheduled_at)
+  select new_id,x.local_date,x.scheduled_at
+  from jsonb_to_recordset(p_occurrences) as x(local_date date, scheduled_at timestamptz)
+  where x.local_date between p_start_date and p_end_date and x.scheduled_at > now();
+  if (select count(*) from public.recurring_draft_occurrences where campaign_id=new_id)
+      <> jsonb_array_length(p_occurrences) then
+    raise exception 'All occurrences must be future dates within the chosen range';
+  end if;
+  return new_id;
+end;
+$$;
+revoke all on function public.create_recurring_draft_campaign(
+  uuid,text,text,jsonb,text,text,date,date,jsonb
+) from public,anon;
+grant execute on function public.create_recurring_draft_campaign(
+  uuid,text,text,jsonb,text,text,date,date,jsonb
+) to authenticated;
