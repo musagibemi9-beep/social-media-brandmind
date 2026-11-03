@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { reconcileContentPublishingState } from "@/lib/publishing/reconcile-content-state";
 import { createClient } from "@/lib/supabase/server";
 import { validatePublishingPreflight } from "@/lib/social/publishing-preflight";
+import { inspectMediaForPlatform } from "@/lib/media/media-readiness";
 import { getPublishingAuthorizationHealth } from "@/lib/publishing/recovery-guidance";
 
 export async function GET(request: Request) {
@@ -89,6 +90,23 @@ export async function POST(request: Request) {
       if (!validation.valid) {
         return NextResponse.json({
           error: validation.message, code: validation.code, platform: account.platform,
+        }, { status: 400 });
+      }
+    }
+
+    // Media checks run before changing a queued target. Existing scheduled
+    // destinations are untouched until the user explicitly reschedules them.
+    const selectedMedia = Array.isArray(content.media_urls)
+      ? content.media_urls.filter((value): value is string => typeof value === "string")
+      : [];
+    for (const platform of new Set(accounts.map((account) => account.platform))) {
+      const readiness = await inspectMediaForPlatform({
+        platform, mediaUrls: selectedMedia,
+      });
+      const blocked = readiness.items.find((item) => item.status === "blocked");
+      if (blocked) {
+        return NextResponse.json({
+          error: blocked.message, code: blocked.code, platform,
         }, { status: 400 });
       }
     }
