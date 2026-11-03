@@ -60,7 +60,7 @@ function formatTime(value: string) {
   return new Intl.DateTimeFormat("en-UG", { hour: "numeric", minute: "2-digit" }).format(new Date(value));
 }
 
-export default function CalendarView({ items, brands, accounts }: { items: CalendarItem[]; brands: { id: string; name: string; websiteUrl: string | null }[]; accounts: { id: string; brand_id: string; platform: string; account_name: string | null; username: string | null; status: string }[] }) {
+export default function CalendarView({ items, brands, accounts }: { items: CalendarItem[]; brands: { id: string; name: string; websiteUrl: string | null }[]; accounts: { id: string; brand_id: string; platform: string; account_name: string | null; username: string | null; status: string; provider_account_id: string }[] }) {
   const [month, setMonth] = useState(() => new Date());
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -260,7 +260,7 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
               <p className="mt-3 font-semibold text-white/85">{item.content?.title || "Untitled content"}</p>
               <p className="mt-1 line-clamp-2 text-xs leading-5 text-white/30">{item.content?.caption || "No caption"}</p>
               <div className="mt-3 flex items-center justify-between gap-2">
-                <span className={`inline-flex rounded-lg border px-2.5 py-1 text-[10px] font-bold capitalize ${item.status === "published" ? "border-emerald-300/15 bg-emerald-300/[0.07] text-emerald-200" : item.status === "failed" ? "border-red-300/15 bg-red-300/[0.07] text-red-200" : item.status === "publishing" ? "border-amber-300/15 bg-amber-300/[0.07] text-amber-200" : "border-cyan-300/15 bg-cyan-300/[0.07] text-cyan-200"}`}>{item.status}</span>
+                <span className={`inline-flex rounded-lg border px-2.5 py-1 text-[10px] font-bold capitalize ${item.status === "published" ? "border-emerald-300/15 bg-emerald-300/[0.07] text-emerald-200" : item.status === "failed" ? "border-red-300/15 bg-red-300/[0.07] text-red-200" : item.status === "publishing" ? "border-amber-300/15 bg-amber-300/[0.07] text-amber-200" : "border-cyan-300/15 bg-cyan-300/[0.07] text-cyan-200"}`}>{item.status === "published" ? "Provider accepted" : item.status}</span>
                 <div className="flex items-center gap-2">
                   <Link href={`/dashboard/content-studio?contentId=${item.content_id}`} className="rounded-lg border border-white/10 px-2.5 py-1.5 text-[10px] font-semibold text-white/60 hover:bg-white/5">Edit</Link>
                   {item.status !== "published" && item.status !== "publishing" && <button type="button" disabled={busyId === item.id} onClick={() => void removePost(item)} className="rounded-lg border border-red-200 px-2.5 py-1.5 text-[10px] font-semibold text-red-600 disabled:opacity-50">{busyId === item.id ? "…" : "Remove"}</button>}

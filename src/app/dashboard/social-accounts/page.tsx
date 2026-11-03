@@ -54,6 +54,9 @@ export default async function SocialAccountsPage({ searchParams }: { searchParam
                 Brand channels
               </div>
               <h1 className="text-3xl font-semibold tracking-[-0.045em] sm:text-4xl">Social Accounts</h1>
+              <Link href="/dashboard/publishing/visibility" className="mt-4 inline-flex rounded-xl border border-cyan-200/20 bg-cyan-200/[.06] px-4 py-2 text-xs font-semibold text-cyan-100">
+                Audit actual publishing destinations →
+              </Link>
               <Link href="/dashboard/publishing/certification"
                 className="mt-4 inline-flex rounded-xl border border-violet-200/25 bg-white/10 px-4 py-2 text-xs font-semibold text-white/85 hover:bg-white/15">
                 Media readiness &amp; provider certification →

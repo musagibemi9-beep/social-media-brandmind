@@ -4,7 +4,7 @@ import { getActiveWorkspace, listMyWorkspacesAndBrands } from "@/lib/workspaces/
 import CalendarView, { type CalendarItem } from "./calendar-view";
 
 type CalendarBrand = { id: string; name: string; website_url?: string | null };
-type CalendarAccount = { id: string; brand_id: string; platform: string; account_name: string | null; username: string | null; status: string };
+type CalendarAccount = { id: string; brand_id: string; platform: string; account_name: string | null; username: string | null; status: string; provider_account_id: string };
 type CalendarContent = {
   id: string;
   title: string;
@@ -45,7 +45,7 @@ export default async function CalendarPage() {
   const brandIds = (activeWorkspace?.brands ?? []).map((brand) => brand.id);
 
   const { data: socialAccounts } = brandIds.length
-    ? await supabase.from("social_accounts").select("id,brand_id,platform,account_name,username,status").in("brand_id", brandIds).eq("status", "connected").order("created_at", { ascending: false })
+    ? await supabase.from("social_accounts").select("id,brand_id,platform,account_name,username,status,provider_account_id").in("brand_id", brandIds).eq("status", "connected").order("created_at", { ascending: false })
     : { data: [] as CalendarAccount[] };
 
   const { data: targets, error } = await supabase
@@ -100,11 +100,14 @@ export default async function CalendarPage() {
             <h1 className="mt-2 text-3xl font-bold tracking-[-0.045em] sm:text-4xl">Content calendar</h1>
             <p className="mt-2 text-sm text-slate-500">Plan your publishing week, move scheduled posts and manage each destination.</p>
           </div>
-          <Link href="/dashboard/content-studio" className="bm-calendar-create rounded-xl px-4 py-2.5 text-sm font-bold text-white transition">+ Create content</Link>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/dashboard/publishing/visibility" className="rounded-xl border border-cyan-200/30 px-3 py-2.5 text-xs font-semibold text-cyan-700">Verify published posts →</Link>
+            <Link href="/dashboard/content-studio" className="bm-calendar-create rounded-xl px-4 py-2.5 text-sm font-bold text-white transition">+ Create content</Link>
+          </div>
         </div>
         <div className="bm-calendar-stats mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
           <div className="bm-calendar-stat"><span>Scheduled destinations</span><strong>{items.filter((item) => item.status === "queued").length}</strong><small>In the calendar</small></div>
-          <div className="bm-calendar-stat"><span>Published</span><strong>{items.filter((item) => item.status === "published").length}</strong><small>Completed posts</small></div>
+          <div className="bm-calendar-stat"><span>Provider accepted</span><strong>{items.filter((item) => item.status === "published").length}</strong><small>Visibility is checked separately</small></div>
           <div className="bm-calendar-stat"><span>Needs attention</span><strong>{items.filter((item) => item.status === "failed").length}</strong><small>Failed destinations</small></div>
           <div className="bm-calendar-stat"><span>Scheduled days</span><strong>{new Set(items.filter((item) => item.scheduled_at && item.status === "queued").map((item) => new Date(item.scheduled_at!).toLocaleDateString("en-CA"))).size}</strong><small>Days with queued posts</small></div>
         </div>
