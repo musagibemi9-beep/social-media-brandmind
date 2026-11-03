@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { listMyWorkspacesAndBrands, getActiveWorkspace } from "@/lib/workspaces/workspace-service";
 import DashboardShell from "./dashboard-shell";
+import "@/app/brandmind-living.css";
 
 export default async function DashboardLayout({
   children,
