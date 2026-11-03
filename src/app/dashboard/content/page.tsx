@@ -42,8 +42,8 @@ type FailedTarget = {
   updated_at: string | null;
   last_error: string | null;
   social_accounts:
-    | { id: string; platform: string; account_name: string | null; username: string | null; status: string; last_error: string | null }
-    | { id: string; platform: string; account_name: string | null; username: string | null; status: string; last_error: string | null }[]
+    | { id: string; platform: string; account_name: string | null; username: string | null; status: string; last_error: string | null; token_expires_at: string | null; refresh_token_encrypted: string | null; refresh_token_expires_at: string | null }
+    | { id: string; platform: string; account_name: string | null; username: string | null; status: string; last_error: string | null; token_expires_at: string | null; refresh_token_encrypted: string | null; refresh_token_expires_at: string | null }[]
     | null;
 };
 
@@ -174,7 +174,7 @@ export default async function ContentLibraryPage({
   if (status === "failed") {
     const { data: failedTargets } = await supabase
       .from("content_targets")
-      .select("id,content_id,status,updated_at,last_error,social_accounts(id,platform,account_name,username,status,last_error)")
+      .select("id,content_id,status,updated_at,last_error,social_accounts(id,platform,account_name,username,status,last_error,token_expires_at,refresh_token_encrypted,refresh_token_expires_at)")
       .eq("status", "failed");
     failedTargetsForDisplay = (failedTargets ?? []) as FailedTarget[];
     const failedContentIds = Array.from(new Set(failedTargetsForDisplay.map((target) => target.content_id)));
@@ -245,6 +245,9 @@ export default async function ContentLibraryPage({
                           targetStatus: target.status,
                           targetUpdatedAt: target.updated_at,
                           accountStatus: account?.status ?? null,
+                          tokenExpiresAt: account?.token_expires_at ?? null,
+                          hasRefreshToken: Boolean(account?.refresh_token_encrypted),
+                          refreshTokenExpiresAt: account?.refresh_token_expires_at ?? null,
                         });
                         const brandId = Array.isArray(item.brands) ? item.brands[0]?.id : item.brands?.id;
                         return (
