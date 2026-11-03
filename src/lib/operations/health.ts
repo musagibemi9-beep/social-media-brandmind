@@ -63,3 +63,12 @@ export function evaluateWorkerHeartbeats(
     };
   });
 }
+
+
+export function incidentsAllowHealthyStatus(input: {
+  critical: number;
+  error: number;
+  warning?: number;
+}) {
+  return input.critical === 0 && input.error === 0;
+}
