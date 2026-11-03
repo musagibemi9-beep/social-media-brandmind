@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evaluateWorkerHeartbeats, type WorkerHeartbeatRow } from "./health";
+import { evaluateWorkerHeartbeats, incidentsAllowHealthyStatus, type WorkerHeartbeatRow } from "./health";
 
 const NOW = Date.parse("2026-11-02T20:00:00Z");
 
@@ -81,5 +81,20 @@ describe("evaluateWorkerHeartbeats", () => {
     const analytics = result.find((item) => item.key === "analytics-processor");
     expect(analytics?.status).toBe("ok");
     expect(analytics?.ok).toBe(true);
+  });
+});
+
+
+describe("incidentsAllowHealthyStatus", () => {
+  it("allows warnings without degrading production health", () => {
+    expect(incidentsAllowHealthyStatus({ critical: 0, error: 0, warning: 3 })).toBe(true);
+  });
+
+  it("degrades health for open error incidents", () => {
+    expect(incidentsAllowHealthyStatus({ critical: 0, error: 1, warning: 0 })).toBe(false);
+  });
+
+  it("degrades health for open critical incidents", () => {
+    expect(incidentsAllowHealthyStatus({ critical: 1, error: 0, warning: 0 })).toBe(false);
   });
 });
