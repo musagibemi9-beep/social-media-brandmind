@@ -4,6 +4,11 @@ import { getValidSocialAccessToken, markSocialAccountError } from "./social-toke
 import { getBlueskyOAuthClient } from "./bluesky-oauth";
 import { inspectBlueskyText } from "./bluesky-text";
 import { validatePublishingPreflight } from "./publishing-preflight";
+import {
+  buildLinkedInPostPayload,buildXPostPayload,buildBlueskyPostRecord,
+  buildFacebookSinglePhotoParams,buildFacebookMultiPhotoFeedParams,
+  buildInstagramImageContainerParams,
+} from "./provider-payloads";
 
 type SocialAccount = {
   id: string;
@@ -121,40 +126,10 @@ async function publishLinkedIn(
       ? account.metadata.authorUrn
       : `urn:li:person:${account.provider_account_id}`;
 
-  const postContent =
-    media.length === 0
-      ? undefined
-      : media.length === 1
-        ? {
-            media: {
-              id: await uploadLinkedInImage(token, author, media[0]),
-              altText: content.title || "Image",
-            },
-          }
-        : {
-            multiImage: {
-              images: await Promise.all(
-                media.slice(0, 20).map(async (url) => ({
-                  id: await uploadLinkedInImage(token, author, url),
-                })),
-              ),
-              altText: content.title || "Images",
-            },
-          };
-
-  const body = {
-    author,
-    commentary: content.caption,
-    visibility: "PUBLIC",
-    distribution: {
-      feedDistribution: "MAIN_FEED",
-      targetEntities: [],
-      thirdPartyDistributionChannels: [],
-    },
-    ...(postContent ? { content: postContent } : {}),
-    lifecycleState: "PUBLISHED",
-    isReshareDisabledByAuthor: false,
-  };
+  const imageUrns = await Promise.all(media.map(url => uploadLinkedInImage(token, author, url)));
+  const body = buildLinkedInPostPayload({
+    author, caption: content.caption, imageUrns, altText: content.title || "Image",
+  });
 
   const response = await fetch("https://api.linkedin.com/rest/posts", {
     method: "POST",
@@ -232,7 +207,7 @@ async function uploadXImage(token: string, mediaUrl: string) {
 async function publishX(token: string, content: Content) {
   const mediaIds = [];
   for (const mediaUrl of content.media_urls.slice(0, 4)) mediaIds.push(await uploadXImage(token, mediaUrl));
-  const body = mediaIds.length > 0 ? { text: content.caption, media: { media_ids: mediaIds } } : { text: content.caption };
+  const body = buildXPostPayload(content.caption, mediaIds);
   const response = await fetch("https://api.x.com/2/tweets", {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
@@ -267,8 +242,7 @@ async function publishBluesky(account: SocialAccount, content: Content, media: s
     }
     embeds.push({ alt: content.title || "Image", image: uploadData.data.blob });
   }
-  const record: Record<string, unknown> = { "$type": "app.bsky.feed.post", text: content.caption, createdAt: new Date().toISOString() };
-  if (embeds.length) record.embed = { "$type": "app.bsky.embed.images", images: embeds };
+  const record = buildBlueskyPostRecord(content.caption, embeds, new Date().toISOString());
   const response = await agent.com.atproto.repo.createRecord({
     repo: account.provider_account_id,
     collection: "app.bsky.feed.post",
@@ -465,11 +439,7 @@ async function publishFacebook(
   if (media.length === 1) {
     const response = await fetch(`${base}/${pageId}/photos`, {
       method: "POST",
-      body: new URLSearchParams({
-        url: media[0],
-        caption: content.caption,
-        access_token: token,
-      }),
+      body: buildFacebookSinglePhotoParams(token, media[0], content.caption),
       cache: "no-store",
     });
     const data = await response.json().catch(() => ({}));
@@ -497,12 +467,7 @@ async function publishFacebook(
     photoIds.push(data.id);
   }
 
-  const attachedMedia = photoIds.map((id) => JSON.stringify({ media_fbid: id }));
-  const params = new URLSearchParams({
-    message: content.caption,
-    access_token: token,
-  });
-  attachedMedia.forEach((value) => params.append("attached_media", value));
+  const params = buildFacebookMultiPhotoFeedParams(token, content.caption, photoIds);
 
   const response = await fetch(`${base}/${pageId}/feed`, {
     method: "POST",
@@ -523,15 +488,14 @@ async function createInstagramImageContainer(
   imageUrl: string,
   caption: string | undefined,
   graphBase: string,
+  isCarouselItem = false,
 ) {
   const response = await fetch(
     `${graphBase}/${encodeURIComponent(accountId)}/media`,
     {
       method: "POST",
-      body: new URLSearchParams({
-        image_url: imageUrl,
-        ...(caption ? { caption } : {}),
-        access_token: token,
+      body: buildInstagramImageContainerParams({
+        imageUrl, caption, token, isCarouselItem,
       }),
       cache: "no-store",
     },
@@ -622,6 +586,7 @@ async function publishInstagram(
         imageUrl,
         undefined,
         graphBase,
+        true,
       );
       children.push(childId);
     }

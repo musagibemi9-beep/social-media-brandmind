@@ -49,4 +49,23 @@ describe("platform publishing preflight", () => {
     expect(check("x", "Hi", ["https://cdn.example.com/image.webp"]))
       .toMatchObject({ valid: false, code: "X_MEDIA_FORMAT" });
   });
+  it("blocks known non-JPEG media on Instagram before container creation", () => {
+    for (const suffix of ["png", "webp", "gif", "heic", "avif"]) {
+      expect(check("instagram","Image", ["https://cdn.example.com/asset."+suffix+"?sig=abc"]))
+        .toMatchObject({valid:false,code:"INSTAGRAM_MEDIA_FORMAT"});
+    }
+    expect(check("instagram","Image", ["https://cdn.example.com/asset.jpeg?sig=abc"]))
+      .toEqual({valid:true});
+  });
+  it("rejects unsupported image formats on LinkedIn and Bluesky", () => {
+    expect(check("linkedin","Hello",["https://cdn.example.com/photo.webp"]))
+      .toMatchObject({valid:false,code:"LINKEDIN_MEDIA_FORMAT"});
+    expect(check("bluesky","Hello",["https://cdn.example.com/animation.gif"]))
+      .toMatchObject({valid:false,code:"BLUESKY_MEDIA_FORMAT"});
+  });
+  it("rejects an excessive Facebook batch rather than silently posting it", () => {
+    expect(check("facebook","Hello",Array(21).fill(jpg)))
+      .toMatchObject({valid:false,code:"FACEBOOK_MEDIA_LIMIT"});
+    expect(check("facebook","Hello",Array(20).fill(jpg))).toEqual({valid:true});
+  });
 });
