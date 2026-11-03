@@ -7,7 +7,7 @@ import VerifyReceiptButton from "./verify-receipt-button";
 import VerifyOutstandingButton from "./verify-outstanding-button";
 
 type Item={id:string;brand_id:string;title:string};
-type Account={id:string;platform:string;account_name:string|null;username:string|null;profile_url:string|null;provider_account_id:string};
+type Account={id:string;platform:string;account_name:string|null;username:string|null;profile_url:string|null;provider_account_id:string;status:string};
 type Target={id:string;content_id:string;status:string;provider_post_id:string|null;published_at:string|null;
   social_accounts:Account|Account[]|null};
 type CheckRow={content_target_id:string;state:"public_visible"|"provider_found"|"not_found"|"unverified";
@@ -56,7 +56,7 @@ export default async function PublishingVisibilityPage(){
   const ids=items.map(i=>i.id);
   const {data:targets,error:targetError}=ids.length
     ?await supabase.from("content_targets")
-      .select("id,content_id,status,provider_post_id,published_at,social_accounts(id,platform,account_name,username,profile_url,provider_account_id)")
+      .select("id,content_id,status,provider_post_id,published_at,social_accounts(id,platform,account_name,username,profile_url,provider_account_id,status)")
       .in("content_id",ids).eq("status","published").order("published_at",{ascending:false}).limit(80)
     :{data:[],error:null};
   const history=await createAdminClient().from("publishing_visibility_checks")
@@ -70,6 +70,10 @@ export default async function PublishingVisibilityPage(){
   const confirmed=rows.filter(t=>latest.get(t.id)?.state==="public_visible").length;
   const notFound=rows.filter(t=>latest.get(t.id)?.state==="not_found").length;
   const outstandingIds=rows.filter(t=>!latest.has(t.id)).map(t=>t.id);
+  const connectionAttention=rows.filter(t=>{
+    const a=Array.isArray(t.social_accounts)?t.social_accounts[0]:t.social_accounts;
+    return !a||a.status!=="connected";
+  }).length;
 
   return <main className="min-h-screen bg-[#0b0d15] px-4 py-7 text-white sm:px-7">
     <div className="mx-auto max-w-[1200px]">
@@ -86,11 +90,12 @@ export default async function PublishingVisibilityPage(){
           <VerifyOutstandingButton targetIds={outstandingIds} outstanding={outstandingIds.length}/>
         </div>
       </header>
-      <div className="mt-5 grid gap-3 sm:grid-cols-3">
+      <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
           {label:"Provider-accepted destinations",count:rows.length},
           {label:"Publicly verified",count:confirmed},
           {label:"Reported not found",count:notFound},
+          {label:"Disconnected destinations",count:connectionAttention},
         ].map(item=><div key={item.label} className="rounded-2xl border border-white/10 bg-white/[.04] p-4">
           <p className="text-xs text-white/50">{item.label}</p>
           <strong className="mt-2 block text-2xl">{item.count}</strong>
@@ -108,6 +113,7 @@ export default async function PublishingVisibilityPage(){
           const brand=item?brandById.get(item.brand_id)??"Brand":"Brand";
           const destination=account?.account_name?.trim()||account?.username||"Unknown destination";
           const mismatched=account?nameDiffers(brand,destination):false;
+          const connectionNeedsAttention=!account||account.status!=="connected";
           const prior=latest.get(row.id);
           const last=prior?{
             state:prior.state,providerPermalink:prior.provider_permalink,
@@ -127,6 +133,9 @@ export default async function PublishingVisibilityPage(){
               <p className="text-[10px] font-semibold uppercase tracking-wider text-white/40">Actual selected destination</p>
               <p className="mt-1 text-sm font-semibold">{account?.platform.toUpperCase()||"Platform"} · {destination}</p>
               {account&&<p className="mt-1 break-all text-[11px] text-white/45">Provider account ID: {account.provider_account_id}</p>}
+              {connectionNeedsAttention&&<p className="mt-2 text-xs leading-5 text-amber-100">
+                This destination is {account?.status??"missing"} in BrandMind. The stored publishing receipt remains intact, but an authenticated provider check may be inconclusive until the account is reconnected. Do not republish without checking the native post first.
+              </p>}
               {mismatched&&<p className="mt-2 text-xs leading-5 text-amber-100">
                 Destination name differs from the BrandMind brand. Confirm this is the Page or profile you intended.
               </p>}
