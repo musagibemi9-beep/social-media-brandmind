@@ -17,3 +17,21 @@ export function visibleSocialAccounts<T extends { brand_id: string }>(
   if (scope.brandId) return accounts.filter((account) => !!scope.workspace && account.brand_id === scope.brandId);
   return accounts.filter((account) => scope.workspace?.brandIds.includes(account.brand_id) ?? false);
 }
+
+
+export function resolveGlobalAccountsDestination(
+  brandIds: readonly string[],
+  requestedBrandId?: string | null,
+): string | null {
+  if (requestedBrandId) {
+    return brandIds.includes(requestedBrandId)
+      ? `/dashboard/brands/${encodeURIComponent(requestedBrandId)}/social-accounts`
+      : null;
+  }
+
+  if (brandIds.length === 1) {
+    return `/dashboard/brands/${encodeURIComponent(brandIds[0])}/social-accounts`;
+  }
+
+  return null;
+}
