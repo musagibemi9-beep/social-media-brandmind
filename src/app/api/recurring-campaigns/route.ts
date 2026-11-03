@@ -19,7 +19,7 @@ export async function GET(){
     const s=await scope();if(!s)return invalid("Authentication or workspace required.",401);
     if(!s.brands.size)return NextResponse.json({campaigns:[]});
     const {data,error}=await s.db.from("recurring_campaigns")
-      .select("id,brand_id,name,template_caption,rule,time_zone,local_time,start_date,end_date,status,created_at,recurring_draft_occurrences(id,local_date,scheduled_at,status)")
+      .select("id,brand_id,name,template_caption,rule,time_zone,local_time,start_date,end_date,status,created_at,recurring_draft_occurrences(id,local_date,scheduled_at,status,recurring_prepared_drafts(content_id))")
       .in("brand_id",[...s.brands]).order("created_at",{ascending:false}).limit(50);
     if(error)throw new Error(error.message);
     return NextResponse.json({campaigns:data??[]},{headers:{"Cache-Control":"no-store"}});
