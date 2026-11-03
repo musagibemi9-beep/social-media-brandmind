@@ -1,4 +1,5 @@
 import { inspectBlueskyText } from "./bluesky-text";
+import { getPublishingAdapterCapability, unsupportedKnownImageExtensions } from "./publishing-capabilities";
 
 export const SUPPORTED_PUBLISHING_PLATFORMS = [
   "facebook", "instagram", "linkedin", "x", "bluesky", "tiktok",
@@ -62,6 +63,9 @@ export function validatePublishingPreflight(input: PreflightInput): PublishingPr
   if (platform === "x" && media.length > 4) {
     return failure("X_MEDIA_LIMIT", "BrandMind's X image publisher supports at most four images per post.");
   }
+  if (platform === "facebook" && media.length > 20) {
+    return failure("FACEBOOK_MEDIA_LIMIT", "BrandMind allows at most 20 images per Facebook post; split the collection into separate posts.");
+  }
   if (platform === "linkedin" && media.length > 20) {
     return failure("LINKEDIN_MEDIA_LIMIT", "BrandMind's LinkedIn image publisher supports at most 20 images per post.");
   }
@@ -79,10 +83,16 @@ export function validatePublishingPreflight(input: PreflightInput): PublishingPr
   if (platform !== "tiktok" && media.some((url) => mediaKind(url) === "video")) {
     return failure("VIDEO_NOT_IMPLEMENTED", `Video publishing on ${platform} is not supported in BrandMind yet.`);
   }
-  if (platform === "x" && media.some((url) => {
-    try { return /\.(webp|avif|heic)$/.test(new URL(url).pathname.toLowerCase()); } catch { return false; }
-  })) {
-    return failure("X_MEDIA_FORMAT", "The X image publisher currently supports JPEG, PNG or GIF images. Convert unsupported images before scheduling.");
+  const unsupported = unsupportedKnownImageExtensions(platform, media);
+  if (unsupported.length) {
+    const capability = getPublishingAdapterCapability(platform);
+    return failure(
+      platform.toUpperCase() + "_MEDIA_FORMAT",
+      platform === "instagram"
+        ? "Instagram image publishing requires JPEG (.jpg/.jpeg). Convert PNG, WebP, GIF or other images to JPEG before scheduling."
+        : "This " + platform + " adapter cannot upload " + unsupported.join(", ") +
+          " images. Supported formats: " + (capability?.imageExtensions.join(", ") || "none") + ".",
+    );
   }
   return { valid: true };
 }

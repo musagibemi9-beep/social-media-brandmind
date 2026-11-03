@@ -1,0 +1,76 @@
+// P1 publishing adapter capabilities, not proof of live provider certification.
+// Keep limits aligned with the code paths in social-publishing.ts.
+export type PublishingMediaKind = "text" | "image" | "video";
+export type PublishingAdapterCapability = {
+  platform: string;
+  displayName: string;
+  textOnly: boolean;
+  minImages: number;
+  maxImages: number;
+  imageExtensions: readonly string[];
+  videoSupported: boolean;
+  maxVideos: number;
+  notes: string;
+};
+
+export const PUBLISHING_ADAPTER_CAPABILITIES: readonly PublishingAdapterCapability[] = [
+  {
+    platform: "facebook", displayName: "Facebook Pages", textOnly: true,
+    minImages: 0, maxImages: 20, imageExtensions: ["jpg","jpeg","png","gif"],
+    videoSupported: false, maxVideos: 0,
+    notes: "Page feed text, single photo or multi-photo feed. No videos in the current adapter.",
+  },
+  {
+    platform: "instagram", displayName: "Instagram Professional", textOnly: false,
+    minImages: 1, maxImages: 10, imageExtensions: ["jpg","jpeg"],
+    videoSupported: false, maxVideos: 0,
+    notes: "Public JPEG image URLs required. Single-image and 2–10-image carousels; no reels or stories in the current adapter.",
+  },
+  {
+    platform: "linkedin", displayName: "LinkedIn", textOnly: true,
+    minImages: 0, maxImages: 20, imageExtensions: ["jpg","jpeg","png","gif"],
+    videoSupported: false, maxVideos: 0,
+    notes: "Text, one image or 2–20 image organic multiImage post. Document/video APIs not implemented.",
+  },
+  {
+    platform: "x", displayName: "X", textOnly: true,
+    minImages: 0, maxImages: 4, imageExtensions: ["jpg","jpeg","png","gif"],
+    videoSupported: false, maxVideos: 0,
+    notes: "Text or up to four images via OAuth 2 media upload. Provider character limits still apply.",
+  },
+  {
+    platform: "bluesky", displayName: "Bluesky", textOnly: true,
+    minImages: 0, maxImages: 4, imageExtensions: ["jpg","jpeg","png","webp"],
+    videoSupported: false, maxVideos: 0,
+    notes: "300 grapheme max; images 2 MB max each. Video not implemented.",
+  },
+  {
+    platform: "tiktok", displayName: "TikTok", textOnly: false,
+    minImages: 0, maxImages: 0, imageExtensions: [],
+    videoSupported: true, maxVideos: 1,
+    notes: "Single video only. Provider approval and per-account setup are required.",
+  },
+] as const;
+
+export function getPublishingAdapterCapability(platform: string): PublishingAdapterCapability | null {
+  return PUBLISHING_ADAPTER_CAPABILITIES.find((value)=>value.platform===platform.toLowerCase()) ?? null;
+}
+
+export function detectMediaExtension(url: string): string | null {
+  try {
+    const pathname = new URL(url).pathname.toLowerCase();
+    const match = /\.([a-z0-9]+)$/.exec(pathname);
+    return match?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function unsupportedKnownImageExtensions(platform: string, urls: readonly string[]): string[] {
+  const cap = getPublishingAdapterCapability(platform);
+  if (!cap) return [];
+  const knownImageExtensions = new Set(["jpg","jpeg","png","gif","webp","avif","heic","bmp","tif","tiff"]);
+  return [...new Set(urls.map(detectMediaExtension).filter((extension):extension is string =>
+    extension !== null && knownImageExtensions.has(extension) && !cap.imageExtensions.includes(extension)
+  ))];
+}
