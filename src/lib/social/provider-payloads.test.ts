@@ -24,7 +24,7 @@ describe("five provider request contracts (offline, no publishing)", () => {
     expect(buildFacebookSinglePhotoParams("token","https://cdn.example/a.jpg","caption").get("caption")).toBe("caption");
     const params=buildFacebookMultiPhotoFeedParams("token","caption",["pic-1","pic-2"]);
     expect(params.get("message")).toBe("caption");
-    expect(params.getAll("attached_media").map(JSON.parse)).toEqual([{media_fbid:"pic-1"},{media_fbid:"pic-2"}]);
+    expect(params.getAll("attached_media").map(value=>JSON.parse(value))).toEqual([{media_fbid:"pic-1"},{media_fbid:"pic-2"}]);
   });
   it("Instagram carousel children set is_carousel_item=true; single image does not", () => {
     const single=buildInstagramImageContainerParams({imageUrl:"https://cdn.example/a.jpg",caption:"Caption",token:"token"});
