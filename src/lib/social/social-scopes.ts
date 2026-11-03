@@ -7,8 +7,18 @@ export function normalizeSocialScopes(value: unknown): string[] {
   ))];
 }
 
-export function inferAnalyticsPermissionState(platform: string, value: unknown) {
+export function inferAnalyticsPermissionState(
+  platform: string,
+  value: unknown,
+  options?: { linkedinPostAnalyticsEnabled?: boolean },
+) {
   const scopes = normalizeSocialScopes(value);
+  if (platform === "linkedin" && options?.linkedinPostAnalyticsEnabled === false) {
+    return {
+      status: "unsupported" as const,
+      message: "LinkedIn post analytics is not enabled for this BrandMind deployment. It requires LinkedIn Community Management API access before the analytics permission can be requested.",
+    };
+  }
   if (platform === "linkedin" && !scopes.includes("r_member_postAnalytics")) {
     return { status: "permission_required" as const, message: "LinkedIn analytics permission is not present on this connection." };
   }
