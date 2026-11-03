@@ -1,7 +1,8 @@
 import Link from "next/link";
+import "./brandmind-living.css";
 
 function BrandMark() {
-  return <div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#3157D5] shadow-lg shadow-[0_10px_30px_rgba(27,55,100,0.20)]"><svg viewBox="0 0 40 40" aria-hidden="true" className="h-7 w-7"><path d="M9 6h13c9 0 14 5 14 12 0 5-3 9-8 11l6 5H22l-7-7V17h8c3 0 5-1 5-4s-2-4-5-4h-6v22H9z" fill="white"/><path d="M8 29l8-8 6 6-7 7c-3 2-6 0-7-2z" fill="#14B8A6"/></svg></div><span className="text-xl font-extrabold tracking-tight text-slate-950">Brand<span className="text-[#3157D5]">Mind</span></span></div>
+  return <div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#3157D5] shadow-lg shadow-[0_10px_30px_rgba(27,55,100,0.20)]"><svg viewBox="0 0 40 40" aria-hidden="true" className="h-7 w-7"><path d="M9 6h13c9 0 14 5 14 12 0 5-3 9-8 11l6 5H22l-7-7V17h8c3 0 5-1 5-4s-2-4-5-4h-6v22H9z" fill="white"/><path d="M8 29l8-8 6 6-7 7c-3 2-6 0-7-2z" fill="#818CF8"/></svg></div><span className="text-xl font-extrabold tracking-tight text-slate-950">Brand<span className="text-[#3157D5]">Mind</span></span></div>
 }
 
 const features = [
@@ -12,7 +13,8 @@ const features = [
 
 export default function Home() {
   return (
-    <main className="min-h-screen overflow-hidden bg-[#FFFFFF] text-slate-950">
+    <main className="bm-public-living min-h-screen overflow-hidden bg-[#FFFFFF] text-slate-950">
+      <div className="bm-living-ambient" aria-hidden="true" />
       <header className="relative z-10 mx-auto flex max-w-7xl items-center justify-between px-5 py-5 sm:px-8 lg:px-10">
         <Link href="/" aria-label="BrandMind home"><BrandMark /></Link>
         <nav className="flex items-center gap-2 sm:gap-4">
