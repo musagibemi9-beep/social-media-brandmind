@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { publishToSocialAccount, SocialPublishError } from "@/lib/social/social-publishing";
 import { validatePublishingPreflight } from "@/lib/social/publishing-preflight";
+import { inspectMediaForPlatform } from "@/lib/media/media-readiness";
 import { recordOperationalEvent, resolveOperationalEvent } from "@/lib/operations/monitoring";
 import { reconcileContentPublishingState } from "@/lib/publishing/reconcile-content-state";
 import { isUncertainPublishFailure, UNCONFIRMED_PUBLISHING_MESSAGE } from "@/lib/publishing/uncertain-publish";
@@ -81,6 +82,18 @@ export async function POST(request: Request) {
       if (!validation.valid) {
         return NextResponse.json({
           error: validation.message, code: validation.code, platform: destination.platform,
+        }, { status: 400 });
+      }
+    }
+    // Confirm stored media before atomically claiming the publishing targets:
+    // this prevents a known missing/invalid asset from starting a provider
+    // operation. No content or accounts are mutated during this probe.
+    for (const platform of new Set(destinationPlatforms.map((account) => account.platform))) {
+      const readiness = await inspectMediaForPlatform({ platform, mediaUrls });
+      const blocked = readiness.items.find((item) => item.status === "blocked");
+      if (blocked) {
+        return NextResponse.json({
+          error: blocked.message, code: blocked.code, platform,
         }, { status: 400 });
       }
     }

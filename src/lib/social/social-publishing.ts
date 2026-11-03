@@ -4,6 +4,7 @@ import { getValidSocialAccessToken, markSocialAccountError } from "./social-toke
 import { getBlueskyOAuthClient } from "./bluesky-oauth";
 import { inspectBlueskyText } from "./bluesky-text";
 import { validatePublishingPreflight } from "./publishing-preflight";
+import { inspectMediaForPlatform } from "@/lib/media/media-readiness";
 import {
   buildLinkedInPostPayload,buildXPostPayload,buildBlueskyPostRecord,
   buildFacebookSinglePhotoParams,buildFacebookMultiPhotoFeedParams,
@@ -652,6 +653,21 @@ export async function publishToSocialAccount(
     mediaUrls: Array.isArray(content.media_urls) ? content.media_urls : [],
   });
   if (!check.valid) throw new SocialPublishError(check.message, 400, { code: check.code });
+
+  // Before any provider token refresh or upload, inspect bounded first-party
+  // storage bytes. A confirmed broken/unusable file is a deterministic 400.
+  // External URLs remain explicitly unverified (not falsely certified).
+  const readiness = await inspectMediaForPlatform({
+    platform: account.platform,
+    mediaUrls: Array.isArray(content.media_urls) ? content.media_urls.filter(Boolean) : [],
+  });
+  const blockedMedia = readiness.items.find((item) => item.status === "blocked");
+  if (blockedMedia) {
+    throw new SocialPublishError(
+      "Media readiness check failed: " + blockedMedia.message,
+      400, { code: blockedMedia.code },
+    );
+  }
 
   if (account.platform === "bluesky") {
     // Content errors (including Bluesky's 300-character limit), media errors,

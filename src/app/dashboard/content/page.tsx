@@ -207,6 +207,7 @@ export default async function ContentLibraryPage({
           </div>
           <div className="flex flex-wrap gap-2">
             <Link href="/dashboard/publishing/recovery" className="inline-flex items-center rounded-xl border border-amber-200/20 px-4 py-2.5 text-xs font-semibold text-amber-100/85">Verify unconfirmed posts →</Link>
+            <Link href="/dashboard/publishing/certification" className="inline-flex items-center rounded-xl border border-violet-200/20 px-4 py-2.5 text-xs font-semibold text-violet-100/85">Check media readiness →</Link>
             <Link href="/dashboard/content-studio" className="inline-flex justify-center rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 transition hover:bg-zinc-100">+ Create content</Link>
           </div>
         </header>

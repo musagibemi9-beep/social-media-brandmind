@@ -48,3 +48,17 @@ Pass criterion: actual approved test-account post, verified native receipt/perma
 - LinkedIn MultiImage: https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/multiimage-post-api
 - Bluesky: https://docs.bsky.app/docs/tutorials/creating-a-post
 - X: https://docs.x.com/x-api
+
+## P1 media readiness and certification dashboard (2026-11-03)
+
+Dashboard: /dashboard/publishing/certification
+
+- **Provider access** shows connected accounts within the active workspace, their recorded publishing scopes, and any missing permissions. The dashboard never treats successful historical targets or connected OAuth as live certification.
+- **Media inspector** checks a saved post on request using /api/publishing/media-readiness. The route requires the user's RLS-scoped content; it cannot inspect arbitrary user-supplied URLs.
+- **Byte validation** fetches only the first 64 bytes from BrandMind's exact configured Supabase public media bucket host (strict HTTPS origin and public bucket path, redirect disabled, 6-second timeout). It compares magic bytes, reported MIME, file-size metadata, and adapter-supported formats/limits.
+- **Before dispatch** Publish Now, scheduling and the shared publishing adapter reject confirmed missing files (403/404), bad bytes, mismatched MIME, unsupported formats or oversized files. A transient upstream error is labeled unverified, not proof that the file is ready.
+- **External links and unsigned CDN files** are explicitly unverified and are not fetched server-side. The existing behavior for these links is preserved rather than silently modifying historical schedules.
+- **Security:** No arbitrary network URL probes, DNS suffix host matching, third-party redirects, credential reads or social provider publishing is performed by the dashboard. New tests exercise spoofed hosts, redirects, actual bytes vs extension, wrong MIME, file-size limits and unknown sizes.
+- **Scope of verification:** Byte and format checks do not verify image pixel dimensions or aspect ratios, social provider permission grants, API rate limits, an actual provider acceptance receipt or cross-platform live publishing. These remain certification acceptance tasks.
+
+No social posts, token refreshes or account modifications should be triggered by a media-readiness inspection.
