@@ -43,13 +43,46 @@ type AnalyticsHealth = {
 };
 
 function classifyAnalyticsError(message: string): "permission_required" | "unavailable" | "error" {
-  if (/permission|scope|access|authori[sz]|app review|reviewable feature|not allowed|forbidden/i.test(message)) {
-    return "permission_required";
-  }
   if (/unavailable|not found|deleted|no longer exists/i.test(message)) {
     return "unavailable";
   }
+  if (/permission|scope|access|authori[sz]|app review|reviewable feature|not allowed|forbidden/i.test(message)) {
+    return "permission_required";
+  }
   return "error";
+}
+
+async function disambiguateFacebookObjectError(account: SocialAccount, message: string) {
+  const ambiguousObjectError = /\(#10\).*object does not exist.*missing permission|object does not exist.*reviewable feature/i.test(message);
+  if (account.platform !== "facebook" || !ambiguousObjectError) return null;
+
+  const scopes = normalizeSocialScopes(account.scopes);
+  if (!scopes.includes("pages_read_engagement")) return "permission_required" as const;
+
+  try {
+    const token = await getValidSocialAccessToken(account);
+    const url = new URL(`https://graph.facebook.com/${META_VERSION}/${encodeURIComponent(account.provider_account_id)}/feed`);
+    url.searchParams.set("fields", "id");
+    url.searchParams.set("limit", "1");
+    url.searchParams.set("access_token", token);
+
+    const response = await fetch(url, { cache: "no-store" });
+    if (response.ok) return "unavailable" as const;
+
+    const payload = await response.json().catch(() => ({})) as Record<string, unknown>;
+    const providerError = payload.error && typeof payload.error === "object" && !Array.isArray(payload.error)
+      ? payload.error as Record<string, unknown>
+      : null;
+    const providerMessage = typeof providerError?.message === "string" ? providerError.message : "";
+    if (/permission|scope|access|authori[sz]|app review|reviewable feature|not allowed|forbidden/i.test(providerMessage)) {
+      return "permission_required" as const;
+    }
+  } catch {
+    // Fall through to the original classification when the control probe itself
+    // cannot be completed. The analytics sync should remain non-destructive.
+  }
+
+  return null;
 }
 
 function existingAnalyticsHealth(account: SocialAccount): AnalyticsHealth | null {
@@ -757,7 +790,9 @@ export async function syncSocialPostPerformance(input: {
       results.push({ targetId: target.id, platform: account.platform, status: "synced" });
     } catch (error) {
       const message = error instanceof Error ? error.message.slice(0, 500) : "Performance sync failed.";
-      const classification = classifyAnalyticsError(message);
+      let classification: "permission_required" | "unavailable" | "error" = classifyAnalyticsError(message);
+      const facebookClassification = await disambiguateFacebookObjectError(account, message);
+      if (facebookClassification) classification = facebookClassification;
       const health = healthFor(account.id);
       if (classification === "permission_required") {
         health.permissionErrors.push(message);
@@ -786,7 +821,7 @@ export async function syncSocialPostPerformance(input: {
             classification,
             providerMessage: message,
             recommendedAction: classification === "permission_required"
-              ? "Reconnect the account after the provider app has the required analytics permission or review feature."
+              ? "Review the Meta app permission/review configuration and reconnect only if the provider grant is incomplete."
               : "Review the provider response and retry the performance sync.",
           },
         });
