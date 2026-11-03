@@ -10,6 +10,7 @@ const filters = [
   ["Drafts", "draft"],
   ["Scheduled", "scheduled"],
   ["Published", "published"],
+  ["Partial", "partial"],
   ["Failed", "failed"],
 ] as const;
 
@@ -50,6 +51,7 @@ type FailedTarget = {
 function statusTone(status: string) {
   if (status === "published") return "border-emerald-300/15 bg-emerald-300/[0.07] text-emerald-200";
   if (status === "failed") return "border-red-300/15 bg-red-300/[0.07] text-red-200";
+  if (status === "partial") return "border-amber-300/15 bg-amber-300/[0.07] text-amber-200";
   if (status === "scheduled") return "border-cyan-300/15 bg-cyan-300/[0.07] text-cyan-200";
   return "border-white/[0.08] bg-white/[0.04] text-white/50";
 }
@@ -171,17 +173,21 @@ export default async function ContentLibraryPage({
 
   // Needs attention is a target-level state: one channel can fail while another succeeds.
   let failedTargetsForDisplay: FailedTarget[] = [];
-  if (status === "failed") {
+  if (status === "failed" || status === "partial") {
     const { data: failedTargets } = await supabase
       .from("content_targets")
       .select("id,content_id,status,updated_at,last_error,social_accounts(id,platform,account_name,username,status,last_error,token_expires_at,refresh_token_encrypted,refresh_token_expires_at)")
       .eq("status", "failed");
     failedTargetsForDisplay = (failedTargets ?? []) as FailedTarget[];
     const failedContentIds = Array.from(new Set(failedTargetsForDisplay.map((target) => target.content_id)));
-    contentQuery = contentQuery.in(
-      "id",
-      failedContentIds.length ? failedContentIds : ["00000000-0000-0000-0000-000000000000"],
-    );
+    if (status === "failed") {
+      contentQuery = contentQuery.in(
+        "id",
+        failedContentIds.length ? failedContentIds : ["00000000-0000-0000-0000-000000000000"],
+      );
+    } else {
+      contentQuery = contentQuery.eq("status", "partial");
+    }
   } else if (status) {
     contentQuery = contentQuery.eq("status", status);
   }
@@ -239,7 +245,7 @@ export default async function ContentLibraryPage({
                       </div>
                       <h2 className="mt-3 text-base font-semibold text-white/90">{item.title}</h2>
                       <p className="mt-2 line-clamp-3 whitespace-pre-wrap break-words text-sm leading-5 text-white/45">{item.caption || "No caption yet."}</p>
-                      {status === "failed" && failedTargetsForDisplay.filter((target) => target.content_id === item.id).map((target) => {
+                      {(status === "failed" || status === "partial") && failedTargetsForDisplay.filter((target) => target.content_id === item.id).map((target) => {
                         const account = Array.isArray(target.social_accounts) ? target.social_accounts[0] : target.social_accounts;
                         const recovery = getPublishingRecoveryGuidance({
                           targetStatus: target.status,

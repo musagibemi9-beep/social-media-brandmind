@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { publishToSocialAccount, SocialPublishError } from "@/lib/social/social-publishing";
 import { validatePublishingPreflight } from "@/lib/social/publishing-preflight";
 import { recordOperationalEvent, resolveOperationalEvent } from "@/lib/operations/monitoring";
+import { reconcileContentPublishingState } from "@/lib/publishing/reconcile-content-state";
 
 export async function POST(request: Request) {
   try {
@@ -157,10 +158,10 @@ export async function POST(request: Request) {
 
     const published = results.filter(r => r.status === "published").length;
     const failed = results.filter(r => r.status === "failed").length;
-    const finalStatus = published > 0 ? "published" : failed > 0 ? "failed" : "draft";
+    // Per-target results are authoritative. Do not label the parent fully
+    // published after only one destination succeeds, and never write an
+    // unsupported status that causes the successful provider result to vanish.
     const finalUpdate = {
-      status: finalStatus,
-      published_at: published > 0 ? new Date().toISOString() : null,
       provider_post_ids: Object.fromEntries(results.filter(r => r.providerPostId).map(r => [r.accountId, r.providerPostId])),
     };
     const { error: contentStatusError } = await db
@@ -186,6 +187,32 @@ export async function POST(request: Request) {
       }
     }
 
+    let aggregateStatus: string | null = null;
+    try {
+      aggregateStatus = await reconcileContentPublishingState(content.id);
+      await resolveOperationalEvent("content-state:" + content.id);
+    } catch {
+      // The external provider may already have published. Preserve target
+      // outcomes and return a warning instead of retrying those posts.
+      try {
+        await recordOperationalEvent({
+          dedupeKey: "content-state:" + content.id,
+          category: "publishing",
+          severity: "warning",
+          source: "api/publishing/publish-now",
+          summary: "Published destination outcomes were stored but the content summary could not be refreshed.",
+          brandId,
+          contentId: content.id,
+        });
+      } catch {
+        // Never overwrite a successful social result due to observability.
+      }
+      return NextResponse.json({
+        contentId: content.id, published, failed, results,
+        libraryStatusError: "Publishing destinations were processed, but content status reconciliation needs attention.",
+      }, { status: published > 0 ? 200 : 502 });
+    }
+
     if (published > 0 && userId) {
       // Publishing is a strong outcome signal. Keep logging best-effort so analytics
       // instrumentation can never turn a successful social publish into a failed request.
@@ -205,7 +232,7 @@ export async function POST(request: Request) {
       });
     }
 
-    return NextResponse.json({ contentId: content.id, published, failed, results }, { status: published > 0 ? 200 : 502 });
+    return NextResponse.json({ contentId: content.id, published, failed, results, aggregateStatus }, { status: published > 0 ? 200 : 502 });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Publish failed.";
     const signature = message
