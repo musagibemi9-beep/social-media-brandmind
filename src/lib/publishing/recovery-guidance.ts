@@ -8,6 +8,9 @@ export type PublishingRecoveryInput = {
   targetStatus: string;
   targetUpdatedAt?: string | null;
   accountStatus?: string | null;
+  tokenExpiresAt?: string | null;
+  hasRefreshToken?: boolean;
+  refreshTokenExpiresAt?: string | null;
 };
 
 export type PublishingRecoveryGuidance = {
@@ -33,6 +36,30 @@ export function getPublishingRecoveryGuidance(
     return {
       action: "reconnect_account",
       reason: "The destination authorization is not currently usable. Reconnect the social account before retrying.",
+      requiresUserApproval: false,
+    };
+  }
+
+  const tokenExpiresAtMs = input.tokenExpiresAt
+    ? new Date(input.tokenExpiresAt).getTime()
+    : null;
+  const refreshTokenExpiresAtMs = input.refreshTokenExpiresAt
+    ? new Date(input.refreshTokenExpiresAt).getTime()
+    : null;
+  const accessTokenExpired =
+    tokenExpiresAtMs !== null &&
+    Number.isFinite(tokenExpiresAtMs) &&
+    tokenExpiresAtMs <= nowMs;
+  const refreshTokenExpired =
+    refreshTokenExpiresAtMs !== null &&
+    Number.isFinite(refreshTokenExpiresAtMs) &&
+    refreshTokenExpiresAtMs <= nowMs;
+  const canRefresh = Boolean(input.hasRefreshToken) && !refreshTokenExpired;
+
+  if (accessTokenExpired && !canRefresh) {
+    return {
+      action: "reconnect_account",
+      reason: "The destination authorization has expired and cannot be refreshed. Reconnect the social account before retrying.",
       requiresUserApproval: false,
     };
   }
