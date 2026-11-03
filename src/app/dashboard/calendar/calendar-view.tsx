@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import SocialPlatformIcon from "@/components/social-platform-icon";
 import ContentStudio from "@/app/dashboard/content-studio/studio";
+import RecurringCalendarPlanner from "./recurring-calendar-planner";
 
 export type CalendarItem = {
   id: string;
@@ -135,6 +136,8 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
   };
 
   return (
+    <div>
+      <RecurringCalendarPlanner onChooseDate={(dateTime)=>setCreateAt(dateTime)}/>
     <div className="bm-calendar-layout mt-6 grid gap-5 xl:grid-cols-[minmax(0,1fr)_370px]">
       <section className="bm-calendar-panel bm-calendar-month-panel bm-reveal overflow-hidden rounded-[26px] border border-white/[0.08] bg-white/[0.025] shadow-[0_24px_70px_rgba(0,0,0,.18)]">
         <div className="bm-calendar-month-heading flex flex-col justify-between gap-4 border-b border-white/[0.07] p-5 sm:flex-row sm:items-center sm:p-6">
@@ -271,6 +274,7 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
         </div>
       </aside>
       {createAt && <ContentStudio brands={brands} accounts={accounts} initialScheduledAt={createAt} onClose={() => { setCreateAt(null); router.refresh(); }} />}
+    </div>
     </div>
   );
 }
