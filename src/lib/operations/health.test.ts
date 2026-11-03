@@ -23,6 +23,7 @@ describe("evaluateWorkerHeartbeats", () => {
       row({ worker_key: "publishing-processor", last_succeeded_at: "2026-11-02T19:58:30Z" }),
       row({ worker_key: "learning-processor", last_succeeded_at: "2026-11-02T19:15:00Z" }),
       row({ worker_key: "analytics-processor", last_succeeded_at: "2026-11-02T15:00:00Z" }),
+      row({ worker_key: "production-watchdog", last_succeeded_at: "2026-11-02T19:50:00Z" }),
     ], NOW);
 
     expect(result.every((item) => item.ok)).toBe(true);
@@ -41,6 +42,16 @@ describe("evaluateWorkerHeartbeats", () => {
     const publishing = result.find((item) => item.key === "publishing-processor");
     expect(publishing?.status).toBe("stale");
     expect(publishing?.ok).toBe(false);
+  });
+
+  it("marks the production watchdog stale after fifteen minutes", () => {
+    const result = evaluateWorkerHeartbeats([
+      row({ worker_key: "production-watchdog", last_succeeded_at: "2026-11-02T19:44:00Z" }),
+    ], NOW);
+
+    const watchdog = result.find((item) => item.key === "production-watchdog");
+    expect(watchdog?.status).toBe("stale");
+    expect(watchdog?.ok).toBe(false);
   });
 
   it("marks a recent failure unhealthy even when the last success is fresh", () => {
