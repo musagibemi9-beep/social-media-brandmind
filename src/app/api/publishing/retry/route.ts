@@ -23,7 +23,7 @@ export async function POST(request: Request) {
 
   const { data: target, error: targetError } = await supabase
     .from("content_targets")
-    .select("id,status,updated_at,social_account_id,social_accounts(status,account_name,username,platform)")
+    .select("id,status,updated_at,social_account_id,social_accounts(status,account_name,username,platform,token_expires_at,refresh_token_encrypted,refresh_token_expires_at)")
     .eq("id", targetId)
     .maybeSingle();
 
@@ -41,6 +41,9 @@ export async function POST(request: Request) {
     targetStatus: target.status,
     targetUpdatedAt: target.updated_at,
     accountStatus: rawAccount?.status ?? null,
+    tokenExpiresAt: rawAccount?.token_expires_at ?? null,
+    hasRefreshToken: Boolean(rawAccount?.refresh_token_encrypted),
+    refreshTokenExpiresAt: rawAccount?.refresh_token_expires_at ?? null,
   });
 
   if (recovery.action === "reconnect_account") {
