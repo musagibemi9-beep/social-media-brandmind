@@ -55,7 +55,7 @@ function statusLabel(status: string) {
 function analyticsLabel(status: string) {
   if (status === "ready") return "Analytics ready";
   if (status === "permission_required") return "Analytics permission required";
-  if (status === "unsupported") return "Analytics not supported";
+  if (status === "unsupported") return "Analytics not enabled";
   if (status === "error") return "Analytics error";
   return "Analytics not checked";
 }
@@ -159,6 +159,10 @@ export default function SocialAccountsControl({
                   {account.analytics_status === "permission_required" ? (
                     <p className="mt-1 text-[11px] leading-4 text-amber-100/55">
                       Publishing is connected, but this provider still requires analytics permission or app review.
+                    </p>
+                  ) : account.analytics_status === "unsupported" && account.analytics_message ? (
+                    <p className="mt-1 text-[11px] leading-4 text-white/40">
+                      {account.analytics_message}
                     </p>
                   ) : null}
                 </div>
