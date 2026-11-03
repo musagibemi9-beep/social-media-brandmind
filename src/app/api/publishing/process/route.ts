@@ -4,6 +4,7 @@ import { publishToSocialAccount, SocialPublishError } from "@/lib/social/social-
 import { recordOperationalEvent, resolveOperationalEvent } from "@/lib/operations/monitoring";
 import { markWorkerFailed, markWorkerStarted, markWorkerSucceeded } from "@/lib/operations/worker-heartbeats";
 import { validatePublishingAccountGuard } from "@/lib/publishing/publishing-target-account-guard";
+import { reconcileContentPublishingState } from "@/lib/publishing/reconcile-content-state";
 
 export const maxDuration = 60;
 
@@ -59,7 +60,6 @@ async function processScheduledPosts(request: Request) {
         const publishedAt = new Date().toISOString();
         await supabase.from("content_targets").update({ status: "published", published_at: publishedAt, provider_post_id: result.providerPostId, last_error: null, updated_at: publishedAt }).eq("id", target.id);
         await supabase.from("publishing_attempts").update({ status: "succeeded", provider_response: result.response }).eq("content_target_id", target.id).eq("status", "started");
-        await supabase.from("content_items").update({ status: "published", published_at: publishedAt }).eq("id", target.content_id);
         await resolveOperationalEvent("publishing-target:" + target.id);
         results.push({ id: target.id, status: "published" });
       } catch (publishError) {
@@ -88,6 +88,27 @@ async function processScheduledPosts(request: Request) {
           },
         });
         results.push({ id: target.id, status: "failed", error: message });
+      } finally {
+        // Reconciliation failures must never reclassify a provider success as a
+        // failed social post, or cause the worker to blindly republish it.
+        try {
+          await reconcileContentPublishingState(target.content_id);
+          await resolveOperationalEvent("content-state:" + target.content_id);
+        } catch {
+          try {
+            await recordOperationalEvent({
+              dedupeKey: "content-state:" + target.content_id,
+              category: "publishing",
+              severity: "warning",
+              source: "api/publishing/process",
+              summary: "The provider result was saved, but the parent content status could not be synchronized.",
+              contentId: target.content_id,
+              contentTargetId: target.id,
+            });
+          } catch {
+            // Keep the saved per-target outcome authoritative.
+          }
+        }
       }
     }
     await resolveOperationalEvent("worker:publishing-processor");

@@ -6,6 +6,7 @@ import { getLatestSocialPerformance, getSocialAnalyticsHealth, getTopContentPerf
 import { listOpenOperationalEvents, resolveOperationalEvent } from "@/lib/operations/monitoring";
 import { getPublishingAuthorizationHealth, getPublishingRecoveryGuidance } from "@/lib/publishing/recovery-guidance";
 import { validatePublishingPreflight } from "@/lib/social/publishing-preflight";
+import { reconcileContentPublishingState } from "@/lib/publishing/reconcile-content-state";
 import { evaluateWorkerHeartbeats, type WorkerHeartbeatRow } from "@/lib/operations/health";
 import { inferAnalyticsPermissionState } from "@/lib/social/social-scopes";
 
@@ -293,7 +294,7 @@ export async function scheduleMcpContent(userId: string, input: {
     .update({ status: "scheduled", scheduled_at: new Date(scheduledAt).toISOString() })
     .eq("id", item.id);
   if (contentError) throw new Error(contentError.message);
-
+  await reconcileContentPublishingState(item.id);
   return { scheduled: true, targets: data ?? [] };
 }
 
@@ -323,6 +324,7 @@ export async function rescheduleMcpTarget(userId: string, input: { targetId: str
   if (error) throw new Error(error.message);
 
   await admin.from("content_items").update({ status: "scheduled", scheduled_at: value }).eq("id", content.id);
+  await reconcileContentPublishingState(content.id);
   return { rescheduled: true, target: data };
 }
 
@@ -350,7 +352,7 @@ export async function cancelMcpSchedule(userId: string, input: { targetId: strin
   if (!(active ?? []).length) {
     await admin.from("content_items").update({ status: "draft", scheduled_at: null }).eq("id", content.id);
   }
-
+  await reconcileContentPublishingState(content.id);
   return { canceled: true, target: data };
 }
 
@@ -421,7 +423,13 @@ export async function retryMcpPublishing(userId: string, input: { targetId: stri
     .maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) throw new Error("The publishing destination changed before it could be retried.");
-  return { queued: true, target: data };
+  let summaryWarning: string | null = null;
+  try {
+    await reconcileContentPublishingState(target.content_id);
+  } catch {
+    summaryWarning = "Retry queued, but the content summary could not be updated.";
+  }
+  return { queued: true, target: data, ...(summaryWarning ? { summaryWarning } : {}) };
 }
 
 export async function dismissMcpFailedPublishing(userId: string, input: { targetId: string }) {

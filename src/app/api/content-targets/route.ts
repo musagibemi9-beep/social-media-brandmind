@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { reconcileContentPublishingState } from "@/lib/publishing/reconcile-content-state";
 import { createClient } from "@/lib/supabase/server";
 import { validatePublishingPreflight } from "@/lib/social/publishing-preflight";
 import { getPublishingAuthorizationHealth } from "@/lib/publishing/recovery-guidance";
@@ -112,7 +113,7 @@ export async function POST(request: Request) {
       .eq("id", contentId)
       .eq("brand_id", content.brand_id);
     if (updateError) throw new Error(updateError.message);
-
+    if (scheduledAt) await reconcileContentPublishingState(contentId);
     return NextResponse.json({ targets: data ?? [] }, { status: 201 });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to save publishing targets.";
@@ -151,8 +152,10 @@ export async function DELETE(request: Request) {
       .select("id,status")
       .eq("content_id", target.content_id);
     if (remainingError) throw new Error(remainingError.message);
-    if (!(remaining ?? []).some((row) => row.status === "queued" || row.status === "publishing" || row.status === "published")) {
+    if (!(remaining ?? []).length) {
       await supabase.from("content_items").update({ status: "draft", scheduled_at: null }).eq("id", target.content_id);
+    } else {
+      await reconcileContentPublishingState(target.content_id);
     }
     return NextResponse.json({ success: true, contentId: target.content_id });
   } catch (error) {

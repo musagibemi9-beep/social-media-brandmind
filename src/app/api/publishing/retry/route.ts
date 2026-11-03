@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getPublishingRecoveryGuidance } from "@/lib/publishing/recovery-guidance";
 import { validatePublishingPreflight } from "@/lib/social/publishing-preflight";
+import { reconcileContentPublishingState } from "@/lib/publishing/reconcile-content-state";
 
 export async function POST(request: Request) {
   const supabase = await createClient();
@@ -100,9 +101,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "This destination is no longer failed. Refresh to see its latest status." }, { status: 409 });
   }
 
+  let summaryWarning: string | null = null;
+  try {
+    await reconcileContentPublishingState(target.content_id);
+  } catch {
+    summaryWarning = "Retry queued, but the content summary could not be updated.";
+  }
   return NextResponse.json({
     queued: true,
     targetId: data.id,
     message: "Queued for automatic publishing. The worker checks every minute.",
+    ...(summaryWarning ? { summaryWarning } : {}),
   });
 }
