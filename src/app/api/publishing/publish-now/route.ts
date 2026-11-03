@@ -176,7 +176,7 @@ export async function POST(request: Request) {
       if (updateError || !updated) {
         await createAdminClient().from("content_targets")
           .update({ status: "failed", last_error: "Content could not be saved before dispatch; nothing was sent." })
-          .in("id", targetRows.map((target) => target.id)).eq("status", "publishing");
+          .in("id", targetRows.map((target: { id: string }) => target.id)).eq("status", "publishing");
         await reconcileContentPublishingState(content.id).catch(() => null);
         return NextResponse.json({ error: "Content could not be saved. No social post was dispatched." }, { status: 500 });
       }
@@ -185,7 +185,7 @@ export async function POST(request: Request) {
 
     const results: Array<{ targetId: string; accountId: string; platform: string; accountName: string; status: "published" | "failed" | "uncertain"; providerPostId?: string | null; error?: string }> = [];
     for (const account of accounts) {
-      const target = targetRows?.find(t => t.social_account_id === account.id);
+      const target = targetRows?.find((t: { id: string; social_account_id: string; attempt_count: number }) => t.social_account_id === account.id);
       if (!target || !allowedIds.has(account.id)) continue;
       try {
         const { error: attemptError } = await db.from("publishing_attempts")
