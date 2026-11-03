@@ -822,9 +822,7 @@ export async function syncSocialPostPerformance(input: {
             providerMessage: message,
             recommendedAction: classification === "permission_required"
               ? "Review the Meta app permission/review configuration and reconnect only if the provider grant is incomplete."
-              : classification === "unavailable"
-                ? "The Page token can read Page posts, but this specific provider post object is unavailable. Keep the published record and stop retrying analytics for this target unless the provider object becomes accessible again."
-                : "Review the provider response and retry the performance sync.",
+              : "Review the provider response and retry the performance sync.",
           },
         });
       }
