@@ -4,7 +4,7 @@ import { loadMcpWorkspaceScope } from "@/lib/mcp/ai-actions";
 import { decryptSocialToken } from "@/lib/social/social-token-crypto";
 import { getLatestSocialPerformance, getSocialAnalyticsHealth, getTopContentPerformance, syncSocialPostPerformance } from "@/lib/analytics/social-performance";
 import { listOpenOperationalEvents, resolveOperationalEvent } from "@/lib/operations/monitoring";
-import { getPublishingRecoveryGuidance } from "@/lib/publishing/recovery-guidance";
+import { getPublishingAuthorizationHealth, getPublishingRecoveryGuidance } from "@/lib/publishing/recovery-guidance";
 import { evaluateWorkerHeartbeats, type WorkerHeartbeatRow } from "@/lib/operations/health";
 import { inferAnalyticsPermissionState } from "@/lib/social/social-scopes";
 
@@ -77,14 +77,21 @@ async function requireConnectedTargetAccount(target: { social_account_id: string
   const admin = createAdminClient();
   const { data: account, error } = await admin
     .from("social_accounts")
-    .select("id,platform,account_name,username,status,last_error")
+    .select("id,platform,account_name,username,status,last_error,token_expires_at,refresh_token_encrypted,refresh_token_expires_at")
     .eq("id", target.social_account_id)
     .maybeSingle();
   if (error) throw new Error(error.message);
   if (!account) throw new Error("The publishing destination's social account no longer exists.");
-  if (account.status !== "connected") {
+
+  const authorization = getPublishingAuthorizationHealth({
+    accountStatus: account.status,
+    tokenExpiresAt: account.token_expires_at,
+    hasRefreshToken: Boolean(account.refresh_token_encrypted),
+    refreshTokenExpiresAt: account.refresh_token_expires_at,
+  });
+  if (!authorization.usable) {
     const label = account.account_name || account.username || account.platform;
-    throw new Error(`Reconnect ${label} before retrying or rescheduling this destination. Current account status: ${account.status}.`);
+    throw new Error(`Reconnect ${label} before retrying or rescheduling this destination. ${authorization.reason ?? ""}`.trim());
   }
   return account;
 }
@@ -227,15 +234,22 @@ async function validateScheduleInputs(userId: string, contentId: string, socialA
   const admin = createAdminClient();
   const { data: accounts, error } = await admin
     .from("social_accounts")
-    .select("id,brand_id,status,platform,account_name,username")
+    .select("id,brand_id,status,platform,account_name,username,token_expires_at,refresh_token_encrypted,refresh_token_expires_at")
     .in("id", socialAccountIds);
   if (error) throw new Error(error.message);
   if (!accounts || accounts.length !== socialAccountIds.length) throw new Error("One or more social accounts were not found.");
   if (accounts.some((account) => account.brand_id !== item.brand_id)) {
     throw new Error("All destinations must belong to the same brand as the content.");
   }
-  if (accounts.some((account) => account.status !== "connected")) {
-    throw new Error("Reconnect disconnected destinations before scheduling.");
+  const unusableAccount = accounts.find((account) => !getPublishingAuthorizationHealth({
+    accountStatus: account.status,
+    tokenExpiresAt: account.token_expires_at,
+    hasRefreshToken: Boolean(account.refresh_token_encrypted),
+    refreshTokenExpiresAt: account.refresh_token_expires_at,
+  }).usable);
+  if (unusableAccount) {
+    const label = unusableAccount.account_name || unusableAccount.username || unusableAccount.platform;
+    throw new Error(`Reconnect ${label} before scheduling content.`);
   }
   return { item, accounts };
 }
@@ -545,7 +559,7 @@ export async function getMcpAttentionItems(userId: string, input: { brandId?: st
   const { data: workspaceAccounts, error: accountsError } = brandIds.length
     ? await admin
         .from("social_accounts")
-        .select("id,brand_id,platform,account_name,username,status,last_error,token_expires_at,updated_at,scopes,metadata")
+        .select("id,brand_id,platform,account_name,username,status,last_error,token_expires_at,refresh_token_encrypted,refresh_token_expires_at,updated_at,scopes,metadata")
         .in("brand_id", brandIds)
         .order("updated_at", { ascending: false })
     : { data: [], error: null };
@@ -588,7 +602,13 @@ export async function getMcpAttentionItems(userId: string, input: { brandId?: st
     const analyticsStatus = typeof analyticsRecord?.status === "string" ? analyticsRecord.status : inferredAnalytics.status;
     const analyticsMessage = typeof analyticsRecord?.message === "string" ? analyticsRecord.message : inferredAnalytics.message;
 
-    const connectionNeedsAttention = account.status === "expired" || account.status === "error" || account.status === "revoked";
+    const authorization = getPublishingAuthorizationHealth({
+      accountStatus: account.status,
+      tokenExpiresAt: account.token_expires_at,
+      hasRefreshToken: Boolean(account.refresh_token_encrypted),
+      refreshTokenExpiresAt: account.refresh_token_expires_at,
+    });
+    const connectionNeedsAttention = !authorization.usable;
     const analyticsNeedsAttention = analyticsStatus === "permission_required" || analyticsStatus === "error";
     if (!connectionNeedsAttention && !analyticsNeedsAttention) return [];
 
@@ -601,6 +621,9 @@ export async function getMcpAttentionItems(userId: string, input: { brandId?: st
       status: account.status,
       lastError: account.last_error,
       tokenExpiresAt: account.token_expires_at,
+      hasRefreshToken: Boolean(account.refresh_token_encrypted),
+      refreshTokenExpiresAt: account.refresh_token_expires_at,
+      authorizationMessage: authorization.reason,
       analyticsStatus,
       analyticsMessage,
       action: connectionNeedsAttention ? "reconnect_account" : "review_provider_permissions",
@@ -630,6 +653,9 @@ export async function getMcpAttentionItems(userId: string, input: { brandId?: st
         targetStatus: target.status,
         targetUpdatedAt: target.updated_at,
         accountStatus: account?.status ?? null,
+        tokenExpiresAt: account?.token_expires_at ?? null,
+        hasRefreshToken: Boolean(account?.refresh_token_encrypted),
+        refreshTokenExpiresAt: account?.refresh_token_expires_at ?? null,
       });
 
       return {
@@ -643,6 +669,8 @@ export async function getMcpAttentionItems(userId: string, input: { brandId?: st
           status: account.status,
           lastError: account.last_error,
           tokenExpiresAt: account.token_expires_at,
+          hasRefreshToken: Boolean(account.refresh_token_encrypted),
+          refreshTokenExpiresAt: account.refresh_token_expires_at,
         } : null,
         recovery,
       };
