@@ -3,6 +3,7 @@ import "server-only";
 import { getValidSocialAccessToken, markSocialAccountError } from "./social-token-lifecycle";
 import { getBlueskyOAuthClient } from "./bluesky-oauth";
 import { inspectBlueskyText } from "./bluesky-text";
+import { validatePublishingPreflight } from "./publishing-preflight";
 
 type SocialAccount = {
   id: string;
@@ -678,6 +679,15 @@ export async function publishToSocialAccount(
   account: SocialAccount,
   content: Content,
 ) {
+  // Last-line guard for cron jobs, retry flows, and content edited after
+  // scheduling. Invalid content must never disconnect the social account.
+  const check = validatePublishingPreflight({
+    platform: account.platform,
+    caption: content.caption,
+    mediaUrls: Array.isArray(content.media_urls) ? content.media_urls : [],
+  });
+  if (!check.valid) throw new SocialPublishError(check.message, 400, { code: check.code });
+
   if (account.platform === "bluesky") {
     // Content errors (including Bluesky's 300-character limit), media errors,
     // and temporary provider failures affect the publishing target, NOT the

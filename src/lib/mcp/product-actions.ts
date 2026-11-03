@@ -5,6 +5,7 @@ import { decryptSocialToken } from "@/lib/social/social-token-crypto";
 import { getLatestSocialPerformance, getSocialAnalyticsHealth, getTopContentPerformance, syncSocialPostPerformance } from "@/lib/analytics/social-performance";
 import { listOpenOperationalEvents, resolveOperationalEvent } from "@/lib/operations/monitoring";
 import { getPublishingAuthorizationHealth, getPublishingRecoveryGuidance } from "@/lib/publishing/recovery-guidance";
+import { validatePublishingPreflight } from "@/lib/social/publishing-preflight";
 import { evaluateWorkerHeartbeats, type WorkerHeartbeatRow } from "@/lib/operations/health";
 import { inferAnalyticsPermissionState } from "@/lib/social/social-scopes";
 
@@ -251,6 +252,13 @@ async function validateScheduleInputs(userId: string, contentId: string, socialA
     const label = unusableAccount.account_name || unusableAccount.username || unusableAccount.platform;
     throw new Error(`Reconnect ${label} before scheduling content.`);
   }
+  for (const account of accounts) {
+    const validation = validatePublishingPreflight({
+      platform: account.platform, caption: item.caption ?? "",
+      mediaUrls: Array.isArray(item.media_urls) ? item.media_urls : [],
+    });
+    if (!validation.valid) throw new Error(validation.message);
+  }
   return { item, accounts };
 }
 
@@ -296,7 +304,13 @@ export async function rescheduleMcpTarget(userId: string, input: { targetId: str
   if (target.status === "published" || target.status === "publishing") {
     throw new Error("Published or currently publishing destinations cannot be rescheduled.");
   }
-  await requireConnectedTargetAccount(target);
+  const account = await requireConnectedTargetAccount(target);
+  const { item } = await requireContent(userId, content.id);
+  const validation = validatePublishingPreflight({
+    platform: account.platform, caption: item.caption ?? "",
+    mediaUrls: Array.isArray(item.media_urls) ? item.media_urls : [],
+  });
+  if (!validation.valid) throw new Error(validation.message);
 
   const admin = createAdminClient();
   const value = new Date(timestamp).toISOString();
@@ -388,7 +402,13 @@ export async function getMcpPublishingStatus(userId: string, input: {
 export async function retryMcpPublishing(userId: string, input: { targetId: string }) {
   const { target } = await requireTarget(userId, input.targetId);
   if (target.status !== "failed") throw new Error("Only failed publishing destinations can be retried.");
-  await requireConnectedTargetAccount(target);
+  const account = await requireConnectedTargetAccount(target);
+  const { item } = await requireContent(userId, target.content_id);
+  const validation = validatePublishingPreflight({
+    platform: account.platform, caption: item.caption ?? "",
+    mediaUrls: Array.isArray(item.media_urls) ? item.media_urls : [],
+  });
+  if (!validation.valid) throw new Error(validation.message);
 
   const admin = createAdminClient();
   const now = new Date().toISOString();

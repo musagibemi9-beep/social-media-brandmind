@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { inspectBlueskyText } from "@/lib/social/bluesky-text";
+import { validatePublishingPreflight } from "@/lib/social/publishing-preflight";
 import { getPublishingAuthorizationHealth } from "@/lib/publishing/recovery-guidance";
 
 export async function GET(request: Request) {
@@ -48,7 +48,7 @@ export async function POST(request: Request) {
 
     const { data: content, error: contentLookupError } = await supabase
       .from("content_items")
-      .select("id,brand_id,caption")
+      .select("id,brand_id,caption,media_urls")
       .eq("id", contentId)
       .maybeSingle();
     if (contentLookupError) throw new Error(contentLookupError.message);
@@ -77,10 +77,18 @@ export async function POST(request: Request) {
         error: `Reconnect ${label} before scheduling. Its authorization is no longer usable.`,
       }, { status: 409 });
     }
-    if (accounts.some((account) => account.platform === "bluesky")) {
-      const validation = inspectBlueskyText(content.caption ?? "");
+    // Shared API-side validation for every selected destination. Check all
+    // destinations BEFORE inserting queued targets or changing content status.
+    for (const account of accounts) {
+      const validation = validatePublishingPreflight({
+        platform: account.platform,
+        caption: content.caption ?? "",
+        mediaUrls: Array.isArray(content.media_urls) ? content.media_urls : [],
+      });
       if (!validation.valid) {
-        return NextResponse.json({ error: validation.error, code: "BLUESKY_TEXT_TOO_LONG" }, { status: 400 });
+        return NextResponse.json({
+          error: validation.message, code: validation.code, platform: account.platform,
+        }, { status: 400 });
       }
     }
 

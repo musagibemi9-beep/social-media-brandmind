@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { publishToSocialAccount, SocialPublishError } from "@/lib/social/social-publishing";
-import { inspectBlueskyText } from "@/lib/social/bluesky-text";
+import { validatePublishingPreflight } from "@/lib/social/publishing-preflight";
 import { recordOperationalEvent, resolveOperationalEvent } from "@/lib/operations/monitoring";
 
 export async function POST(request: Request) {
@@ -69,10 +69,14 @@ export async function POST(request: Request) {
         destinationPlatforms.some((account) => account.status !== "connected")) {
       return NextResponse.json({ error: "One or more selected publishing destinations are unavailable for this brand." }, { status: 400 });
     }
-    if (destinationPlatforms.some((account) => account.platform === "bluesky")) {
-      const validation = inspectBlueskyText(fullCaption);
+    for (const destination of destinationPlatforms) {
+      const validation = validatePublishingPreflight({
+        platform: destination.platform, caption: fullCaption, mediaUrls,
+      });
       if (!validation.valid) {
-        return NextResponse.json({ error: validation.error, code: "BLUESKY_TEXT_TOO_LONG" }, { status: 400 });
+        return NextResponse.json({
+          error: validation.message, code: validation.code, platform: destination.platform,
+        }, { status: 400 });
       }
     }
     const contentId = typeof body.contentId === "string" ? body.contentId : null;

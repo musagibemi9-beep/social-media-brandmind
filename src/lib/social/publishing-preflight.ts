@@ -1,0 +1,88 @@
+import { inspectBlueskyText } from "./bluesky-text";
+
+export const SUPPORTED_PUBLISHING_PLATFORMS = [
+  "facebook", "instagram", "linkedin", "x", "bluesky", "tiktok",
+] as const;
+
+export type PublishingPlatform = typeof SUPPORTED_PUBLISHING_PLATFORMS[number];
+export type PublishingPreflightResult =
+  | { valid: true }
+  | { valid: false; code: string; message: string };
+
+type PreflightInput = {
+  platform: string;
+  caption: string;
+  mediaUrls: readonly string[];
+};
+
+function failure(code: string, message: string): PublishingPreflightResult {
+  return { valid: false, code, message };
+}
+
+function mediaKind(url: string): "image" | "video" | "unknown" {
+  try {
+    const path = new URL(url).pathname.toLowerCase();
+    if (/\.(mp4|mov|webm|m4v)$/.test(path)) return "video";
+    if (/\.(jpg|jpeg|png|webp|gif|avif|heic)$/.test(path)) return "image";
+  } catch {
+    // URL validation happens separately below.
+  }
+  return "unknown";
+}
+
+// This is a deterministic API-side gate, not proof of provider authorization
+// or upload readiness. The provider must still validate actual media bytes.
+export function validatePublishingPreflight(input: PreflightInput): PublishingPreflightResult {
+  const platform = input.platform.toLowerCase();
+  if (!SUPPORTED_PUBLISHING_PLATFORMS.some((value) => value === platform)) {
+    return failure("PUBLISHING_NOT_IMPLEMENTED", `Publishing to ${input.platform} is not implemented yet.`);
+  }
+
+  const media = input.mediaUrls.filter((url) => typeof url === "string" && url.trim().length > 0);
+  for (const url of media) {
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+        return failure("MEDIA_URL_INVALID", "Upload media to stable HTTP(S) storage before publishing.");
+      }
+    } catch {
+      return failure("MEDIA_URL_INVALID", "Upload media to stable HTTP(S) storage before publishing.");
+    }
+  }
+
+  if (platform === "bluesky") {
+    const text = inspectBlueskyText(input.caption);
+    if (!text.valid) return failure("BLUESKY_TEXT_TOO_LONG", text.error ?? "Bluesky post exceeds the supported text limit.");
+    if (media.length > 4) return failure("BLUESKY_MEDIA_LIMIT", "Bluesky posts can contain at most four images.");
+  }
+  if (platform === "instagram") {
+    if (media.length === 0) return failure("INSTAGRAM_MEDIA_REQUIRED", "Instagram requires at least one image.");
+    if (media.length > 10) return failure("INSTAGRAM_MEDIA_LIMIT", "Instagram carousels support at most ten images in BrandMind.");
+  }
+  if (platform === "x" && media.length > 4) {
+    return failure("X_MEDIA_LIMIT", "BrandMind's X image publisher supports at most four images per post.");
+  }
+  if (platform === "linkedin" && media.length > 20) {
+    return failure("LINKEDIN_MEDIA_LIMIT", "BrandMind's LinkedIn image publisher supports at most 20 images per post.");
+  }
+  if (platform === "tiktok") {
+    if (media.length !== 1) {
+      return failure("TIKTOK_VIDEO_REQUIRED", "TikTok publishing currently requires exactly one video.");
+    }
+    if (mediaKind(media[0]) === "image") {
+      return failure("TIKTOK_VIDEO_REQUIRED", "TikTok publishing currently requires a video, not an image.");
+    }
+  }
+
+  // These BrandMind adapters currently publish images only. Reject known
+  // video URLs before scheduling, rather than silently sending to image APIs.
+  if (platform !== "tiktok" && media.some((url) => mediaKind(url) === "video")) {
+    return failure("VIDEO_NOT_IMPLEMENTED", `Video publishing on ${platform} is not supported in BrandMind yet.`);
+  }
+  if (platform === "x" && media.some((url) => {
+    try { return /\.(webp|avif|heic)$/.test(new URL(url).pathname.toLowerCase()); } catch { return false; }
+  })) {
+    return failure("X_MEDIA_FORMAT", "The X image publisher currently supports JPEG, PNG or GIF images. Convert unsupported images before scheduling.");
+  }
+  return { valid: true };
+}

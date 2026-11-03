@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getPublishingRecoveryGuidance } from "@/lib/publishing/recovery-guidance";
+import { validatePublishingPreflight } from "@/lib/social/publishing-preflight";
 
 export async function POST(request: Request) {
   const supabase = await createClient();
@@ -23,7 +24,7 @@ export async function POST(request: Request) {
 
   const { data: target, error: targetError } = await supabase
     .from("content_targets")
-    .select("id,status,updated_at,social_account_id,social_accounts(status,account_name,username,platform,token_expires_at,refresh_token_encrypted,refresh_token_expires_at)")
+    .select("id,content_id,status,updated_at,social_account_id,social_accounts(status,account_name,username,platform,token_expires_at,refresh_token_encrypted,refresh_token_expires_at)")
     .eq("id", targetId)
     .maybeSingle();
 
@@ -59,6 +60,23 @@ export async function POST(request: Request) {
       error: recovery.reason,
       recovery,
     }, { status: 409 });
+  }
+
+  const { data: content, error: contentError } = await supabase
+    .from("content_items")
+    .select("id,caption,media_urls")
+    .eq("id", target.content_id)
+    .maybeSingle();
+  if (contentError || !content) {
+    return NextResponse.json({ error: "The post is no longer accessible." }, { status: 404 });
+  }
+  const validation = validatePublishingPreflight({
+    platform: rawAccount?.platform ?? "",
+    caption: content.caption ?? "",
+    mediaUrls: Array.isArray(content.media_urls) ? content.media_urls : [],
+  });
+  if (!validation.valid) {
+    return NextResponse.json({ error: validation.message, code: validation.code }, { status: 400 });
   }
 
   const now = new Date().toISOString();
