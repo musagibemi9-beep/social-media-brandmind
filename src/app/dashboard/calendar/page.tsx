@@ -4,7 +4,7 @@ import { getActiveWorkspace, listMyWorkspacesAndBrands } from "@/lib/workspaces/
 import CalendarView, { type CalendarItem } from "./calendar-view";
 
 type CalendarBrand = { id: string; name: string; website_url?: string | null };
-type CalendarAccount = { id: string; brand_id: string; platform: string; account_name: string | null; username: string | null; status: string };
+type CalendarAccount = { id: string; brand_id: string; platform: string; account_name: string | null; username: string | null; status: string; provider_account_id: string };
 type CalendarContent = {
   id: string;
   title: string;
@@ -45,7 +45,7 @@ export default async function CalendarPage() {
   const brandIds = (activeWorkspace?.brands ?? []).map((brand) => brand.id);
 
   const { data: socialAccounts } = brandIds.length
-    ? await supabase.from("social_accounts").select("id,brand_id,platform,account_name,username,status").in("brand_id", brandIds).eq("status", "connected").order("created_at", { ascending: false })
+    ? await supabase.from("social_accounts").select("id,brand_id,platform,account_name,username,status,provider_account_id").in("brand_id", brandIds).eq("status", "connected").order("created_at", { ascending: false })
     : { data: [] as CalendarAccount[] };
 
   const { data: targets, error } = await supabase
