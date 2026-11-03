@@ -5,6 +5,13 @@ import {generateRecurrencePreview,type RecurrenceRule} from "@/lib/publishing/re
 type Props={onChooseDate:(localDateTime:string)=>void;brands:{id:string;name:string}[]};
 function isoLocal(d:Date){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");}
 const names=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+function toBrowserLocalInput(utcIso:string){
+  // The composer uses datetime-local, so convert an absolute recurrence time
+  // into the browser's local wall time without changing the instant.
+  const date=new Date(utcIso);
+  return isoLocal(date)+"T"+String(date.getHours()).padStart(2,"0")+":"+String(date.getMinutes()).padStart(2,"0");
+}
+
 export default function RecurringCalendarPlanner({onChooseDate,brands}:Props){
   const [brandId,setBrandId]=useState(brands[0]?.id??"");
   const [campaignName,setCampaignName]=useState("");
@@ -115,7 +122,7 @@ export default function RecurringCalendarPlanner({onChooseDate,brands}:Props){
         </p>
         <div className="mt-3 grid max-h-64 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3 lg:grid-cols-6">
           {available.slice(0,60).map(date=><button key={date.scheduledAt} type="button"
-            onClick={()=>onChooseDate(date.localDate+"T"+localTime)}
+            onClick={()=>onChooseDate(toBrowserLocalInput(date.scheduledAt))}
             className="rounded-lg border border-white/10 bg-white/[.035] p-2 text-left text-xs text-white/70 hover:border-violet-300/50 hover:text-white"
             title="Open the composer for this date">
             <span className="block font-semibold">{date.localDate}</span><span className="text-white/40">{localTime}</span>
