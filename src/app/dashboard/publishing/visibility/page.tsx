@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getActiveWorkspace, listMyWorkspacesAndBrands } from "@/lib/workspaces/workspace-service";
 import { acceptedPostLink } from "@/lib/publishing/provider-receipt-verification";
 import VerifyReceiptButton from "./verify-receipt-button";
+import VerifyOutstandingButton from "./verify-outstanding-button";
 
 type Item={id:string;brand_id:string;title:string};
 type Account={id:string;platform:string;account_name:string|null;username:string|null;profile_url:string|null;provider_account_id:string};
@@ -68,6 +69,7 @@ export default async function PublishingVisibilityPage(){
   const rows=(targets??[]) as Target[];
   const confirmed=rows.filter(t=>latest.get(t.id)?.state==="public_visible").length;
   const notFound=rows.filter(t=>latest.get(t.id)?.state==="not_found").length;
+  const outstandingIds=rows.filter(t=>!latest.has(t.id)).map(t=>t.id);
 
   return <main className="min-h-screen bg-[#0b0d15] px-4 py-7 text-white sm:px-7">
     <div className="mx-auto max-w-[1200px]">
@@ -79,7 +81,10 @@ export default async function PublishingVisibilityPage(){
             A provider acceptance receipt is not the same as a publicly visible post. Inspect the exact social account used and verify the provider receipt without reposting.
           </p>
         </div>
-        <Link href="/dashboard/social-accounts" className="rounded-xl border border-white/15 px-3 py-2 text-xs font-semibold text-white/75">Accounts</Link>
+        <div className="flex flex-col items-start gap-3">
+          <Link href="/dashboard/social-accounts" className="rounded-xl border border-white/15 px-3 py-2 text-xs font-semibold text-white/75">Accounts</Link>
+          <VerifyOutstandingButton targetIds={outstandingIds} outstanding={outstandingIds.length}/>
+        </div>
       </header>
       <div className="mt-5 grid gap-3 sm:grid-cols-3">
         {[
