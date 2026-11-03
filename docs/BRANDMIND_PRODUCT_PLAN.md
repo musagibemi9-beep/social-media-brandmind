@@ -307,3 +307,18 @@ Scope: unified content list, status filters, search, preview, edit, publish and 
 **Research basis:** Mature social publishing tools increasingly combine multi-channel selection with platform-specific previews/customization and fast channel selection inside the composer. Buffer documents multi-channel composer selection and per-network customization; Hootsuite documents previewing posts across networks and editing platform-specific content. citeturn0search2turn0search0
 
 **Review state:** Vercel build and rendered visual review are still required before this pass is closed.
+
+
+## 2026-11-03 — Security blocker P0: workspace membership authorization
+
+**Status:** Targeted P0 membership vulnerability fixed and tested in Supabase; repository migration + regression committed. Full product-wide tenant review is still pending.
+
+- Replaced unscoped `wm.workspace_id = wm.workspace_id` authorization checks on INSERT, UPDATE and DELETE membership policies with target-workspace owner/admin checks in a non-exposed helper schema.
+- Owner bootstrap is preserved. Workspace admins can manage ordinary members only, and cannot promote themselves, mutate owner membership, or move a membership to another tenant.
+- Added protective membership trigger to forbid forged owner identities and membership-identity reassignment. Owner transfer is intentionally not available until a dedicated audited flow exists.
+- Tested with two existing users and temporary workspace fixtures in a rollback transaction, covering denied cross-tenant reads/inserts/updates/deletes, owner-role protection, successful owner onboarding, authorized admin invitation, and legitimate owner membership cleanup.
+- Checked security and performance advisors. Remaining: full authorization audit of content, provider accounts, storage, MCP service-role routes; independent client API tests; leaked-password protection configuration; exposed function/pg_net advisor review.
+
+**Migration:** `supabase/migrations/20261103043000_fix_workspace_membership_authorization.sql`.
+**Regression:** `supabase/tests/20261103_workspace_membership_isolation.sql`.
+**Release rule:** Do not claim the entire SaaS is tenant-certified until the remaining endpoint and storage tests pass.
