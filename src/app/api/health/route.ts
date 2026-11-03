@@ -24,9 +24,31 @@ async function checkTable(table: string, column = "id"): Promise<CheckResult> {
   }
 }
 
+async function checkSchemaDrift(): Promise<CheckResult> {
+  try {
+    const admin = createAdminClient();
+    const { data, error } = await admin.rpc("brandmind_schema_health");
+    if (error) return { ok: false, error: error.message.slice(0, 200) };
+
+    const payload = data && typeof data === "object" && !Array.isArray(data)
+      ? data as Record<string, unknown>
+      : null;
+
+    return payload?.ok === true
+      ? { ok: true }
+      : { ok: false, error: "Required production schema objects are missing." };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message.slice(0, 200) : "Schema health check failed.",
+    };
+  }
+}
+
 export async function GET() {
   const startedAt = Date.now();
   const checks = {
+    schema: await checkSchemaDrift(),
     brands: await checkTable("brands"),
     content: await checkTable("content_items"),
     socialAccounts: await checkTable("social_accounts"),
