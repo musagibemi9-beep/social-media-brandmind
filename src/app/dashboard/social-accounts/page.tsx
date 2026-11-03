@@ -71,7 +71,9 @@ export default async function SocialAccountsPage({ searchParams }: { searchParam
             .filter((account: any) => !(account.metadata && typeof account.metadata === "object" && account.metadata.brandmindArchived === true))
             .map((account: any) => {
               const scopes = normalizeSocialScopes(account.scopes);
-              const inferred = inferAnalyticsPermissionState(account.platform, scopes);
+              const inferred = inferAnalyticsPermissionState(account.platform, scopes, {
+                linkedinPostAnalyticsEnabled: process.env.LINKEDIN_ENABLE_POST_ANALYTICS === "true",
+              });
               const analytics =
                 account.metadata && typeof account.metadata === "object" && !Array.isArray(account.metadata) &&
                 account.metadata.analyticsHealth && typeof account.metadata.analyticsHealth === "object" && !Array.isArray(account.metadata.analyticsHealth)
@@ -85,11 +87,16 @@ export default async function SocialAccountsPage({ searchParams }: { searchParam
                 username: account.username,
                 status: account.status,
                 token_expires_at: account.token_expires_at,
-                analytics_status: analytics ? String(analytics.status ?? inferred.status) : inferred.status,
+                analytics_status:
+                  inferred.status === "permission_required" || inferred.status === "unsupported"
+                    ? inferred.status
+                    : analytics ? String(analytics.status ?? inferred.status) : inferred.status,
                 analytics_message:
-                  analytics && typeof analytics.message === "string"
-                    ? String(analytics.message)
-                    : inferred.message,
+                  inferred.status === "permission_required" || inferred.status === "unsupported"
+                    ? inferred.message
+                    : analytics && typeof analytics.message === "string"
+                      ? String(analytics.message)
+                      : inferred.message,
               };
             })}
         />

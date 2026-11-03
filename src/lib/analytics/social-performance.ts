@@ -7,6 +7,9 @@ import { recordOperationalEvent, resolveOperationalEvent } from "@/lib/operation
 
 const META_VERSION = process.env.META_GRAPH_API_VERSION || "v24.0";
 const LINKEDIN_VERSION = process.env.LINKEDIN_API_VERSION || "202608";
+const LINKEDIN_POST_ANALYTICS_ENABLED = process.env.LINKEDIN_ENABLE_POST_ANALYTICS === "true";
+const LINKEDIN_ANALYTICS_DISABLED_MESSAGE =
+  "LinkedIn post analytics is not enabled for this BrandMind deployment. It requires LinkedIn Community Management API access before r_member_postAnalytics can be requested.";
 
 type SocialAccount = {
   id: string;
@@ -654,11 +657,24 @@ export async function syncSocialPostPerformance(input: {
     if (!["facebook", "instagram", "x", "bluesky", "tiktok", "linkedin"].includes(account.platform)) {
       const message = `Performance sync is not yet supported for ${account.platform}.`;
       healthFor(account.id).unsupported = true;
+      await resolveOperationalEvent("analytics-target:" + target.id);
       results.push({
         targetId: target.id,
         platform: account.platform,
         status: "unsupported",
         error: message,
+      });
+      continue;
+    }
+
+    if (account.platform === "linkedin" && !LINKEDIN_POST_ANALYTICS_ENABLED) {
+      healthFor(account.id).unsupported = true;
+      await resolveOperationalEvent("analytics-target:" + target.id);
+      results.push({
+        targetId: target.id,
+        platform: account.platform,
+        status: "unsupported",
+        error: LINKEDIN_ANALYTICS_DISABLED_MESSAGE,
       });
       continue;
     }
@@ -794,7 +810,12 @@ export async function syncSocialPostPerformance(input: {
       } else if (health.permissionErrors.length > 0) {
         await saveAnalyticsHealth(account, { status: "permission_required", message: health.permissionErrors[0] });
       } else if (health.unsupported) {
-        await saveAnalyticsHealth(account, { status: "unsupported", message: `Performance sync is not yet supported for ${account.platform}.` });
+        await saveAnalyticsHealth(account, {
+          status: "unsupported",
+          message: account.platform === "linkedin" && !LINKEDIN_POST_ANALYTICS_ENABLED
+            ? LINKEDIN_ANALYTICS_DISABLED_MESSAGE
+            : `Performance sync is not yet supported for ${account.platform}.`,
+        });
       } else if (health.errors.length > 0) {
         await saveAnalyticsHealth(account, { status: "error", message: health.errors[0] });
       }
@@ -939,9 +960,11 @@ export async function getSocialAnalyticsHealth(input: { brandIds: string[] }) {
       ? metadata.analyticsHealth as Record<string, unknown>
       : null;
     const healthStatus = rawHealth?.status;
-    const permissions = inferAnalyticsPermissionState(account.platform, account.scopes);
+    const permissions = inferAnalyticsPermissionState(account.platform, account.scopes, {
+      linkedinPostAnalyticsEnabled: LINKEDIN_POST_ANALYTICS_ENABLED,
+    });
     const status: AnalyticsHealthStatus | "unchecked" =
-      permissions.status === "permission_required" ? "permission_required"
+      permissions.status === "permission_required" || permissions.status === "unsupported" ? permissions.status
       : healthStatus === "ready" || healthStatus === "permission_required" || healthStatus === "error" || healthStatus === "unsupported"
         ? healthStatus
         : "unchecked";

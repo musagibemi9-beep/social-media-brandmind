@@ -523,7 +523,9 @@ export async function getMcpOperationalAnalytics(userId: string, input: {
     socialPerformance,
     analyticsHealth,
     performanceIntelligence,
-    limitation: "Real post performance is supported for Facebook, Instagram, X, Bluesky, TikTok, and LinkedIn. TikTok requires video.list; LinkedIn requires r_member_postAnalytics. Accounts without those provider scopes are reported as permission-required.",
+    limitation: process.env.LINKEDIN_ENABLE_POST_ANALYTICS === "true"
+      ? "Real post performance is supported for Facebook, Instagram, X, Bluesky, TikTok, and LinkedIn. TikTok requires video.list; LinkedIn requires r_member_postAnalytics."
+      : "Real post performance is supported for Facebook, Instagram, X, Bluesky, and TikTok. LinkedIn post analytics is disabled until the LinkedIn app has Community Management API access.",
   };
 }
 
@@ -598,9 +600,17 @@ export async function getMcpAttentionItems(userId: string, input: { brandId?: st
     const analyticsRecord = analyticsHealth && typeof analyticsHealth === "object" && !Array.isArray(analyticsHealth)
       ? analyticsHealth as Record<string, unknown>
       : null;
-    const inferredAnalytics = inferAnalyticsPermissionState(account.platform, account.scopes);
-    const analyticsStatus = typeof analyticsRecord?.status === "string" ? analyticsRecord.status : inferredAnalytics.status;
-    const analyticsMessage = typeof analyticsRecord?.message === "string" ? analyticsRecord.message : inferredAnalytics.message;
+    const inferredAnalytics = inferAnalyticsPermissionState(account.platform, account.scopes, {
+      linkedinPostAnalyticsEnabled: process.env.LINKEDIN_ENABLE_POST_ANALYTICS === "true",
+    });
+    const inferredOverridesStored =
+      inferredAnalytics.status === "permission_required" || inferredAnalytics.status === "unsupported";
+    const analyticsStatus = inferredOverridesStored
+      ? inferredAnalytics.status
+      : typeof analyticsRecord?.status === "string" ? analyticsRecord.status : inferredAnalytics.status;
+    const analyticsMessage = inferredOverridesStored
+      ? inferredAnalytics.message
+      : typeof analyticsRecord?.message === "string" ? analyticsRecord.message : inferredAnalytics.message;
 
     const authorization = getPublishingAuthorizationHealth({
       accountStatus: account.status,

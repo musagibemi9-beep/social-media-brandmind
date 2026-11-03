@@ -13,10 +13,15 @@ function mapAccount(data: Record<string, unknown>): SocialAccountSummary {
     ? metadata.analyticsHealth as Record<string, unknown>
     : {};
   const normalizedScopes = normalizeSocialScopes(data.scopes);
-  const inferredAnalytics = inferAnalyticsPermissionState(String(data.platform), normalizedScopes);
-  const analyticsStatus = ["ready", "permission_required", "error", "unsupported"].includes(String(rawAnalytics.status))
-    ? rawAnalytics.status as SocialAccountSummary["analyticsStatus"]
-    : inferredAnalytics.status;
+  const inferredAnalytics = inferAnalyticsPermissionState(String(data.platform), normalizedScopes, {
+    linkedinPostAnalyticsEnabled: process.env.LINKEDIN_ENABLE_POST_ANALYTICS === "true",
+  });
+  const analyticsStatus =
+    inferredAnalytics.status === "permission_required" || inferredAnalytics.status === "unsupported"
+      ? inferredAnalytics.status
+      : ["ready", "permission_required", "error", "unsupported"].includes(String(rawAnalytics.status))
+        ? rawAnalytics.status as SocialAccountSummary["analyticsStatus"]
+        : inferredAnalytics.status;
 
   return {
     id: String(data.id), platform: data.platform as SocialPlatform,
@@ -29,7 +34,10 @@ function mapAccount(data: Record<string, unknown>): SocialAccountSummary {
     scopes: normalizedScopes,
     lastError: typeof data.last_error === "string" ? data.last_error : null,
     analyticsStatus,
-    analyticsMessage: typeof rawAnalytics.message === "string" ? rawAnalytics.message : inferredAnalytics.message,
+    analyticsMessage:
+      inferredAnalytics.status === "permission_required" || inferredAnalytics.status === "unsupported"
+        ? inferredAnalytics.message
+        : typeof rawAnalytics.message === "string" ? rawAnalytics.message : inferredAnalytics.message,
     analyticsLastCheckedAt: typeof rawAnalytics.lastCheckedAt === "string" ? rawAnalytics.lastCheckedAt : null,
     analyticsLastSuccessfulSyncAt: typeof rawAnalytics.lastSuccessfulSyncAt === "string" ? rawAnalytics.lastSuccessfulSyncAt : null,
     createdAt: String(data.created_at), updatedAt: String(data.updated_at),
