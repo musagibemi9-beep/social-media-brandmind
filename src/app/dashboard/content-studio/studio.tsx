@@ -88,6 +88,8 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
   const [publishingResults, setPublishingResults] = useState<Array<{ platform: string; accountName: string; status: string; error?: string }> | null>(null);
   const [loading, setLoading] = useState(false);
   const [draftId, setDraftId] = useState<string | null>(null);
+  // Keep one stable idempotency key through network retries of this Publish Now action.
+  const publishRequestKey = useRef<string | null>(null);
   const [autoSaveState, setAutoSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [draftFeedback, setDraftFeedback] = useState<"positive" | "negative" | null>(null);
   const [feedbackStatus, setFeedbackStatus] = useState("");
@@ -391,12 +393,14 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
     setLoading(true);
     setPublishingResults(null);
     setStatus("Publishing to selected destinations…");
+    if (!publishRequestKey.current) publishRequestKey.current = crypto.randomUUID();
     try {
       const response = await fetch("/api/publishing/publish-now", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           contentId: draftId,
+          idempotencyKey: publishRequestKey.current,
           brandId,
           title: postTitle,
           caption,
@@ -410,11 +414,15 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
         }),
       });
       const data = await response.json();
-      if (!response.ok && !data.results) throw new Error(data.error || "Publishing failed.");
+      if (!response.ok && !data.results) {
+        if (data.contentId) setDraftId(data.contentId);
+        throw new Error(data.error || "Publishing failed. Check publishing history before resubmitting.");
+      }
       setPublishingResults(data.results ?? []);
       setDraftId(data.contentId ?? draftId);
       setAutoSaveState("saved");
-      setStatus(`${data.published ?? 0} published · ${data.failed ?? 0} failed`);
+      const uncertainty = data.uncertain ? ` · ${data.uncertain} needs verification (do not retry blindly)` : "";
+      setStatus(`${data.published ?? 0} published · ${data.failed ?? 0} failed${uncertainty}`);
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Publishing failed.");
     } finally {
