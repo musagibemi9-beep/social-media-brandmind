@@ -32,6 +32,43 @@ describe("getPublishingRecoveryGuidance", () => {
     }).action).toBe("reconnect_account");
   });
 
+  it("requires reconnect when a connected account token is expired without a refresh token", () => {
+    const now = Date.parse("2026-11-03T00:30:00Z");
+    const guidance = getPublishingRecoveryGuidance({
+      targetStatus: "failed",
+      accountStatus: "connected",
+      tokenExpiresAt: "2026-11-02T23:30:00Z",
+      hasRefreshToken: false,
+    }, now);
+    expect(guidance.action).toBe("reconnect_account");
+    expect(guidance.requiresUserApproval).toBe(false);
+  });
+
+  it("allows retry when an expired access token has a usable refresh token", () => {
+    const now = Date.parse("2026-11-03T00:30:00Z");
+    const guidance = getPublishingRecoveryGuidance({
+      targetStatus: "failed",
+      accountStatus: "connected",
+      tokenExpiresAt: "2026-11-02T23:30:00Z",
+      hasRefreshToken: true,
+      refreshTokenExpiresAt: "2026-11-10T00:00:00Z",
+    }, now);
+    expect(guidance.action).toBe("retry_publish");
+    expect(guidance.requiresUserApproval).toBe(true);
+  });
+
+  it("requires reconnect when both access and refresh authorization are expired", () => {
+    const now = Date.parse("2026-11-03T00:30:00Z");
+    const guidance = getPublishingRecoveryGuidance({
+      targetStatus: "failed",
+      accountStatus: "connected",
+      tokenExpiresAt: "2026-11-02T23:30:00Z",
+      hasRefreshToken: true,
+      refreshTokenExpiresAt: "2026-11-03T00:00:00Z",
+    }, now);
+    expect(guidance.action).toBe("reconnect_account");
+  });
+
   it("flags a publishing target stuck for more than ten minutes", () => {
     const now = Date.parse("2026-11-02T20:00:00Z");
     const guidance = getPublishingRecoveryGuidance({
