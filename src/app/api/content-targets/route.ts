@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { validatePublishingPreflight } from "@/lib/social/publishing-preflight";
 import { inspectMediaForPlatform } from "@/lib/media/media-readiness";
 import { getPublishingAuthorizationHealth } from "@/lib/publishing/recovery-guidance";
+import { validateScheduleResubmission } from "@/lib/publishing/schedule-resubmission-guard";
 
 export async function GET(request: Request) {
   try {
@@ -111,19 +112,55 @@ export async function POST(request: Request) {
       }
     }
 
-    const rows = accountIds.map((socialAccountId) => ({
-      content_id: contentId,
-      social_account_id: socialAccountId,
-      status: "queued",
-      scheduled_at: scheduledAt,
-      last_error: null,
-      updated_at: new Date().toISOString(),
-    }));
-    const { data, error } = await supabase
+    // Do not upsert: a conflicting row may already be published or publishing.
+    // Only queued rows can be moved; failed and uncertain targets require
+    // the separate, auditable recovery path.
+    const {data: existing, error: existingError} = await supabase
       .from("content_targets")
-      .upsert(rows, { onConflict: "content_id,social_account_id" })
-      .select("*");
-    if (error) throw new Error(error.message);
+      .select("id,social_account_id,status")
+      .eq("content_id",contentId)
+      .in("social_account_id",accountIds);
+    if(existingError)throw new Error(existingError.message);
+    const validation=validateScheduleResubmission(accountIds,existing??[]);
+    if(!validation.valid){
+      return NextResponse.json({error:validation.message,code:validation.code},{status:409});
+    }
+
+    const existingByAccount=new Map((existing??[]).map(target=>[target.social_account_id,target]));
+    const now=new Date().toISOString();
+    const saved: unknown[]=[];
+    for(const socialAccountId of accountIds){
+      const previous=existingByAccount.get(socialAccountId);
+      if(previous){
+        // Conditional update prevents a concurrent worker from changing the
+        // row to publishing before we reschedule it.
+        const {data: moved,error:moveError}=await supabase
+          .from("content_targets")
+          .update({scheduled_at:scheduledAt,updated_at:now})
+          .eq("id",previous.id).eq("status","queued").select("*").maybeSingle();
+        if(moveError)throw new Error(moveError.message);
+        if(!moved)return NextResponse.json({
+          error:"A publishing worker changed this destination during scheduling. Refresh before retrying.",
+          code:"TARGET_CHANGED",
+        },{status:409});
+        saved.push(moved);
+      }else{
+        // INSERT, never UPSERT: unique conflicts must fail closed rather than
+        // overwrite a provider receipt if another request wins the race.
+        const {data:created,error:createError}=await supabase.from("content_targets")
+          .insert({content_id:contentId,social_account_id:socialAccountId,
+            status:"queued",scheduled_at:scheduledAt,last_error:null,updated_at:now})
+          .select("*").single();
+        if(createError){
+          if(createError.code==="23505")return NextResponse.json({
+            error:"A destination was created concurrently. Refresh before retrying.",
+            code:"TARGET_CHANGED",
+          },{status:409});
+          throw new Error(createError.message);
+        }
+        saved.push(created);
+      }
+    }
 
     const { error: updateError } = await supabase
       .from("content_items")
@@ -132,7 +169,7 @@ export async function POST(request: Request) {
       .eq("brand_id", content.brand_id);
     if (updateError) throw new Error(updateError.message);
     if (scheduledAt) await reconcileContentPublishingState(contentId);
-    return NextResponse.json({ targets: data ?? [] }, { status: 201 });
+    return NextResponse.json({ targets: saved }, { status: 201 });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to save publishing targets.";
     return NextResponse.json({ error: message, }, { status: message.includes("Authentication") ? 401 : 500 });
