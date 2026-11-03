@@ -4,10 +4,16 @@ export type PublishingRecoveryAction =
   | "inspect_stuck_publish"
   | "wait";
 
-export type PublishingRecoveryInput = {
+export type PublishingAuthorizationInput = {
+  accountStatus?: string | null;
+  tokenExpiresAt?: string | null;
+  hasRefreshToken?: boolean;
+  refreshTokenExpiresAt?: string | null;
+};
+
+export type PublishingRecoveryInput = PublishingAuthorizationInput & {
   targetStatus: string;
   targetUpdatedAt?: string | null;
-  accountStatus?: string | null;
 };
 
 export type PublishingRecoveryGuidance = {
@@ -23,16 +29,54 @@ const UNUSABLE_ACCOUNT_STATES = new Set([
   "disconnected",
 ]);
 
-export function getPublishingRecoveryGuidance(
-  input: PublishingRecoveryInput,
+export function getPublishingAuthorizationHealth(
+  input: PublishingAuthorizationInput,
   nowMs = Date.now(),
-): PublishingRecoveryGuidance {
+): { usable: boolean; reason: string | null } {
   const accountStatus = input.accountStatus ?? null;
 
   if (!accountStatus || UNUSABLE_ACCOUNT_STATES.has(accountStatus)) {
     return {
+      usable: false,
+      reason: "The destination authorization is not currently usable. Reconnect the social account before continuing.",
+    };
+  }
+
+  const tokenExpiresAtMs = input.tokenExpiresAt
+    ? new Date(input.tokenExpiresAt).getTime()
+    : null;
+  const refreshTokenExpiresAtMs = input.refreshTokenExpiresAt
+    ? new Date(input.refreshTokenExpiresAt).getTime()
+    : null;
+  const accessTokenExpired =
+    tokenExpiresAtMs !== null &&
+    Number.isFinite(tokenExpiresAtMs) &&
+    tokenExpiresAtMs <= nowMs;
+  const refreshTokenExpired =
+    refreshTokenExpiresAtMs !== null &&
+    Number.isFinite(refreshTokenExpiresAtMs) &&
+    refreshTokenExpiresAtMs <= nowMs;
+  const canRefresh = Boolean(input.hasRefreshToken) && !refreshTokenExpired;
+
+  if (accessTokenExpired && !canRefresh) {
+    return {
+      usable: false,
+      reason: "The destination authorization has expired and cannot be refreshed. Reconnect the social account before continuing.",
+    };
+  }
+
+  return { usable: true, reason: null };
+}
+
+export function getPublishingRecoveryGuidance(
+  input: PublishingRecoveryInput,
+  nowMs = Date.now(),
+): PublishingRecoveryGuidance {
+  const authorization = getPublishingAuthorizationHealth(input, nowMs);
+  if (!authorization.usable) {
+    return {
       action: "reconnect_account",
-      reason: "The destination authorization is not currently usable. Reconnect the social account before retrying.",
+      reason: authorization.reason ?? "Reconnect the social account before retrying.",
       requiresUserApproval: false,
     };
   }

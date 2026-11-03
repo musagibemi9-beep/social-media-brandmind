@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { inspectBlueskyText } from "@/lib/social/bluesky-text";
+import { getPublishingAuthorizationHealth } from "@/lib/publishing/recovery-guidance";
 
 export async function GET(request: Request) {
   try {
@@ -55,7 +56,7 @@ export async function POST(request: Request) {
 
     const { data: accounts, error: accountsError } = await supabase
       .from("social_accounts")
-      .select("id,brand_id,status,platform")
+      .select("id,brand_id,status,platform,account_name,username,token_expires_at,refresh_token_encrypted,refresh_token_expires_at")
       .in("id", accountIds);
     if (accountsError) throw new Error(accountsError.message);
     if (!accounts || accounts.length !== accountIds.length) {
@@ -64,8 +65,17 @@ export async function POST(request: Request) {
     if (accounts.some((account) => account.brand_id !== content.brand_id)) {
       return NextResponse.json({ error: "Every publishing destination must belong to the same brand as this content." }, { status: 400 });
     }
-    if (accounts.some((account) => account.status !== "connected")) {
-      return NextResponse.json({ error: "Reconnect any destination that is not currently connected before scheduling." }, { status: 409 });
+    const unusableAccount = accounts.find((account) => !getPublishingAuthorizationHealth({
+      accountStatus: account.status,
+      tokenExpiresAt: account.token_expires_at,
+      hasRefreshToken: Boolean(account.refresh_token_encrypted),
+      refreshTokenExpiresAt: account.refresh_token_expires_at,
+    }).usable);
+    if (unusableAccount) {
+      const label = unusableAccount.account_name || unusableAccount.username || unusableAccount.platform;
+      return NextResponse.json({
+        error: `Reconnect ${label} before scheduling. Its authorization is no longer usable.`,
+      }, { status: 409 });
     }
     if (accounts.some((account) => account.platform === "bluesky")) {
       const validation = inspectBlueskyText(content.caption ?? "");

@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { evaluateWorkerHeartbeats, type WorkerHeartbeatRow } from "@/lib/operations/health";
 import { evaluatePublishingQueueHealth } from "@/lib/operations/publishing-queue-health";
 import { recordOperationalEvent, resolveOperationalEvent } from "@/lib/operations/monitoring";
+import { getPublishingAuthorizationHealth } from "@/lib/publishing/recovery-guidance";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -76,6 +77,68 @@ async function processWatchdog(request: Request) {
       });
     }
 
+    // Keep account connection state honest even when no publishing request has
+    // touched the account recently. This prevents an expired token from
+    // remaining labeled "connected" until a user manually checks it.
+    const { data: connectedAccounts, error: accountError } = await admin
+      .from("social_accounts")
+      .select("id,brand_id,platform,account_name,username,status,token_expires_at,refresh_token_encrypted,refresh_token_expires_at,metadata")
+      .eq("status", "connected")
+      .limit(1000);
+    if (accountError) throw accountError;
+
+    let expiredAuthorizationAccounts = 0;
+    for (const account of connectedAccounts ?? []) {
+      const metadata = account.metadata && typeof account.metadata === "object" && !Array.isArray(account.metadata)
+        ? account.metadata as Record<string, unknown>
+        : null;
+      if (metadata?.brandmindArchived === true) continue;
+
+      const authorization = getPublishingAuthorizationHealth({
+        accountStatus: account.status,
+        tokenExpiresAt: account.token_expires_at,
+        hasRefreshToken: Boolean(account.refresh_token_encrypted),
+        refreshTokenExpiresAt: account.refresh_token_expires_at,
+      });
+      const dedupeKey = "account-authorization:" + account.id;
+
+      if (authorization.usable) {
+        await resolveOperationalEvent(dedupeKey);
+        continue;
+      }
+
+      const now = new Date().toISOString();
+      const { error: updateAccountError } = await admin
+        .from("social_accounts")
+        .update({
+          status: "expired",
+          last_error: authorization.reason,
+          updated_at: now,
+        })
+        .eq("id", account.id)
+        .eq("status", "connected");
+      if (updateAccountError) throw updateAccountError;
+
+      expiredAuthorizationAccounts += 1;
+      await recordOperationalEvent({
+        dedupeKey,
+        category: "oauth",
+        severity: "warning",
+        source: "api/operations/watchdog/process",
+        summary: authorization.reason ?? "Social account authorization requires reconnection.",
+        brandId: account.brand_id,
+        socialAccountId: account.id,
+        details: {
+          platform: account.platform,
+          accountName: account.account_name ?? account.username ?? null,
+          tokenExpiresAt: account.token_expires_at,
+          hasRefreshToken: Boolean(account.refresh_token_encrypted),
+          refreshTokenExpiresAt: account.refresh_token_expires_at,
+          recommendedAction: "Reconnect this social account before scheduling or retrying publishing.",
+        },
+      });
+    }
+
     // A healthy cron heartbeat alone does not prove scheduled posts are moving.
     // Inspect active targets without triggering retries or duplicating provider posts.
     const { data: targetRows, error: queueError } = await admin
@@ -142,6 +205,10 @@ async function processWatchdog(request: Request) {
     return NextResponse.json({
       ok: !hasProblems,
       checked: workerHealth.length,
+      accounts: {
+        checked: (connectedAccounts ?? []).length,
+        expiredMarked: expiredAuthorizationAccounts,
+      },
       queue: {
         active: (targetRows ?? []).length,
         overdue: queueIssues.filter((item) => item.kind === "overdue").length,
