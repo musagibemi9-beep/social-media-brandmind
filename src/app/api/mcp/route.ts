@@ -665,7 +665,7 @@ const tools = [
   {
     name: "brandmind_publish_now",
     title: "Publish a BrandMind post",
-    description: "Publish an existing or newly prepared post to selected connected BrandMind social accounts. This is an external side effect and should only be called when the user clearly asks to publish now.",
+    description: "Publish a saved post to authorized accounts. For a new post, provide a stable idempotencyKey UUID and reuse it on HTTP retries; this prevents accidental duplicate dispatch. Publishing is an external side effect and needs clear user approval.",
     inputSchema: {
       type: "object",
       required: ["brandId", "socialAccountIds", "title", "caption"],
@@ -680,6 +680,7 @@ const tools = [
         mediaFilename: { type: "string", description: "Filename for mediaBase64, such as post.png." },
         mediaMimeType: { type: "string", description: "MIME type for mediaBase64, such as image/png." },
         contentId: { type: "string" },
+        idempotencyKey: { type: "string", description: "Stable UUID per Publish Now submission, required when contentId is absent; reuse unchanged when recovering from a timeout." },
         objective: { type: "string" },
         sourceUrl: { type: "string", format: "uri" },
       },
@@ -1184,6 +1185,11 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
       mediaUrls = [uploadedUrl, ...mediaUrls.filter((url) => url !== uploadedUrl)];
     }
 
+    const savedContentId = typeof args.contentId === "string" && args.contentId.trim() ? args.contentId.trim() : "";
+    const idempotencyKey = typeof args.idempotencyKey === "string" && args.idempotencyKey.trim() ? args.idempotencyKey.trim() : "";
+    if (!savedContentId && !idempotencyKey) {
+      throw new Error("Publishing a new post requires a stable idempotencyKey UUID or a saved contentId. Create the draft first or keep the same request key through retries.");
+    }
     const response = await fetch(new URL("/api/publishing/publish-now", baseUrl), {
       method: "POST",
       headers: {
@@ -1198,7 +1204,8 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
         caption,
         hashtags: Array.isArray(args.hashtags) ? args.hashtags : [],
         mediaUrls,
-        contentId: typeof args.contentId === "string" ? args.contentId : undefined,
+        contentId: savedContentId || undefined,
+        idempotencyKey: idempotencyKey || undefined,
         objective: typeof args.objective === "string" ? args.objective : undefined,
         sourceUrl: typeof args.sourceUrl === "string" ? args.sourceUrl : undefined,
       }),

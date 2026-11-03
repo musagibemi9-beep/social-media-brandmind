@@ -5,6 +5,7 @@ import { publishToSocialAccount, SocialPublishError } from "@/lib/social/social-
 import { validatePublishingPreflight } from "@/lib/social/publishing-preflight";
 import { recordOperationalEvent, resolveOperationalEvent } from "@/lib/operations/monitoring";
 import { reconcileContentPublishingState } from "@/lib/publishing/reconcile-content-state";
+import { isUncertainPublishFailure, UNCONFIRMED_PUBLISHING_MESSAGE } from "@/lib/publishing/uncertain-publish";
 
 export async function POST(request: Request) {
   try {
@@ -41,6 +42,9 @@ export async function POST(request: Request) {
 
     if (!brandId || !title) return NextResponse.json({ error: "brandId and title are required." }, { status: 400 });
     if (!socialAccountIds.length) return NextResponse.json({ error: "Select at least one connected destination." }, { status: 400 });
+    if (new Set(socialAccountIds).size !== socialAccountIds.length) {
+      return NextResponse.json({ error: "Choose each publishing destination only once." }, { status: 400 });
+    }
     if (!caption.trim()) return NextResponse.json({ error: "Caption is required." }, { status: 400 });
     if (mediaUrls.some((url: string) => !/^https?:\/\//i.test(url))) {
       return NextResponse.json({ error: "Media must be uploaded to permanent storage before publishing. Temporary browser blob URLs are not publishable." }, { status: 400 });
@@ -80,24 +84,54 @@ export async function POST(request: Request) {
         }, { status: 400 });
       }
     }
-    const contentId = typeof body.contentId === "string" ? body.contentId : null;
-    let content;
+    const contentId = typeof body.contentId === "string" && body.contentId.trim() ? body.contentId.trim() : null;
+    const idempotencyKey = typeof body.idempotencyKey === "string" ? body.idempotencyKey.trim() : "";
+    if (idempotencyKey && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey)) {
+      return NextResponse.json({ error: "A valid publishing request ID is required." }, { status: 400 });
+    }
+    if (!contentId && !idempotencyKey) {
+      return NextResponse.json({
+        error: "Prepare a saved draft or provide a stable idempotencyKey (UUID) for Publish Now. Reuse the same key after a network timeout.",
+      }, { status: 400 });
+    }
+    const contentFields = {
+      title, caption: fullCaption, hashtags, platform: "multi-platform", format: "social-post",
+      objective: body.objective ?? null, source_content: body.sourceContent ?? null, source_url: body.sourceUrl ?? null,
+      ai_rationale: body.rationale ?? null, media_urls: mediaUrls,
+    };
+    let content: { id: string; brand_id: string; created_by: string; title: string; caption: string; media_urls: string[]; status: string };
     if (contentId) {
-      const { data, error } = await db.from("content_items").update({
-        brand_id: brandId, title, caption: fullCaption, hashtags, platform: "multi-platform", format: "social-post",
-        objective: body.objective ?? null, source_content: body.sourceContent ?? null, source_url: body.sourceUrl ?? null,
-        ai_rationale: body.rationale ?? null, media_urls: mediaUrls, status: "draft", published_at: null,
-      }).eq("id", contentId).eq("created_by", userId).select("*").single();
-      if (error || !data) throw new Error(error?.message || "Unable to update content.");
+      // Read only: never reset a published/delayed content row before an atomic
+      // reservation has confirmed that no destination has been attempted.
+      const { data, error } = await db.from("content_items")
+        .select("id,brand_id,created_by,title,caption,media_urls,status")
+        .eq("id", contentId).eq("created_by", userId).maybeSingle();
+      if (error) throw new Error(error.message);
+      if (!data || data.brand_id !== brandId) return NextResponse.json({ error: "Content not found in this brand." }, { status: 404 });
       content = data;
     } else {
+      // The same browser request keeps its UUID when the HTTP response times out.
+      // A replay therefore reuses its content row instead of creating a second post.
       const { data, error } = await db.from("content_items").insert({
-        brand_id: brandId, created_by: userId, title, caption: fullCaption, hashtags, platform: "multi-platform", format: "social-post",
-        objective: body.objective ?? null, source_content: body.sourceContent ?? null, source_url: body.sourceUrl ?? null,
-        ai_rationale: body.rationale ?? null, media_urls: mediaUrls, status: "draft",
-      }).select("*").single();
-      if (error || !data) throw new Error(error?.message || "Unable to create content.");
-      content = data;
+        brand_id: brandId, created_by: userId, ...contentFields, status: "draft",
+        publish_request_key: idempotencyKey || null,
+      }).select("*").maybeSingle();
+      if (error?.code === "23505" && idempotencyKey) {
+        const existing = await db.from("content_items")
+          .select("*").eq("created_by", userId).eq("publish_request_key", idempotencyKey).maybeSingle();
+        if (existing.error || !existing.data) {
+          return NextResponse.json({ error: "This publishing request has already been received. Check the Library before retrying." }, { status: 409 });
+        }
+        if (existing.data.brand_id !== brandId || existing.data.title !== title ||
+            existing.data.caption !== fullCaption ||
+            JSON.stringify(existing.data.media_urls ?? []) !== JSON.stringify(mediaUrls)) {
+          return NextResponse.json({ error: "This publishing request ID belongs to different content. Start a new draft to publish changes." }, { status: 409 });
+        }
+        content = existing.data;
+      } else {
+        if (error || !data) throw new Error(error?.message ?? "Unable to create content.");
+        content = data;
+      }
     }
 
     const { data: accounts, error: accountsError } = await db.from("social_accounts")
@@ -109,37 +143,88 @@ export async function POST(request: Request) {
     const allowedIds = new Set(accounts.map(a => a.id));
     if (accounts.length !== socialAccountIds.length) throw new Error("One or more selected destinations are no longer connected.");
 
-    const targets = socialAccountIds.map((socialAccountId: string) => ({
-      content_id: content.id,
-      social_account_id: socialAccountId,
-      status: "publishing",
-      scheduled_at: null,
-      attempt_count: 1,
-    }));
-    const { data: targetRows, error: targetError } = await db.from("content_targets").upsert(targets, { onConflict: "content_id,social_account_id" }).select("*");
-    if (targetError) throw new Error(targetError.message);
+    // Atomic, service-only reservation serializes concurrent Publish Now calls
+    // and refuses to overwrite any previous destination, including failed ones.
+    const { data: targetRows, error: claimError } = await createAdminClient()
+      .rpc("claim_immediate_publishing_targets", {
+        p_content_id: content.id, p_social_account_ids: socialAccountIds,
+      });
+    if (claimError) {
+      if (claimError.code === "23505") {
+        return NextResponse.json({
+          contentId: content.id,
+          error: "This content has already been submitted to a publishing destination. Check its publishing results; use the dedicated recovery action only after confirming an unsuccessful post.",
+          code: "PUBLISH_ALREADY_SUBMITTED",
+        }, { status: 409 });
+      }
+      if (claimError.code === "22023") {
+        return NextResponse.json({ error: "One or more selected destinations are no longer valid for this brand." }, { status: 409 });
+      }
+      throw new Error(claimError.message);
+    }
+    if (!targetRows || targetRows.length !== socialAccountIds.length) {
+      throw new Error("Publishing reservation was not confirmed. Check the destination history before trying again.");
+    }
 
-    const results: Array<{ targetId: string; accountId: string; platform: string; accountName: string; status: "published" | "failed"; providerPostId?: string | null; error?: string }> = [];
+    if (contentId) {
+      // This mutation happens only after the server reserved the destinations.
+      // Keep the actual payload in memory for the provider dispatch.
+      const { data: updated, error: updateError } = await db.from("content_items")
+        .update({ ...contentFields, status: "draft", published_at: null })
+        .eq("id", content.id).eq("created_by", userId)
+        .select("*").maybeSingle();
+      if (updateError || !updated) {
+        await createAdminClient().from("content_targets")
+          .update({ status: "failed", last_error: "Content could not be saved before dispatch; nothing was sent." })
+          .in("id", targetRows.map((target: { id: string }) => target.id)).eq("status", "publishing");
+        await reconcileContentPublishingState(content.id).catch(() => null);
+        return NextResponse.json({ error: "Content could not be saved. No social post was dispatched." }, { status: 500 });
+      }
+      content = updated;
+    }
+
+    const results: Array<{ targetId: string; accountId: string; platform: string; accountName: string; status: "published" | "failed" | "uncertain"; providerPostId?: string | null; error?: string }> = [];
     for (const account of accounts) {
-      const target = targetRows?.find(t => t.social_account_id === account.id);
+      const target = targetRows?.find((t: { id: string; social_account_id: string; attempt_count: number }) => t.social_account_id === account.id);
       if (!target || !allowedIds.has(account.id)) continue;
-      await db.from("publishing_attempts").insert({ content_target_id: target.id, status: "started" });
       try {
+        const { error: attemptError } = await db.from("publishing_attempts")
+          .insert({ content_target_id: target.id, status: "started" });
+        if (attemptError) throw new Error("Could not record the publishing attempt. No provider request was sent.");
         const result = await publishToSocialAccount(account, { title: content.title, caption: content.caption, media_urls: mediaUrls });
         const publishedAt = new Date().toISOString();
-        await db.from("content_targets").update({ status: "published", published_at: publishedAt, provider_post_id: result.providerPostId, last_error: null, updated_at: publishedAt }).eq("id", target.id);
+        const { error: targetWriteError } = await db.from("content_targets")
+          .update({ status: "published", published_at: publishedAt, provider_post_id: result.providerPostId, last_error: null, updated_at: publishedAt })
+          .eq("id", target.id);
+        if (targetWriteError) throw new SocialPublishError(
+          "Provider accepted the post but recording the result failed.", 503,
+          { code: "PUBLISH_RESULT_NOT_SAVED", providerPostId: result.providerPostId },
+        );
         await db.from("publishing_attempts").update({ status: "succeeded", provider_response: result.response }).eq("content_target_id", target.id).eq("status", "started");
         await resolveOperationalEvent("publishing-target:" + target.id);
         results.push({ targetId: target.id, accountId: account.id, platform: account.platform, accountName: account.account_name || account.username || "Account", status: "published", providerPostId: result.providerPostId });
       } catch (error) {
-        const message = error instanceof Error ? error.message : "Publishing failed.";
+        const uncertain = isUncertainPublishFailure(error);
+        const message = uncertain ? UNCONFIRMED_PUBLISHING_MESSAGE
+          : error instanceof Error ? error.message : "Publishing failed.";
         const providerResponse = error instanceof SocialPublishError ? error.providerResponse : null;
-        await db.from("content_targets").update({ status: "failed", last_error: message, updated_at: new Date().toISOString() }).eq("id", target.id);
-        await db.from("publishing_attempts").update({ status: "failed", error_message: message, provider_response: providerResponse }).eq("content_target_id", target.id).eq("status", "started");
+        if (uncertain) {
+          // Preserve 'publishing', never make an unknown outcome retryable.
+          await db.from("content_targets")
+            .update({ last_error: message, updated_at: new Date().toISOString() })
+            .eq("id", target.id).eq("status", "publishing");
+        } else {
+          await db.from("content_targets")
+            .update({ status: "failed", last_error: message, updated_at: new Date().toISOString() })
+            .eq("id", target.id);
+          await db.from("publishing_attempts")
+            .update({ status: "failed", error_message: message, provider_response: providerResponse })
+            .eq("content_target_id", target.id).eq("status", "started");
+        }
         await recordOperationalEvent({
           dedupeKey: "publishing-target:" + target.id,
           category: "publishing",
-          severity: "error",
+          severity: uncertain ? "warning" : "error",
           source: "api/publishing/publish-now",
           summary: message,
           brandId,
@@ -150,14 +235,21 @@ export async function POST(request: Request) {
             platform: account.platform,
             providerResponse,
             attemptCount: target.attempt_count ?? 1,
+            uncertain,
+            nextStep: uncertain ? "Check the provider's post history before manual resolution. Do not blindly retry." : "Review the provider's explicit rejection before manual retry.",
           },
         });
-        results.push({ targetId: target.id, accountId: account.id, platform: account.platform, accountName: account.account_name || account.username || "Account", status: "failed", error: message });
+        results.push({
+          targetId: target.id, accountId: account.id, platform: account.platform,
+          accountName: account.account_name || account.username || "Account",
+          status: uncertain ? "uncertain" : "failed", error: message,
+        });
       }
     }
 
     const published = results.filter(r => r.status === "published").length;
     const failed = results.filter(r => r.status === "failed").length;
+    const uncertain = results.filter(r => r.status === "uncertain").length;
     // Per-target results are authoritative. Do not label the parent fully
     // published after only one destination succeeds, and never write an
     // unsupported status that causes the successful provider result to vanish.
@@ -181,7 +273,7 @@ export async function POST(request: Request) {
         .eq("created_by", userId);
       if (adminStatusError) {
         return NextResponse.json(
-          { contentId: content.id, published, failed, results, libraryStatusError: adminStatusError.message },
+          { contentId: content.id, published, failed, uncertain, results, libraryStatusError: adminStatusError.message },
           { status: published > 0 ? 200 : 502 },
         );
       }
@@ -232,7 +324,7 @@ export async function POST(request: Request) {
       });
     }
 
-    return NextResponse.json({ contentId: content.id, published, failed, results, aggregateStatus }, { status: published > 0 ? 200 : 502 });
+    return NextResponse.json({ contentId: content.id, published, failed, uncertain, results, aggregateStatus }, { status: published > 0 ? 200 : uncertain > 0 ? 202 : 502 });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Publish failed.";
     const signature = message

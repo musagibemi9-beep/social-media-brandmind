@@ -5,6 +5,7 @@ import { recordOperationalEvent, resolveOperationalEvent } from "@/lib/operation
 import { markWorkerFailed, markWorkerStarted, markWorkerSucceeded } from "@/lib/operations/worker-heartbeats";
 import { validatePublishingAccountGuard } from "@/lib/publishing/publishing-target-account-guard";
 import { reconcileContentPublishingState } from "@/lib/publishing/reconcile-content-state";
+import { isUncertainPublishFailure, UNCONFIRMED_PUBLISHING_MESSAGE } from "@/lib/publishing/uncertain-publish";
 
 export const maxDuration = 60;
 
@@ -38,12 +39,15 @@ async function processScheduledPosts(request: Request) {
     const now = new Date().toISOString();
     const { data: targets, error } = await supabase.from("content_targets").select("id,content_id,social_account_id,attempt_count").eq("status", "queued").lte("scheduled_at", now).order("scheduled_at", { ascending: true }).limit(1);
     if (error) throw new Error(error.message);
-    const results: Array<{ id: string; status: string; error?: string }> = [];
+    const results: Array<{ id: string; status: "published" | "failed" | "uncertain"; error?: string }> = [];
     for (const target of targets ?? []) {
       const { data: claimed } = await supabase.from("content_targets").update({ status: "publishing", attempt_count: (target.attempt_count ?? 0) + 1, updated_at: now }).eq("id", target.id).eq("status", "queued").select("id").maybeSingle();
       if (!claimed) continue;
-      await supabase.from("publishing_attempts").insert({ content_target_id: target.id, status: "started" });
       try {
+        const { error: attemptError } = await supabase.from("publishing_attempts").insert({
+          content_target_id: target.id, status: "started",
+        });
+        if (attemptError) throw new Error("Publishing attempt could not be recorded. Provider dispatch was blocked.");
         const { data: content } = await supabase.from("content_items").select("brand_id,title,caption,media_urls").eq("id", target.content_id).single();
         const { data: account } = await supabase.from("social_accounts").select("id,brand_id,status,platform,provider_account_id,access_token_encrypted,refresh_token_encrypted,token_expires_at,refresh_token_expires_at,metadata").eq("id", target.social_account_id).single();
         if (!content || !account) throw new Error("Publishing target data could not be loaded.");
@@ -58,15 +62,35 @@ async function processScheduledPosts(request: Request) {
         if (!guard.valid) throw new SocialPublishError(guard.message, 409, { code: guard.code });
         const result = await publishToSocialAccount(account, { title: content.title, caption: content.caption, media_urls: Array.isArray(content.media_urls) ? content.media_urls.filter((value): value is string => typeof value === "string") : [] });
         const publishedAt = new Date().toISOString();
-        await supabase.from("content_targets").update({ status: "published", published_at: publishedAt, provider_post_id: result.providerPostId, last_error: null, updated_at: publishedAt }).eq("id", target.id);
+        const { error: targetWriteError } = await supabase.from("content_targets")
+          .update({ status: "published", published_at: publishedAt, provider_post_id: result.providerPostId, last_error: null, updated_at: publishedAt })
+          .eq("id", target.id);
+        if (targetWriteError) throw new SocialPublishError(
+          "Provider accepted the post but recording the result failed.", 503,
+          { code: "PUBLISH_RESULT_NOT_SAVED", providerPostId: result.providerPostId },
+        );
         await supabase.from("publishing_attempts").update({ status: "succeeded", provider_response: result.response }).eq("content_target_id", target.id).eq("status", "started");
         await resolveOperationalEvent("publishing-target:" + target.id);
         results.push({ id: target.id, status: "published" });
       } catch (publishError) {
-        const message = publishError instanceof Error ? publishError.message : "Publishing failed.";
+        const uncertain = isUncertainPublishFailure(publishError);
+        const message = uncertain ? UNCONFIRMED_PUBLISHING_MESSAGE
+          : publishError instanceof Error ? publishError.message : "Publishing failed.";
         const providerResponse = publishError instanceof SocialPublishError ? publishError.providerResponse : null;
-        await supabase.from("content_targets").update({ status: "failed", last_error: message, updated_at: new Date().toISOString() }).eq("id", target.id);
-        await supabase.from("publishing_attempts").update({ status: "failed", error_message: message, provider_response: providerResponse }).eq("content_target_id", target.id).eq("status", "started");
+        if (uncertain) {
+          // Keep the destination in publishing until it is manually verified.
+          // The watchdog alerts on stale publishing; it never auto-reposts.
+          await supabase.from("content_targets")
+            .update({ last_error: message, updated_at: new Date().toISOString() })
+            .eq("id", target.id).eq("status", "publishing");
+        } else {
+          await supabase.from("content_targets")
+            .update({ status: "failed", last_error: message, updated_at: new Date().toISOString() })
+            .eq("id", target.id);
+          await supabase.from("publishing_attempts")
+            .update({ status: "failed", error_message: message, provider_response: providerResponse })
+            .eq("content_target_id", target.id).eq("status", "started");
+        }
         const { data: failedContent } = await supabase
           .from("content_items")
           .select("brand_id")
@@ -75,7 +99,7 @@ async function processScheduledPosts(request: Request) {
         await recordOperationalEvent({
           dedupeKey: "publishing-target:" + target.id,
           category: "publishing",
-          severity: "error",
+          severity: uncertain ? "warning" : "error",
           source: "api/publishing/process",
           summary: message,
           brandId: failedContent?.brand_id ?? null,
@@ -85,9 +109,11 @@ async function processScheduledPosts(request: Request) {
           details: {
             providerResponse,
             attemptCount: (target.attempt_count ?? 0) + 1,
+            uncertain,
+            nextStep: uncertain ? "Check provider history before manual resolution. Never automatically retry an unconfirmed attempt." : "Review the provider's confirmed rejection.",
           },
         });
-        results.push({ id: target.id, status: "failed", error: message });
+        results.push({ id: target.id, status: uncertain ? "uncertain" : "failed", error: message });
       } finally {
         // Reconciliation failures must never reclassify a provider success as a
         // failed social post, or cause the worker to blindly republish it.
@@ -112,7 +138,7 @@ async function processScheduledPosts(request: Request) {
       }
     }
     await resolveOperationalEvent("worker:publishing-processor");
-    await markWorkerSucceeded("publishing-processor", startedAtMs, { processed: results.length, published: results.filter((item) => item.status === "published").length, failed: results.filter((item) => item.status === "failed").length });
+    await markWorkerSucceeded("publishing-processor", startedAtMs, { processed: results.length, published: results.filter((item) => item.status === "published").length, failed: results.filter((item) => item.status === "failed").length, uncertain: results.filter((item) => item.status === "uncertain").length });
     return NextResponse.json({ processed: results.length, results });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Publishing processor failed.";
