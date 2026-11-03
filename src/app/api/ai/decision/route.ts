@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { buildBrandContext } from "@/lib/brand/brand-context";
+import { boundedText, classifyAiProviderFailure, CONTENT_TASKS, validateGeneratedBrandContent } from "@/lib/ai/generation-contract";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -24,7 +25,10 @@ type DecisionBody = {
  */
 export async function POST(request: Request) {
   try {
-    const body = await request.json() as DecisionBody;
+    const body = await request.json() as DecisionBody | null;
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ error: "A valid JSON content request is required." }, { status: 400 });
+    }
     if (typeof body.brandId !== "string" || !body.brandId.trim()) {
       return NextResponse.json({ error: "brandId is required." }, { status: 400 });
     }
@@ -59,8 +63,11 @@ export async function POST(request: Request) {
     }
 
     const task = body.task ?? "draft";
-    const prompt = typeof body.prompt === "string" ? body.prompt.trim().slice(0, 6000) : "";
-    const existingDraft = typeof body.existingDraft === "string" ? body.existingDraft.slice(0, 8000) : "";
+    if (!CONTENT_TASKS.some((allowed) => allowed === task)) {
+      return NextResponse.json({ error: "Unsupported AI content task." }, { status: 400 });
+    }
+    const prompt = boundedText(body.prompt, 6000);
+    const existingDraft = boundedText(body.existingDraft, 8000);
     if (!prompt && task !== "rewrite") {
       return NextResponse.json({ error: "Describe what you want to create." }, { status: 400 });
     }
@@ -89,10 +96,10 @@ export async function POST(request: Request) {
       request: {
         task,
         prompt,
-        platform: body.platform ?? "multi-platform",
-        objective: body.objective ?? "Build awareness and trust",
-        format: body.format ?? "social post",
-        tone: body.tone ?? "Use the brand's established voice",
+        platform: boundedText(body.platform, 100, "multi-platform"),
+        objective: boundedText(body.objective, 1000, "Build awareness and trust"),
+        format: boundedText(body.format, 100, "social post"),
+        tone: boundedText(body.tone, 250, "Use the brand's established voice"),
         existingDraft,
         count: Math.min(10, Math.max(1, Number(body.count) || 5)),
       },
@@ -118,25 +125,20 @@ export async function POST(request: Request) {
       const errorData = await response.json().catch(() => null) as {
         error?: { message?: string; code?: string; type?: string };
       } | null;
-      const providerMessage = errorData?.error?.message?.slice(0, 240);
-      const providerCode = errorData?.error?.code || errorData?.error?.type || null;
-      console.error("OpenAI content generation failed:", response.status, providerCode, providerMessage);
-      const userMessage = response.status === 429
-        ? "The OpenAI API usage limit was reached. Check API billing/usage or try again later."
-        : response.status === 401
-          ? "OpenAI rejected the API key. Check the OPENAI_API_KEY value in the Production environment."
-          : response.status === 403
-            ? "The OpenAI API project does not have permission to use this model or endpoint. Check project access and model availability."
-            : response.status === 400
-              ? "OpenAI rejected the request format. The error details are included below."
-              : "GPT could not generate content right now. Check the provider details below.";
+      // Provider messages may contain user content or other sensitive values.
+      // Return a stable error contract, and log only the status/error category.
+      const providerCodeValue = errorData?.error?.code || errorData?.error?.type || null;
+      const providerCode = typeof providerCodeValue === "string" &&
+        /^[a-zA-Z0-9_:-]{1,64}$/.test(providerCodeValue)
+        ? providerCodeValue : null;
+      console.error("AI content provider request failed", { status: response.status, providerCode });
+      const failure = classifyAiProviderFailure(response.status);
       return NextResponse.json({
-        error: userMessage,
-        code: response.status === 429 ? "AI_RATE_LIMITED" : "AI_PROVIDER_ERROR",
+        error: failure.error,
+        code: failure.code,
         providerStatus: response.status,
         providerCode,
-        detail: providerMessage,
-      }, { status: response.status === 429 ? 429 : 502 });
+      }, { status: failure.status });
     }
 
     const result = await response.json() as {
@@ -154,16 +156,41 @@ export async function POST(request: Request) {
     try {
       generated = JSON.parse(outputText);
     } catch {
-      return NextResponse.json({ error: "GPT returned an unreadable response. Please try again." }, { status: 502 });
+      return NextResponse.json({
+        error: "AI returned an unreadable response. Please try again.",
+        code: "AI_OUTPUT_INVALID",
+      }, { status: 502 });
+    }
+    const checked = validateGeneratedBrandContent(generated, task);
+    if (!checked.valid) {
+      return NextResponse.json({
+        error: checked.reason,
+        code: "AI_OUTPUT_INVALID",
+      }, { status: 502 });
     }
 
-    return NextResponse.json({ generated, model: process.env.OPENAI_CONTENT_MODEL || "gpt-4.1-mini" });
+    return NextResponse.json({
+      generated: checked.generated,
+      model: process.env.OPENAI_CONTENT_MODEL || "gpt-4.1-mini",
+    });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "AI request failed.";
-    const status = message.includes("Authentication required") ? 401
-      : message.includes("not configured") ? 503
-        : message.includes("Brand not found") ? 404
-          : 502;
-    return NextResponse.json({ error: message }, { status });
+    const message = error instanceof Error ? error.message : "";
+    if (message.includes("Authentication required")) {
+      return NextResponse.json({ error: "Sign in to use BrandMind AI.", code: "AUTH_REQUIRED" }, { status: 401 });
+    }
+    if (message.includes("Brand not found")) {
+      return NextResponse.json({ error: "Brand not found or access denied.", code: "BRAND_NOT_FOUND" }, { status: 404 });
+    }
+    if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) {
+      return NextResponse.json({
+        error: "The AI provider did not respond in time. Your draft was not changed.",
+        code: "AI_TIMEOUT",
+      }, { status: 504 });
+    }
+    console.error("BrandMind AI generation request failed", { kind: error instanceof Error ? error.name : "unknown" });
+    return NextResponse.json({
+      error: "Content assistance is temporarily unavailable. Your draft was not changed.",
+      code: "AI_REQUEST_FAILED",
+    }, { status: 502 });
   }
 }
