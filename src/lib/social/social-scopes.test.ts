@@ -9,6 +9,23 @@ describe("normalizeSocialScopes", () => {
 });
 
 describe("inferAnalyticsPermissionState", () => {
+  it("reports missing Facebook analytics permission from the stored granted scopes", () => {
+    const result = inferAnalyticsPermissionState(
+      "facebook",
+      ["pages_show_list", "pages_manage_posts"],
+    );
+    expect(result.status).toBe("permission_required");
+    expect(result.message).toContain("pages_read_engagement");
+  });
+
+  it("does not require Facebook analytics permission when pages_read_engagement is present", () => {
+    const result = inferAnalyticsPermissionState(
+      "facebook",
+      ["pages_show_list", "pages_manage_posts", "pages_read_engagement"],
+    );
+    expect(result.status).toBe("unchecked");
+  });
+
   it("reports LinkedIn analytics as unsupported when the deployment feature is disabled", () => {
     const result = inferAnalyticsPermissionState(
       "linkedin",

@@ -114,6 +114,25 @@ async function fetchMetaPages(accessToken: string) {
   return data.data;
 }
 
+async function fetchMetaGrantedPermissions(accessToken: string) {
+  const url = new URL("https://graph.facebook.com/v24.0/me/permissions");
+  url.searchParams.set("access_token", accessToken);
+  const response = await fetch(url, { cache: "no-store" });
+  const data = await response.json().catch(() => ({})) as {
+    data?: Array<{ permission?: unknown; status?: unknown }>;
+    error?: { message?: unknown };
+  };
+  if (!response.ok || !Array.isArray(data.data)) {
+    const detail = typeof data.error?.message === "string" ? data.error.message : "Unable to read granted Meta permissions.";
+    throw new Error(detail);
+  }
+  return [...new Set(
+    data.data
+      .filter((item) => item?.status === "granted" && typeof item.permission === "string")
+      .map((item) => String(item.permission)),
+  )].sort();
+}
+
 async function fetchMetaInstagramAccounts(page: Record<string, unknown>, pageAccessToken: string) {
   const pageId = typeof page.id === "string" ? page.id : "";
   if (!pageId) return [];
@@ -186,6 +205,9 @@ export async function GET(request: Request, context: { params: Promise<{ provide
     const refreshToken = typeof token.refresh_token === "string" ? token.refresh_token : null;
     const tokenExpiresAt = typeof token.expires_in === "number" ? new Date(Date.now() + token.expires_in * 1000).toISOString() : null;
     const refreshTokenExpiresAt = typeof token.refresh_token_expires_in === "number" ? new Date(Date.now() + token.refresh_token_expires_in * 1000).toISOString() : null;
+    const grantedMetaPermissions = platform === "facebook" || platform === "instagram"
+      ? await fetchMetaGrantedPermissions(accessToken)
+      : [];
 
     if (platform === "x") {
       const profile = await fetchXProfile(accessToken);
@@ -215,8 +237,12 @@ export async function GET(request: Request, context: { params: Promise<{ provide
             profile_url: link,
             access_token_encrypted: encrypted,
             token_expires_at: tokenExpiresAt,
-            scopes: ["pages_show_list", "pages_read_engagement", "pages_manage_posts"],
-            metadata: { provider: "meta", pageId },
+            scopes: grantedMetaPermissions,
+            metadata: {
+              provider: "meta",
+              pageId,
+              grantedPermissionsCapturedAt: new Date().toISOString(),
+            },
             expires_at: candidateExpiresAt,
           });
           saved += 1;
@@ -232,8 +258,13 @@ export async function GET(request: Request, context: { params: Promise<{ provide
               account_name: pageName,
               access_token_encrypted: encrypted,
               token_expires_at: tokenExpiresAt,
-              scopes: ["instagram_basic", "instagram_content_publish"],
-              metadata: { provider: "meta", facebookPageId: pageId, connectionMethod: "facebook_login" },
+              scopes: grantedMetaPermissions,
+              metadata: {
+                provider: "meta",
+                facebookPageId: pageId,
+                connectionMethod: "facebook_login",
+                grantedPermissionsCapturedAt: new Date().toISOString(),
+              },
               expires_at: candidateExpiresAt,
             });
             saved += 1;
