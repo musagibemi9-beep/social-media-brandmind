@@ -1,5 +1,5 @@
 export type WorkerHealthRule = {
-  key: "publishing-processor" | "analytics-processor" | "learning-processor";
+  key: "publishing-processor" | "analytics-processor" | "learning-processor" | "production-watchdog";
   maxAgeMs: number;
 };
 
@@ -19,6 +19,7 @@ export const WORKER_HEALTH_RULES: WorkerHealthRule[] = [
   { key: "publishing-processor", maxAgeMs: 5 * 60 * 1000 },
   { key: "learning-processor", maxAgeMs: 2 * 60 * 60 * 1000 },
   { key: "analytics-processor", maxAgeMs: 8 * 60 * 60 * 1000 },
+  { key: "production-watchdog", maxAgeMs: 15 * 60 * 1000 },
 ];
 
 export function evaluateWorkerHeartbeats(
@@ -61,4 +62,13 @@ export function evaluateWorkerHeartbeats(
       lastError: row.last_error,
     };
   });
+}
+
+
+export function incidentsAllowHealthyStatus(input: {
+  critical: number;
+  error: number;
+  warning?: number;
+}) {
+  return input.critical === 0 && input.error === 0;
 }

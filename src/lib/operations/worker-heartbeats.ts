@@ -5,7 +5,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export type WorkerHeartbeatKey =
   | "publishing-processor"
   | "analytics-processor"
-  | "learning-processor";
+  | "learning-processor"
+  | "production-watchdog";
 
 export async function markWorkerStarted(workerKey: WorkerHeartbeatKey, metadata?: Record<string, unknown>) {
   const admin = createAdminClient();

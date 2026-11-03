@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evaluateWorkerHeartbeats, type WorkerHeartbeatRow } from "./health";
+import { evaluateWorkerHeartbeats, incidentsAllowHealthyStatus, type WorkerHeartbeatRow } from "./health";
 
 const NOW = Date.parse("2026-11-02T20:00:00Z");
 
@@ -23,6 +23,7 @@ describe("evaluateWorkerHeartbeats", () => {
       row({ worker_key: "publishing-processor", last_succeeded_at: "2026-11-02T19:58:30Z" }),
       row({ worker_key: "learning-processor", last_succeeded_at: "2026-11-02T19:15:00Z" }),
       row({ worker_key: "analytics-processor", last_succeeded_at: "2026-11-02T15:00:00Z" }),
+      row({ worker_key: "production-watchdog", last_succeeded_at: "2026-11-02T19:50:00Z" }),
     ], NOW);
 
     expect(result.every((item) => item.ok)).toBe(true);
@@ -41,6 +42,16 @@ describe("evaluateWorkerHeartbeats", () => {
     const publishing = result.find((item) => item.key === "publishing-processor");
     expect(publishing?.status).toBe("stale");
     expect(publishing?.ok).toBe(false);
+  });
+
+  it("marks the production watchdog stale after fifteen minutes", () => {
+    const result = evaluateWorkerHeartbeats([
+      row({ worker_key: "production-watchdog", last_succeeded_at: "2026-11-02T19:44:00Z" }),
+    ], NOW);
+
+    const watchdog = result.find((item) => item.key === "production-watchdog");
+    expect(watchdog?.status).toBe("stale");
+    expect(watchdog?.ok).toBe(false);
   });
 
   it("marks a recent failure unhealthy even when the last success is fresh", () => {
@@ -70,5 +81,20 @@ describe("evaluateWorkerHeartbeats", () => {
     const analytics = result.find((item) => item.key === "analytics-processor");
     expect(analytics?.status).toBe("ok");
     expect(analytics?.ok).toBe(true);
+  });
+});
+
+
+describe("incidentsAllowHealthyStatus", () => {
+  it("allows warnings without degrading production health", () => {
+    expect(incidentsAllowHealthyStatus({ critical: 0, error: 0, warning: 3 })).toBe(true);
+  });
+
+  it("degrades health for open error incidents", () => {
+    expect(incidentsAllowHealthyStatus({ critical: 0, error: 1, warning: 0 })).toBe(false);
+  });
+
+  it("degrades health for open critical incidents", () => {
+    expect(incidentsAllowHealthyStatus({ critical: 1, error: 0, warning: 0 })).toBe(false);
   });
 });
