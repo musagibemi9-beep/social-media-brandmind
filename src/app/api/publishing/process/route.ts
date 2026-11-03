@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { publishToSocialAccount, SocialPublishError } from "@/lib/social/social-publishing";
 import { recordOperationalEvent, resolveOperationalEvent } from "@/lib/operations/monitoring";
 import { markWorkerFailed, markWorkerStarted, markWorkerSucceeded } from "@/lib/operations/worker-heartbeats";
+import { validatePublishingAccountGuard } from "@/lib/publishing/publishing-target-account-guard";
 
 export const maxDuration = 60;
 
@@ -43,8 +44,17 @@ async function processScheduledPosts(request: Request) {
       await supabase.from("publishing_attempts").insert({ content_target_id: target.id, status: "started" });
       try {
         const { data: content } = await supabase.from("content_items").select("brand_id,title,caption,media_urls").eq("id", target.content_id).single();
-        const { data: account } = await supabase.from("social_accounts").select("id,platform,provider_account_id,access_token_encrypted,refresh_token_encrypted,token_expires_at,refresh_token_expires_at,metadata").eq("id", target.social_account_id).single();
+        const { data: account } = await supabase.from("social_accounts").select("id,brand_id,status,platform,provider_account_id,access_token_encrypted,refresh_token_encrypted,token_expires_at,refresh_token_expires_at,metadata").eq("id", target.social_account_id).single();
         if (!content || !account) throw new Error("Publishing target data could not be loaded.");
+        // Recheck authorization at execution time. An account may have been
+        // disconnected or archived after the destination was originally queued.
+        const guard = validatePublishingAccountGuard({
+          contentBrandId: content.brand_id,
+          accountBrandId: account.brand_id,
+          accountStatus: account.status,
+          metadata: account.metadata,
+        });
+        if (!guard.valid) throw new SocialPublishError(guard.message, 409, { code: guard.code });
         const result = await publishToSocialAccount(account, { title: content.title, caption: content.caption, media_urls: Array.isArray(content.media_urls) ? content.media_urls.filter((value): value is string => typeof value === "string") : [] });
         const publishedAt = new Date().toISOString();
         await supabase.from("content_targets").update({ status: "published", published_at: publishedAt, provider_post_id: result.providerPostId, last_error: null, updated_at: publishedAt }).eq("id", target.id);
