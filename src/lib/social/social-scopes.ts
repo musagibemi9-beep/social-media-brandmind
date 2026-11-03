@@ -13,6 +13,12 @@ export function inferAnalyticsPermissionState(
   options?: { linkedinPostAnalyticsEnabled?: boolean },
 ) {
   const scopes = normalizeSocialScopes(value);
+  if (platform === "facebook" && !scopes.includes("pages_read_engagement")) {
+    return {
+      status: "permission_required" as const,
+      message: "Facebook analytics permission pages_read_engagement is not present on this connection.",
+    };
+  }
   if (platform === "linkedin" && options?.linkedinPostAnalyticsEnabled === false) {
     return {
       status: "unsupported" as const,
