@@ -2,7 +2,7 @@ import "server-only";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getValidSocialAccessToken } from "@/lib/social/social-token-lifecycle";
-import { normalizeSocialScopes } from "@/lib/social/social-scopes";
+import { normalizeSocialScopes, inferAnalyticsPermissionState } from "@/lib/social/social-scopes";
 import { recordOperationalEvent, resolveOperationalEvent } from "@/lib/operations/monitoring";
 
 const META_VERSION = process.env.META_GRAPH_API_VERSION || "v24.0";
@@ -834,10 +834,13 @@ export async function getLatestSocialPerformance(input: {
 
   const { data: accounts, error: accountError } = await admin
     .from("social_accounts")
-    .select("id,brand_id,platform,account_name,username")
+    .select("id,brand_id,platform,account_name,username,metadata")
     .in("brand_id", brandIds);
   if (accountError) throw new Error(accountError.message);
-  const accountIds = (accounts ?? []).map((account) => account.id);
+  const activeAccounts = (accounts ?? []).filter((account) =>
+    !((account.metadata as Record<string, unknown> | null)?.brandmindArchived === true)
+  );
+  const accountIds = activeAccounts.map((account) => account.id);
   if (!accountIds.length) {
     return {
       totals: { impressions: 0, reach: 0, likes: 0, comments: 0, shares: 0, saves: 0, clicks: 0, videoViews: 0 },
@@ -910,7 +913,10 @@ export async function getSocialAnalyticsHealth(input: { brandIds: string[] }) {
     .order("created_at", { ascending: true });
   if (error) throw new Error(error.message);
 
-  const accountIds = (accounts ?? []).map((account) => account.id);
+  const activeAccounts = (accounts ?? []).filter((account) =>
+    !((account.metadata as Record<string, unknown> | null)?.brandmindArchived === true)
+  );
+  const accountIds = activeAccounts.map((account) => account.id);
   const { data: metricRows, error: metricError } = accountIds.length
     ? await admin
         .from("social_post_metrics")
@@ -925,7 +931,7 @@ export async function getSocialAnalyticsHealth(input: { brandIds: string[] }) {
     if (!lastMetricByAccount.has(row.social_account_id)) lastMetricByAccount.set(row.social_account_id, row.updated_at);
   }
 
-  const normalized = (accounts ?? []).map((account) => {
+  const normalized = activeAccounts.map((account) => {
     const metadata = account.metadata && typeof account.metadata === "object" && !Array.isArray(account.metadata)
       ? account.metadata as Record<string, unknown>
       : {};
@@ -933,8 +939,10 @@ export async function getSocialAnalyticsHealth(input: { brandIds: string[] }) {
       ? metadata.analyticsHealth as Record<string, unknown>
       : null;
     const healthStatus = rawHealth?.status;
+    const permissions = inferAnalyticsPermissionState(account.platform, account.scopes);
     const status: AnalyticsHealthStatus | "unchecked" =
-      healthStatus === "ready" || healthStatus === "permission_required" || healthStatus === "error" || healthStatus === "unsupported"
+      permissions.status === "permission_required" ? "permission_required"
+      : healthStatus === "ready" || healthStatus === "permission_required" || healthStatus === "error" || healthStatus === "unsupported"
         ? healthStatus
         : "unchecked";
     return {
@@ -948,7 +956,7 @@ export async function getSocialAnalyticsHealth(input: { brandIds: string[] }) {
       analyticsStatus: status,
       lastCheckedAt: typeof rawHealth?.lastCheckedAt === "string" ? rawHealth.lastCheckedAt : null,
       lastSuccessfulSyncAt: typeof rawHealth?.lastSuccessfulSyncAt === "string" ? rawHealth.lastSuccessfulSyncAt : lastMetricByAccount.get(account.id) ?? null,
-      message: typeof rawHealth?.message === "string" ? rawHealth.message : null,
+      message: permissions.message ?? (typeof rawHealth?.message === "string" ? rawHealth.message : null),
     };
   });
 
@@ -980,10 +988,13 @@ export async function getTopContentPerformance(input: {
 
   const { data: accounts, error: accountError } = await admin
     .from("social_accounts")
-    .select("id,brand_id,platform,account_name,username")
+    .select("id,brand_id,platform,account_name,username,metadata")
     .in("brand_id", brandIds);
   if (accountError) throw new Error(accountError.message);
-  const accountIds = (accounts ?? []).map((account) => account.id);
+  const activeAccounts = (accounts ?? []).filter((account) =>
+    !((account.metadata as Record<string, unknown> | null)?.brandmindArchived === true)
+  );
+  const accountIds = activeAccounts.map((account) => account.id);
   if (!accountIds.length) {
     return { periodDays: days, measuredPosts: 0, topByEngagements: [], topByReach: [], topByVideoViews: [] };
   }
@@ -1027,7 +1038,7 @@ export async function getTopContentPerformance(input: {
   if (contentError) throw new Error(contentError.message);
 
   const contentById = new Map((content ?? []).map((item) => [item.id, item]));
-  const accountById = new Map((accounts ?? []).map((account) => [account.id, account]));
+  const accountById = new Map(activeAccounts.map((account) => [account.id, account]));
 
   const rows = latest.flatMap((metric) => {
     const target = targetById.get(metric.content_target_id as string);

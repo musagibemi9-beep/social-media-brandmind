@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { recordOperationalEvent, resolveOperationalEvent } from "@/lib/operations/monitoring";
 import { markWorkerFailed, markWorkerStarted, markWorkerSucceeded } from "@/lib/operations/worker-heartbeats";
 import { syncSocialPostPerformance } from "@/lib/analytics/social-performance";
+import { syncBlueskyProfileSnapshots } from "@/lib/analytics/profile-stats";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -37,12 +38,18 @@ async function processAnalytics(request: Request) {
   await markWorkerStarted("analytics-processor");
   try {
     const result = await syncSocialPostPerformance({ limit: 20 });
+    const profileStats = await syncBlueskyProfileSnapshots();
     await resolveOperationalEvent("worker:analytics-processor");
-    await markWorkerSucceeded("analytics-processor", startedAtMs, { attempted: result.attempted, synced: result.synced, failed: result.failed, unsupported: result.unsupported });
+    await markWorkerSucceeded("analytics-processor", startedAtMs, {
+      attempted: result.attempted, synced: result.synced,
+      failed: result.failed, unsupported: result.unsupported,
+      profileSynced: profileStats.synced, profileFailed: profileStats.failed,
+    });
     return NextResponse.json({
       ok: true,
       source: "scheduled-social-performance",
       ...result,
+      profileStats,
     }, {
       headers: { "Cache-Control": "no-store" },
     });

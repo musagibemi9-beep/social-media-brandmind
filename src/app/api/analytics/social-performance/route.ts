@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getLatestSocialPerformance, syncSocialPostPerformance } from "@/lib/analytics/social-performance";
+import { getBlueskyFollowerTrends, syncBlueskyProfileSnapshots } from "@/lib/analytics/profile-stats";
 import { createClient } from "@/lib/supabase/server";
 import { getActiveWorkspace, listMyWorkspacesAndBrands } from "@/lib/workspaces/workspace-service";
 
@@ -29,14 +30,16 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "Brand is not in the active workspace." }, { status: 403 });
     }
 
-    const performance = await getLatestSocialPerformance({
-      brandIds: brandId ? [brandId] : context.brandIds,
-      days,
-    });
+    const scopedIds = brandId ? [brandId] : context.brandIds;
+    const [performance, blueskyProfiles] = await Promise.all([
+      getLatestSocialPerformance({ brandIds: scopedIds, days }),
+      getBlueskyFollowerTrends({ brandIds: scopedIds, days }),
+    ]);
 
     return NextResponse.json({
       workspaceId: context.workspace?.id ?? null,
       performance,
+      blueskyProfiles,
     }, {
       headers: { "Cache-Control": "no-store" },
     });
@@ -74,9 +77,13 @@ export async function POST(request: Request) {
       limit: typeof body.limit === "number" ? body.limit : 40,
     });
 
+    const profileStats = await syncBlueskyProfileSnapshots({
+      brandIds: brandId ? [brandId] : context.brandIds,
+    });
     return NextResponse.json({
       workspaceId: context.workspace?.id ?? null,
       ...result,
+      profileStats,
     }, {
       headers: { "Cache-Control": "no-store" },
     });

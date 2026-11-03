@@ -3,11 +3,14 @@ import Link from "next/link";
 import SocialPlatformIcon from "@/components/social-platform-icon";
 import { listMyWorkspacesAndBrands, getActiveWorkspace } from "@/lib/workspaces/workspace-service";
 import { getLatestSocialPerformance, getSocialAnalyticsHealth, getTopContentPerformance } from "@/lib/analytics/social-performance";
+import { getBlueskyFollowerTrends } from "@/lib/analytics/profile-stats";
+import { evaluatePublishingQueueHealth } from "@/lib/operations/publishing-queue-health";
+import { createAdminClient } from "@/lib/supabase/admin";
 import AnalyticsSyncButton from "./analytics-sync-button";
 
 type ContentItem = { id: string; status: string; platform: string | null; created_at: string; published_at: string | null };
-type SocialAccount = { id: string; platform: string; account_name: string | null; username: string | null; status: string };
-type ContentTarget = { status: string; content_id: string; social_account_id: string; published_at: string | null };
+type SocialAccount = { id: string; platform: string; account_name: string | null; username: string | null; status: string; metadata: Record<string, unknown> | null };
+type ContentTarget = { id: string; status: string; content_id: string; social_account_id: string; published_at: string | null; scheduled_at: string | null; updated_at: string | null };
 type LearningEvent = { event_type: string; feedback_text: string | null; metadata: unknown; created_at: string };
 
 const platformMark = (platform: string) => ({ instagram: "◎", facebook: "f", linkedin: "in", tiktok: "♪", x: "𝕏", bluesky: "✦", pinterest: "P" }[platform] ?? "•");
@@ -23,20 +26,23 @@ export default async function AnalyticsPage() {
   const brandIds = (activeWorkspace?.brands ?? []).map((brand) => brand.id);
   const [{ data: items, error }, { data: rawAccounts }, { data: learningRows }] = await Promise.all([
     brandIds.length ? supabase.from("content_items").select("id,status,platform,created_at,published_at").in("brand_id", brandIds) : Promise.resolve({ data: [], error: null }),
-    brandIds.length ? supabase.from("social_accounts").select("id,platform,account_name,username,status").in("brand_id", brandIds) : Promise.resolve({ data: [] }),
+    brandIds.length ? supabase.from("social_accounts").select("id,platform,account_name,username,status,metadata").in("brand_id", brandIds) : Promise.resolve({ data: [] }),
     brandIds.length ? supabase.from("brandmind_learning_events").select("event_type,feedback_text,metadata,created_at").in("brand_id", brandIds).order("created_at", { ascending: false }).limit(100) : Promise.resolve({ data: [] }),
   ]);
   const all = (items ?? []) as ContentItem[];
-  const accounts = (rawAccounts ?? []) as SocialAccount[];
-  const [performance, analyticsHealth, performanceIntelligence] = await Promise.all([
+  const accounts = ((rawAccounts ?? []) as SocialAccount[]).filter((account) =>
+    !(account.metadata?.brandmindArchived === true)
+  );
+  const [performance, analyticsHealth, performanceIntelligence, blueskyFollowerTrends] = await Promise.all([
     getLatestSocialPerformance({ brandIds, days: 90 }),
     getSocialAnalyticsHealth({ brandIds }),
     getTopContentPerformance({ brandIds, days: 90, limit: 6 }),
+    getBlueskyFollowerTrends({ brandIds, days: 30 }),
   ]);
   const contentIds = all.map((item) => item.id);
   const accountIds = accounts.map((account) => account.id);
   const { data: rawTargets } = contentIds.length && accountIds.length
-    ? await supabase.from("content_targets").select("status,content_id,social_account_id,published_at").in("content_id", contentIds).in("social_account_id", accountIds)
+    ? await supabase.from("content_targets").select("id,status,content_id,social_account_id,published_at,scheduled_at,updated_at").in("content_id", contentIds).in("social_account_id", accountIds)
     : { data: [] };
   const targets = (rawTargets ?? []) as ContentTarget[];
   const learningEvents = (learningRows ?? []) as LearningEvent[];
@@ -60,6 +66,19 @@ export default async function AnalyticsPage() {
   const publishedTargets = targets.filter((target) => target.status === "published").length;
   const failedTargets = targets.filter((target) => target.status === "failed").length;
   const queuedTargets = targets.filter((target) => target.status === "queued").length;
+  const activeQueueIssues = evaluatePublishingQueueHealth(targets);
+  const overdueTargets = activeQueueIssues.filter((issue) => issue.kind === "overdue");
+  const stalledTargets = activeQueueIssues.filter((issue) => issue.kind === "stalled");
+  // Worker heartbeat status is shared operational metadata, not account credentials.
+  const { data: publishingHeartbeat } = await createAdminClient()
+    .from("operational_heartbeats")
+    .select("status,last_succeeded_at")
+    .eq("worker_key", "publishing-processor")
+    .maybeSingle();
+  const publishingWorkerLastSuccess = publishingHeartbeat?.last_succeeded_at ?? null;
+  const publishingWorkerFresh = publishingWorkerLastSuccess
+    ? Date.now() - Date.parse(publishingWorkerLastSuccess) < 5 * 60 * 1000
+    : false;
   const statusParts = [
     { label: "Published", value: publishedTargets, color: "#10b981" },
     { label: "Queued", value: queuedTargets, color: "#06b6d4" },
@@ -114,10 +133,84 @@ export default async function AnalyticsPage() {
           </section>
 
           <section className="bm-analytics-metrics" aria-label="Real social performance">
-            <MetricCard label="Reach" value={compactNumber(performance.totals.reach)} detail={`${performance.postsWithMetrics} posts measured`} tone="cyan" icon="◎" />
-            <MetricCard label="Impressions" value={compactNumber(performance.totals.impressions)} detail={performance.lastSyncedAt ? `Updated ${new Date(performance.lastSyncedAt).toLocaleDateString("en-UG")}` : "Sync provider data"} tone="violet" icon="◉" />
-            <MetricCard label="Engagements" value={compactNumber(performanceEngagements)} detail={performance.engagementRate !== null ? `${performance.engagementRate}% engagement rate` : "Awaiting reach/impressions"} tone="orange" icon="↗" />
-            <MetricCard label="Video views" value={compactNumber(performance.totals.videoViews)} detail="Supported published media" tone="green" icon="▶" />
+            <MetricCard label="Reach" value={performance.postsWithMetrics ? compactNumber(performance.totals.reach) : "—"} detail={performance.postsWithMetrics ? `${performance.postsWithMetrics} posts measured` : "No supported synced data"} tone="cyan" icon="◎" />
+            <MetricCard label="Impressions" value={performance.postsWithMetrics ? compactNumber(performance.totals.impressions) : "—"} detail={performance.lastSyncedAt ? `Updated ${new Date(performance.lastSyncedAt).toLocaleDateString("en-UG")}` : "Unavailable until provider sync"} tone="violet" icon="◉" />
+            <MetricCard label="Engagements" value={performance.postsWithMetrics ? compactNumber(performanceEngagements) : "—"} detail={performance.engagementRate !== null ? `${performance.engagementRate}% engagement rate` : "Awaiting supported metrics"} tone="orange" icon="↗" />
+            <MetricCard label="Video views" value={performance.postsWithMetrics ? compactNumber(performance.totals.videoViews) : "—"} detail="Supported published media only" tone="green" icon="▶" />
+          </section>
+
+          <section className="bm-analytics-panel mt-5" aria-label="Publishing reliability">
+            <div className="bm-panel-heading">
+              <div>
+                <span className="bm-analytics-eyebrow">AUTOMATIC MONITORING</span>
+                <h2>Publishing reliability</h2>
+                <p>Delays are flagged after 15 minutes; attempts stuck publishing after 10 minutes. No automatic reposting.</p>
+              </div>
+              <Link href="/dashboard/calendar" className="bm-analytics-secondary">Review calendar →</Link>
+            </div>
+            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+              <div className="rounded-2xl border border-slate-200 bg-white p-4">
+                <p className="text-xs font-semibold text-slate-500">Overdue queued posts</p>
+                <strong className={`mt-2 block text-2xl ${overdueTargets.length ? "text-amber-700" : "text-slate-900"}`}>{overdueTargets.length}</strong>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-white p-4">
+                <p className="text-xs font-semibold text-slate-500">Stalled publishing attempts</p>
+                <strong className={`mt-2 block text-2xl ${stalledTargets.length ? "text-red-700" : "text-slate-900"}`}>{stalledTargets.length}</strong>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-white p-4">
+                <p className="text-xs font-semibold text-slate-500">Publishing worker</p>
+                <strong className={`mt-2 block text-sm ${publishingWorkerFresh ? "text-emerald-700" : "text-amber-700"}`}>
+                  {publishingWorkerFresh ? "Running" : "Needs checking"}
+                </strong>
+                <p className="mt-1 text-xs text-slate-500">
+                  {publishingWorkerLastSuccess ? `Last success: ${new Date(publishingWorkerLastSuccess).toLocaleString("en-UG")}` : "No successful heartbeat yet"}
+                </p>
+              </div>
+            </div>
+            {(overdueTargets.length || stalledTargets.length) ? (
+              <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                Review the affected publishing attempts before retrying. A provider might have published a post even if BrandMind did not receive confirmation.
+              </p>
+            ) : <p className="mt-3 text-xs text-slate-500">No overdue or stalled posts in this workspace at the time of this check.</p>}
+          </section>
+
+          <section className="bm-analytics-panel mt-5" aria-label="Follower growth">
+            <div className="bm-panel-heading">
+              <div>
+                <span className="bm-analytics-eyebrow">AUDIENCE GROWTH</span>
+                <h2>Follower baseline</h2>
+                <p>Verified public Bluesky profile counts. Growth appears after at least two different daily snapshots.</p>
+              </div>
+              <span className="bm-count-pill">Last 30 days</span>
+            </div>
+            <div className="mt-4 grid gap-3 md:grid-cols-2">
+              {blueskyFollowerTrends.map((profile) => (
+                <div key={profile.accountId} className="rounded-2xl border border-slate-200 bg-white p-4">
+                  <div className="mb-2 flex items-center gap-2 text-sm font-bold text-slate-900">
+                    <SocialPlatformIcon platform="bluesky" size={18} />
+                    {profile.username || "Bluesky profile"}
+                  </div>
+                  <strong className="text-2xl text-slate-900">{profile.followers === null ? "—" : compactNumber(profile.followers)}</strong>
+                  <p className="mt-1 text-xs text-slate-500">Current followers (last verified snapshot)</p>
+                  <p className="mt-2 text-sm text-slate-700">
+                    {profile.followerChange === null ? "Baseline started; growth comparison pending" :
+                      `${profile.followerChange > 0 ? "+" : ""}${profile.followerChange} followers since ${profile.firstSampleDate}`}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-400">
+                    {profile.lastSampleDate ? `Last checked ${profile.lastSampleDate}` : "Run Sync performance to collect the first sample"}
+                  </p>
+                </div>
+              ))}
+              {blueskyFollowerTrends.length === 0 ? (
+                <p className="text-sm text-slate-500">Connect a Bluesky account to measure its follower baseline.</p>
+              ) : null}
+            </div>
+            {analyticsHealth.accounts.some((account) => account.platform === "linkedin") ? (
+              <p className="mt-3 text-xs text-slate-600">
+                LinkedIn profile-view and follower analytics need additional LinkedIn approval (r_member_profileAnalytics).
+                Publishing permission alone does not provide these statistics.
+              </p>
+            ) : null}
           </section>
 
           <section className="bm-analytics-panel mt-5">

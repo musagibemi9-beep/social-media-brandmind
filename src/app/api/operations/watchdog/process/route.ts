@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { evaluateWorkerHeartbeats, type WorkerHeartbeatRow } from "@/lib/operations/health";
+import { evaluatePublishingQueueHealth } from "@/lib/operations/publishing-queue-health";
 import { recordOperationalEvent, resolveOperationalEvent } from "@/lib/operations/monitoring";
 
 export const runtime = "nodejs";
@@ -75,12 +76,78 @@ async function processWatchdog(request: Request) {
       });
     }
 
+    // A healthy cron heartbeat alone does not prove scheduled posts are moving.
+    // Inspect active targets without triggering retries or duplicating provider posts.
+    const { data: targetRows, error: queueError } = await admin
+      .from("content_targets")
+      .select("id,content_id,social_account_id,status,scheduled_at,updated_at")
+      .in("status", ["queued", "publishing"])
+      .order("scheduled_at", { ascending: true, nullsFirst: false })
+      .limit(1000);
+    if (queueError) throw queueError;
+    const queueIssues = evaluatePublishingQueueHealth(targetRows ?? []);
+
+    const issueContentIds = [...new Set(queueIssues.map((item) => item.contentId))];
+    const { data: affectedContent, error: contentError } = issueContentIds.length
+      ? await admin.from("content_items").select("id,brand_id,title").in("id", issueContentIds)
+      : { data: [], error: null };
+    if (contentError) throw contentError;
+    const contentById = new Map((affectedContent ?? []).map((item) => [item.id, item]));
+    const activeIssueKeys = new Set(queueIssues.map((item) => "watchdog-target:" + item.targetId));
+
+    for (const item of queueIssues) {
+      const content = contentById.get(item.contentId);
+      await recordOperationalEvent({
+        dedupeKey: "watchdog-target:" + item.targetId,
+        category: "publishing",
+        severity: item.kind === "stalled" ? "critical" : "warning",
+        source: "api/operations/watchdog/process",
+        summary: item.kind === "overdue"
+          ? "Scheduled post has remained queued more than 15 minutes after its due time."
+          : "Publishing attempt has remained in progress for over 10 minutes.",
+        brandId: content?.brand_id ?? null,
+        contentId: item.contentId,
+        contentTargetId: item.targetId,
+        socialAccountId: item.socialAccountId,
+        details: {
+          postTitle: content?.title ?? null,
+          issue: item.kind,
+          ageMinutes: Math.floor(item.ageMs / 60000),
+          recommendedAction: "Check provider publication status before manually retrying. Do not automatically republish.",
+        },
+      });
+    }
+
+    // Resolve only once a target recovers or leaves the active queue.
+    // If the scan hit its limit, an unseen target must not be falsely resolved.
+    if ((targetRows ?? []).length < 1000) {
+      const { data: openQueueAlerts, error: alertsError } = await admin
+        .from("operational_events")
+        .select("dedupe_key")
+        .eq("status", "open")
+        .like("dedupe_key", "watchdog-target:%")
+        .limit(1000);
+      if (alertsError) throw alertsError;
+      for (const alert of openQueueAlerts ?? []) {
+        if (!activeIssueKeys.has(alert.dedupe_key)) {
+          await resolveOperationalEvent(alert.dedupe_key);
+        }
+      }
+    }
+
     const unhealthy = workerHealth.filter((worker) => !worker.ok);
     await resolveOperationalEvent("worker:production-watchdog");
+    const hasProblems = unhealthy.length > 0 || queueIssues.length > 0;
 
     return NextResponse.json({
-      ok: unhealthy.length === 0,
+      ok: !hasProblems,
       checked: workerHealth.length,
+      queue: {
+        active: (targetRows ?? []).length,
+        overdue: queueIssues.filter((item) => item.kind === "overdue").length,
+        stalled: queueIssues.filter((item) => item.kind === "stalled").length,
+        truncated: (targetRows ?? []).length === 1000,
+      },
       unhealthy: unhealthy.map((worker) => ({
         key: worker.key,
         status: worker.status,
@@ -90,7 +157,7 @@ async function processWatchdog(request: Request) {
         lastError: worker.lastError,
       })),
     }, {
-      status: unhealthy.length ? 503 : 200,
+      status: hasProblems ? 503 : 200,
       headers: { "Cache-Control": "no-store" },
     });
   } catch (error) {
