@@ -207,6 +207,7 @@ export default async function ContentLibraryPage({
           </div>
           <div className="flex flex-wrap gap-2">
             <Link href="/dashboard/publishing/recovery" className="inline-flex items-center rounded-xl border border-amber-200/20 px-4 py-2.5 text-xs font-semibold text-amber-100/85">Verify unconfirmed posts →</Link>
+            <Link href="/dashboard/publishing/visibility" className="inline-flex items-center rounded-xl border border-cyan-200/20 px-4 py-2.5 text-xs font-semibold text-cyan-100/85">Verify published destinations →</Link>
             <Link href="/dashboard/publishing/certification" className="inline-flex items-center rounded-xl border border-violet-200/20 px-4 py-2.5 text-xs font-semibold text-violet-100/85">Check media readiness →</Link>
             <Link href="/dashboard/content-studio" className="inline-flex justify-center rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 transition hover:bg-zinc-100">+ Create content</Link>
           </div>
@@ -245,7 +246,7 @@ export default async function ContentLibraryPage({
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="rounded-lg bg-white/[0.05] px-2.5 py-1 text-[10px] font-semibold text-white/45">{item.brands?.name ?? "Brand"}</span>
                         <span className="rounded-lg bg-white/[0.05] px-2.5 py-1 text-[10px] font-semibold text-white/45">{platformLabel(item.platform)}</span>
-                        <span className={`rounded-lg border px-2.5 py-1 text-[10px] font-semibold capitalize ${statusTone(item.status)}`}>{item.status}</span>
+                        <span className={`rounded-lg border px-2.5 py-1 text-[10px] font-semibold capitalize ${statusTone(item.status)}`}>{item.status === "published" ? "Provider accepted" : item.status}</span>
                       </div>
                       <h2 className="mt-3 text-base font-semibold text-white/90">{item.title}</h2>
                       <p className="mt-2 line-clamp-3 whitespace-pre-wrap break-words text-sm leading-5 text-white/45">{item.caption || "No caption yet."}</p>

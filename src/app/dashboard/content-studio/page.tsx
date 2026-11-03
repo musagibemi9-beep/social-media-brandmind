@@ -9,7 +9,7 @@ export default async function ContentStudioPage() {
   const brands = (activeWorkspace?.brands ?? []).map((brand) => ({ id: brand.id, name: brand.name, websiteUrl: brand.website_url }));
   const brandIds = brands.map((brand) => brand.id);
   const { data: accounts } = brandIds.length
-    ? await supabase.from("social_accounts").select("id,brand_id,platform,account_name,username,status").in("brand_id", brandIds).eq("status", "connected").order("created_at", { ascending: false })
+    ? await supabase.from("social_accounts").select("id,brand_id,platform,account_name,username,status,provider_account_id").in("brand_id", brandIds).eq("status", "connected").order("created_at", { ascending: false })
     : { data: [] };
   return <ContentStudio brands={brands} accounts={accounts ?? []} />;
 }

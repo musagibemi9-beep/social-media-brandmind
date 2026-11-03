@@ -6,7 +6,7 @@ import SocialPlatformIcon from "@/components/social-platform-icon";
 import { BLUESKY_MAX_GRAPHEMES, inspectBlueskyText } from "@/lib/social/bluesky-text";
 
 type Brand = { id: string; name: string; websiteUrl: string | null };
-type Account = { id: string; brand_id: string; platform: string; account_name: string | null; username: string | null; status: string };
+type Account = { id: string; brand_id: string; platform: string; account_name: string | null; username: string | null; status: string; provider_account_id: string };
 type Generated = { title: string; caption: string; hashtags: string[]; rationale: string; ideas?: string[]; creativeDirections?: string[]; suggestedPlatforms?: string[] };
 type Media = { url: string; previewUrl?: string; name: string; size: number; status: "uploading" | "uploaded" | "failed"; error?: string };
 
@@ -142,8 +142,8 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
         setBrandId(item.brand_id);
         const publishMode = new URLSearchParams(window.location.search).get("action") === "publish";
         if (publishMode) {
-          setSelectedAccounts(accounts.filter((account) => account.brand_id === item.brand_id).map((account) => account.id));
-          setStatus("Draft loaded and connected destinations selected. Review, then publish.");
+          setSelectedAccounts([]);
+          setStatus("Draft loaded. Choose exact destinations and inspect their real provider identities before publishing.");
         }
         setTitle(item.title ?? "");
         setCaption(item.caption ?? "");
@@ -390,9 +390,23 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
       return;
     }
 
+    const destinations = selectedAccounts.map((id) => brandAccounts.find((a) => a.id === id)).filter((a): a is Account => Boolean(a));
+    if (destinations.length !== selectedAccounts.length) {
+      setStatus("Some destinations are unavailable for this brand. Reselect the accounts.");
+      return;
+    }
+    const confirmed = window.confirm(
+      "Publish to these exact external accounts?\n\n" +
+      destinations.map((account) => account.platform.toUpperCase() +
+        " — " + (account.account_name || account.username || "Account") +
+        " (provider ID: " + account.provider_account_id + ")").join("\n") +
+      "\n\nSaved labels can differ from live provider identities. In Accounts, choose Check actual profile before confirming. Continue?"
+    );
+    if (!confirmed) return;
+
     setLoading(true);
     setPublishingResults(null);
-    setStatus("Publishing to selected destinations…");
+    setStatus("Submitting to selected provider accounts…");
     if (!publishRequestKey.current) publishRequestKey.current = crypto.randomUUID();
     try {
       const response = await fetch("/api/publishing/publish-now", {
@@ -422,7 +436,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
       setDraftId(data.contentId ?? draftId);
       setAutoSaveState("saved");
       const uncertainty = data.uncertain ? ` · ${data.uncertain} needs verification (do not retry blindly)` : "";
-      setStatus(`${data.published ?? 0} published · ${data.failed ?? 0} failed${uncertainty}`);
+      setStatus(`${data.published ?? 0} accepted by providers (visibility not yet verified) · ${data.failed ?? 0} failed${uncertainty}`);
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Publishing failed.");
     } finally {
@@ -445,6 +459,19 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
       return;
     }
     if (media.some((item) => item.status !== "uploaded" || !/^https?:\/\//i.test(item.url))) { setStatus("All media must finish uploading before scheduling."); return; }
+    const destinations = selectedAccounts.map((id) => brandAccounts.find((a) => a.id === id)).filter((a): a is Account => Boolean(a));
+    if (destinations.length !== selectedAccounts.length) {
+      setStatus("Some selected destinations are unavailable. Reselect the accounts.");
+      return;
+    }
+    const confirmed = window.confirm(
+      "Schedule to exactly these accounts?\n\n" +
+      destinations.map((account) => account.platform.toUpperCase() + " — " +
+        (account.account_name || account.username || "Account") +
+        " (provider ID: " + account.provider_account_id + ")").join("\n") +
+      "\n\nConfirm these destinations match the actual social Pages or profiles. Check their identities in Accounts if unsure."
+    );
+    if (!confirmed) return;
     const scheduledAtIso = scheduledDate.toISOString();
     const payload = { contentId: draftId, brandId, title: postTitle, caption, hashtags: hashtags.split(/[\s,]+/).filter(Boolean), platform: "multi-platform", format: "social-post", objective, sourceContent: sourceContent || null, sourceUrl: sourceUrl || null, rationale: rationale || null, mediaUrls: media.filter((item) => item.status === "uploaded").map((item) => item.url), status: "scheduled", scheduledAt: scheduledAtIso };
     const contentResponse = await fetch("/api/content", { method: draftId ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(draftId ? payload : { ...payload, contentId: undefined }) });
@@ -703,6 +730,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
                   <span className="min-w-0">
                     <span className="block text-sm font-semibold text-white/80">{platformLabel[account.platform] || account.platform}</span>
                     <span className="block truncate text-[11px] text-white/30">{account.account_name || account.username || "Connected account"}</span>
+                  <span className="block truncate text-[10px] text-amber-200/65">Provider ID: {account.provider_account_id}</span>
                   </span>
                 </label>
               )) : (
