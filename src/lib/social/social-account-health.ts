@@ -66,6 +66,57 @@ async function json(response: Response) {
   return response.json().catch(() => ({})) as Promise<Record<string, any>>;
 }
 
+async function refreshMetaGrantedScopes(account: HealthAccount, token: string) {
+  if (account.platform !== "facebook" && account.platform !== "instagram") return null;
+  if (account.platform === "instagram" && account.metadata?.connectionMethod === "instagram_login") return null;
+
+  const appId = process.env.META_CLIENT_ID;
+  const appSecret = process.env.META_CLIENT_SECRET;
+  if (!appId || !appSecret) return null;
+
+  try {
+    const url = new URL("https://graph.facebook.com/v24.0/debug_token");
+    url.searchParams.set("input_token", token);
+    url.searchParams.set("access_token", appId + "|" + appSecret);
+
+    const response = await fetch(url, { cache: "no-store" });
+    const payload = await json(response);
+    const data = payload?.data && typeof payload.data === "object" && !Array.isArray(payload.data)
+      ? payload.data as Record<string, unknown>
+      : null;
+    if (!response.ok || data?.is_valid !== true) return null;
+
+    const scopes = normalizeSocialScopes(data.scopes);
+    const admin = createAdminClient();
+    const metadata = {
+      ...(account.metadata ?? {}),
+      metaTokenDebug: {
+        checkedAt: new Date().toISOString(),
+        isValid: true,
+        appId: typeof data.app_id === "string" ? data.app_id : null,
+        tokenType: typeof data.type === "string" ? data.type : null,
+        expiresAt: typeof data.expires_at === "number" ? data.expires_at : null,
+      },
+    };
+
+    const { error } = await admin
+      .from("social_accounts")
+      .update({
+        scopes,
+        metadata,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", account.id);
+    if (error) return null;
+
+    account.scopes = scopes;
+    account.metadata = metadata;
+    return scopes;
+  } catch {
+    return null;
+  }
+}
+
 export async function checkSocialAccountProviderHealth(account: HealthAccount): Promise<SocialAccountHealthResult> {
   if (account.platform === "bluesky") {
     try {
@@ -132,6 +183,7 @@ export async function checkSocialAccountProviderHealth(account: HealthAccount): 
 
   try {
     const token = await getValidSocialAccessToken(account);
+    await refreshMetaGrantedScopes(account, token);
 
     if (account.platform === "facebook") {
       const url = new URL(`https://graph.facebook.com/v24.0/${encodeURIComponent(account.provider_account_id)}`);
