@@ -790,7 +790,7 @@ export async function syncSocialPostPerformance(input: {
       results.push({ targetId: target.id, platform: account.platform, status: "synced" });
     } catch (error) {
       const message = error instanceof Error ? error.message.slice(0, 500) : "Performance sync failed.";
-      let classification = classifyAnalyticsError(message);
+      let classification: "permission_required" | "unavailable" | "error" = classifyAnalyticsError(message);
       const facebookClassification = await disambiguateFacebookObjectError(account, message);
       if (facebookClassification) classification = facebookClassification;
       const health = healthFor(account.id);
