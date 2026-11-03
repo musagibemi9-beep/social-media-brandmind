@@ -75,8 +75,8 @@ export default function DashboardShell({
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [switching, setSwitching] = useState(false);
-  const [theme, setTheme] = useState<"aurora" | "obsidian" | "pearl" | "neon">("pearl");
-  const [themeOpen, setThemeOpen] = useState(false);
+  // One coherent BrandMind appearance; old palette variants are retired.
+  const theme = "obsidian" as const;
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -92,17 +92,9 @@ export default function DashboardShell({
   );
 
   useEffect(() => {
-    const saved = window.localStorage.getItem("brandmind-theme");
-    if (saved === "aurora" || saved === "obsidian" || saved === "pearl" || saved === "neon") {
-      // Migrate the former default to Light while preserving other explicit theme choices.
-      setTheme(saved === "aurora" ? "pearl" : saved);
-    }
+    document.documentElement.style.background = "#080e21";
+    window.localStorage.removeItem("brandmind-theme");
   }, []);
-
-  useEffect(() => {
-    document.documentElement.style.background = theme === "pearl" ? "#f4f6fa" : "#08090c";
-    window.localStorage.setItem("brandmind-theme", theme);
-  }, [theme]);
 
   // Visiting a brand directly also updates the workspace used by Create, Calendar and Analytics.
   useEffect(() => {
@@ -122,11 +114,6 @@ export default function DashboardShell({
       router.refresh();
     }).catch(() => { syncWorkspaceRef.current = null; });
   }, [activeBrandId, accountScope.workspace?.id, workspaceId, router]);
-
-  function selectTheme(nextTheme: typeof theme) {
-    setTheme(nextTheme);
-    setThemeOpen(false);
-  }
 
   async function switchWorkspace(nextId: string) {
     if (!nextId || nextId === activeWorkspaceId) return;
@@ -275,36 +262,6 @@ export default function DashboardShell({
                 <span className="ml-auto rounded-md border border-white/10 px-1.5 py-0.5 text-[9px] text-white/25">Ctrl K</span>
               </button>
               <div className="ml-auto flex items-center gap-2.5">
-                <div className="bm-theme-control hidden sm:block">
-                  <button
-                    type="button"
-                    aria-haspopup="menu"
-                    aria-expanded={themeOpen}
-                    onClick={() => setThemeOpen((open) => !open)}
-                    className="rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2 text-sm text-white/60 hover:border-white/15 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80"
-                    title="Change appearance"
-                  >
-                    ◐ <span className="ml-1 hidden md:inline">{theme === "pearl" ? "Studio Light" : theme[0].toUpperCase() + theme.slice(1)}</span>
-                  </button>
-                  {themeOpen && (
-                    <div className="bm-theme-menu" role="menu" aria-label="Appearance">
-                      {(["aurora", "obsidian", "pearl", "neon"] as const).map((option) => (
-                        <button
-                          key={option}
-                          type="button"
-                          role="menuitem"
-                          data-active={theme === option}
-                          onClick={() => selectTheme(option)}
-                          className="bm-theme-option"
-                        >
-                          <span className="bm-theme-dot" />
-                          {option === "pearl" ? "Studio Light" : option[0].toUpperCase() + option.slice(1)}
-                          {theme === option && <span className="ml-auto">✓</span>}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
                 <div className="relative hidden sm:block">
                   <button type="button" aria-expanded={notificationsOpen} aria-haspopup="dialog" onClick={() => setNotificationsOpen((open) => !open)} className="relative rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2 text-sm text-white/55 transition hover:border-white/15 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80" aria-label="Notifications">⌁<span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-cyan-300" /></button>
                   {notificationsOpen && <div role="dialog" aria-label="Workspace status" className="absolute right-0 top-[calc(100%+10px)] z-[80] w-[min(88vw,320px)] rounded-2xl border border-white/10 bg-[#101219] p-4 shadow-[0_24px_70px_rgba(0,0,0,.45)]"><div className="flex items-center justify-between"><p className="text-sm font-semibold text-white">Workspace status</p><button type="button" onClick={() => setNotificationsOpen(false)} className="rounded-md px-2 py-1 text-white/40 hover:bg-white/5" aria-label="Close notifications">×</button></div><div className="mt-3 flex gap-3 rounded-xl border border-white/[0.07] bg-white/[0.025] p-3"><span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-cyan-300" /><div><p className="text-xs font-semibold text-white/80">{visibleAccounts.length} connected channel{visibleAccounts.length===1?"":"s"}</p><p className="mt-1 text-[11px] leading-5 text-white/40">{visibleAccounts.length ? "Review account health and publishing permissions before scheduling." : "Connect a social account to unlock publishing and channel-level status."}</p><Link href={accountsUrl} onClick={() => setNotificationsOpen(false)} className="mt-2 inline-flex text-[11px] font-semibold text-cyan-200 hover:text-white">Review accounts →</Link></div></div><p className="mt-3 text-[10px] leading-4 text-white/25">This panel shows account setup status only; it does not claim to monitor live provider incidents.</p></div>}
