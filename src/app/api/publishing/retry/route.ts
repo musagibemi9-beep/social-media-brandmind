@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getPublishingRecoveryGuidance } from "@/lib/publishing/recovery-guidance";
 import { validatePublishingPreflight } from "@/lib/social/publishing-preflight";
 import { reconcileContentPublishingState } from "@/lib/publishing/reconcile-content-state";
+import { requireVerifiedStepUp } from "@/lib/auth/require-step-up";
 
 export async function POST(request: Request) {
   const supabase = await createClient();
@@ -10,6 +11,8 @@ export async function POST(request: Request) {
   if (authError || !claims?.claims?.sub) {
     return NextResponse.json({ error: "Sign in to retry publishing." }, { status: 401 });
   }
+
+  if (!(await requireVerifiedStepUp())) return NextResponse.json({error:"Complete two-factor verification before retrying.",code:"MFA_STEP_UP_REQUIRED"},{status:403});
 
   let body: { targetId?: string };
   try {

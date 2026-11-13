@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { validatePublishingPreflight } from "@/lib/social/publishing-preflight";
 import { inspectMediaForPlatform } from "@/lib/media/media-readiness";
 import { getPublishingAuthorizationHealth } from "@/lib/publishing/recovery-guidance";
+import { requireVerifiedStepUp } from "@/lib/auth/require-step-up";
 
 export async function GET(request: Request) {
   try {
@@ -30,6 +31,8 @@ export async function POST(request: Request) {
     if (authError || !claims?.claims?.sub) {
       return NextResponse.json({ error: "Authentication required." }, { status: 401 });
     }
+
+    if (!(await requireVerifiedStepUp())) return NextResponse.json({error:"Complete two-factor verification before scheduling.",code:"MFA_STEP_UP_REQUIRED"},{status:403});
 
     const body = await request.json() as { contentId?: string; socialAccountIds?: unknown[]; scheduledAt?: string | null };
     const contentId = typeof body.contentId === "string" ? body.contentId.trim() : "";

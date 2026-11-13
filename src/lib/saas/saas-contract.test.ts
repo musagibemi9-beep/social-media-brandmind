@@ -45,6 +45,24 @@ describe("BrandMind SaaS launch safeguards",()=>{
   expect(auth).toContain("auth/verify");
   expect(source("src/app/dashboard/settings/security-panel.tsx")).toContain("auth.mfa.enroll");
  });
+ it("blocks the legacy developer credential on all deployed environments",()=>{
+  const mcp=source("src/app/api/mcp/route.ts");
+  const now=source("src/app/api/publishing/publish-now/route.ts");
+  const helper=source("src/lib/oauth/dev-token-policy.ts");
+  expect(mcp).toContain("allowLocalMcpDevelopmentToken(process.env)");
+  expect(now).toContain("allowLocalMcpDevelopmentToken(process.env)");
+  expect(helper).toContain('env.NODE_ENV === "development"');
+ });
+ it("checks enrolled second factors before browser publishing, scheduling and retries",()=>{
+  for(const file of [
+    "src/app/api/publishing/publish-now/route.ts",
+    "src/app/api/content-targets/route.ts",
+    "src/app/api/publishing/retry/route.ts",
+  ]) {
+    expect(source(file)).toContain("requireVerifiedStepUp()");
+    expect(source(file)).toContain("MFA_STEP_UP_REQUIRED");
+  }
+ });
  it("keeps agent tools honest about OAuth and explicit publishing decisions",()=>{
   const agent=source("src/app/dashboard/agents/page.tsx");
   expect(agent).toContain("Remote MCP server");

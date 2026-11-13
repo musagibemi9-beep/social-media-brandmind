@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { checkSocialAccountProviderHealth } from "@/lib/social/social-account-health";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { verifyAccessToken } from "@/lib/oauth/server";
+import { allowLocalMcpDevelopmentToken } from "@/lib/oauth/dev-token-policy";
 import { addMcpPlanIdeas, createMcpCampaignPlan, getMcpBrandContext, getMcpPlan, loadMcpWorkspaceScope } from "@/lib/mcp/ai-actions";
 import { cancelMcpSchedule, connectMcpConnectionCandidates, deleteMcpContent, dismissMcpFailedPublishing, disconnectMcpSocialAccount, getMcpAnalyticsHealth, getMcpAttentionItems, getMcpCalendar, getMcpContent, getMcpOperationalAnalytics, getMcpPublishingStatus, getMcpSystemHealth, getMcpSocialConnectionLink, listMcpConnectionCandidates, rescheduleMcpTarget, retryMcpPublishing, scheduleMcpContent, syncMcpSocialPerformance, updateMcpContent } from "@/lib/mcp/product-actions";
 import { addMcpBrandKnowledge, listMcpBrandAssets, listMcpBrandKnowledge, listMcpWorkspaceMembers, reviewMcpBrandKnowledge, updateMcpBrandIdentity, updateMcpBrandProfile } from "@/lib/mcp/brand-actions";
@@ -700,7 +701,7 @@ function authenticate(request: Request) {
   if (oauth) return oauth;
 
   const configured = process.env.BRANDMIND_MCP_DEV_TOKEN;
-  if (configured && token === configured) {
+  if (allowLocalMcpDevelopmentToken(process.env) && configured && token === configured) {
     const userId = process.env.BRANDMIND_MCP_USER_ID;
     if (userId) return { userId, scopes: new Set(["brandmind:read", "brandmind:write"]) };
   }

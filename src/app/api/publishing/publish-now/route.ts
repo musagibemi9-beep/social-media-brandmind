@@ -7,6 +7,8 @@ import { inspectMediaForPlatform } from "@/lib/media/media-readiness";
 import { recordOperationalEvent, resolveOperationalEvent } from "@/lib/operations/monitoring";
 import { reconcileContentPublishingState } from "@/lib/publishing/reconcile-content-state";
 import { isUncertainPublishFailure, UNCONFIRMED_PUBLISHING_MESSAGE } from "@/lib/publishing/uncertain-publish";
+import { requireVerifiedStepUp } from "@/lib/auth/require-step-up";
+import { allowLocalMcpDevelopmentToken } from "@/lib/oauth/dev-token-policy";
 
 export async function POST(request: Request) {
   try {
@@ -16,7 +18,7 @@ export async function POST(request: Request) {
     const isMcpRequest =
       Boolean(mcpUserId) &&
       Boolean(mcpToken) &&
-      Boolean(process.env.BRANDMIND_MCP_DEV_TOKEN) &&
+      allowLocalMcpDevelopmentToken(process.env) &&
       mcpToken === process.env.BRANDMIND_MCP_DEV_TOKEN &&
       mcpUserId === process.env.BRANDMIND_MCP_USER_ID;
 
@@ -30,6 +32,7 @@ export async function POST(request: Request) {
       const { data: claims, error: authError } = await supabase.auth.getClaims();
       userId = claims?.claims?.sub ?? null;
       if (authError || !userId) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+      if (!(await requireVerifiedStepUp())) return NextResponse.json({error:"Complete two-factor verification before publishing.",code:"MFA_STEP_UP_REQUIRED"},{status:403});
     }
 
     const body = await request.json();
