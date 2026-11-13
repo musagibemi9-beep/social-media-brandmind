@@ -61,6 +61,21 @@ function platformMark(platform: string) {
   return "•";
 }
 
+function navigationCategory(href: string): string {
+  if (href === "/dashboard") return "home";
+  if (href.startsWith("/dashboard/analytics")) return "analytics";
+  if (href.startsWith("/dashboard/calendar")) return "calendar";
+  if (href.includes("social-accounts")) return "accounts";
+  if (href.includes("content-studio")) return "create";
+  if (href.includes("publishing")) return "publishing";
+  if (href.includes("plans")) return "plans";
+  if (href.includes("settings")) return "settings";
+  if (href.includes("agents")) return "agents";
+  if (href.includes("brands")) return "brands";
+  if (href.includes("ideation")) return "ideation";
+  return "library";
+}
+
 function isActive(pathname: string, href: string) {
   if (href === "/dashboard") return pathname === href;
   return pathname === href || pathname.startsWith(`${href}/`);
@@ -77,6 +92,7 @@ export default function DashboardShell({
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [theme, setTheme] = useState<"aurora" | "obsidian" | "pearl" | "neon">("pearl");
   const [themeOpen, setThemeOpen] = useState(false);
@@ -93,6 +109,14 @@ export default function DashboardShell({
   const contextNavigation = mainNavigation.map((item) =>
     item.label === "Accounts" ? { ...item, href: accountsUrl } : item
   );
+
+  // Keep the containing navigation group discoverable on direct links and
+  // after returning from the standalone Ideation Studio.
+  useEffect(() => {
+    if (advancedNavigation.some(item => isActive(pathname, item.href))) {
+      setMoreOpen(true);
+    }
+  }, [pathname]);
 
   useEffect(() => {
     const saved = window.localStorage.getItem("brandmind-theme");
@@ -213,7 +237,7 @@ export default function DashboardShell({
                 <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} />
               ))}
               </div>
-              <details className="bm-more-navigation group mt-3 px-1" open={false}>
+              <details className="bm-more-navigation group mt-3 px-1" open={moreOpen} onToggle={(event)=>setMoreOpen(event.currentTarget.open)}>
                 <summary className="cursor-pointer rounded-xl px-3 py-2.5 text-xs font-semibold text-white/65 transition hover:bg-white/10">More tools <span className="float-right">⌄</span></summary>
                 <div className="mt-1">{advancedNavigation.map(item=><NavItem key={item.href} {...item} active={isActive(pathname,item.href)} />)}</div>
               </details>
@@ -354,7 +378,7 @@ export default function DashboardShell({
               <button type="button" onClick={closeMobile} className="rounded-xl border border-white/10 px-3 py-2 text-white/60">×</button>
             </div>
             <nav className="bm-scrollbar flex-1 overflow-y-auto px-4 py-5">
-              <NavGroup>{contextNavigation.map((item) => <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} onClick={closeMobile} />)}</NavGroup><details className="mt-3 px-2"><summary className="cursor-pointer rounded-xl px-3 py-2 text-xs text-white/70">More tools</summary><div className="mt-2">{advancedNavigation.map(item=><NavItem key={item.href} {...item} active={isActive(pathname,item.href)} onClick={closeMobile}/>)}</div></details>
+              <NavGroup>{contextNavigation.map((item) => <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} onClick={closeMobile} />)}</NavGroup><details className="mt-3 px-2" defaultOpen={advancedNavigation.some(item=>isActive(pathname,item.href))}><summary className="cursor-pointer rounded-xl px-3 py-2 text-xs text-white/70">More tools</summary><div className="mt-2">{advancedNavigation.map(item=><NavItem key={item.href} {...item} active={isActive(pathname,item.href)} onClick={closeMobile}/>)}</div></details>
               <div className="mt-7"><SectionLabel>Connected</SectionLabel><div className="mt-2 space-y-1">{visibleAccounts.slice(0,5).map((account) => <Link key={account.id} href={accountsUrl} onClick={closeMobile} className="flex items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-sm text-white/55 hover:bg-white/[0.05]"><span className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 text-[10px] font-bold"><SocialPlatformIcon platform={account.platform} size={15} /></span><span className="truncate">{account.account_name || account.username || platformLabel(account.platform)}</span></Link>)}{!visibleAccounts.length && <Link href={accountsUrl} onClick={closeMobile} className="block rounded-xl border border-dashed border-white/10 px-3 py-3 text-xs text-white/35">Connect your first channel.</Link>}</div></div>
               <div className="mt-7"><SectionLabel>Workspace</SectionLabel><div className="mt-2 space-y-1">{workspaceNavigation.map((item) => <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} compact onClick={closeMobile} />)}</div></div>
             </nav>
@@ -394,6 +418,8 @@ function NavItem({
   return (
     <Link
       href={href}
+      data-nav-section={navigationCategory(href)}
+      aria-current={active ? "page" : undefined}
       target={newTab ? "_blank" : undefined}
       rel={newTab ? "noopener noreferrer" : undefined}
       onClick={onClick}

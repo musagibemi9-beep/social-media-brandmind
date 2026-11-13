@@ -33,12 +33,33 @@ export default async function AnalyticsPage() {
   const accounts = ((rawAccounts ?? []) as SocialAccount[]).filter((account) =>
     !(account.metadata?.brandmindArchived === true)
   );
-  const [performance, analyticsHealth, performanceIntelligence, blueskyFollowerTrends] = await Promise.all([
-    getLatestSocialPerformance({ brandIds, days: 90 }),
-    getSocialAnalyticsHealth({ brandIds }),
-    getTopContentPerformance({ brandIds, days: 90, limit: 6 }),
-    getBlueskyFollowerTrends({ brandIds, days: 30 }),
-  ]);
+  // Provider metrics are fetched through a privileged server-only client. On
+  // preview deployments without that secret, keep user-scoped workflow analytics
+  // available rather than rendering a 500 page or inventing zero reach.
+  const providerBackendConfigured = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  const providerResults = providerBackendConfigured
+    ? await Promise.allSettled([
+        getLatestSocialPerformance({ brandIds, days: 90 }),
+        getSocialAnalyticsHealth({ brandIds }),
+        getTopContentPerformance({ brandIds, days: 90, limit: 6 }),
+        getBlueskyFollowerTrends({ brandIds, days: 30 }),
+      ] as const)
+    : null;
+  const blankPerformance: Awaited<ReturnType<typeof getLatestSocialPerformance>> = {
+    totals:{ impressions:0,reach:0,likes:0,comments:0,shares:0,saves:0,clicks:0,videoViews:0 },
+    engagementRate:null,postsWithMetrics:0,lastSyncedAt:null,latest:[],
+  };
+  const blankHealth: Awaited<ReturnType<typeof getSocialAnalyticsHealth>> = {
+    summary:{ready:0,permissionRequired:0,error:0,unsupported:0,unchecked:0},accounts:[],
+  };
+  const blankIntelligence: Awaited<ReturnType<typeof getTopContentPerformance>> = {
+    periodDays:90,measuredPosts:0,topByEngagements:[],topByReach:[],topByVideoViews:[],
+  };
+  const performance = providerResults?.[0]?.status === "fulfilled" ? providerResults[0].value : blankPerformance;
+  const analyticsHealth = providerResults?.[1]?.status === "fulfilled" ? providerResults[1].value : blankHealth;
+  const performanceIntelligence = providerResults?.[2]?.status === "fulfilled" ? providerResults[2].value : blankIntelligence;
+  const blueskyFollowerTrends = providerResults?.[3]?.status === "fulfilled" ? providerResults[3].value : [];
+  const providerAnalyticsUnavailable = !providerResults || providerResults.some(result=>result.status==="rejected");
   const contentIds = all.map((item) => item.id);
   const accountIds = accounts.map((account) => account.id);
   const { data: rawTargets } = contentIds.length && accountIds.length
@@ -70,11 +91,19 @@ export default async function AnalyticsPage() {
   const overdueTargets = activeQueueIssues.filter((issue) => issue.kind === "overdue");
   const stalledTargets = activeQueueIssues.filter((issue) => issue.kind === "stalled");
   // Worker heartbeat status is shared operational metadata, not account credentials.
-  const { data: publishingHeartbeat } = await createAdminClient()
-    .from("operational_heartbeats")
-    .select("status,last_succeeded_at")
-    .eq("worker_key", "publishing-processor")
-    .maybeSingle();
+  let publishingHeartbeat: { status:string|null;last_succeeded_at:string|null } | null = null;
+  if(providerBackendConfigured){
+    try{
+      const {data}=await createAdminClient()
+        .from("operational_heartbeats")
+        .select("status,last_succeeded_at")
+        .eq("worker_key","publishing-processor")
+        .maybeSingle();
+      publishingHeartbeat=data;
+    }catch{
+      // An unavailable operations read must not break user-scoped analytics.
+    }
+  }
   const publishingWorkerLastSuccess = publishingHeartbeat?.last_succeeded_at ?? null;
   const publishingWorkerFresh = publishingWorkerLastSuccess
     ? Date.now() - Date.parse(publishingWorkerLastSuccess) < 5 * 60 * 1000
@@ -106,6 +135,10 @@ export default async function AnalyticsPage() {
   return (
     <main className="bm-analytics min-h-[calc(100vh-4.25rem)] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
       <div className="bm-analytics-inner mx-auto max-w-[1480px]">
+        <nav className="bm-analytics-breadcrumb" aria-label="Breadcrumb">
+          <Link href="/dashboard">Dashboard</Link><span aria-hidden="true">/</span><span aria-current="page">Analytics</span>
+          <Link href="/dashboard/calendar" className="bm-analytics-breadcrumb-calendar">Calendar</Link>
+        </nav>
         <header className="bm-analytics-hero">
           <div className="bm-analytics-hero-copy">
             <span className="bm-analytics-eyebrow"><span className="bm-live-dot" /> PERFORMANCE STUDIO / OVERVIEW</span>
@@ -113,8 +146,8 @@ export default async function AnalyticsPage() {
             <p>Your publishing operation at a glance. See what’s moving, what needs attention, and where your content is going.</p>
             <div className="bm-analytics-actions">
               <Link href="/dashboard/content-studio" className="bm-analytics-primary">＋ Create a post <span>↗</span></Link>
-              <Link href="/dashboard/calendar" className="bm-analytics-secondary">View calendar →</Link>
-              <AnalyticsSyncButton />
+              <Link href="/dashboard/social-accounts" className="bm-analytics-secondary">Connected accounts →</Link>
+              <AnalyticsSyncButton disabledReason={providerBackendConfigured ? undefined : "Provider syncing is not configured for this preview."} />
             </div>
           </div>
           <div className="bm-hero-orbit" aria-hidden="true">
@@ -124,7 +157,15 @@ export default async function AnalyticsPage() {
           </div>
         </header>
 
-        {error ? <div className="bm-analytics-error">Could not load analytics data. Please refresh and try again.</div> : <>
+        {providerAnalyticsUnavailable && (
+          <div className="bm-analytics-service-status" role="status">
+            <strong>Provider metrics temporarily unavailable</strong>
+            <span>Your connected-account publishing activity remains visible. Reach, impressions, follower snapshots and provider verification need the private analytics service.</span>
+            <Link href="/dashboard/social-accounts">Review connected accounts</Link>
+          </div>
+        )}
+        {error && <div className="bm-analytics-error" role="alert">Some workspace content could not be loaded. Your other analytics remain accessible.</div>}
+        <>
           <section className="bm-analytics-metrics" aria-label="Content overview">
             <MetricCard label="Total content" value={all.length} detail="Across this workspace" tone="violet" icon="✳" />
             <MetricCard label="Drafts in progress" value={count("draft")} detail="Ready for your next move" tone="orange" icon="✎" />
@@ -146,7 +187,7 @@ export default async function AnalyticsPage() {
                 <h2>Publishing reliability</h2>
                 <p>Delays are flagged after 15 minutes; attempts stuck publishing after 10 minutes. No automatic reposting.</p>
               </div>
-              <Link href="/dashboard/calendar" className="bm-analytics-secondary">Review calendar →</Link>
+              <Link href="/dashboard/publishing/visibility" className="bm-analytics-secondary">Verify posts →</Link>
             </div>
             <div className="mt-4 grid gap-3 sm:grid-cols-3">
               <div className="rounded-2xl border border-slate-200 bg-white p-4">
@@ -355,7 +396,7 @@ export default async function AnalyticsPage() {
                         <span>{account.lastSuccessfulSyncAt ? `Last sync ${new Date(account.lastSuccessfulSyncAt).toLocaleDateString("en-UG")}` : "No successful sync yet"}</span>
                       </div>
                       {account.analyticsStatus === "permission_required" ? (
-                        <Link href={`/dashboard/brands/${account.brandId}/social-accounts`} className="mt-3 inline-flex text-xs font-bold text-blue-700 hover:underline">
+                        <Link href={`/dashboard/social-accounts?brandId=${encodeURIComponent(account.brandId)}`} className="mt-3 inline-flex text-xs font-bold text-blue-700 hover:underline">
                           Review connection →
                         </Link>
                       ) : null}
@@ -369,7 +410,7 @@ export default async function AnalyticsPage() {
           </section>
 
           <section className="bm-data-boundary"><div><span className="bm-analytics-eyebrow">TRANSPARENT BY DESIGN</span><h2>What BrandMind knows today</h2><p>Workflow data and synced post performance are stored in your workspace. Provider coverage expands as permissions are added.</p></div><div className="bm-boundary-chips"><span><i className="state-available" /> Content workflow</span><span><i className="state-available" /> Social performance</span><span className="bm-workspace-chip">{activeWorkspace?.name ?? "No workspace"}</span></div></section>
-        </>}
+        </>
       </div>
     </main>
   );

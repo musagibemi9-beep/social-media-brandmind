@@ -63,6 +63,36 @@ describe("BrandMind SaaS launch safeguards",()=>{
     expect(source(file)).toContain("MFA_STEP_UP_REQUIRED");
   }
  });
+ it("keeps Analytics and Publishing Visibility usable without preview service credentials",()=>{
+  const analytics=source("src/app/dashboard/analytics/page.tsx");
+  const verification=source("src/app/dashboard/publishing/visibility/page.tsx");
+  const sync=source("src/app/dashboard/analytics/analytics-sync-button.tsx");
+  expect(analytics).toContain("providerBackendConfigured");
+  expect(analytics).toContain("Promise.allSettled");
+  expect(analytics).toContain("providerAnalyticsUnavailable");
+  expect(analytics).toContain("Provider metrics temporarily unavailable");
+  expect(analytics).toContain("/dashboard/social-accounts?brandId=");
+  expect(analytics).toContain("encodeURIComponent(account.brandId)");
+  expect(verification).toContain("verificationAvailable");
+  expect(verification).toContain("Provider verification unavailable in this preview");
+  expect(verification).toContain("verificationReadError");
+  expect(sync).toContain("disabledReason");
+  expect(sync).toContain("disabled={busy || Boolean(disabledReason)}");
+ });
+ it("restores legible navigation and visually distinct functional colors",()=>{
+  const shell=source("src/app/dashboard/dashboard-shell.tsx");
+  const css=source("src/app/brandmind-photex-saas.css");
+  expect(shell).toContain('aria-current={active ? "page" : undefined}');
+  expect(shell).toContain("data-nav-section={navigationCategory(href)}");
+  expect(shell).toContain("open={moreOpen}");
+  expect(css).toContain("#1B3764");
+  expect(css).toContain("#F39530");
+  expect(css).toContain("#087981");
+  expect(css).toContain("#187348");
+  expect(css).toContain("#AD2945");
+  expect(css).toContain(".bm-analytics-service-status");
+  expect(css).toContain("@media(prefers-reduced-motion:reduce)");
+ });
  it("keeps agent tools honest about OAuth and explicit publishing decisions",()=>{
   const agent=source("src/app/dashboard/agents/page.tsx");
   expect(agent).toContain("Remote MCP server");

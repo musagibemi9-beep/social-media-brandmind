@@ -59,11 +59,25 @@ export default async function PublishingVisibilityPage(){
       .select("id,content_id,status,provider_post_id,published_at,social_accounts(id,platform,account_name,username,profile_url,provider_account_id,status)")
       .in("content_id",ids).eq("status","published").order("published_at",{ascending:false}).limit(80)
     :{data:[],error:null};
-  const history=await createAdminClient().from("publishing_visibility_checks")
-    .select("content_target_id,state,provider_permalink,provider_identity,message,checked_at")
-    .in("brand_id",brandIds).order("checked_at",{ascending:false}).limit(250);
+  const receiptBackendConfigured=Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  let recentChecks:CheckRow[]=[];
+  let verificationReadError=false;
+  if(receiptBackendConfigured){
+    try{
+      const history=await createAdminClient().from("publishing_visibility_checks")
+        .select("content_target_id,state,provider_permalink,provider_identity,message,checked_at")
+        .in("brand_id",brandIds).order("checked_at",{ascending:false}).limit(250);
+      recentChecks=(history.data??[]) as CheckRow[];
+      verificationReadError=Boolean(history.error);
+    }catch{
+      // A missing or unavailable verification backend must not hide published
+      // destinations that the signed-in workspace member may legitimately see.
+      verificationReadError=true;
+    }
+  }
+  const verificationAvailable=receiptBackendConfigured&&!verificationReadError;
   const latest=new Map<string,CheckRow>();
-  for(const h of (history.data??[]) as CheckRow[]){
+  for(const h of recentChecks){
     if(!latest.has(h.content_target_id))latest.set(h.content_target_id,h);
   }
   const rows=(targets??[]) as Target[];
@@ -75,7 +89,7 @@ export default async function PublishingVisibilityPage(){
     return !a||a.status!=="connected";
   }).length;
 
-  return <main className="min-h-screen bg-[#0b0d15] px-4 py-7 text-white sm:px-7">
+  return <main className="bm-visibility-page min-h-screen bg-[#0b0d15] px-4 py-7 text-white sm:px-7">
     <div className="mx-auto max-w-[1200px]">
       <header className="flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-6">
         <div>
@@ -85,11 +99,18 @@ export default async function PublishingVisibilityPage(){
             A provider acceptance receipt is not the same as a publicly visible post. Inspect the exact social account used and verify the provider receipt without reposting.
           </p>
         </div>
-        <div className="flex flex-col items-start gap-3">
-          <Link href="/dashboard/social-accounts" className="rounded-xl border border-white/15 px-3 py-2 text-xs font-semibold text-white/75">Accounts</Link>
-          <VerifyOutstandingButton targetIds={outstandingIds} outstanding={outstandingIds.length}/>
+        <div className="flex flex-wrap items-center gap-3">
+          <Link href="/dashboard/analytics" className="bm-visibility-navigation">← Analytics</Link>
+          <Link href="/dashboard/social-accounts" className="bm-visibility-navigation">Accounts</Link>
+          {verificationAvailable&&<VerifyOutstandingButton targetIds={outstandingIds} outstanding={outstandingIds.length}/>}
         </div>
       </header>
+      {!verificationAvailable&&(
+        <div className="bm-visibility-service-status mt-5" role="status">
+          <strong>Provider verification unavailable in this preview</strong>
+          <span>Published destination records are still shown. Previous visibility checks and new verification actions need the private server-side verification service; they are not counted as failures.</span>
+        </div>
+      )}
       <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
           {label:"Provider-accepted destinations",count:rows.length},
@@ -104,7 +125,7 @@ export default async function PublishingVisibilityPage(){
       <p className="mt-4 rounded-xl border border-amber-200/25 bg-amber-200/[.05] px-4 py-3 text-xs leading-5 text-amber-100">
         <strong>Check the destination, not just the BrandMind folder.</strong> A post organized under one brand may have been sent to an entirely different connected Facebook Page, Instagram profile or LinkedIn account. Checking visibility is read-only; results are recorded separately from publishing history.
       </p>
-      {(contentError||targetError||history.error)&&
+      {(contentError||targetError||verificationReadError)&&
         <p className="mt-4 text-xs text-rose-200">Some publishing records could not be loaded. Refresh this page.</p>}
       <div className="mt-6 grid gap-4 md:grid-cols-2">
         {rows.map(row=>{
@@ -144,7 +165,9 @@ export default async function PublishingVisibilityPage(){
                 {originalLink&&<a href={originalLink} rel="noopener noreferrer" target="_blank" className="text-cyan-200 underline">Open recorded post link (unverified)</a>}
               </div>
             </div>
-            <VerifyReceiptButton targetId={row.id} initial={last} savedAccountName={destination}/>
+            {verificationAvailable
+              ? <VerifyReceiptButton targetId={row.id} initial={last} savedAccountName={destination}/>
+              : <p className="mt-3 text-xs leading-5 text-amber-100/90">Verification is paused here. Open the recorded provider link to inspect the post directly; BrandMind will not mark this as verified or republish it.</p>}
           </article>;
         })}
       </div>

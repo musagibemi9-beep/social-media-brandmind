@@ -3,13 +3,13 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-export default function AnalyticsSyncButton() {
+export default function AnalyticsSyncButton({ disabledReason }: { disabledReason?: string }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const router = useRouter();
 
   async function sync() {
-    if (busy) return;
+    if (busy || disabledReason) return;
     setBusy(true);
     setMessage("");
 
@@ -50,11 +50,13 @@ export default function AnalyticsSyncButton() {
       <button
         type="button"
         onClick={sync}
-        disabled={busy}
+        disabled={busy || Boolean(disabledReason)}
+        aria-describedby={disabledReason ? "bm-sync-disabled-reason" : undefined}
         className="bm-analytics-secondary disabled:cursor-not-allowed disabled:opacity-60"
       >
         {busy ? "Syncing performance…" : "↻ Sync performance"}
       </button>
+      {disabledReason && <small id="bm-sync-disabled-reason" className="max-w-72 text-left text-[11px] font-medium text-amber-100">{disabledReason}</small>}
       {message ? <small className="max-w-72 text-left text-[11px] text-slate-500">{message}</small> : null}
     </span>
   );
