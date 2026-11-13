@@ -1,4 +1,5 @@
 import { getPublishingAdapterCapability } from "@/lib/social/publishing-capabilities";
+import { readImageDimensions, assessInstagramImage } from "./image-dimensions";
 
 export type MediaReadinessStatus = "ready" | "blocked" | "unverified";
 export type MediaSignature = "jpeg" | "png" | "webp" | "gif" | "mp4" | "webm" | "mov" | "unknown";
@@ -9,6 +10,8 @@ export type MediaReadinessItem = {
   message: string;
   kind: MediaSignature | null;
   byteLength: number | null;
+  width?: number | null;
+  height?: number | null;
 };
 export type MediaReadinessReport = {
   platform: string;
@@ -82,11 +85,18 @@ function sizeFromHeaders(response: Response): number | null {
 async function sampleFirstBytes(response: Response): Promise<Uint8Array> {
   if (!response.body) return new Uint8Array();
   const reader = response.body.getReader();
+  const limit = 8192; // Enough for most JPEG SOF headers without downloading media.
+  const result = new Uint8Array(limit);
+  let total = 0;
   try {
-    // Range: bytes=0-63. A misbehaving upstream might ignore Range;
-    // never buffer an entire upload or follow an unexpected redirect.
-    const part = await reader.read();
-    return part.value?.slice(0,64) ?? new Uint8Array();
+    while (total < limit) {
+      const part = await reader.read();
+      if (part.done || !part.value?.length) break;
+      const taken = Math.min(part.value.length, limit - total);
+      result.set(part.value.subarray(0, taken), total);
+      total += taken;
+    }
+    return result.subarray(0, total);
   } finally { await reader.cancel().catch(()=>undefined); }
 }
 
@@ -122,7 +132,7 @@ export async function inspectMediaForPlatform(input: {
     try {
       const response = await fetchImpl(raw, {
         method:"GET", redirect:"manual", cache:"no-store",
-        headers:{ Range:"bytes=0-63", Accept:"*/*" },
+        headers:{ Range:"bytes=0-8191", Accept:"*/*" },
         signal:AbortSignal.timeout(6000),
       });
       if (response.status >= 300 && response.status < 400) {
@@ -156,14 +166,36 @@ export async function inspectMediaForPlatform(input: {
         return result(index,"blocked","MEDIA_FORMAT_UNSUPPORTED",
           "The actual file format ("+signature+") is not supported by the "+capability.displayName+" adapter.",signature,size);
       }
+      // Unlike a filename check, this catches portrait/landscape dimensions
+      // that Meta would reject after BrandMind has already started publishing.
+      // It does not change the image or claim to decode the full file.
+      const imageDimensions = ["jpeg","png","webp"].includes(signature)
+        ? readImageDimensions(bytes, signature as "jpeg"|"png"|"webp") : null;
+      if (platform === "instagram" && signature === "jpeg" && imageDimensions) {
+        const assessment = assessInstagramImage(imageDimensions);
+        if (!assessment.valid) return {
+          ...result(index,"blocked",assessment.code,assessment.message,signature,size),
+          width:imageDimensions.width,height:imageDimensions.height,
+        };
+      }
       if (size !== null && size > platformMaxBytes(platform)) {
         return result(index,"blocked","MEDIA_TOO_LARGE",
           "The media exceeds BrandMind's safe "+platform+" adapter size limit.",signature,size);
       }
       if (size === null) return result(index,"unverified","MEDIA_SIZE_UNVERIFIED",
         "File format was verified, but storage did not report the total file size.",signature,null);
-      return result(index,"ready","MEDIA_READY",
-        "Public file verified by signature, format and declared byte size.",signature,size);
+      if (platform === "instagram" && signature === "jpeg" && !imageDimensions) {
+        return result(index,"unverified","INSTAGRAM_DIMENSIONS_UNVERIFIED",
+          "JPEG format is valid, but its image dimensions were not visible in the bounded header. Inspect its aspect ratio manually before publishing.",signature,size);
+      }
+      return {
+        ...result(index,"ready","MEDIA_READY",
+          imageDimensions
+            ? "Public file verified by signature, declared size and dimensions."
+            : "Public file verified by signature, format and declared byte size. Full decode not inspected.",
+          signature,size),
+        width:imageDimensions?.width??null,height:imageDimensions?.height??null,
+      };
     } catch {
       return result(index,"unverified","MEDIA_PROBE_FAILED",
         "The storage inspection timed out or failed. No provider publishing was performed by this check.");

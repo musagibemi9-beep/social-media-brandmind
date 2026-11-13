@@ -1,10 +1,15 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { sniffMediaSignature } from "@/lib/media/media-readiness";
+import { readImageDimensions } from "@/lib/media/image-dimensions";
 
 const MAX_BYTES = 512 * 1024 * 1024;
 const ALLOWED = new Set(["image/jpeg", "image/png", "image/webp", "video/mp4", "video/quicktime", "video/webm"]);
 const BUCKET = "brandmind-media";
+const MIME_BY_SIGNATURE: Record<string,string> = {
+  jpeg:"image/jpeg",png:"image/png",webp:"image/webp",mp4:"video/mp4",mov:"video/quicktime",webm:"video/webm",
+};
 
 async function ensureMediaBucket(admin: ReturnType<typeof createAdminClient>) {
   const { data: buckets, error: listError } = await admin.storage.listBuckets();
@@ -37,6 +42,32 @@ export async function POST(request: Request) {
     if (!(file instanceof File) || !brandId) return NextResponse.json({ error: "file and brandId are required." }, { status: 400 });
     if (!ALLOWED.has(file.type)) return NextResponse.json({ error: "Supported media: JPG, PNG, WebP, MP4, MOV and WebM." }, { status: 400 });
     if (file.size > MAX_BYTES) return NextResponse.json({ error: "Media files must be 512 MB or smaller." }, { status: 400 });
+    if (file.size < 12) return NextResponse.json({
+      error: "This media file is empty or incomplete. Upload the original JPG, PNG, WebP, MP4, MOV or WebM.",
+      code: "MEDIA_FILE_TRUNCATED",
+    }, { status: 400 });
+    // Never trust a browser-supplied MIME type or filename on its own.
+    // A bounded header check catches renamed PNG/HTML/WebP files before any
+    // provider-specific publish is attempted. Do not recompress/crop uploads.
+    const header = new Uint8Array(await file.slice(0, 8192).arrayBuffer());
+    const signature = sniffMediaSignature(header);
+    const actualType = MIME_BY_SIGNATURE[signature];
+    if (!actualType || actualType !== file.type) return NextResponse.json({
+      error: actualType
+        ? `Selected file is ${actualType}, but the browser labelled it ${file.type}. Re-export it in its real format instead of renaming the extension.`
+        : "The file does not contain a recognized image or video signature. Re-export it and try again.",
+      code:"MEDIA_SIGNATURE_MISMATCH",
+    }, { status: 400 });
+    const dimensions=["jpeg","png","webp"].includes(signature)
+      ? readImageDimensions(header, signature as "jpeg"|"png"|"webp") : null;
+    if (signature==="png" && !dimensions) return NextResponse.json({
+      error:"This PNG header is incomplete or its image dimensions are invalid. Export the image again.",
+      code:"MEDIA_DIMENSIONS_INVALID",
+    }, { status: 400 });
+    if (dimensions && dimensions.width*dimensions.height>100_000_000) return NextResponse.json({
+      error:"This image exceeds 100 megapixels. Export a normal-sized version before uploading.",
+      code:"MEDIA_PIXEL_LIMIT",
+    }, { status: 400 });
 
     const { data: brand } = await supabase.from("brands").select("id").eq("id", brandId).maybeSingle();
     if (!brand) return NextResponse.json({ error: "Brand not found." }, { status: 404 });
@@ -54,7 +85,12 @@ export async function POST(request: Request) {
     });
     if (uploadError) throw new Error(uploadError.message);
     const { data } = admin.storage.from(BUCKET).getPublicUrl(path);
-    return NextResponse.json({ url: data.publicUrl, path, name: file.name, type: file.type, size: file.size });
+    return NextResponse.json({
+      url: data.publicUrl, path, name: file.name,
+      type: file.type, size: file.size,
+      width: dimensions?.width??null, height: dimensions?.height??null,
+      inspection: dimensions ? "dimensions_read" : "signature_only",
+    });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Upload failed." }, { status: 500 });
   }

@@ -48,7 +48,7 @@ describe("bounded server-side media readiness", () => {
     expect(report.items[0]).toMatchObject({kind:"jpeg",byteLength:256});
     expect(mock).toHaveBeenCalledOnce();
     expect(mock.mock.calls[0][1]).toMatchObject({
-      method:"GET",redirect:"manual",headers:{Range:"bytes=0-63"},
+      method:"GET",redirect:"manual",headers:{Range:"bytes=0-8191"},
     });
   });
   it("never fetches arbitrary external host URLs", async () => {
@@ -99,6 +99,32 @@ describe("bounded server-side media readiness", () => {
       {storageOrigin:origin,fetchImpl:responder(jpeg,{range:null}) as unknown as typeof fetch},
     );
     expect(report.items[0]).toMatchObject({status:"unverified",code:"MEDIA_SIZE_UNVERIFIED"});
+  });
+  it("checks Instagram feed aspect ratio from actual JPEG image dimensions", async () => {
+    const portrait=[0xff,0xd8,0xff,0xe0,0,4,0,0,0xff,0xc0,0,11,8,7,128,4,56,1,1,0,2,0];
+    const result=await inspectMediaForPlatform(
+      {platform:"instagram",mediaUrls:[base+"portrait.jpg"]},
+      {storageOrigin:origin,fetchImpl:responder(portrait,{contentType:"image/jpeg"}) as unknown as typeof fetch},
+    );
+    expect(result).toMatchObject({status:"blocked",blocked:1});
+    expect(result.items[0]).toMatchObject({code:"INSTAGRAM_ASPECT_RATIO_UNSUPPORTED",width:1080,height:1920});
+  });
+  it("keeps unknown JPEG dimensions unverified rather than inventing readiness", async () => {
+    const result=await inspectMediaForPlatform(
+      {platform:"instagram",mediaUrls:[base+"no-size.jpg"]},
+      {storageOrigin:origin,fetchImpl:responder(jpeg,{contentType:"image/jpeg"}) as unknown as typeof fetch},
+    );
+    expect(result.items[0].code).toBe("INSTAGRAM_DIMENSIONS_UNVERIFIED");
+    expect(result.items[0].status).toBe("unverified");
+  });
+  it("accepts a valid 4:5 Instagram JPEG and reports verified dimensions", async () => {
+    const correct=[0xff,0xd8,0xff,0xe0,0,4,0,0,0xff,0xc0,0,11,8,5,70,4,56,1,1,0,2,0];
+    const result=await inspectMediaForPlatform(
+      {platform:"instagram",mediaUrls:[base+"valid.jpg"]},
+      {storageOrigin:origin,fetchImpl:responder(correct,{contentType:"image/jpeg"}) as unknown as typeof fetch},
+    );
+    expect(result).toMatchObject({status:"ready",ready:1});
+    expect(result.items[0]).toMatchObject({width:1080,height:1350});
   });
   it("blocks wrong reported MIME even when file header looks valid", async () => {
     const report=await inspectMediaForPlatform(

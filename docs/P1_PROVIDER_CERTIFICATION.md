@@ -62,3 +62,18 @@ Dashboard: /dashboard/publishing/certification
 - **Scope of verification:** Byte and format checks do not verify image pixel dimensions or aspect ratios, social provider permission grants, API rate limits, an actual provider acceptance receipt or cross-platform live publishing. These remain certification acceptance tasks.
 
 No social posts, token refreshes or account modifications should be triggered by a media-readiness inspection.
+
+## BrandMind reliability upgrade — 13 November 2026 (private preview)
+
+**Why:** Recent live workspace data records Facebook image rejection (Meta error 324), Instagram container rejection (9004), X HTTP 402 (API billing/access restriction), and several stuck/unconfirmed publication attempts. No existing target was retried or changed while preparing these fixes.
+
+- File upload now verifies the first 8 KiB of the actual media object against the browser MIME type (JPG, PNG, WebP, MP4, MOV or WebM) and refuses renamed, unknown or structurally invalid PNG content before saving it to BrandMind's public media bucket. It also blocks abnormally large images (>100 megapixels). Files are never cropped or re-encoded by the gate.
+- The read-only media inspector now samples **at most 8 KiB** from only the existing allowlisted first-party Supabase public bucket URL, without following redirects. This allows bounded JPEG SOF, PNG IHDR and WebP VP8X/VP8L/VP8 dimension inspection, alongside the existing signature/MIME/file-size tests. An unknown JPEG dimension is reported as unverified, never invented.
+- Instagram JPEG feed photos outside the supported 4:5–1.91:1 aspect range are blocked before attempting to create a provider container. The user is told the original dimensions and must re-export their image; **no automatic cropping** occurs. These checks are for the implemented Instagram feed-image adapter, not Reels/Stories/the native Instagram app.
+- The certification screen now displays per-file dimensions and byte size when known, plus clear blocked/unverified explanations.
+- The Publishing Recovery screen now includes read-only failure triage for actual recorded failures (X 402 billing, Meta 324/9004 media errors, authorization, rate limits, uncertain outcomes). It does not automatically retry, reconnect, post, or modify account credentials. Human verification remains required for uncertain publishing outcomes.
+- Test coverage includes JPEG/PNG/WebP dimension parsing, malformed/truncated headers, Instagram ratios, URL probe bounds/SSRF safety and provider-failure advice.
+
+**Still pending before production:** Real provider-approved test posts with image assets, media dimensions across unusual JPEG metadata, TikTok developer review, API billing/permissions, platform analytics scopes, Vercel preview manual QA and approval to release. BrandMind's working publishing routes remain unchanged in this preview.
+
+References: https://developers.facebook.com/docs/instagram-platform/content-publishing/ ; https://docs.bsky.app/docs/tutorials/creating-a-post ; https://docs.x.com/x-api .

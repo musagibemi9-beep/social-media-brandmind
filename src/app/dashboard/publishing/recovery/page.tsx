@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getActiveWorkspace,listMyWorkspacesAndBrands } from "@/lib/workspaces/workspace-service";
 import UncertainPublishingResolutionForm from "./uncertain-resolution-form";
+import { getProviderFailureAdvice } from "@/lib/publishing/provider-error-guidance";
 
 type ContentRow = {id:string;brand_id:string;title:string;brands:{name:string}|{name:string}[]|null};
 type AccountRow = {platform:string;account_name:string|null;username:string|null;profile_url:string|null};
@@ -36,6 +37,12 @@ export default async function PublishingRecoveryPage() {
        .in("content_id",contentIds).eq("status","publishing")
        .lte("updated_at",cutoff).order("updated_at",{ascending:true}).limit(50)
     :{data:[],error:null};
+  const {data:failedTargets,error:failedError}=contentIds.length
+    ?await supabase.from("content_targets")
+      .select("id,content_id,updated_at,last_error,status,social_accounts(platform,account_name,username,profile_url)")
+      .in("content_id",contentIds).eq("status","failed")
+      .order("updated_at",{ascending:false}).limit(30)
+    :{data:[],error:null};
   const {data:history,error:historyError}=await createAdminClient()
     .from("publishing_manual_resolutions")
     .select("id,content_target_id,content_id,brand_id,resolution,evidence_url,explanation,resolved_at")
@@ -59,7 +66,7 @@ export default async function PublishingRecoveryPage() {
       <p className="mt-4 rounded-xl border border-amber-200/20 bg-amber-200/[.05] p-4 text-xs leading-5 text-amber-100/90">
         An API timeout does not prove a post failed. Open the connected provider account, check for the exact post and record what you find. Never blindly retry an unconfirmed attempt.
       </p>
-      {(contentError||targetError||historyError)&&
+      {(contentError||targetError||failedError||historyError)&&
         <p className="mt-5 rounded-xl border border-red-300/30 p-4 text-sm text-red-200">Some publishing data could not be loaded. Refresh the page.</p>}
       {!targets?.length ? (
         <section className="mt-5 rounded-2xl border border-dashed border-white/15 p-9 text-center">
@@ -90,6 +97,46 @@ export default async function PublishingRecoveryPage() {
           </section>;
         })}
       </div>}
+      <section className="mt-9" aria-labelledby="failed-destination-title">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[.16em] text-violet-200/65">Recorded provider failures</p>
+            <h2 id="failed-destination-title" className="mt-2 text-lg font-semibold">Failed destinations</h2>
+            <p className="mt-1 max-w-xl text-xs leading-5 text-white/50">
+              Read-only troubleshooting. These entries are not automatically retried or republished.
+            </p>
+          </div>
+          <Link href="/dashboard/publishing/certification" className="rounded-xl border border-white/15 px-3.5 py-2.5 text-xs font-semibold text-cyan-200 hover:bg-white/5">
+            Check media readiness
+          </Link>
+        </div>
+        {failedTargets?.length? <div className="mt-4 space-y-3">
+          {failedTargets.map(target=>{
+            const item=byId.get(target.content_id);
+            const raw=target.social_accounts;
+            const account=(Array.isArray(raw)?raw[0]:raw) as AccountRow|null;
+            const advice=getProviderFailureAdvice(account?.platform??"",target.last_error);
+            return <article key={target.id} className="rounded-2xl border border-white/10 bg-white/[.035] p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="text-xs font-medium text-violet-200/75">{account?.platform?.toUpperCase()??"Platform"} · {account?.account_name||account?.username||"Connected destination"}</p>
+                  <h3 className="mt-2 text-sm font-semibold">{item?.title??"Saved post"}</h3>
+                  <p className="mt-1 text-[11px] text-white/40">{new Date(target.updated_at).toLocaleString("en-UG",{timeZone:"Africa/Kampala"})}</p>
+                </div>
+                <span className="rounded-lg border border-rose-200/25 bg-rose-300/[.07] px-2.5 py-1 text-[10px] font-semibold text-rose-200">Not published</span>
+              </div>
+              <div className="mt-4 border-l-2 border-amber-300/50 pl-3">
+                <p className="text-sm font-semibold text-amber-100">{advice.headline}</p>
+                <p className="mt-1 text-xs leading-5 text-white/65">{advice.action}</p>
+              </div>
+              {target.last_error&&<p className="mt-3 break-words text-[11px] leading-5 text-white/45">Recorded provider error: {target.last_error}</p>}
+              <p className="mt-3 text-[11px] text-white/45">No automated retry is initiated. Review the original content before making another publishing decision.</p>
+            </article>;
+          })}
+        </div>:<div className="mt-4 rounded-2xl border border-dashed border-white/15 px-5 py-7 text-sm text-white/50">
+          No failed destinations found among recent content in this workspace.
+        </div>}
+      </section>
       <section className="mt-8">
         <h2 className="text-base font-semibold">Recent manual resolutions</h2>
         <p className="mt-1 text-xs text-white/45">Human attestations, not provider API receipts. A record is retained for every completed verification.</p>

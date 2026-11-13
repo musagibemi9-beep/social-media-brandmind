@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 type Status = "ready" | "blocked" | "unverified";
-type Item = {index:number;status:Status;code:string;message:string;kind:string|null;byteLength:number|null};
+type Item = {index:number;status:Status;code:string;message:string;kind:string|null;byteLength:number|null;width?:number|null;height?:number|null};
 type Report = {
   contentId:string;
   checkedAt:string;
@@ -56,13 +56,19 @@ export default function MediaReadinessInspector({contentId,title,brandName,media
             </span>
           </div>
           <p className="mt-1 text-[11px] text-white/55">{p.ready} ready · {p.blocked} blocked · {p.unverified} unverified</p>
-          {p.items.filter(item=>item.status!=="ready").map(item=>
-            <p key={item.index} className="mt-2 text-xs leading-5 text-amber-100/80">
-              File {item.index+1}: {item.message}
-            </p>)}
+          {p.items.map(item=>
+            <div key={item.index} className="mt-2 flex flex-wrap items-start justify-between gap-2 rounded-lg border border-white/10 px-3 py-2">
+              <p className={"max-w-2xl text-xs leading-5 "+(item.status==="ready"?"text-emerald-100/80":"text-amber-100/80")}>
+                File {item.index+1}: {item.message}
+              </p>
+              <span className="text-[10px] font-semibold text-white/55">
+                {item.width&&item.height?`${item.width}×${item.height} px · `:""}
+                {item.byteLength!==null?`${(item.byteLength/1048576).toFixed(2)} MB`:"Size unverified"}
+              </span>
+            </div>)}
         </div>)}
       <p className="text-[10px] text-white/35">
-        Verified file bytes, not account permissions or actual provider publication.
+        Byte-level file inspection and image dimensions where available. This does not certify provider permissions, complete image decoding or actual post delivery. Uploaded images are never cropped by this check.
       </p>
     </div>}
   </article>;
