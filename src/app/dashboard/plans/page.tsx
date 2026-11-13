@@ -22,7 +22,7 @@ export default async function PlansPage(){
  }).length;
  const quota=connectionSlots({planKey:subs.data?.plan_key,accountLimit:subs.data?.account_limit,used});
  const activePlan=subs.data?.plan_key||"free";
- return <main className="min-h-[calc(100vh-4.25rem)] bg-[#F3F6FA] px-5 py-9 text-[#1B3764] lg:px-10">
+ return <main className="bm-saas-plans-page min-h-[calc(100vh-4.25rem)] bg-[#F3F6FA] px-5 py-9 text-[#1B3764] lg:px-10">
  <div className="mx-auto max-w-6xl">
   <header className="rounded-[25px] bg-[#1B3764] px-7 py-8 text-white sm:px-10">
    <p className="text-xs font-bold uppercase tracking-[.2em] text-[#FFC17B]">BrandMind · Account plans</p>

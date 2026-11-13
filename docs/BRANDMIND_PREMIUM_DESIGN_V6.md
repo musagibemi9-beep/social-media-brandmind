@@ -82,3 +82,22 @@ Implemented:
 7. Regression checks verify exact selectors, 2-column post list, content/chart empty states, month-grid computation, supported themes, and text contrast. Sampled ratios include navy on orange 7.13:1 and sidebar light text on dark navy 11.74:1. This is not a full manual accessibility certification.
 
 **Release status:** Preview-only changes. Sign-in, mobile browser widths and cross-device screenshots require final authenticated UI testing; public production remains unchanged until approved.
+
+## Production-only main-branch consolidation (13 November 2026)
+
+Owner requested a single production workflow using the `main` branch and no ongoing preview deployments.
+
+All major functional screens now share the compact, high-contrast component system, not just Home and Calendar:
+- **Library:** concise search/filter row, white content cards, readable captions, compact status chips and a clear Create action.
+- **Accounts:** navy section header, compact connection cards, larger actual contrast between account name and status, smaller add-account action.
+- **Brands:** navy identity panel and concise two-column brand editor, responsive single-column forms, readable input fields.
+- **Create:** compact editorial composer panels, dark-on-white form labels and controls, no change to media validation or publishing actions.
+- **Analytics:** reduced hero and metric heights; correct provider-unavailable warnings retained.
+- **Publishing Recovery, Certification and Visibility:** compact review cards, clear verification status and controls; no automatic retries.
+- **Plans:** condensed subscription cards; payment collection remains disabled pending provider approval.
+- **Settings:** smaller security and navigation cards; existing MFA enrollment preserved.
+- **AI Agents:** smaller compatibility and workflow cards, corrected developer-token warning to state that deployed shortcuts are disabled.
+- **Ideation Studio, public site, login and signup:** inherit the existing compact design layer and reduced-motion support.
+- **Sidebar, topbar and mobile drawer:** explicit readable light-theme overrides and clear active states from the screenshot-driven corrections.
+
+The design is controlled through `src/app/brandmind-studio-premium.css`, imported last in the app root. Privacy and authorization logic are unchanged by this design-only consolidation. BrandMind production deployment should follow `main` exclusively; disable Vercel preview deployments for its project. Merging into `main` does not by itself prove that Vercel has completed a successful production deployment, particularly if the team's daily deployment quota has been exhausted. Verify the production alias separately and report exact status.

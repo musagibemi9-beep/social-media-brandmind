@@ -1,7 +1,7 @@
 import Link from "next/link";
 import AccountSecurityPanel from "./security-panel";
 export default function SettingsPage(){
- return <main className="min-h-[calc(100vh-4.25rem)] bg-[#F3F6FA] px-5 py-9 text-[#1B3764] sm:px-8">
+ return <main className="bm-saas-settings-page min-h-[calc(100vh-4.25rem)] bg-[#F3F6FA] px-5 py-9 text-[#1B3764] sm:px-8">
   <div className="mx-auto max-w-5xl">
    <header className="mb-7 rounded-[25px] bg-[#1B3764] px-7 py-8 text-white sm:px-9">
     <p className="text-xs font-bold uppercase tracking-[.18em] text-[#F6B267]">BrandMind · Settings</p>

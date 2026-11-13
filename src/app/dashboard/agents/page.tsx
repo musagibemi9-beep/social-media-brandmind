@@ -6,7 +6,7 @@ const assistants=[
  {name:"Gemini",state:"Compatibility not certified",detail:"Only configure through a Gemini client or agent supporting authenticated remote MCP. Direct Google-account linking is not implemented."},
 ];
 export default function AgentHubPage(){
- return <main className="min-h-[calc(100vh-4.25rem)] bg-[#F3F6FA] px-5 py-9 text-[#1B3764] lg:px-10">
+ return <main className="bm-saas-agents-page min-h-[calc(100vh-4.25rem)] bg-[#F3F6FA] px-5 py-9 text-[#1B3764] lg:px-10">
  <div className="mx-auto max-w-6xl">
   <header className="relative overflow-hidden rounded-[27px] bg-[#1B3764] px-7 py-9 text-white sm:px-10">
    <div className="pointer-events-none absolute -right-12 -top-24 h-80 w-80 rounded-full border border-[#F39530]/30 shadow-[0_0_0_45px_#F395300A,0_0_0_90px_#F3953008]"/>
@@ -36,7 +36,7 @@ export default function AgentHubPage(){
      ["3","Confirm publishing","Review the exact account and content before sending it to external networks."],
     ].map(([n,title,desc])=><li key={n} className="rounded-xl border border-[#E1E8F0] bg-[#FBFCFE] p-4"><span className="font-bold text-[#C77A2D]">{n}</span><h3 className="mt-2 text-sm font-bold">{title}</h3><p className="mt-2 text-xs leading-6 text-[#5C7289]">{desc}</p></li>)}
    </ol>
-   <p className="mt-4 text-xs leading-6 text-[#93632F]">Developer-token testing is still present in the existing connector; this must be replaced by fully tested, tenant-bound OAuth authorization and explicit action approval before public SaaS access.</p>
+   <p className="mt-4 text-xs leading-6 text-[#93632F]">Developer-token access is disabled in deployed environments. Multi-user OAuth authorization and explicit action approval still require independent certification before broad SaaS access.</p>
   </section>
   <div className="mt-6 flex flex-wrap gap-3">
    <Link href="/dashboard/content-studio" className="rounded-xl bg-[#1B3764] px-5 py-3 text-sm font-bold text-white hover:bg-[#112849]">Open Content Studio</Link>

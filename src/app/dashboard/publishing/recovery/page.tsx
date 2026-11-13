@@ -48,7 +48,7 @@ export default async function PublishingRecoveryPage() {
     .select("id,content_target_id,content_id,brand_id,resolution,evidence_url,explanation,resolved_at")
     .in("brand_id",brandIds).order("resolved_at",{ascending:false}).limit(10);
 
-  return <main className="min-h-screen bg-[#0b0d15] px-4 py-7 text-white sm:px-7">
+  return <main className="bm-publishing-recovery-page min-h-screen bg-[#0b0d15] px-4 py-7 text-white sm:px-7">
     <div className="mx-auto max-w-5xl">
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/10 pb-5">
         <div>

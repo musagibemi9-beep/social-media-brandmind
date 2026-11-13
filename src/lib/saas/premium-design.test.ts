@@ -119,6 +119,30 @@ describe("BrandMind premium studio design system",()=>{
   expect(ratio("#425C75","#FFFFFF")).toBeGreaterThanOrEqual(4.5);
   expect(ratio("#536A81","#FFFFFF")).toBeGreaterThanOrEqual(4.5);
  });
+ it("applies readable compact card styling to every major workspace screen",()=>{
+  const css=src("src/app/brandmind-studio-premium.css");
+  for(const name of [
+   "bm-library-page","bm-accounts-page","bm-brands-page","bm-content-studio",
+   "bm-analytics","bm-calendar-page","bm-publishing-recovery-page",
+   "bm-publishing-certification-page","bm-visibility-page",
+   "bm-saas-settings-page","bm-saas-plans-page","bm-saas-agents-page",
+   "bm-dashboard-v4","bm-photex-ideation"
+  ])expect(css).toContain(name);
+  for(const path of [
+   "src/app/dashboard/plans/page.tsx","src/app/dashboard/agents/page.tsx",
+   "src/app/dashboard/settings/page.tsx","src/app/dashboard/publishing/recovery/page.tsx",
+   "src/app/dashboard/publishing/certification/page.tsx"
+  ])expect(src(path)).toContain("-page");
+  expect(css).toContain('.bm-app[data-theme="pearl"] .bm-library-page article');
+  expect(css).toContain('.bm-app[data-theme="pearl"] .bm-accounts-page .bm-account-card');
+  expect(css).toContain('.bm-app[data-theme="pearl"] .bm-brands-page section details');
+  expect(css).toContain('.bm-app[data-theme="pearl"] .bm-content-studio section');
+  expect(css).toContain("background:#1A3A58!important");
+  expect(css).toContain('background:#FFFFFF!important');
+  expect(css).toContain("min-height:90px!important");
+  expect(css).toContain("@media(max-width:760px)");
+  expect(css).toContain("prefers-reduced-motion:reduce");
+ });
  it("does not change publishing, payment, provider or authentication workflows for a visual redesign",()=>{
   const main=src("src/app/dashboard/page.tsx");
   const auth=src("src/app/login/page.tsx");

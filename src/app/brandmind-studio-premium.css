@@ -1073,3 +1073,396 @@ body{font-family:var(--font-geist-sans),system-ui,sans-serif}
  border:1px solid #436A85!important;border-radius:8px!important
 }
 .bm-app[data-theme="pearl"] aside.bm-app-mobile-drawer .bm-scrollbar{overscroll-behavior:contain}
+
+/* V8: Consistent dense SaaS cards across ALL functional pages.
+   These are purposefully scoped to page roots and the existing Studio Light
+   theme to avoid recoloring branded social icons, warning states or modals. */
+.bm-app :is(.bm-library-page,.bm-accounts-page,.bm-brands-page,
+  .bm-saas-agents-page,.bm-saas-plans-page,.bm-saas-settings-page,
+  .bm-publishing-recovery-page,.bm-publishing-certification-page,
+  .bm-content-studio,.bm-analytics,.bm-visibility-page){
+  min-width:0;max-width:100%;box-sizing:border-box
+}
+.bm-app :is(.bm-library-page,.bm-accounts-page,.bm-brands-page,
+  .bm-saas-agents-page,.bm-saas-plans-page,.bm-saas-settings-page,
+  .bm-publishing-recovery-page,.bm-publishing-certification-page){
+  padding:clamp(12px,1.5vw,21px)!important;
+}
+.bm-app :is(.bm-library-page,.bm-accounts-page,.bm-brands-page,
+  .bm-saas-agents-page,.bm-saas-plans-page,.bm-saas-settings-page,
+  .bm-publishing-recovery-page,.bm-publishing-certification-page)>div{
+  max-width:1270px!important;min-width:0
+}
+.bm-app :is(.bm-library-page,.bm-accounts-page,.bm-brands-page,
+  .bm-saas-agents-page,.bm-saas-plans-page,.bm-saas-settings-page,
+  .bm-publishing-recovery-page,.bm-publishing-certification-page) :is(
+  .rounded-\[30px\],.rounded-\[27px\],.rounded-\[26px\],
+  .rounded-\[25px\],.rounded-\[24px\],.rounded-\[23px\],
+  .rounded-2xl,.rounded-xl){
+  border-radius:11px!important;box-shadow:none!important
+}
+.bm-app :is(.bm-library-page,.bm-accounts-page,.bm-brands-page,
+  .bm-saas-agents-page,.bm-saas-plans-page,.bm-saas-settings-page,
+  .bm-publishing-recovery-page,.bm-publishing-certification-page)
+  :is(input,select,textarea,button){
+  font-size:12px!important;max-width:100%;
+}
+.bm-app :is(.bm-library-page,.bm-accounts-page,.bm-brands-page,
+  .bm-saas-agents-page,.bm-saas-plans-page,.bm-saas-settings-page)
+  :is(input,select,textarea){
+  min-height:36px;border-radius:8px!important
+}
+.bm-app :is(.bm-library-page,.bm-accounts-page,.bm-brands-page,
+  .bm-saas-agents-page,.bm-saas-plans-page,.bm-saas-settings-page)
+  :is(h1,h2,h3){line-height:1.22!important;letter-spacing:-.025em!important}
+.bm-app :is(.bm-library-page,.bm-accounts-page,.bm-brands-page) h1,
+.bm-app :is(.bm-saas-agents-page,.bm-saas-plans-page,.bm-saas-settings-page) h1{
+  font-size:clamp(19px,2.1vw,27px)!important
+}
+/* Library: white searchable content cards with dark, legible copy. */
+.bm-app[data-theme="pearl"] .bm-library-page{
+  background:#F3F7FB!important;color:#18334D!important
+}
+.bm-app[data-theme="pearl"] .bm-library-page>div>header{
+  padding:2px 0 12px!important;gap:10px!important;
+  border-color:#C9D9E5!important;background:transparent!important;
+  min-height:0!important
+}
+.bm-app[data-theme="pearl"] .bm-library-page h1,
+.bm-app[data-theme="pearl"] .bm-library-page h2,
+.bm-app[data-theme="pearl"] .bm-library-page h3{
+  color:#17334F!important
+}
+.bm-app[data-theme="pearl"] .bm-library-page p[class*="text-white"],
+.bm-app[data-theme="pearl"] .bm-library-page label[class*="text-white"]{
+  color:#506A81!important
+}
+.bm-app[data-theme="pearl"] .bm-library-page>div>header a{
+  min-height:32px;padding:7px 10px!important;font-size:10.5px!important;
+  color:#1D567B!important;border:1px solid #B9CDDD!important;
+  background:#FFFFFF!important;border-radius:8px!important;
+}
+.bm-app[data-theme="pearl"] .bm-library-page>div>header a:last-child{
+  background:#1B3764!important;border-color:#1B3764!important;color:#FFF!important
+}
+.bm-app[data-theme="pearl"] .bm-library-page>div>div.mt-6{
+  margin-top:12px!important;gap:9px!important
+}
+.bm-app[data-theme="pearl"] .bm-library-page form input{
+  background:#FFFFFF!important;color:#203A52!important;
+  border:1px solid #C5D7E4!important;padding:8px 11px!important;
+}
+.bm-app[data-theme="pearl"] .bm-library-page form button{
+  color:#FFF!important;background:#1B3764!important;
+  padding:8px 12px!important;border-radius:8px!important
+}
+.bm-app[data-theme="pearl"] .bm-library-page a[href*="status="]{
+  color:#264B69!important;background:#FFFFFF!important;
+  border-color:#BFD1DE!important;padding:7px 11px!important;border-radius:8px!important
+}
+.bm-app[data-theme="pearl"] .bm-library-page a[href*="status="][aria-current="page"]{
+  color:#FFFFFF!important;background:#1B3764!important
+}
+.bm-app[data-theme="pearl"] .bm-library-page article{
+  padding:12px!important;background:#FFFFFF!important;
+  border:1px solid #C8D8E5!important;border-radius:10px!important;
+  box-shadow:none!important;gap:8px!important
+}
+.bm-app[data-theme="pearl"] .bm-library-page article h2{
+  margin-top:7px!important;font-size:13px!important
+}
+.bm-app[data-theme="pearl"] .bm-library-page article p{
+  margin-top:5px!important;color:#4C667E!important;
+  font-size:11.5px!important;line-height:1.55!important
+}
+.bm-app[data-theme="pearl"] .bm-library-page article :is(a,button){
+  border-radius:8px!important;font-size:11px!important
+}
+.bm-app[data-theme="pearl"] .bm-library-page .grid.gap-4{
+  gap:9px!important;margin-top:12px!important
+}
+/* Accounts/Brands: dark editorial banner + compact white data cards. */
+.bm-app[data-theme="pearl"] :is(.bm-accounts-page,.bm-brands-page){
+  background:#F3F7FB!important;color:#19344D!important;
+}
+.bm-app[data-theme="pearl"] :is(.bm-accounts-page,.bm-brands-page)>div>header{
+  background:#1A3A58!important;background-image:linear-gradient(115deg,#142E4B,#1E4867)!important;
+  color:#FFFFFF!important;border:1px solid #325978!important;
+  border-radius:12px!important;padding:16px 20px!important;box-shadow:none!important
+}
+.bm-app[data-theme="pearl"] :is(.bm-accounts-page,.bm-brands-page)>div>header :is(h1,p,small,span){
+  color:#E7F1FA!important
+}
+.bm-app[data-theme="pearl"] :is(.bm-accounts-page,.bm-brands-page)>div>header h1{
+  color:#FFFFFF!important;font-size:clamp(20px,2.1vw,26px)!important;margin-top:3px!important
+}
+.bm-app[data-theme="pearl"] :is(.bm-accounts-page,.bm-brands-page)>div>header p{
+  font-size:11.5px!important;line-height:1.6!important;margin-top:5px!important
+}
+.bm-app[data-theme="pearl"] .bm-accounts-page section.mt-6{
+  margin-top:12px!important;background:#FFFFFF!important;
+  border:1px solid #C8D8E6!important;border-radius:11px!important
+}
+.bm-app[data-theme="pearl"] .bm-accounts-page section.mt-6>div:first-child{
+  padding:12px 14px!important;border-color:#D5E1EB!important
+}
+.bm-app[data-theme="pearl"] .bm-accounts-page section.mt-6 h2{
+  color:#1C3A53!important;font-size:15px!important
+}
+.bm-app[data-theme="pearl"] .bm-accounts-page section.mt-6 p[class*="text-white"]{
+  color:#4D6982!important
+}
+.bm-app[data-theme="pearl"] .bm-accounts-page section.mt-6 button{
+  border-radius:8px!important;min-height:34px!important;
+  padding:8px 11px!important
+}
+.bm-app[data-theme="pearl"] .bm-accounts-page section.mt-6 button[class*="bg-white"]{
+  color:#FFFFFF!important;background:#1B3764!important;
+  border-color:#1B3764!important
+}
+.bm-app[data-theme="pearl"] .bm-accounts-page section.mt-6>div.grid{
+  gap:9px!important;padding:11px!important
+}
+.bm-app[data-theme="pearl"] .bm-accounts-page .bm-account-card{
+  padding:11px!important;border:1px solid #CCDAE5!important;
+  border-radius:10px!important;background:#F9FCFE!important;box-shadow:none!important
+}
+.bm-app[data-theme="pearl"] .bm-account-card>div:first-child{gap:10px!important}
+.bm-app[data-theme="pearl"] .bm-account-card>div:first-child>div:first-child{
+  width:34px!important;height:34px!important;border-radius:9px!important
+}
+.bm-app[data-theme="pearl"] .bm-account-card p[class*="text-white"]{
+  color:#1B3651!important;font-size:11.5px!important
+}
+.bm-app[data-theme="pearl"] .bm-account-card p[class*="text-amber"]{
+  color:#945B18!important
+}
+.bm-app[data-theme="pearl"] .bm-account-card p[class*="text-rose"]{
+  color:#B03549!important
+}
+.bm-app[data-theme="pearl"] .bm-account-card :is(a,button){
+  font-size:10.5px!important;border-radius:8px!important
+}
+.bm-app[data-theme="pearl"] .bm-brands-page>div>div.mt-6{
+  margin-top:12px!important;gap:12px!important;
+  grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)!important
+}
+.bm-app[data-theme="pearl"] .bm-brands-page>div>div.mt-6>section:first-child{
+  padding:15px!important;border:1px solid #C8D8E6!important;
+  border-radius:11px!important;background:#FFFFFF!important;
+  color:#1D3953!important;box-shadow:none!important
+}
+.bm-app[data-theme="pearl"] .bm-brands-page h2{
+  font-size:15px!important;color:#17334F!important
+}
+.bm-app[data-theme="pearl"] .bm-brands-page section p[class*="text-white"]{
+  color:#506A82!important;font-size:11.5px!important
+}
+.bm-app[data-theme="pearl"] .bm-brands-page section .border-b{
+  padding-bottom:10px!important;border-color:#D2E0EA!important
+}
+.bm-app[data-theme="pearl"] .bm-brands-page form{
+  margin-top:11px!important;gap:9px!important
+}
+.bm-app[data-theme="pearl"] .bm-brands-page :is(input,select,textarea){
+  color:#193B57!important;background:#F9FCFE!important;
+  border:1px solid #BACDDD!important;padding:8px 10px!important
+}
+.bm-app[data-theme="pearl"] .bm-brands-page form button[type="submit"]{
+  padding:9px 13px!important;border-radius:8px!important;
+  color:#FFFFFF!important;background:#1B3764!important
+}
+.bm-app[data-theme="pearl"] .bm-brands-page section details{
+  padding:10px!important;background:#F8FBFD!important;
+  border:1px solid #CADAE6!important
+}
+.bm-app[data-theme="pearl"] .bm-brands-page section details summary{
+  color:#254460!important;font-size:11.5px!important
+}
+.bm-app[data-theme="pearl"] .bm-brands-page section details summary span{
+  color:#42627B!important
+}
+.bm-app[data-theme="pearl"] .bm-brands-page>div>div.mt-6>section:last-child>div:last-child{
+  gap:9px!important
+}
+/* Compose: real white editor sections, readable labels and low visual noise. */
+.bm-app[data-theme="pearl"] .bm-content-studio:not(.fixed){
+  background:#F3F7FB!important;color:#19344D!important;
+  padding:12px 16px 20px!important
+}
+.bm-app[data-theme="pearl"] .bm-content-studio>div{
+  max-width:1050px!important;min-width:0!important
+}
+.bm-app[data-theme="pearl"] .bm-content-studio header{
+  padding-bottom:10px!important;gap:10px!important;
+  border-color:#CFDCE7!important;background:transparent!important
+}
+.bm-app[data-theme="pearl"] .bm-content-studio header h1{
+  font-size:22px!important;color:#183650!important
+}
+.bm-app[data-theme="pearl"] .bm-content-studio header p{
+  color:#526A81!important;font-size:11px!important
+}
+.bm-app[data-theme="pearl"] .bm-content-studio header :is(a,button,select){
+  font-size:11px!important;padding:7px 10px!important;border-radius:8px!important
+}
+.bm-app[data-theme="pearl"] .bm-content-studio>div>div.mt-6{
+  margin-top:12px!important;gap:10px!important
+}
+.bm-app[data-theme="pearl"] .bm-content-studio section{
+  background:#FFFFFF!important;border:1px solid #C9D9E6!important;
+  border-radius:11px!important;padding:15px!important;box-shadow:none!important
+}
+.bm-app[data-theme="pearl"] .bm-content-studio section h2{
+  color:#1B3853!important;font-size:16px!important
+}
+.bm-app[data-theme="pearl"] .bm-content-studio section p[class*="text-white"],
+.bm-app[data-theme="pearl"] .bm-content-studio section label[class*="text-white"]{
+  color:#47657F!important
+}
+.bm-app[data-theme="pearl"] .bm-content-studio section :is(input,select,textarea){
+  color:#1C3852!important;background:#F9FCFE!important;
+  border:1px solid #BACFDF!important;border-radius:8px!important;
+  font-size:12px!important;padding:9px 11px!important
+}
+.bm-app[data-theme="pearl"] .bm-content-studio section :is(input,textarea)::placeholder{
+  color:#75899A!important
+}
+.bm-app[data-theme="pearl"] .bm-content-studio section button{
+  font-size:11px!important;min-height:34px!important;
+  border-radius:8px!important;padding:7px 11px!important
+}
+.bm-app[data-theme="pearl"] .bm-content-studio section button[class*="bg-white"]{
+  color:#1B3764!important;background:#E8F2FA!important
+}
+/* Subscription/Agent/Settings compact, working cards. */
+.bm-app :is(.bm-saas-plans-page,.bm-saas-agents-page,.bm-saas-settings-page){
+  background:#F3F7FB!important;color:#1B3764!important;
+}
+.bm-app :is(.bm-saas-plans-page,.bm-saas-agents-page,.bm-saas-settings-page)>div>header{
+  padding:18px 23px!important;margin-bottom:12px!important;
+  background:#1B3764!important;color:#FFFFFF!important;
+  border-radius:12px!important;min-height:0!important
+}
+.bm-app :is(.bm-saas-plans-page,.bm-saas-agents-page,.bm-saas-settings-page)>div>header h1{
+  color:#FFFFFF!important;font-size:clamp(20px,2.2vw,27px)!important;
+  margin-top:6px!important
+}
+.bm-app :is(.bm-saas-plans-page,.bm-saas-agents-page,.bm-saas-settings-page)>div>header :is(p,span){
+  color:#E8F3FC!important;font-size:11.5px!important;line-height:1.6!important
+}
+.bm-app .bm-saas-plans-page>div>section.mt-7,
+.bm-app .bm-saas-agents-page>div>section.mt-7{
+  margin-top:12px!important;gap:10px!important
+}
+.bm-app :is(.bm-saas-plans-page,.bm-saas-agents-page)>div>section article{
+  padding:15px!important;border:1px solid #C8D8E6!important;
+  border-radius:11px!important;background:#FFFFFF!important;
+  box-shadow:none!important
+}
+.bm-app .bm-saas-plans-page section article h2{
+  font-size:22px!important;margin-top:7px!important
+}
+.bm-app .bm-saas-plans-page section article p{font-size:11.5px!important;line-height:1.55!important}
+.bm-app .bm-saas-plans-page section article ul{margin-top:9px!important;gap:6px!important}
+.bm-app .bm-saas-plans-page section article li{font-size:11.5px!important;line-height:1.55!important}
+.bm-app .bm-saas-plans-page section article p[class*="text-2xl"]{
+  font-size:20px!important;padding-top:10px!important;margin-top:12px!important
+}
+.bm-app :is(.bm-saas-plans-page,.bm-saas-agents-page,.bm-saas-settings-page) :is(a,button){
+  border-radius:8px!important;font-size:11px!important
+}
+.bm-app :is(.bm-saas-plans-page,.bm-saas-agents-page,.bm-saas-settings-page) section{
+  margin-top:11px!important
+}
+.bm-app :is(.bm-saas-plans-page,.bm-saas-agents-page,.bm-saas-settings-page) section>h2{
+  font-size:15px!important
+}
+.bm-app :is(.bm-saas-agents-page,.bm-saas-settings-page)>div>section:not(.grid){
+  padding:15px!important;border:1px solid #CEDCE7!important;
+  border-radius:11px!important;background:#FFFFFF!important
+}
+.bm-app .bm-saas-agents-page section p{font-size:11.5px!important;line-height:1.6!important}
+.bm-app .bm-saas-agents-page code{padding:10px!important;margin-top:10px!important;font-size:11px!important}
+.bm-app .bm-saas-settings-page>div>div.mt-6{margin-top:12px!important;gap:9px!important}
+.bm-app .bm-saas-settings-page>div>div.mt-6 a{
+  padding:12px!important;border:1px solid #CEDCE7!important;background:#FFFFFF!important
+}
+/* Operational pages: retain intentional navy for trustworthy status content. */
+.bm-app[data-theme="pearl"] :is(.bm-publishing-recovery-page,.bm-publishing-certification-page){
+  padding:14px 16px 22px!important;background:#102B44!important;
+  color:#EAF3FC!important;min-height:0!important
+}
+.bm-app[data-theme="pearl"] :is(.bm-publishing-recovery-page,.bm-publishing-certification-page)
+  :is(h1,h2,h3){
+  color:#FFFFFF!important
+}
+.bm-app[data-theme="pearl"] :is(.bm-publishing-recovery-page,.bm-publishing-certification-page)
+  :is(p[class*="text-white"],span[class*="text-white"],a[class*="text-white"]){
+  color:#D7E8F6!important
+}
+.bm-app[data-theme="pearl"] :is(.bm-publishing-recovery-page,.bm-publishing-certification-page)
+  :is(section,article,.rounded-2xl){
+  border-color:#436581!important;border-radius:11px!important;
+  box-shadow:none!important;background:#183956!important
+}
+.bm-app[data-theme="pearl"] :is(.bm-publishing-recovery-page,.bm-publishing-certification-page)
+  :is(section,article,.rounded-2xl) p[class*="text-amber"]{
+  color:#FFE0AD!important
+}
+.bm-app[data-theme="pearl"] :is(.bm-publishing-recovery-page,.bm-publishing-certification-page)
+  :is(input,textarea,select){
+  color:#EAF3FC!important;background:#173650!important;
+  border:1px solid #6B89A2!important;border-radius:8px!important
+}
+.bm-app :is(.bm-publishing-recovery-page,.bm-publishing-certification-page)>div>div.mt-5,
+.bm-app :is(.bm-publishing-recovery-page,.bm-publishing-certification-page)>div>section.mt-5{
+  margin-top:11px!important;gap:9px!important
+}
+.bm-app :is(.bm-publishing-recovery-page,.bm-publishing-certification-page)
+  :is(button,a){font-size:11px!important;border-radius:8px!important}
+.bm-app :is(.bm-publishing-recovery-page,.bm-publishing-certification-page)
+  :is(.text-2xl,.text-3xl){font-size:clamp(17px,2vw,24px)!important}
+.bm-app .bm-visibility-page{padding:14px 16px!important}
+.bm-app .bm-visibility-page>div{max-width:1270px!important}
+.bm-app .bm-visibility-page h1{font-size:clamp(19px,2.2vw,27px)!important}
+.bm-app .bm-visibility-page :is(article,section,.rounded-2xl){
+  border-radius:11px!important
+}
+.bm-app .bm-analytics{padding:14px 16px!important}
+.bm-app .bm-analytics .bm-metric-card{
+  min-height:90px!important;padding:10px 12px!important
+}
+.bm-app .bm-analytics .bm-analytics-hero{
+  min-height:120px!important;padding:16px 20px!important
+}
+/* Localized containers should wrap at common laptop/mobile widths without
+   changing the source network data or social publishing workflows. */
+@media(max-width:1100px){
+ .bm-app[data-theme="pearl"] .bm-brands-page>div>div.mt-6{
+   grid-template-columns:1fr!important
+ }
+}
+@media(max-width:760px){
+ .bm-app :is(.bm-library-page,.bm-accounts-page,.bm-brands-page,
+   .bm-saas-agents-page,.bm-saas-plans-page,.bm-saas-settings-page,
+   .bm-publishing-recovery-page,.bm-publishing-certification-page){
+   padding:10px!important
+ }
+ .bm-app :is(.bm-library-page,.bm-accounts-page,.bm-brands-page)
+   >div>header{padding:12px!important}
+ .bm-app .bm-accounts-page section.mt-6>div:first-child{
+   flex-direction:column;align-items:stretch!important
+ }
+ .bm-app .bm-accounts-page section.mt-6>div.grid{grid-template-columns:1fr!important}
+ .bm-app .bm-brands-page>div>div.mt-6{grid-template-columns:1fr!important}
+ .bm-app .bm-saas-plans-page>div>section.mt-7{grid-template-columns:1fr!important}
+ .bm-app .bm-saas-agents-page>div>section.mt-7{grid-template-columns:1fr!important}
+ .bm-app .bm-content-studio>div>header{flex-wrap:wrap}
+ .bm-app .bm-content-studio>div>header>div:last-child{flex-wrap:wrap}
+}
+@media(prefers-reduced-motion:reduce){
+ .bm-app :is(.bm-library-page,.bm-accounts-page,.bm-brands-page,
+   .bm-saas-agents-page,.bm-saas-plans-page,.bm-saas-settings-page)
+   article{animation:none!important;transition:none!important}
+}

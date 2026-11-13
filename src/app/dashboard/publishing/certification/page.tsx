@@ -52,7 +52,7 @@ export default async function PublishingCertificationPage() {
   const healthy=accounts.filter(a=>a.status==="connected").length;
   const permissionAttention=accounts.filter(a=>getPublishingAccessSummary(a).state==="permission_required").length;
 
-  return <main className="min-h-[calc(100vh-4.25rem)] bg-[#0b0d15] px-4 py-7 text-white sm:px-7">
+  return <main className="bm-publishing-certification-page min-h-[calc(100vh-4.25rem)] bg-[#0b0d15] px-4 py-7 text-white sm:px-7">
     <div className="mx-auto max-w-[1200px]">
       <header className="flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-6">
         <div>
