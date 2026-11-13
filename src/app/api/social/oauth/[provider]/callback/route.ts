@@ -93,6 +93,31 @@ async function exchangeXCode(code: string, redirectUri: string, codeVerifier: st
   return data;
 }
 
+async function exchangeThreadsLongLivedToken(shortToken: string) {
+  const secret = process.env.THREADS_APP_SECRET;
+  if (!secret) throw new Error("Threads App Secret is not configured.");
+  const url = new URL("https://graph.threads.com/access_token");
+  url.searchParams.set("grant_type", "th_exchange_token");
+  url.searchParams.set("client_secret", secret);
+  url.searchParams.set("access_token", shortToken);
+  const response = await fetch(url, { cache: "no-store" });
+  const payload = await response.json().catch(() => ({})) as Record<string, unknown>;
+  if (!response.ok || typeof payload.access_token !== "string") throw new Error("Threads long-lived token exchange failed.");
+  return { accessToken: payload.access_token, expiresAt: typeof payload.expires_in === "number"
+    ? new Date(Date.now() + payload.expires_in * 1000).toISOString() : null };
+}
+
+async function fetchThreadsProfile(accessToken: string) {
+  const url = new URL("https://graph.threads.com/me");
+  url.searchParams.set("fields", "id,username,name");
+  const response = await fetch(url, { headers: { Authorization: "Bearer " + accessToken }, cache: "no-store" });
+  const data = await response.json().catch(() => ({})) as Record<string, unknown>;
+  if (!response.ok || (typeof data.id !== "string" && typeof data.id !== "number"))
+    throw new Error("Threads profile could not be verified.");
+  return { id: String(data.id), username: typeof data.username === "string" ? data.username : null,
+    name: typeof data.name === "string" ? data.name : null };
+}
+
 async function fetchXProfile(accessToken: string) {
   const response = await fetch("https://api.x.com/2/users/me?user.fields=name,username,profile_image_url", { headers: { Authorization: "Bearer " + accessToken }, cache: "no-store" });
   const data = await response.json() as { data?: Record<string, unknown> };
@@ -145,7 +170,7 @@ async function fetchMetaInstagramAccounts(page: Record<string, unknown>, pageAcc
 export async function GET(request: Request, context: { params: Promise<{ provider: string }> }) {
   const { provider } = await context.params;
   const platform = provider as SocialPlatform;
-  if (!["facebook", "instagram", "linkedin", "x"].includes(platform)) return NextResponse.json({ error: "Unsupported OAuth provider." }, { status: 400 });
+  if (!["facebook", "instagram", "linkedin", "x", "threads"].includes(platform)) return NextResponse.json({ error: "Unsupported OAuth provider." }, { status: 400 });
 
   const url = new URL(request.url);
   const state = url.searchParams.get("state");
@@ -209,7 +234,19 @@ export async function GET(request: Request, context: { params: Promise<{ provide
       ? await fetchMetaGrantedPermissions(accessToken)
       : [];
 
-    if (platform === "x") {
+    if (platform === "threads") {
+      const longToken = await exchangeThreadsLongLivedToken(accessToken);
+      const profile = await fetchThreadsProfile(longToken.accessToken);
+      await saveSocialAccount({
+        brandId: oauthState.brand_id, platform: "threads", providerAccountId: profile.id,
+        accountName: profile.name ?? profile.username, username: profile.username,
+        profileUrl: profile.username ? "https://www.threads.com/@" + profile.username : null,
+        accessToken: longToken.accessToken, refreshToken: null,
+        tokenExpiresAt: longToken.expiresAt, refreshTokenExpiresAt: null,
+        scopes: ["threads_basic", "threads_content_publish"],
+        metadata: { provider: "threads", connectionMethod: "threads_oauth" },
+      });
+    } else if (platform === "x") {
       const profile = await fetchXProfile(accessToken);
       await saveSocialAccount({ brandId: oauthState.brand_id, platform, providerAccountId: profile.id, accountName: profile.name, username: profile.username, profileUrl: profile.profileUrl, accessToken, refreshToken, tokenExpiresAt, refreshTokenExpiresAt, scopes: typeof token.scope === "string" ? token.scope.split(" ").filter(Boolean) : ["tweet.read", "tweet.write", "users.read", "offline.access", "media.write"], metadata: { provider: "x" } });
     } else if (platform === "linkedin") {

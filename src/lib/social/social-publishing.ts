@@ -116,6 +116,22 @@ async function uploadLinkedInImage(token: string, owner: string, mediaUrl: strin
   return imageUrn;
 }
 
+async function publishThreadsText(token: string, content: Content) {
+  const data = new URLSearchParams({
+    media_type: "TEXT", text: content.caption, auto_publish_text: "true",
+  });
+  const response = await fetch("https://graph.threads.com/me/threads", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + token, "Content-Type": "application/x-www-form-urlencoded" },
+    body: data, cache: "no-store",
+  });
+  const result = await response.json().catch(() => ({})) as Record<string, unknown>;
+  if (!response.ok || (typeof result.id !== "string" && typeof result.id !== "number")) {
+    throw new SocialPublishError(providerErrorMessage("Threads", "text publishing", response.status, result), response.status, result);
+  }
+  return { providerPostId: String(result.id), response: result };
+}
+
 async function publishLinkedIn(
   token: string,
   account: SocialAccount,
@@ -699,6 +715,7 @@ export async function publishToSocialAccount(
       return await publishInstagram(token, account, content, media);
     }
     if (account.platform === "tiktok") return await publishTikTok(token, content);
+    if (account.platform === "threads") return await publishThreadsText(token, content);
     throw new Error(`Publishing is not implemented for ${account.platform}.`);
   } catch (error) {
     // Provider/content failures belong to the publishing target, not the account.

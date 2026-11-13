@@ -6,7 +6,8 @@ import type { SocialAccountSummary, SocialPlatform } from "@/lib/social/social-a
 const platforms: Array<{ id: SocialPlatform; name: string; description: string }> = [
   { id: "linkedin", name: "LinkedIn", description: "Connect a LinkedIn account for publishing." },
   { id: "x", name: "X", description: "Connect X for publishing." },
-  { id: "tiktok", name: "TikTok", description: "Connect TikTok for video publishing." },
+  { id: "tiktok", name: "TikTok", description: "Connect TikTok for video publishing (developer approval required)." },
+  { id: "threads", name: "Threads", description: "Connect Threads for text publishing (separate Meta Threads app required)." },
   { id: "bluesky", name: "Bluesky", description: "Connect Bluesky securely with OAuth." },
 ];
 

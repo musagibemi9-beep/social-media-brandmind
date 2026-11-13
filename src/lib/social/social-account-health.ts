@@ -185,6 +185,21 @@ export async function checkSocialAccountProviderHealth(account: HealthAccount): 
     const token = await getValidSocialAccessToken(account);
     await refreshMetaGrantedScopes(account, token);
 
+    if (account.platform === "threads") {
+      const url = new URL("https://graph.threads.com/me");
+      url.searchParams.set("fields", "id,username,name");
+      const response = await fetch(url, { headers: { Authorization: "Bearer " + token }, cache: "no-store" });
+      const data = await json(response);
+      return {
+        account: summary(account),
+        provider: {
+          ok: response.ok, status: response.status,
+          profile: response.ok ? data : null,
+          error: response.ok ? null : data?.error ?? data,
+        },
+      };
+    }
+
     if (account.platform === "facebook") {
       const url = new URL(`https://graph.facebook.com/v24.0/${encodeURIComponent(account.provider_account_id)}`);
       url.searchParams.set("fields", "id,name");

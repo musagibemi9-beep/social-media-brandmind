@@ -27,7 +27,7 @@ const networks = [
   { id: "x", name: "X", mark: "𝕏", category: "Conversation", live: true },
   { id: "pinterest", name: "Pinterest", mark: "P", category: "Discovery", live: false },
   { id: "bluesky", name: "Bluesky", mark: "✦", category: "Conversation", live: true },
-  { id: "threads", name: "Threads", mark: "@", category: "Conversation", live: false },
+  { id: "threads", name: "Threads", mark: "@", category: "Conversation", live: true },
   { id: "youtube", name: "YouTube", mark: "▶", category: "Video", live: false },
   { id: "reddit", name: "Reddit", mark: "r/", category: "Community", live: false },
   { id: "snapchat", name: "Snapchat", mark: "⌁", category: "Video", live: false },

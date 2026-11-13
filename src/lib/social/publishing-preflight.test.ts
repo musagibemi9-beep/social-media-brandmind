@@ -12,7 +12,7 @@ describe("platform publishing preflight", () => {
   });
   it("rejects unimplemented publishing destinations", () => {
     expect(check("pinterest")).toMatchObject({ valid: false, code: "PUBLISHING_NOT_IMPLEMENTED" });
-    expect(check("threads")).toMatchObject({ valid: false, code: "PUBLISHING_NOT_IMPLEMENTED" });
+    expect(check("threads")).toEqual({ valid: true });
   });
   it("rejects overlength Bluesky text before scheduling", () => {
     expect(check("bluesky", "a".repeat(301))).toMatchObject({ valid: false, code: "BLUESKY_TEXT_TOO_LONG" });
@@ -25,6 +25,12 @@ describe("platform publishing preflight", () => {
     expect(check("instagram")).toMatchObject({ valid: false, code: "INSTAGRAM_MEDIA_REQUIRED" });
     expect(check("instagram", "Hi", Array(11).fill(jpg))).toMatchObject({ valid: false, code: "INSTAGRAM_MEDIA_LIMIT" });
     expect(check("instagram", "Hi", [jpg])).toMatchObject({ valid: true });
+  });
+  it("permits text-only Threads posts and blocks media or oversized captions", () => {
+    expect(check("threads", "Text only")).toEqual({ valid: true });
+    expect(check("threads", "")).toMatchObject({ valid: false, code: "THREADS_TEXT_REQUIRED" });
+    expect(check("threads", "a".repeat(501))).toMatchObject({ valid: false, code: "THREADS_TEXT_TOO_LONG" });
+    expect(check("threads", "Hello", [jpg])).toMatchObject({ valid: false, code: "THREADS_MEDIA_NOT_IMPLEMENTED" });
   });
   it("requires one video for TikTok", () => {
     expect(check("tiktok")).toMatchObject({ valid: false, code: "TIKTOK_VIDEO_REQUIRED" });

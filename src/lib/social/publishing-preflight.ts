@@ -2,7 +2,7 @@ import { inspectBlueskyText } from "./bluesky-text";
 import { getPublishingAdapterCapability, unsupportedKnownImageExtensions } from "./publishing-capabilities";
 
 export const SUPPORTED_PUBLISHING_PLATFORMS = [
-  "facebook", "instagram", "linkedin", "x", "bluesky", "tiktok",
+  "facebook", "instagram", "linkedin", "x", "bluesky", "tiktok", "threads",
 ] as const;
 
 export type PublishingPlatform = typeof SUPPORTED_PUBLISHING_PLATFORMS[number];
@@ -68,6 +68,11 @@ export function validatePublishingPreflight(input: PreflightInput): PublishingPr
   }
   if (platform === "linkedin" && media.length > 20) {
     return failure("LINKEDIN_MEDIA_LIMIT", "BrandMind's LinkedIn image publisher supports at most 20 images per post.");
+  }
+  if (platform === "threads") {
+    if (!input.caption.trim()) return failure("THREADS_TEXT_REQUIRED", "A Threads post requires text.");
+    if (Array.from(input.caption).length > 500) return failure("THREADS_TEXT_TOO_LONG", "Threads supports up to 500 characters in this adapter.");
+    if (media.length) return failure("THREADS_MEDIA_NOT_IMPLEMENTED", "Threads image and video publishing are not enabled yet. Use a text-only post.");
   }
   if (platform === "tiktok") {
     if (media.length !== 1) {

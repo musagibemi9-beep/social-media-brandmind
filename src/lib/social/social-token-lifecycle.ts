@@ -14,6 +14,27 @@ export async function getValidSocialAccessToken(account: {
   const now = Date.now();
   if (!account.token_expires_at || new Date(account.token_expires_at).getTime() > now + REFRESH_WINDOW_MS) return decryptSocialToken(account.access_token_encrypted);
 
+  if (account.platform === "threads") {
+    const accessToken = await decryptSocialToken(account.access_token_encrypted);
+    const url = new URL("https://graph.threads.com/refresh_access_token");
+    url.searchParams.set("grant_type", "th_refresh_token");
+    url.searchParams.set("access_token", accessToken);
+    const response = await fetch(url, { cache: "no-store" });
+    const data = await response.json().catch(() => ({})) as Record<string, unknown>;
+    if (!response.ok || typeof data.access_token !== "string")
+      throw new Error("Threads authorization refresh failed. Reconnect the account.");
+    const tokenExpiresAt = typeof data.expires_in === "number"
+      ? new Date(Date.now() + data.expires_in * 1000).toISOString() : null;
+    const admin = createAdminClient();
+    const { error } = await admin.from("social_accounts").update({
+      access_token_encrypted: await encryptSocialToken(data.access_token),
+      token_expires_at: tokenExpiresAt,
+      status: "connected", last_error: null, updated_at: new Date().toISOString(),
+    }).eq("id", account.id);
+    if (error) throw new Error("Unable to persist refreshed Threads token.");
+    return data.access_token;
+  }
+
   if (account.platform === "instagram" && account.metadata?.connectionMethod === "instagram_login") {
     const config = getInstagramDirectProviderConfig();
     if (!config.clientSecret) throw new Error("Direct Instagram Login is not configured.");

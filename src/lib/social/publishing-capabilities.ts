@@ -45,6 +45,12 @@ export const PUBLISHING_ADAPTER_CAPABILITIES: readonly PublishingAdapterCapabili
     notes: "300 grapheme max; images 2 MB max each. Video not implemented.",
   },
   {
+    platform: "threads", displayName: "Threads", textOnly: true,
+    minImages: 0, maxImages: 0, imageExtensions: [],
+    videoSupported: false, maxVideos: 0,
+    notes: "Text-only publishing initially. Image, video and carousel publishing are not enabled.",
+  },
+  {
     platform: "tiktok", displayName: "TikTok", textOnly: false,
     minImages: 0, maxImages: 0, imageExtensions: [],
     videoSupported: true, maxVideos: 1,

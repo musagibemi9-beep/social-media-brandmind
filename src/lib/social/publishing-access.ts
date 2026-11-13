@@ -36,6 +36,7 @@ export function getPublishingAccessSummary(account: AccessAccount): PublishingAc
   ];
   else if(platform==="x") needed=["tweet.write","media.write"];
   else if(platform==="tiktok") needed=["video.publish"];
+  else if(platform==="threads") needed=["threads_content_publish"];
   else if(platform==="bluesky") return {
     state:"unverified",message:"OAuth connection exists; publishing session and provider result still require live certification.",
     requiredScopes:[],missingScopes:[],

@@ -62,6 +62,12 @@ export function getProviderConfig(provider: SocialPlatform) {
       clientId: process.env.BLUESKY_CLIENT_ID,
       clientSecret: process.env.BLUESKY_CLIENT_SECRET,
     },
+    threads: {
+      clientId: process.env.THREADS_APP_ID,
+      clientSecret: process.env.THREADS_APP_SECRET,
+      authorizationUrl: "https://www.threads.com/oauth/authorize",
+      tokenUrl: "https://graph.threads.com/oauth/access_token",
+    },
     tiktok: {
       clientId: process.env.TIKTOK_CLIENT_KEY,
       clientSecret: process.env.TIKTOK_CLIENT_SECRET,
