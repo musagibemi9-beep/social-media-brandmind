@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import {requireVerifiedStepUp} from "@/lib/auth/require-step-up";
 import { BLUESKY_OAUTH_SCOPE, getBlueskyOAuthClient } from "@/lib/social/bluesky-oauth";
 
 function encodeOAuthContext(context: { brandId: string; createdAt: number }) {
@@ -29,11 +30,12 @@ export async function GET(request: Request) {
 
     const { data: member } = await supabase
       .from("workspace_members")
-      .select("workspace_id")
+      .select("workspace_id,role")
       .eq("workspace_id", brand.workspace_id)
       .eq("user_id", userId)
       .maybeSingle();
-    if (!member) return NextResponse.json({ error: "Brand access denied." }, { status: 403 });
+    if (!member||!["owner","admin"].includes(member.role)) return NextResponse.json({error:"Only owners and administrators can connect accounts."},{status:403});
+    if(!(await requireVerifiedStepUp()))return NextResponse.json({error:"Complete two-factor authentication before connecting accounts."},{status:403});
 
     // ATProto's OAuth client stores this application state inside its
     // server-side stateStore and returns it from callback(). Keep it

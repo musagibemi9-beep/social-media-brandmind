@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import {requireVerifiedStepUp} from "@/lib/auth/require-step-up";
 import { createTikTokState, getTikTokRedirectUri, requireTikTokClient, TIKTOK_OAUTH_SCOPES } from "@/lib/social/tiktok-oauth";
 
 export async function GET(request: Request) {
@@ -18,12 +19,13 @@ export async function GET(request: Request) {
 
     const { data: membership } = await supabase
       .from("workspace_members")
-      .select("workspace_id")
+      .select("workspace_id,role")
       .eq("workspace_id", brand.workspace_id)
       .eq("user_id", userId)
       .maybeSingle();
-    if (!membership) return NextResponse.json({ error: "Brand access denied." }, { status: 403 });
+    if (!membership||!["owner","admin"].includes(membership.role)) return NextResponse.json({ error:"Only owners and administrators can connect accounts." }, { status: 403 });
 
+    if(!(await requireVerifiedStepUp()))return NextResponse.json({error:"Complete two-factor authentication before connecting accounts."},{status:403});
     const config = requireTikTokClient();
     const redirectUri = getTikTokRedirectUri(request);
     const authUrl = new URL(config.authorizationUrl);

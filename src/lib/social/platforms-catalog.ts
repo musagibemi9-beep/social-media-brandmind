@@ -1,0 +1,19 @@
+export const ACTIVE_SOCIAL_CONNECTORS = ["facebook","instagram","linkedin","x","bluesky","tiktok"] as const;
+export const REQUESTABLE_SOCIAL_CONNECTORS = [
+ "pinterest","threads","youtube","reddit","snapchat","mastodon","telegram","google_business"
+] as const;
+export type RequestableSocialConnector = typeof REQUESTABLE_SOCIAL_CONNECTORS[number];
+export function isRequestableSocialConnector(value:unknown):value is RequestableSocialConnector {
+ return typeof value==="string" && (REQUESTABLE_SOCIAL_CONNECTORS as readonly string[]).includes(value);
+}
+export function connectorDisclosure(platform:string):string {
+ switch(platform){
+  case "tiktok":return "TikTok developer review and video.publish permissions may limit accounts and public posts.";
+  case "x":return "X API access or developer billing may be required before publishing works.";
+  case "instagram":return "Instagram Professional account and Meta app permissions are required.";
+  case "facebook":return "A Facebook Page and approved Meta permissions are required.";
+  case "linkedin":return "Personal publishing is supported; organization analytics and permissions are separate.";
+  case "bluesky":return "ATProto OAuth; media and character limits apply.";
+  default:return "Planned integration. We cannot connect this provider until official API authorization is available.";
+ }
+}

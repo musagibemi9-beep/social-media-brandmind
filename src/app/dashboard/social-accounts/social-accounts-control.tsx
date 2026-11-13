@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import SocialPlatformIcon from "@/components/social-platform-icon";
 import ProviderIdentityCheck from "./provider-identity-check";
+import { connectorDisclosure } from "@/lib/social/platforms-catalog";
 
 type Brand = { id: string; name: string };
 type Account = {
@@ -30,6 +31,9 @@ const networks = [
   { id: "youtube", name: "YouTube", mark: "▶", category: "Video", live: false },
   { id: "reddit", name: "Reddit", mark: "r/", category: "Community", live: false },
   { id: "snapchat", name: "Snapchat", mark: "⌁", category: "Video", live: false },
+  { id: "mastodon", name: "Mastodon", mark: "M", category: "Conversation", live: false },
+  { id: "telegram", name: "Telegram Channels", mark: "T", category: "Messaging", live: false },
+  { id: "google_business", name: "Google Business Profile", mark: "G", category: "Business", live: false },
 ] as const;
 
 function label(platform: string) {
@@ -82,6 +86,8 @@ export default function SocialAccountsControl({
   const [selectedPlatform, setSelectedPlatform] = useState<string | null>(null);
   const [selectedBrand, setSelectedBrand] = useState(activeBrandId);
   const [blueskyHandle, setBlueskyHandle] = useState("");
+  const [integrationNotice,setIntegrationNotice]=useState("");
+  const [requestingPlatform,setRequestingPlatform]=useState<string|null>(null);
 
   const platformPresence = useMemo(() => new Set(accounts.map((account) => account.platform)), [accounts]);
   const activeBrandName = brands.find((brand) => brand.id === activeBrandId)?.name ?? "Selected brand";
@@ -95,6 +101,22 @@ export default function SocialAccountsControl({
     setSelectedPlatform(platform);
     setSelectedBrand(activeBrandId);
     setBlueskyHandle("");
+  }
+
+  async function requestInterest(platform:string){
+    if(requestingPlatform)return;
+    if(!activeBrandId){setIntegrationNotice("Choose or create a brand first.");return;}
+    setRequestingPlatform(platform);setIntegrationNotice("");
+    try{
+      const response=await fetch("/api/social/integrations/request",{
+        method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({brandId:activeBrandId,platform}),
+      });
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(result.error||"Unable to record integration request.");
+      setIntegrationNotice(platform+" interest recorded. This provider is not yet authorized for BrandMind publishing.");
+    }catch(error){setIntegrationNotice(error instanceof Error?error.message:"Request failed.")}
+    finally{setRequestingPlatform(null);}
   }
 
   function continueConnect() {
@@ -185,16 +207,16 @@ export default function SocialAccountsControl({
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-violet-600">Connect destination</p>
                 <h3 id="add-social-title" className="mt-1 text-xl font-semibold text-[#25213f]">Choose a social network</h3>
-                <p className="mt-2 text-sm text-[#77768f]">Choose a channel to connect.</p>
+                <p className="mt-2 text-sm text-[#77768f]">Connect supported channels, or request planned integrations. Additional APIs require provider approval; BrandMind cannot bypass verification.</p><p className="mt-2 text-xs text-[#1B3764]">Need more account slots? <a href="/dashboard/plans" className="font-bold underline">View account plans</a></p>{integrationNotice&&<p role="status" className="mt-3 rounded-xl bg-[#FFF3E2] p-3 text-xs font-semibold text-[#1B3764]">{integrationNotice}</p>}
               </div>
               <button type="button" onClick={() => setPickerOpen(false)} className="rounded-xl border border-violet-100 px-3 py-2 text-[#77768f] hover:bg-violet-50">×</button>
             </div>
             <div className="mt-5 grid gap-2 sm:grid-cols-2">
               {filtered.map((network) => (
-                <button key={network.id} type="button" disabled={!network.live} onClick={() => openConnect(network.id)} className="flex items-center gap-3 rounded-xl border border-violet-100 bg-white p-3 text-left transition hover:border-violet-300 hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-45">
+                <button key={network.id} type="button" disabled={Boolean(requestingPlatform)} onClick={() => network.live ? openConnect(network.id) : void requestInterest(network.id)} className="flex items-center gap-3 rounded-xl border border-[#D8E3ED] bg-white p-3 text-left transition hover:border-[#F39530] hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-45">
                   <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-violet-100 bg-violet-50 text-violet-700"><SocialPlatformIcon platform={network.id} size={20} /></span>
-                  <span className="flex-1"><span className="block text-sm font-semibold text-[#25213f]">{network.name}</span><span className="block text-[10px] text-[#85849c]">{platformPresence.has(network.id) ? "Connected to this brand · add another" : network.live ? "API connection available" : "Integration not enabled yet"}</span></span>
-                  <span className="text-xs text-white/35">{network.live ? (platformPresence.has(network.id) ? "Add another →" : "Connect →") : "Soon"}</span>
+                  <span className="flex-1"><span className="block text-sm font-semibold text-[#25213f]">{network.name}</span><span className="block text-[10px] text-[#85849c]">{platformPresence.has(network.id) ? "A connection exists · manage or add another" : network.live ? connectorDisclosure(network.id) : "Planned · official authorization required"}</span></span>
+                  <span className="text-xs text-white/35">{network.live ? (platformPresence.has(network.id) ? "Add another →" : "Connect →") : "Request"}</span>
                 </button>
               ))}
             </div>
@@ -209,6 +231,7 @@ export default function SocialAccountsControl({
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-violet-200/60">Connection context</p>
             <h3 className="mt-2 text-xl font-semibold">Connect {label(selectedPlatform)}</h3>
             <p className="mt-2 text-sm leading-6 text-white/35">Select the brand that will own this social destination. Only that brand can use it for publishing.</p>
+            <p className="mt-3 rounded-xl border border-[#F39530]/25 bg-[#F39530]/10 p-3 text-xs leading-5 text-white/70">{connectorDisclosure(selectedPlatform)} Connection does not guarantee live publishing permission.</p>
             <label className="mt-5 block text-xs font-semibold text-white/60">Connect to brand</label>
             <select value={selectedBrand} onChange={(event) => setSelectedBrand(event.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-3 text-sm text-white outline-none focus:border-violet-300/40">
               {brands.map((brand) => <option key={brand.id} value={brand.id} className="bg-[#11131a] text-white">{brand.name}</option>)}

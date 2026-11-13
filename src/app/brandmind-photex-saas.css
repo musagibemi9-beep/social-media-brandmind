@@ -1,0 +1,79 @@
+/* BrandMind — Photex Media Services design system (SaaS beta).
+   Keep BrandMind as the product name; Photex is its creator and visual identity. */
+:root {
+  --bm-accent: #1B3764;
+  --bm-accent-hover: #112949;
+  --bm-focus: rgba(243,149,48,.4);
+  --bm-ui-accent: #1B3764;
+  --bm-ui-focus: #F39530;
+  --phx-blue: #1B3764;
+  --phx-orange: #F39530;
+  --phx-navy: #0D213A;
+  --phx-cream: #FBF7F1;
+  --phx-ease: cubic-bezier(.22,.8,.22,1);
+}
+.bm-app{
+  --bm-ui-accent:#1B3764;
+  --bm-ui-focus:#F39530;
+  --bm-ui-canvas:#F3F6FA;
+  background:#F3F6FA!important;
+}
+.bm-app .bm-sidebar {
+  background:linear-gradient(178deg,#0B203A 0%,#142D50 63%,#1B3764 100%)!important;
+  border-right:1px solid #ffffff1a!important;
+}
+.bm-app .bm-sidebar a[aria-current="page"] {
+  background:#F39530!important;
+  color:#1B3764!important;
+  box-shadow:0 6px 22px rgba(243,149,48,.14)!important;
+}
+.bm-app .bm-sidebar a[aria-current="page"] :is(span,svg){color:#1B3764!important}
+.bm-app .bm-sidebar :is(a,button):hover{transform:translateX(3px)}
+.bm-app .bm-topbar{border-bottom-color:#d8e0e9!important;background:#fff!important}
+.bm-app .bm-topbar :is(a,button,input):focus-visible,
+.bm-app main :is(button,a,input,select,textarea):focus-visible{outline:3px solid #F39530!important;outline-offset:2px}
+.bm-app .bm-scroll-progress>span{background:#F39530!important}
+.bm-app .bm-v4-hero{
+  background:radial-gradient(circle at 89% 20%,rgba(243,149,48,.19),transparent 37%),
+  linear-gradient(115deg,#102948 0%,#1B3764 59%,#254979 100%)!important;
+  box-shadow:0 18px 45px #142b5030!important;
+}
+.bm-app .bm-v4-hero h2{color:white!important}
+.bm-app .bm-v4-hero-actions a span{border:1px solid #ffffff35;background:#ffffff1c!important}
+.bm-app .bm-v4-hero-actions a:hover span{border-color:#F39530;background:#f395303d!important;transform:translateY(-4px)}
+.bm-app :is(.bm-v4-heading h1 span,.bm-v4-eyebrow){color:#E98E2E!important}
+.bm-app .bm-v4-workspace{color:#1B3764!important;border-color:#c6d4e5!important}
+.bm-app main :is(.bm-surface,.bm-card) {transition:box-shadow .35s var(--phx-ease),transform .35s var(--phx-ease)}
+.bm-app main :is(.bm-surface,.bm-card):hover {box-shadow:0 16px 40px #1b376414}
+.bm-app .bm-social-atmosphere{opacity:.2;pointer-events:none}
+.bm-app .bm-more-navigation summary:focus-visible{outline:2px solid #F39530;outline-offset:3px}
+body:has(.bm-photex-public) {background:#fff}
+.bm-photex-public :is(a,button){transition:background .25s,color .25s,transform .35s var(--phx-ease),box-shadow .35s}
+.bm-photex-public :is(button,a):hover{transform:translateY(-2px)}
+.bm-photex-public::before{content:"";position:fixed;z-index:0;pointer-events:none;left:60%;top:-30%;width:65vw;aspect-ratio:1;border-radius:100%;background:radial-gradient(circle,rgba(243,149,48,.12) 0,rgba(27,55,100,.04) 40%,transparent 70%);filter:blur(20px);animation:phxAmbient 17s ease-in-out infinite alternate}
+@keyframes phxAmbient{from{transform:translate3d(-15px,15px,0) scale(.97)}to{transform:translate3d(30px,-20px,0) scale(1.08)}}
+@keyframes phxRise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+@keyframes phxSweep{from{transform:translateX(-120%) rotate(-25deg)}to{transform:translateX(180%) rotate(-25deg)}}
+.bm-app .bm-sidebar .bm-more-navigation{animation:phxRise .6s var(--phx-ease)}
+.bm-app .bm-v4-hero{animation:phxRise .7s var(--phx-ease)}
+.bm-app .bm-v4-hero::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 38%,rgba(255,255,255,.045) 50%,transparent 62%);transform:translateX(-120%);animation:phxSweep 14s ease-in-out infinite}
+.bm-photex-footnote {font:600 11px/1.7 Inter,system-ui,sans-serif;color:#8AA0B7;letter-spacing:.04em}
+.bm-photex-footnote a{color:#F39530}
+@media(prefers-reduced-motion:reduce){
+  .bm-photex-public::before,.bm-app .bm-v4-hero::after{animation:none!important}
+  .bm-app :is(a,button,.bm-card,.bm-surface),.bm-photex-public :is(a,button){transition:none!important}
+}
+@media(max-width:640px){
+ .bm-app .bm-v4-hero{border-radius:17px!important}
+}
+
+/* The standalone ideation editor has its own atmosphere and no dashboard sidebar. */
+.bm-photex-ideation{position:relative;isolation:isolate}
+.bm-photex-ideation::before{
+ content:"";position:fixed;top:2rem;right:-7rem;z-index:-1;width:clamp(240px,44vw,780px);aspect-ratio:1;
+ background:radial-gradient(circle,rgba(243,149,48,.09),rgba(27,55,100,.04) 46%,transparent 70%);
+ pointer-events:none;filter:blur(22px);animation:phxAmbient 20s ease-in-out infinite alternate
+}
+.bm-photex-ideation :is(button,a):focus-visible{outline:3px solid #F39530!important;outline-offset:2px}
+.bm-photex-ideation header{box-shadow:0 2px 18px rgba(27,55,100,.055)}
+@media(prefers-reduced-motion:reduce){.bm-photex-ideation::before{animation:none!important}}

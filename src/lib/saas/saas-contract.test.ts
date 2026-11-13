@@ -1,0 +1,54 @@
+import {describe,it,expect} from "vitest";
+import {readFileSync} from "node:fs";
+const source=(path:string)=>readFileSync(new URL("../../../"+path,import.meta.url),"utf8");
+
+describe("BrandMind SaaS launch safeguards",()=>{
+ it("fixes the ideation return loop and has one canonical full-page editor",()=>{
+  const studio=source("src/components/ideas-studio.tsx");
+  expect(studio).toContain('href="/dashboard"');
+  expect(studio).not.toContain('href={standalone?"/dashboard/ideas":"/dashboard"}');
+  expect(studio).toContain('window.open("/ideation-studio"');
+  expect(source("src/app/plan-studio/page.tsx")).toContain('redirect("/ideation-studio")');
+  expect(source("src/app/dashboard/ideas/page.tsx")).toContain('redirect("/ideation-studio")');
+  expect(source("src/app/ideation-studio/page.tsx")).toContain("IdeasStudio");
+ });
+ it("uses the Photex palette and respects reduced motion",()=>{
+  const css=source("src/app/brandmind-photex-saas.css");
+  expect(css).toContain("#1B3764");expect(css).toContain("#F39530");
+  expect(css).toContain("prefers-reduced-motion:reduce");
+  expect(source("src/app/layout.tsx")).toContain('brandmind-photex-saas.css');
+ });
+ it("offers no fake connections to unapproved providers",()=>{
+  const api=source("src/app/api/social/integrations/request/route.ts");
+  const ui=source("src/app/dashboard/social-accounts/social-accounts-control.tsx");
+  expect(api).toContain('isRequestableSocialConnector');
+  expect(ui).toContain('network.live ? openConnect(network.id) : void requestInterest(network.id)');
+  expect(ui).toContain("official authorization required");
+ });
+ it("does not grant payment or subscription privileges to end users",()=>{
+  const sql=source("supabase/migrations/20261113090000_brandmind_saas_plans_account_security.sql");
+  expect(sql).toContain("GRANT SELECT(workspace_id,plan_key,account_limit,payment_status,updated_at)");
+  expect(sql).toContain("brandmind_guard_social_account_slots");
+  expect(sql).toContain("CREATE POLICY brandmind_social_accounts_admin_update");
+  expect(sql).toContain("workspace_members");
+  expect(sql).not.toMatch(/GRANT\s+(?:INSERT|UPDATE|DELETE)\s+ON\s+public\.brandmind_workspace_subscriptions/i);
+  const route=source("src/app/api/billing/upgrade-request/route.ts");
+  expect(route).toContain("workspace.owner_id!==userId");
+  expect(route).toContain("No payment has been taken");
+ });
+ it("requires an authenticated session and TOTP step-up for sensitive account pages",()=>{
+  const layout=source("src/app/dashboard/layout.tsx");
+  const start=source("src/app/api/social/oauth/[provider]/start/route.ts");
+  const auth=source("src/app/auth/continue/page.tsx");
+  expect(layout).toContain('nextLevel==="aal2"');
+  expect(start).toContain("requireVerifiedStepUp");
+  expect(auth).toContain("auth/verify");
+  expect(source("src/app/dashboard/settings/security-panel.tsx")).toContain("auth.mfa.enroll");
+ });
+ it("keeps agent tools honest about OAuth and explicit publishing decisions",()=>{
+  const agent=source("src/app/dashboard/agents/page.tsx");
+  expect(agent).toContain("Remote MCP server");
+  expect(agent).toContain("not certified");
+  expect(agent).toContain("developer-token");
+ });
+});

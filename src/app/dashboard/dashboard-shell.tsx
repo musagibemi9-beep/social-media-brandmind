@@ -28,14 +28,17 @@ type DashboardShellProps = {
 
 const mainNavigation = [
   { label: "Home", href: "/dashboard", icon: "⌂" },
-  { label: "Plan Studio", href: "/plan-studio", icon: "✳", newTab: true },
   { label: "Create", href: "/dashboard/content-studio", icon: "✦" },
-  { label: "Library", href: "/dashboard/content", icon: "▣" },
   { label: "Calendar", href: "/dashboard/calendar", icon: "◷" },
   { label: "Accounts", href: "/dashboard/social-accounts", icon: "◎" },
   { label: "Analytics", href: "/dashboard/analytics", icon: "◒" },
-  { label: "AI Assistant", href: "/dashboard/intelligence", icon: "✧" },
+];
+const advancedNavigation = [
+  { label: "Ideation Studio", href: "/ideation-studio", icon: "✳", newTab: true },
+  { label: "Library", href: "/dashboard/content", icon: "▣" },
+  { label: "AI Agents", href: "/dashboard/agents", icon: "✧" },
   { label: "Brands", href: "/dashboard/brands", icon: "◇" },
+  { label: "Plans", href: "/dashboard/plans", icon: "◈" },
 ];
 
 const workspaceNavigation = [
@@ -156,7 +159,7 @@ export default function DashboardShell({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const searchableItems = [...contextNavigation, ...workspaceNavigation];
+  const searchableItems = [...contextNavigation, ...advancedNavigation, ...workspaceNavigation];
   const filteredItems = searchableItems.filter((item) => `${item.label} ${item.href}`.toLowerCase().includes(searchQuery.toLowerCase()));
 
   return (
@@ -177,7 +180,7 @@ export default function DashboardShell({
               <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[14px] border border-white/10 bg-white p-1 shadow-[0_0_35px_rgba(167,139,250,.18)]"><Image src="/brandmind-logo.webp" alt="BrandMind logo" width={36} height={36} priority className="h-full w-full object-contain" /></span>
               <span>
                 <p className="text-[17px] font-bold tracking-[-0.03em]">BrandMind</p>
-                <p className="mt-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-white/35">SOCIAL PUBLISHING</p>
+                <p className="mt-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-white/35">POWERED BY PHOTEX</p>
               </span>
             </Link>
           </div>
@@ -210,6 +213,10 @@ export default function DashboardShell({
                 <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} />
               ))}
               </div>
+              <details className="bm-more-navigation group mt-3 px-1" open={false}>
+                <summary className="cursor-pointer rounded-xl px-3 py-2.5 text-xs font-semibold text-white/65 transition hover:bg-white/10">More tools <span className="float-right">⌄</span></summary>
+                <div className="mt-1">{advancedNavigation.map(item=><NavItem key={item.href} {...item} active={isActive(pathname,item.href)} />)}</div>
+              </details>
             </NavGroup>
 
             <div className="mt-8">
@@ -347,7 +354,7 @@ export default function DashboardShell({
               <button type="button" onClick={closeMobile} className="rounded-xl border border-white/10 px-3 py-2 text-white/60">×</button>
             </div>
             <nav className="bm-scrollbar flex-1 overflow-y-auto px-4 py-5">
-              <NavGroup>{contextNavigation.map((item) => <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} onClick={closeMobile} />)}</NavGroup>
+              <NavGroup>{contextNavigation.map((item) => <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} onClick={closeMobile} />)}</NavGroup><details className="mt-3 px-2"><summary className="cursor-pointer rounded-xl px-3 py-2 text-xs text-white/70">More tools</summary><div className="mt-2">{advancedNavigation.map(item=><NavItem key={item.href} {...item} active={isActive(pathname,item.href)} onClick={closeMobile}/>)}</div></details>
               <div className="mt-7"><SectionLabel>Connected</SectionLabel><div className="mt-2 space-y-1">{visibleAccounts.slice(0,5).map((account) => <Link key={account.id} href={accountsUrl} onClick={closeMobile} className="flex items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-sm text-white/55 hover:bg-white/[0.05]"><span className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 text-[10px] font-bold"><SocialPlatformIcon platform={account.platform} size={15} /></span><span className="truncate">{account.account_name || account.username || platformLabel(account.platform)}</span></Link>)}{!visibleAccounts.length && <Link href={accountsUrl} onClick={closeMobile} className="block rounded-xl border border-dashed border-white/10 px-3 py-3 text-xs text-white/35">Connect your first channel.</Link>}</div></div>
               <div className="mt-7"><SectionLabel>Workspace</SectionLabel><div className="mt-2 space-y-1">{workspaceNavigation.map((item) => <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} compact onClick={closeMobile} />)}</div></div>
             </nav>

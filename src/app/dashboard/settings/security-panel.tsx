@@ -1,0 +1,69 @@
+"use client";
+import {useEffect,useState} from "react";
+import {createClient} from "@/lib/supabase/client";
+import Link from "next/link";
+type FactorStatus="loading"|"disabled"|"enabled";
+export default function AccountSecurityPanel(){
+ const [status,setStatus]=useState<FactorStatus>("loading"),[message,setMessage]=useState("");
+ const [factorId,setFactorId]=useState<string|null>(null),[qr,setQr]=useState(""),[code,setCode]=useState("");
+ const [busy,setBusy]=useState(false);
+ async function refresh(){
+  const {data,error}=await createClient().auth.mfa.listFactors();
+  if(error){setMessage("Could not load authenticator settings.");setStatus("disabled");return;}
+  setStatus(data?.totp?.some(f=>f.status==="verified")?"enabled":"disabled");
+ }
+ useEffect(()=>{void refresh();},[]);
+ async function begin(){
+  if(busy)return;setBusy(true);setMessage("");
+  try{
+   const {data,error}=await createClient().auth.mfa.enroll({
+    factorType:"totp",friendlyName:"BrandMind authenticator",
+   });
+   if(error||!data?.totp?.qr_code)throw Error("Unable to start authenticator setup.");
+   setFactorId(data.id);
+   setQr(data.totp.qr_code);
+   setMessage("Scan the QR code with your authenticator app, then enter the six-digit code. Do not share your setup code.");
+  }catch(e){setMessage(e instanceof Error?e.message:"Could not enable two-factor authentication.");}
+  finally{setBusy(false);}
+ }
+ async function verify(event:React.FormEvent<HTMLFormElement>){
+  event.preventDefault();
+  if(!factorId||busy)return;
+  if(!/^\d{6}$/.test(code)){setMessage("Enter the six-digit authenticator code.");return;}
+  setBusy(true);setMessage("");
+  try{
+   const client=createClient();
+   const {data:challenge,error:challengeError}=await client.auth.mfa.challenge({factorId});
+   if(challengeError||!challenge)throw Error("Unable to start verification.");
+   const {error}=await client.auth.mfa.verify({factorId,challengeId:challenge.id,code});
+   if(error)throw Error("Incorrect or expired authenticator code.");
+   setQr("");setFactorId(null);setCode("");
+   setMessage("Two-factor authentication enabled. Sign-in will require a code from your authenticator.");
+   await refresh();
+  }catch(e){setMessage(e instanceof Error?e.message:"Could not verify the code.");}
+  finally{setBusy(false);}
+ }
+ return <section className="rounded-[24px] border border-[#CBD8E5] bg-white p-6 shadow-[0_14px_30px_#1B376412] sm:p-8">
+  <p className="text-xs font-extrabold uppercase tracking-[.14em] text-[#AE6A2B]">Account security</p>
+  <h2 className="mt-2 text-2xl font-extrabold">Two-factor authentication</h2>
+  <p className="mt-3 text-sm leading-7 text-[#5C738A]">Protect your account with an authenticator app. This extra verification is required after sign-in if you enroll a factor.</p>
+  <div className="mt-5 rounded-xl border border-[#D6E2EC] bg-[#F4F7FA] p-4 text-xs font-semibold" role="status">
+   {status==="loading"?"Checking your account…":status==="enabled"?"Authenticator enabled": "Authenticator not enabled"}
+  </div>
+  {status==="disabled"&&!factorId&&<button type="button" disabled={busy} onClick={begin}
+   className="mt-5 rounded-xl bg-[#1B3764] px-5 py-3 text-sm font-bold text-white disabled:opacity-50">
+   {busy?"Starting…":"Enable authenticator"}
+  </button>}
+  {factorId&&<form onSubmit={verify} className="mt-5 space-y-4">
+   {qr&&<div className="rounded-xl bg-white p-4"><img alt="Scan this authenticator setup QR code" src={"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(qr)} width={225} height={225}/></div>}
+   <label className="block text-sm font-semibold">Six-digit code from authenticator
+    <input required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6}
+     value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,"").slice(0,6))}
+     className="mt-2 block w-full rounded-xl border border-[#CBD8E5] p-3 text-lg tracking-widest"/>
+   </label>
+   <button disabled={busy} type="submit" className="rounded-xl bg-[#F39530] px-5 py-3 text-sm font-bold text-[#1B3764] disabled:opacity-50">Verify and enable</button>
+  </form>}
+  {message&&<p role="status" className="mt-4 text-xs leading-6 text-[#A15A27]">{message}</p>}
+  <p className="mt-5 text-xs leading-6 text-[#63788E]">Phone SMS verification requires a supported SMS provider. BrandMind will not collect or store SMS credentials in the browser. Keep secure access to your authenticator in case you change devices.</p>
+ </section>;
+}

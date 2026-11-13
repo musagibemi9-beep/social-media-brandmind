@@ -5,6 +5,7 @@ import "./brandmind-product-ui.css";
 import "./brandmind-creative-home.css";
 import "./brandmind-home-v4.css";
 import "./brandmind-unified-theme.css";
+import "./brandmind-photex-saas.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",

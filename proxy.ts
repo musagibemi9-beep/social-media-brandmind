@@ -9,5 +9,7 @@ export const config = {
   matcher: [
     '/dashboard/:path*',
     '/auth/:path*',
+    '/ideation-studio',
+    '/plan-studio',
   ],
 }

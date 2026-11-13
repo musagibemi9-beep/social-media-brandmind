@@ -44,14 +44,15 @@ function mapAccount(data: Record<string, unknown>): SocialAccountSummary {
   };
 }
 
-async function requireBrandAccess(brandId: string) {
+async function requireBrandAccess(brandId: string, write=false) {
   const supabase = await createClient();
   const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
   if (claimsError || !claimsData?.claims?.sub) throw new Error("Authentication required.");
   const { data: brand, error: brandError } = await supabase.from("brands").select("id, workspace_id").eq("id", brandId).maybeSingle();
   if (brandError || !brand) throw new Error("Brand not found.");
-  const { data: membership, error: membershipError } = await supabase.from("workspace_members").select("workspace_id").eq("workspace_id", brand.workspace_id).eq("user_id", claimsData.claims.sub).maybeSingle();
+  const { data: membership, error: membershipError } = await supabase.from("workspace_members").select("workspace_id,role").eq("workspace_id", brand.workspace_id).eq("user_id", claimsData.claims.sub).maybeSingle();
   if (membershipError || !membership) throw new Error("Brand access denied.");
+  if(write&&!["owner","admin"].includes(membership.role))throw new Error("Only workspace owners or admins may change social connections.");
   return { supabase };
 }
 
@@ -72,7 +73,7 @@ export async function saveSocialAccount(input: {
   username?: string | null; profileUrl?: string | null; accessToken?: string | null; refreshToken?: string | null;
   tokenExpiresAt?: string | null; refreshTokenExpiresAt?: string | null; scopes?: string[]; metadata?: Record<string, unknown>;
 }): Promise<SocialAccountSummary> {
-  const { supabase } = await requireBrandAccess(input.brandId);
+  const { supabase } = await requireBrandAccess(input.brandId,true);
   const accessTokenEncrypted = input.accessToken ? await encryptSocialToken(input.accessToken) : null;
   const refreshTokenEncrypted = input.refreshToken ? await encryptSocialToken(input.refreshToken) : null;
   const { data, error } = await supabase.from("social_accounts").upsert({
@@ -87,7 +88,7 @@ export async function saveSocialAccount(input: {
 }
 
 export async function disconnectSocialAccount(brandId: string, accountId: string): Promise<void> {
-  const { supabase } = await requireBrandAccess(brandId);
+  const { supabase } = await requireBrandAccess(brandId,true);
   const { error } = await supabase.from("social_accounts").update({ status: "disconnected", access_token_encrypted: null, refresh_token_encrypted: null, updated_at: new Date().toISOString() }).eq("id", accountId).eq("brand_id", brandId);
   if (error) throw new Error("Unable to disconnect social account.");
 }

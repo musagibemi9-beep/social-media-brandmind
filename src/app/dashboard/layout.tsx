@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { listMyWorkspacesAndBrands, getActiveWorkspace } from "@/lib/workspaces/workspace-service";
 import DashboardShell from "./dashboard-shell";
+import {redirect} from "next/navigation";
 
 export default async function DashboardLayout({
   children,
@@ -9,6 +10,10 @@ export default async function DashboardLayout({
 }) {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
+  if(!data?.claims?.sub)redirect("/login?next=%2Fdashboard");
+  const {data:aal}=await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if(aal?.nextLevel==="aal2"&&aal.currentLevel!=="aal2")
+    redirect("/auth/verify?next=%2Fdashboard");
   const email = typeof data?.claims?.email === "string" ? data.claims.email : "Account";
 
   const workspaces = await listMyWorkspacesAndBrands();

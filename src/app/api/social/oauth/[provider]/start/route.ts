@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createOAuthState, createPKCEChallenge, createPKCEVerifier, getOAuthRedirectBaseUrl, requireInstagramDirectProvider, requireProviderClient } from "@/lib/social/social-oauth";
 import type { SocialPlatform } from "@/lib/social/social-account-types";
+import {requireVerifiedStepUp} from "@/lib/auth/require-step-up";
 
 const LINKEDIN_BASE_SCOPES = ["openid", "profile", "email", "w_member_social"];
 const LINKEDIN_SCOPES = process.env.LINKEDIN_ENABLE_POST_ANALYTICS === "true"
@@ -27,9 +28,10 @@ export async function GET(request: Request, context: { params: Promise<{ provide
 
     const { data: brand, error: brandError } = await supabase.from("brands").select("id, workspace_id").eq("id", brandId).maybeSingle();
     if (brandError || !brand) return NextResponse.json({ error: "Brand not found." }, { status: 404 });
-    const { data: membership } = await supabase.from("workspace_members").select("workspace_id").eq("workspace_id", brand.workspace_id).eq("user_id", claimsData.claims.sub).maybeSingle();
-    if (!membership) return NextResponse.json({ error: "Brand access denied." }, { status: 403 });
+    const { data: membership } = await supabase.from("workspace_members").select("workspace_id,role").eq("workspace_id", brand.workspace_id).eq("user_id", claimsData.claims.sub).maybeSingle();
+    if (!membership||!["owner","admin"].includes(membership.role)) return NextResponse.json({error:"Only workspace owners and administrators can connect accounts."},{status:403});
 
+    if(!(await requireVerifiedStepUp()))return NextResponse.json({error:"Complete two-factor authentication before connecting social accounts."},{status:403});
     const config = directInstagram ? requireInstagramDirectProvider() : requireProviderClient(platform);
     const state = directInstagram ? "igdirect_" + createOAuthState() : createOAuthState();
     const xPKCEVerifier = platform === "x" ? createPKCEVerifier() : null;
