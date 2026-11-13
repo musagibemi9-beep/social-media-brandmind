@@ -54,6 +54,24 @@ describe("BrandMind premium studio design system",()=>{
   expect(css).toContain("@media(max-width:400px)");
   expect(css).not.toContain("scroll-behavior:smooth!important");
  });
+ it("keeps advanced Ideation filters accessible without crowding the canvas",()=>{
+  const studio=src("src/components/ideas-studio.tsx");
+  const css=src("src/app/brandmind-studio-premium.css");
+  expect(studio).toContain('<details className="bm-ideation-filters">');
+  expect(studio).toContain('className="bm-ideation-filter-controls');
+  expect(studio).toContain('className="bm-ideation-results-nav');
+  expect(studio).toContain('aria-label="Filter by status"');
+  expect(studio).toContain('aria-label="Filter by field or medium"');
+  expect(studio).toContain('aria-label="Filter by priority"');
+  expect(studio).toContain('setFavoritesOnly(false)');
+  expect(studio).toContain('setStatusFilter("All")');
+  expect(studio).toContain('setPlatformFilter("All")');
+  expect(studio).toContain('setPriorityFilter("All")');
+  expect(studio).toContain('aria-label="Previous matching idea"');
+  expect(studio).toContain('aria-label="Next matching idea"');
+  expect(css).toContain('.bm-photex-ideation .bm-ideation-filter-controls');
+  expect(css).toContain('max-width:calc(100vw - 20px)');
+ });
  it("does not change publishing, payment, provider or authentication workflows for a visual redesign",()=>{
   const main=src("src/app/dashboard/page.tsx");
   const auth=src("src/app/login/page.tsx");

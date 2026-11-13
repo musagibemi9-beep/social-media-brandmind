@@ -52,3 +52,14 @@ Base radius 10–14px; body copy generally 12–14px on dense working surfaces, 
 ## Testing and launch limits
 A new `src/lib/saas/premium-design.test.ts` contract checks root stylesheet order, App Router coverage, public/auth/dashboard/Ideation selectors, navigation, responsive and reduced-motion safeguards, and form-action preservation.
 Repository CI validates tests, Next.js TypeScript and lint. Preview deployment is not production approval. Authenticated cross-device screenshots and browser interaction runs by actual test users are required before claiming every visual layout has been certified. Leave the public production domain unchanged pending a separate release decision.
+
+## Authenticated desktop browser review and targeted fix (13 November 2026)
+A saved, authorized TinyFish Browser Context Profile successfully opened **BrandMind itself**, rather than the Vercel SSO gate. This was a read-only inspection, with no publishing, scheduling, billing, deleting or settings changes.
+
+**Routes verified with visible UI (desktop):** /, /login, /dashboard, /dashboard/analytics, /dashboard/calendar, /dashboard/social-accounts, /dashboard/content, /dashboard/plans, /dashboard/settings, /ideation-studio. The Analytics page displayed its truthful "provider metrics temporarily unavailable" notice while still showing workspace content and publishing counts. Clicking **Back to BrandMind** in Ideation Studio successfully returned to the dashboard. No major desktop overlaps, lost navigation or clipped content were observed.
+
+**Improvement implemented from the inspection:** The Studio's extensive row of Favorites, Status, Fields, Priority and next/previous controls was crowded. Advanced filtering is now behind an accessible expanding **Filters** control (shows **Active** if a filter is applied); the result count and previous/next buttons remain visible. Clearing the filters resets only the local filter state. On narrow screens the filter menu becomes a full-width stacked group, bounded by viewport width. Card data and cloud saving functions remain unchanged.
+
+**Observations not silently changed:** At least one Content Library card uses a brand/workspace name rather than a descriptive post title; this may be correct underlying content and must be checked with the owner before rewriting. The browser agent mentioned a sidebar label "Chrome" in Settings, but the actual dashboard navigation source does not define that label; further reproduction is needed before attempting to rename it.
+
+**Limitations:** Browser automation used a standard desktop viewport; no mobile device-size emulation was available in that browser run. Login form submission, new-user authentication, provider metrics syncing and publishing were not performed. The authenticated QA therefore supports **desktop navigational health**, not full cross-device or production readiness. Public production remains unchanged pending release approval.
