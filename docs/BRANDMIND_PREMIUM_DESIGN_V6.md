@@ -63,3 +63,22 @@ A saved, authorized TinyFish Browser Context Profile successfully opened **Brand
 **Observations not silently changed:** At least one Content Library card uses a brand/workspace name rather than a descriptive post title; this may be correct underlying content and must be checked with the owner before rewriting. The browser agent mentioned a sidebar label "Chrome" in Settings, but the actual dashboard navigation source does not define that label; further reproduction is needed before attempting to rename it.
 
 **Limitations:** Browser automation used a standard desktop viewport; no mobile device-size emulation was available in that browser run. Login form submission, new-user authentication, provider metrics syncing and publishing were not performed. The authenticated QA therefore supports **desktop navigational health**, not full cross-device or production readiness. Public production remains unchanged pending release approval.
+
+## Screenshot-driven compact/light theme correction (13 November 2026, 12:57 EAT)
+
+Screenshots supplied by the owner (1365×674 laptop viewport) showed:
+- **Unreadable white sidebar in Studio Light.** Root cause: legacy `globals.css` selectors `.bm-app[data-theme="pearl"] aside` and `[class*="text-white"]` overrode the later dark sidebar and forced low-contrast foreground/background combinations.
+- **Oversized home dashboard:** spacious header/hero, KPI cards, redundant artwork blank space in recent post previews, excessive blank chart space when no activity.
+- **Overgrown Calendar:** tall four-KPI row, 42 cells rendered every month irrespective of actual needed week count, large day boxes and controls.
+- **Horizontal scrolling**, despite laptop width. Content grids and nested shell must use zero-min-width and clipped *horizontal* overflow without disrupting vertical scroll or sticky navigation.
+
+Implemented:
+1. `brandmind-studio-premium.css` final overrides explicitly scope `pearl` fixes to `aside.bm-sidebar` and `header.bm-topbar.sticky` at higher specificity than older theme rules. Sidebar: fixed 194px, navy #142B44, readable #DCEAF5 labels, orange #F4A64D active link with navy #162B43 text. Workspaces and connected accounts remain visible. Top bar: 52px white background, readable dark text and compact brand navy Create CTA.
+2. Simplified the appearance switch to two supported choices, **Studio Light** and **Studio Dark**, with legacy experimental themes migrated to Light. Other theme implementations are not altered by the stronger pearl rules.
+3. Home hero reduced to ~92px, four KPI cards ~63px, navigation shortcuts ~51px; recent post cards use a two-column text-first layout, no oversized decorative placeholder. When recent publishing activity is zero, show a concise truthful empty state instead of 150px of empty chart.
+4. Calendar KPI cards ~65px and day cells ~51px desktop (~43px narrow); the grid uses `ceil((weekday offset + month length)/7)*7` cells, removing an unneeded sixth week in shorter months. Compact month controls and daily agenda remain functional. No scheduling or drag behavior changed.
+5. Overflow safety on the application viewport and min-width-zero grid children, while preserving vertical scrolling, keyboard controls and responsive stacks.
+6. Existing live provider data, auth, scheduling, publishing and brand structures are unaffected.
+7. Regression checks verify exact selectors, 2-column post list, content/chart empty states, month-grid computation, supported themes, and text contrast. Sampled ratios include navy on orange 7.13:1 and sidebar light text on dark navy 11.74:1. This is not a full manual accessibility certification.
+
+**Release status:** Preview-only changes. Sign-in, mobile browser widths and cross-device screenshots require final authenticated UI testing; public production remains unchanged until approved.

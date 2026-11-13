@@ -102,7 +102,11 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
     const first = new Date(month.getFullYear(), month.getMonth(), 1);
     const start = new Date(first);
     start.setDate(first.getDate() - first.getDay());
-    return Array.from({ length: 42 }, (_, index) => {
+    // Render only calendar weeks needed for the current month, rather than
+    // forcing an unused sixth row and unnecessary vertical scrolling.
+    const monthDays = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+    const visibleCells = Math.ceil((first.getDay() + monthDays) / 7) * 7;
+    return Array.from({ length: visibleCells }, (_, index) => {
       const date = new Date(start);
       date.setDate(start.getDate() + index);
       return date;
@@ -145,7 +149,7 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
           <div className="flex items-center gap-2">
             <button onClick={goToday} className="bm-calendar-nav-button rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2 text-xs font-semibold hover:bg-white/[0.06]">Today</button>
             <button onClick={() => moveMonth(-1)} aria-label="Previous month" className="bm-calendar-nav-button rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2 text-sm font-semibold hover:bg-white/[0.06]">←</button>
-            <button onClick={() => moveMonth(1)} aria-label="Next month" className="rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2 text-sm font-semibold text-white/60 hover:bg-white/[0.06]">→</button>
+            <button onClick={() => moveMonth(1)} aria-label="Next month" className="bm-calendar-nav-button rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2 text-sm font-semibold text-white/60 hover:bg-white/[0.06]">→</button>
           </div>
         </div>
 
@@ -185,6 +189,7 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
                   if (draggedItem) void movePost(draggedItem, date);
                 }}
                 className="bm-calendar-day"
+                data-count={dayItems.length}
                 data-selected={isSelected}
                 aria-label={`${new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric" }).format(date)}`}
               >

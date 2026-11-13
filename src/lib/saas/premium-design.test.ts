@@ -72,6 +72,53 @@ describe("BrandMind premium studio design system",()=>{
   expect(css).toContain('.bm-photex-ideation .bm-ideation-filter-controls');
   expect(css).toContain('max-width:calc(100vw - 20px)');
  });
+ it("prevents white-on-white navigation in Studio Light and keeps laptop layouts compact",()=>{
+  const css=src("src/app/brandmind-studio-premium.css");
+  const shell=src("src/app/dashboard/dashboard-shell.tsx");
+  const home=src("src/app/dashboard/page.tsx");
+  const calendar=src("src/app/dashboard/calendar/calendar-view.tsx");
+  for(const target of [
+    '.bm-app[data-theme="pearl"] aside.bm-sidebar',
+    '.bm-app[data-theme="pearl"] aside.bm-sidebar nav a[data-nav-section]',
+    '.bm-app[data-theme="pearl"] aside.bm-sidebar nav a[data-nav-section][aria-current="page"]',
+    '.bm-app[data-theme="pearl"] header.bm-topbar.sticky',
+    '.bm-app[data-theme="pearl"] header.bm-topbar.sticky a.bm-top-create',
+    '.bm-app .bm-v4-post-grid',
+    '.bm-app .bm-calendar-page .bm-calendar-day',
+    'overflow-x:clip!important',
+    '@media(max-width:760px)',
+  ])expect(css).toContain(target);
+  expect(css).toContain("min-height:63px!important");
+  expect(css).toContain("min-height:51px!important");
+  expect(css).toContain("grid-template-columns:repeat(2,minmax(0,1fr))!important");
+  expect(shell).toContain('(["pearl", "obsidian"] as const)');
+  expect(shell).toContain('theme === "pearl" ? "Light" : "Dark"');
+  expect(home).toContain('bm-v4-post-indicator');
+  expect(home).not.toContain('bm-v4-post-art"');
+  expect(home).toContain('bm-v4-activity-empty');
+  expect(calendar).toContain('const visibleCells = Math.ceil((first.getDay() + monthDays) / 7) * 7');
+  expect(calendar).not.toContain("length: 42");
+  expect(calendar).toContain("data-count={dayItems.length}");
+  expect(css).toContain('[data-count]:not([data-count="0"])::after');
+  expect(css).toContain('.bm-app[data-theme="pearl"] aside.bm-app-mobile-drawer');
+  expect(css).toContain('.bm-app[data-theme="pearl"] aside.bm-app-mobile-drawer a[data-nav-section][aria-current="page"]');
+ });
+ it("uses readable real contrast pairs, not transparency for nav labels",()=>{
+  const luminance=(value:string)=>{
+    const rgb=value.replace("#","").match(/.{2}/g)!.map(v=>Number.parseInt(v,16)/255);
+    return rgb.map(v=>v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4))
+      .reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);
+  };
+  const ratio=(a:string,b:string)=>{
+    const [hi,lo]=[luminance(a),luminance(b)].sort((x,y)=>y-x);
+    return (hi+.05)/(lo+.05);
+  };
+  expect(ratio("#DCEAF5","#142B44")).toBeGreaterThanOrEqual(4.5);
+  expect(ratio("#162B43","#F4A64D")).toBeGreaterThanOrEqual(4.5);
+  expect(ratio("#29455F","#FFFFFF")).toBeGreaterThanOrEqual(4.5);
+  expect(ratio("#425C75","#FFFFFF")).toBeGreaterThanOrEqual(4.5);
+  expect(ratio("#536A81","#FFFFFF")).toBeGreaterThanOrEqual(4.5);
+ });
  it("does not change publishing, payment, provider or authentication workflows for a visual redesign",()=>{
   const main=src("src/app/dashboard/page.tsx");
   const auth=src("src/app/login/page.tsx");

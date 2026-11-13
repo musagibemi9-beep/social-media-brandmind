@@ -94,7 +94,7 @@ export default function DashboardShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [switching, setSwitching] = useState(false);
-  const [theme, setTheme] = useState<"aurora" | "obsidian" | "pearl" | "neon">("pearl");
+  const [theme, setTheme] = useState<"obsidian" | "pearl">("pearl");
   const [themeOpen, setThemeOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -120,10 +120,9 @@ export default function DashboardShell({
 
   useEffect(() => {
     const saved = window.localStorage.getItem("brandmind-theme");
-    if (saved === "aurora" || saved === "obsidian" || saved === "pearl" || saved === "neon") {
-      // Migrate the former default to Light while preserving other explicit theme choices.
-      setTheme(saved === "aurora" ? "pearl" : saved);
-    }
+    // Restore the two supported design systems. Older experimental palettes
+    // migrate to the accessible Studio Light theme rather than broken overrides.
+    setTheme(saved === "obsidian" ? "obsidian" : "pearl");
   }, []);
 
   useEffect(() => {
@@ -198,7 +197,7 @@ export default function DashboardShell({
         <span className="bm-social-float bm-social-float--pinterest">P</span>
       </div>
       <div className="flex min-h-screen">
-        <aside className="bm-sidebar hidden w-[222px] shrink-0 border-r border-white/[0.07] bg-[#0a0b0f]/95 lg:flex lg:flex-col">
+        <aside aria-label="BrandMind primary navigation" className="bm-sidebar hidden w-[222px] shrink-0 border-r border-white/[0.07] bg-[#0a0b0f]/95 lg:flex lg:flex-col">
           <div className="px-5 pb-6 pt-6">
             <Link href="/dashboard" className="group flex items-center gap-3 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a0b0f]">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[14px] border border-white/10 bg-white p-1 shadow-[0_0_35px_rgba(167,139,250,.18)]"><Image src="/brandmind-logo.webp" alt="BrandMind logo" width={36} height={36} priority className="h-full w-full object-contain" /></span>
@@ -315,11 +314,11 @@ export default function DashboardShell({
                     className="rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2 text-sm text-white/60 hover:border-white/15 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80"
                     title="Change appearance"
                   >
-                    ◐ <span className="ml-1 hidden md:inline">{theme === "pearl" ? "Studio Light" : theme[0].toUpperCase() + theme.slice(1)}</span>
+                    ◐ <span className="ml-1 hidden md:inline">{theme === "pearl" ? "Light" : "Dark"}</span>
                   </button>
                   {themeOpen && (
                     <div className="bm-theme-menu" role="menu" aria-label="Appearance">
-                      {(["aurora", "obsidian", "pearl", "neon"] as const).map((option) => (
+                      {(["pearl", "obsidian"] as const).map((option) => (
                         <button
                           key={option}
                           type="button"
@@ -329,7 +328,7 @@ export default function DashboardShell({
                           className="bm-theme-option"
                         >
                           <span className="bm-theme-dot" />
-                          {option === "pearl" ? "Studio Light" : option[0].toUpperCase() + option.slice(1)}
+                          {option === "pearl" ? "Studio Light" : "Studio Dark"}
                           {theme === option && <span className="ml-auto">✓</span>}
                         </button>
                       ))}
@@ -340,7 +339,7 @@ export default function DashboardShell({
                   <button type="button" aria-expanded={notificationsOpen} aria-haspopup="dialog" onClick={() => setNotificationsOpen((open) => !open)} className="relative rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2 text-sm text-white/55 transition hover:border-white/15 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80" aria-label="Notifications">⌁<span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-cyan-300" /></button>
                   {notificationsOpen && <div role="dialog" aria-label="Workspace status" className="absolute right-0 top-[calc(100%+10px)] z-[80] w-[min(88vw,320px)] rounded-2xl border border-white/10 bg-[#101219] p-4 shadow-[0_24px_70px_rgba(0,0,0,.45)]"><div className="flex items-center justify-between"><p className="text-sm font-semibold text-white">Workspace status</p><button type="button" onClick={() => setNotificationsOpen(false)} className="rounded-md px-2 py-1 text-white/40 hover:bg-white/5" aria-label="Close notifications">×</button></div><div className="mt-3 flex gap-3 rounded-xl border border-white/[0.07] bg-white/[0.025] p-3"><span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-cyan-300" /><div><p className="text-xs font-semibold text-white/80">{visibleAccounts.length} connected channel{visibleAccounts.length===1?"":"s"}</p><p className="mt-1 text-[11px] leading-5 text-white/40">{visibleAccounts.length ? "Review account health and publishing permissions before scheduling." : "Connect a social account to unlock publishing and channel-level status."}</p><Link href={accountsUrl} onClick={() => setNotificationsOpen(false)} className="mt-2 inline-flex text-[11px] font-semibold text-cyan-200 hover:text-white">Review accounts →</Link></div></div><p className="mt-3 text-[10px] leading-4 text-white/25">This panel shows account setup status only; it does not claim to monitor live provider incidents.</p></div>}
                 </div>
-                <Link href="/dashboard/content-studio" className="bm-action-primary rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 shadow-[0_8px_30px_rgba(255,255,255,.08)] transition hover:-translate-y-0.5 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#08090c]">
+                <Link href="/dashboard/content-studio" className="bm-action-primary bm-top-create rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 shadow-[0_8px_30px_rgba(255,255,255,.08)] transition hover:-translate-y-0.5 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#08090c]">
                   + Create
                 </Link>
               </div>
