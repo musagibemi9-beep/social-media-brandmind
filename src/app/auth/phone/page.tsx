@@ -2,7 +2,7 @@ import Link from "next/link";
 import {verifyPhoneCode} from "@/app/login/actions";
 export default async function PhoneCodePage({searchParams}:{searchParams:Promise<{error?:string}>}){
  const {error}=await searchParams;
- return <main className="bm-photex-public flex min-h-screen items-center justify-center bg-[#F3F6FA] px-5 text-[#1B3764]">
+ return <main className="bm-photex-public bm-auth-status flex min-h-screen items-center justify-center bg-[#F3F6FA] px-5 text-[#1B3764]">
  <section className="relative z-10 w-full max-w-md rounded-2xl border border-[#DAE3ED] bg-white p-8 shadow-lg">
   <p className="text-xs font-bold uppercase tracking-[.15em] text-[#BA782D]">Phone sign-in</p>
   <h1 className="mt-2 text-2xl font-extrabold">Verify your security code</h1>

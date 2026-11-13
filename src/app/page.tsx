@@ -12,7 +12,7 @@ const features = [
 
 export default function Home() {
   return (
-    <main className="bm-photex-public min-h-screen overflow-hidden bg-[#FFFFFF] text-slate-950">
+    <main className="bm-photex-public bm-site-home min-h-screen overflow-hidden bg-[#FFFFFF] text-slate-950">
       <header className="relative z-10 mx-auto flex max-w-7xl items-center justify-between px-5 py-5 sm:px-8 lg:px-10">
         <Link href="/" aria-label="BrandMind home"><BrandMark /></Link>
         <nav className="flex items-center gap-2 sm:gap-4">

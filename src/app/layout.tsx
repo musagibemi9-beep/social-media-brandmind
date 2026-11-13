@@ -6,6 +6,8 @@ import "./brandmind-creative-home.css";
 import "./brandmind-home-v4.css";
 import "./brandmind-unified-theme.css";
 import "./brandmind-photex-saas.css";
+// Final design-system layer applies consistently to public, auth and dashboard pages.
+import "./brandmind-studio-premium.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",

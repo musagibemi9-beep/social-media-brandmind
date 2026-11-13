@@ -1,0 +1,54 @@
+# BrandMind Premium Design System — Photex Identity / v6 (2026-11-13)
+
+## Scope and principles
+BrandMind remains its own SaaS product, created by Photex Media Services. This design pass is deliberately **visual and navigational only**: no OAuth, social posting, billing, AI agent or authentication logic has changed. New final cascade layer `src/app/brandmind-studio-premium.css` is imported after every previous theme in the single Next.js root `src/app/layout.tsx`, so it applies to all App Router pages while preserving feature-specific components.
+
+### Research basis
+- W3C WCAG 2.2 AA, 1.4.3 text contrast: 4.5:1 for normal text, 3:1 for large text; 1.4.1 says color must not be the sole status cue. Source: https://www.w3.org/TR/WCAG22/
+- web.dev / MDN: favor `transform` and `opacity` for brief, purposeful animations, and honor `prefers-reduced-motion` in every page. Sources: https://web.dev/articles/animations-overview and https://web.dev/articles/prefers-reduced-motion
+- Maintain clear focus indicators on links, buttons and form fields; do not sacrifice legibility to pastel color or larger decorative type.
+- Do not invent provider statistics, fake business certifications, payment readiness or real customer testimonials as design ornaments.
+
+## Design tokens
+| Role | Token | Hex |
+| --- | --- | --- |
+| Core brand | Navy | #142E4C |
+| Core brand | Orange | #E78B35 |
+| Background | Light canvas | #F5F8FB |
+| Foreground | Content text | #172B41 |
+| Secondary text | Muted | #526A81 |
+| Analytics | Teal | #097E82 |
+| Creative planning | Violet | #6255A5 |
+| Published / success | Green | #177A53 |
+| Scheduled / attention | Amber | #A45D16 |
+| Failed / error | Rose | #B34253 |
+
+WCAG manual contrast-ratio checks: text #172B41 on #F5F8FB = 13.51:1; muted #526A81 on white = 5.62:1; teal #097E82 on white = 4.86:1; violet #6255A5 on white = 6.25:1; green #177A53 on white = 5.32:1; amber #A45D16 on white = 5.05:1; rose #B34253 on white = 5.50:1; orange #E78B35 on navy #142E4C = 5.34:1. These are sampled key pairings, **not a certificate of site-wide accessibility**.
+
+Base radius 10–14px; body copy generally 12–14px on dense working surfaces, with zoom-safe responsive sizes. Navigation 12px, controls minimum 40–43px. Brand, headings and interaction states remain clear without giant marketing cards.
+
+## Route audit
+- **Public landing `/`**: smaller editorial headline, compact nav, balanced site mockup, distinct CTA, consistent cards/footer; existing CTA route behavior preserved.
+- **Login `/login`**: narrower and readable form, consistent brand story, high-contrast logos on dark story panel, Google and other methods untouched.
+- **Signup `/signup`**: same auth system, compact form with existing field requirements.
+- **Auth `/auth/phone`, `/auth/verify`, `/auth/error`**: unified status cards, safe focus and reduced visual excess. `/auth/continue` remains a redirect-only route.
+- **Privacy and Terms**: consistent legal reading space and typography.
+- **Dashboard `/dashboard`**: compact command hero, 4 color-coded KPI tiles, 3 non-redundant quick links (Ideation, Accounts, Analytics), dense content/calendar/activity panels. The Plan Studio link now leads directly to the canonical `/ideation-studio` route.
+- **Create / Library**: compact content controls, framed media cards, no hidden cropping or changes to publication actions.
+- **Calendar**: compact monthly grid, readable dark controls, status contrast and responsive single-column detail layout.
+- **Accounts / Brands**: dark branded workspaces with higher-contrast descriptive text, stronger card borders and less overbuilt gradients.
+- **Analytics**: compact 4-column key metrics (2 on mobile), tighter hero, denser tables/panels, existing provider-data availability notices preserved.
+- **Agents / Plans / Settings**: reduced header, typography, card radii, button sizes, space and shadows; subscription/payment controls remain staging-only.
+- **Publishing Recovery / Certification / Visibility**: shared dashboard frame and compact controls, preserving explicit uncertain-delivery labels.
+- **Brand detail pages**: inherit shared dashboard topbar/nav/background, focus and spacing tokens; individual brand tools preserve specialized functions.
+- **Ideation Studio**: separate full-screen space retained, compact sticky toolbar, less bulky control chrome; existing canvas interactions and storage unaffected.
+
+### Responsive & interaction policy
+- Narrow sidebar: 206px desktop, existing mobile menu preserved; top bar: 58px.
+- Desktop panels: max 1360–1390px, predictable gutter. On screens narrower than 740px, metrics become two columns, dashboard quick links one column, and calendar details stack. At <400px, content cards form one column.
+- Use only short introduction/hover movement; respect `prefers-reduced-motion` for auth, public, SaaS and Ideation Studio, never force scroll-smoothing.
+- Color is reinforced by labels, text, links and icons. Link focus remains obvious with orange outlines.
+
+## Testing and launch limits
+A new `src/lib/saas/premium-design.test.ts` contract checks root stylesheet order, App Router coverage, public/auth/dashboard/Ideation selectors, navigation, responsive and reduced-motion safeguards, and form-action preservation.
+Repository CI validates tests, Next.js TypeScript and lint. Preview deployment is not production approval. Authenticated cross-device screenshots and browser interaction runs by actual test users are required before claiming every visual layout has been certified. Leave the public production domain unchanged pending a separate release decision.

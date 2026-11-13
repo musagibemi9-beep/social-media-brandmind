@@ -7,7 +7,7 @@ export const metadata = {
 
 export default function TermsPage() {
   return (
-    <main className="min-h-screen bg-white text-zinc-950">
+    <main className="bm-legal-page min-h-screen bg-white text-zinc-950">
       <div className="mx-auto max-w-4xl px-6 py-12 lg:px-8">
         <Link href="/" className="text-2xl font-bold tracking-tight">
           BrandMind<span className="text-blue-600">.</span>

@@ -25,8 +25,8 @@ function BrandMark() {
 export default async function LoginPage({ searchParams }: LoginPageProps) {
   const params = await searchParams
   return (
-    <main className="bm-photex-public min-h-screen bg-[#FFFFFF] text-slate-900 lg:grid lg:grid-cols-[1.05fr_.95fr]">
-      <section className="relative hidden min-h-screen overflow-hidden bg-[#1B3764] px-12 py-10 text-white lg:flex lg:flex-col lg:justify-between xl:px-20">
+    <main className="bm-photex-public bm-auth-page min-h-screen bg-[#FFFFFF] text-slate-900 lg:grid lg:grid-cols-[1.05fr_.95fr]">
+      <section className="bm-auth-story relative hidden min-h-screen overflow-hidden bg-[#1B3764] px-12 py-10 text-white lg:flex lg:flex-col lg:justify-between xl:px-20">
         <div className="absolute inset-0 bg-transparent" />
         <div className="absolute -right-28 top-28 h-80 w-80 rounded-full border border-white/10" />
         <div className="absolute -right-12 top-44 h-64 w-64 rounded-full border border-white/10" />
@@ -45,10 +45,10 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         </div>
         <p className="relative z-10 text-xs text-white/45">Your brand, your voice, your growth.</p>
       </section>
-      <section className="flex min-h-screen items-center justify-center px-5 py-10 sm:px-8">
+      <section className="bm-auth-entry flex min-h-screen items-center justify-center px-5 py-10 sm:px-8">
         <div className="w-full max-w-md">
           <div className="mb-10 lg:hidden"><BrandMark /></div>
-          <div className="rounded-[28px] border border-slate-200/80 bg-white p-7 shadow-[0_24px_80px_rgba(28,55,120,.10)] sm:p-10">
+          <div className="bm-auth-card rounded-[28px] border border-slate-200/80 bg-white p-7 shadow-[0_24px_80px_rgba(28,55,120,.10)] sm:p-10">
             <div className="mb-8"><p className="text-sm font-bold text-[#1B3764]">Welcome back</p><h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-950">Sign in to BrandMind</h2><p className="mt-3 text-sm leading-6 text-slate-500">Pick up where your team left off.</p></div>
             {params.message === 'check-email' && <div role="status" className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Account created. Confirm your email, then sign in.</div>}
             {params.error && <div role="alert" className="mb-5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{params.error}</div>}
