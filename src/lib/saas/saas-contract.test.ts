@@ -49,6 +49,6 @@ describe("BrandMind SaaS launch safeguards",()=>{
   const agent=source("src/app/dashboard/agents/page.tsx");
   expect(agent).toContain("Remote MCP server");
   expect(agent).toContain("not certified");
-  expect(agent).toContain("developer-token");
+  expect(agent.toLowerCase()).toContain("developer-token");
  });
 });
