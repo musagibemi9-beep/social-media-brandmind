@@ -197,38 +197,38 @@ export default function DashboardShell({
         <span className="bm-social-float bm-social-float--pinterest">P</span>
       </div>
       <div className="flex min-h-screen">
-        <aside aria-label="BrandMind primary navigation" className="bm-sidebar hidden w-[222px] shrink-0 border-r border-white/[0.07] bg-[#0a0b0f]/95 lg:flex lg:flex-col">
-          <div className="px-5 pb-6 pt-6">
+        <aside aria-label="BrandMind primary navigation" className="bm-sidebar bm-control-dock hidden w-[222px] shrink-0 border-r border-white/[0.07] bg-[#0a0b0f]/95 lg:flex lg:flex-col">
+          <div className="bm-dock-brand px-5 pb-6 pt-6">
             <Link href="/dashboard" className="group flex items-center gap-3 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a0b0f]">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[14px] border border-white/10 bg-white p-1 shadow-[0_0_35px_rgba(167,139,250,.18)]"><Image src="/brandmind-logo.webp" alt="BrandMind logo" width={36} height={36} priority className="h-full w-full object-contain" /></span>
+              <span className="bm-brandmark flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[14px] border border-white/10 bg-white p-1 shadow-[0_0_35px_rgba(167,139,250,.18)]"><Image src="/brandmind-logo.webp" alt="BrandMind logo" width={36} height={36} priority className="h-full w-full object-contain" /></span>
               <span>
-                <p className="text-[17px] font-bold tracking-[-0.03em]">BrandMind</p>
-                <p className="mt-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-white/35">POWERED BY PHOTEX</p>
+                <p className="bm-brand-wordmark text-[17px] font-bold tracking-[-0.03em]">BrandMind</p>
+                <p className="bm-dock-attribution mt-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-white/35">POWERED BY PHOTEX</p>
               </span>
             </Link>
           </div>
 
-          <div className="px-4 pb-4">
-            <div className="rounded-2xl border border-white/[0.09] bg-gradient-to-br from-white/[0.065] to-white/[0.02] p-3.5 shadow-[0_14px_40px_rgba(0,0,0,.18)]">
+          <div className="bm-workspace-area px-4 pb-4">
+            <div className="bm-workspace-switcher rounded-2xl border border-white/[0.09] bg-gradient-to-br from-white/[0.065] to-white/[0.02] p-3.5 shadow-[0_14px_40px_rgba(0,0,0,.18)]">
               <div className="flex items-center justify-between">
-                <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-white/35">Workspace</p>
+                <p className="bm-workspace-label text-[9px] font-bold uppercase tracking-[0.18em] text-white/35">Current workspace</p>
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 shadow-[0_0_12px_rgba(110,231,183,.7)]" />
               </div>
               <select
                 value={activeWorkspaceId}
                 disabled={switching}
                 onChange={(event) => switchWorkspace(event.target.value)}
-                className="mt-1.5 w-full appearance-none rounded-lg bg-transparent pr-5 text-sm font-semibold text-white outline-none focus-visible:ring-2 focus-visible:ring-violet-300/70"
+                className="bm-workspace-select mt-1.5 w-full appearance-none rounded-lg bg-transparent pr-5 text-sm font-semibold text-white outline-none focus-visible:ring-2 focus-visible:ring-violet-300/70" aria-label="Switch workspace or brand"
               >
                 {workspaces.map((workspace) => (
                   <option key={workspace.id} value={workspace.id} className="bg-[#11131a] text-white">{workspace.name}</option>
                 ))}
               </select>
-              
+              <div className="bm-workspace-context" aria-live="polite"><span className="bm-context-dot" aria-hidden="true" />{visibleAccounts.length} linked channel{visibleAccounts.length === 1 ? "" : "s"}</div>
             </div>
           </div>
 
-          <nav className="bm-scrollbar flex-1 overflow-y-auto px-3.5 pb-5">
+          <nav className="bm-scrollbar bm-dock-navigation flex-1 overflow-y-auto px-3.5 pb-5">
             <NavGroup>
               <SectionLabel>Workspace</SectionLabel>
               <div className="mt-2">
@@ -236,25 +236,26 @@ export default function DashboardShell({
                 <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} />
               ))}
               </div>
-              <details className="bm-more-navigation group mt-3 px-1" open={moreOpen} onToggle={(event)=>setMoreOpen(event.currentTarget.open)}>
-                <summary className="cursor-pointer rounded-xl px-3 py-2.5 text-xs font-semibold text-white/65 transition hover:bg-white/10">More <span className="float-right">⌄</span></summary>
+              <details className="bm-more-navigation bm-nav-more group mt-3 px-1" open={moreOpen} onToggle={(event)=>setMoreOpen(event.currentTarget.open)}>
+                <summary className="cursor-pointer rounded-xl px-3 py-2.5 text-xs font-semibold text-white/65 transition hover:bg-white/10"><span className="bm-more-title">More tools</span><span className="bm-more-chevron" aria-hidden="true">⌄</span></summary>
                 <div className="mt-1">{advancedNavigation.map(item=><NavItem key={item.href} {...item} active={isActive(pathname,item.href)} />)}</div>
               </details>
             </NavGroup>
 
-            <div className="mt-8">
+            <div className="bm-dock-channels mt-8">
               <div className="flex items-center justify-between px-2">
-                <SectionLabel>Connected</SectionLabel>
-                <Link href={accountsUrl} className="text-[10px] font-semibold text-white/35 hover:text-white/70">Manage</Link>
+                <SectionLabel>Connected channels</SectionLabel>
+                <Link href={accountsUrl} className="bm-dock-manage text-[10px] font-semibold text-white/35 hover:text-white/70">Manage</Link>
               </div>
               <div className="mt-2 space-y-1">
                 {visibleAccounts.length ? visibleAccounts.slice(0, 5).map((account) => (
-                  <Link key={account.id} href={accountsUrl} className="group flex items-center gap-2.5 rounded-xl border border-transparent px-2.5 py-2 text-sm text-white/55 transition hover:border-white/[0.06] hover:bg-white/[0.045] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.035] text-[10px] font-bold text-white/80 transition group-hover:border-white/15"><SocialPlatformIcon platform={account.platform} size={16} /></span>
+                  <Link key={account.id} href={accountsUrl} title={`${account.account_name || account.username || platformLabel(account.platform)} · ${platformLabel(account.platform)}`} data-platform={account.platform} className="bm-connected-account group flex items-center gap-2.5 rounded-xl border border-transparent px-2.5 py-2 text-sm text-white/55 transition hover:border-white/[0.06] hover:bg-white/[0.045] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80">
+                    <span className="bm-connected-icon flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.035] text-[10px] font-bold text-white/80 transition group-hover:border-white/15"><SocialPlatformIcon platform={account.platform} size={16} /></span>
                     <span className="min-w-0">
-                      <span className="block truncate text-xs font-medium">{account.account_name || account.username || platformLabel(account.platform)}</span>
-                      <span className="block truncate text-[10px] text-white/30">{platformLabel(account.platform)}</span>
+                      <span className="bm-connected-name block truncate text-xs font-medium">{account.account_name || account.username || platformLabel(account.platform)}</span>
+                      <span className="bm-connected-platform block truncate text-[10px] text-white/30">{platformLabel(account.platform)}</span>
                     </span>
+                    <span className="bm-linked-dot ml-auto" aria-label="Linked to this workspace" />
                   </Link>
                 )) : (
                   <Link href={accountsUrl} className="block rounded-xl border border-dashed border-white/10 px-3 py-3 text-xs leading-5 text-white/35 hover:border-white/20 hover:text-white/55">
@@ -262,6 +263,7 @@ export default function DashboardShell({
                   </Link>
                 )}
               </div>
+              <Link href={accountsUrl} className="bm-add-channel">+ Connect a channel</Link>
             </div>
 
             <div className="mt-7">
@@ -274,8 +276,8 @@ export default function DashboardShell({
             </div>
           </nav>
 
-          <div className="border-t border-white/[0.07] bg-black/10 p-3.5">
-            <div className="flex items-center gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.03] p-2.5">
+          <div className="bm-dock-profile border-t border-white/[0.07] bg-black/10 p-3.5">
+            <div className="bm-dock-profile-card flex items-center gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.03] p-2.5">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-300 via-fuchsia-300 to-cyan-200 text-xs font-black text-zinc-900 shadow-[0_0_20px_rgba(167,139,250,.15)]">
                 {(email[0] || "A").toUpperCase()}
               </div>
@@ -292,20 +294,21 @@ export default function DashboardShell({
 
         <div className="min-w-0 flex-1">
           <header className="bm-topbar sticky top-0 z-30 border-b border-white/[0.07] bg-[#08090c]/78 shadow-[0_8px_32px_rgba(0,0,0,.16)] backdrop-blur-2xl">
-            <div className="flex h-[66px] items-center gap-3 px-4 sm:px-5 lg:px-7">
-              <button type="button" onClick={() => setMobileOpen(true)} className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-sm text-white/70 transition hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80 lg:hidden">☰</button>
-              <div className="hidden min-w-0 items-center gap-3 lg:flex">
-                <span className="text-xs text-white/30">Workspace</span>
+            <div className="bm-topbar-inner flex h-[66px] items-center gap-3 px-4 sm:px-5 lg:px-7">
+              <button type="button" onClick={() => setMobileOpen(true)} className="bm-mobile-menu rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-sm text-white/70 transition hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80 lg:hidden">☰</button>
+              <button type="button" onClick={() => setSearchOpen(true)} className="bm-mobile-search lg:hidden" aria-label="Search pages and channels"><NavSymbol name="Search" /></button>
+              <div className="bm-topbar-context hidden min-w-0 items-center gap-3 lg:flex">
+                <span className="bm-topbar-breadcrumb text-xs text-white/30">Workspace</span>
                 <span className="h-1 w-1 rounded-full bg-white/20" />
                 <span className="max-w-[260px] truncate text-sm font-medium text-white/80">{activeWorkspaceName}</span>
               </div>
-              <button type="button" onClick={() => setSearchOpen(true)} aria-label="Search BrandMind (Ctrl or Command K)" className="mx-auto hidden w-full max-w-[560px] items-center rounded-2xl border border-white/[0.09] bg-white/[0.035] px-4 py-2.5 text-left text-sm text-white/35 shadow-[inset_0_1px_0_rgba(255,255,255,.03)] transition hover:border-white/[0.14] hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 lg:flex">
+              <button type="button" onClick={() => setSearchOpen(true)} aria-label="Search BrandMind (Ctrl or Command K)" className="bm-top-search mx-auto hidden w-full max-w-[560px] items-center rounded-2xl border border-white/[0.09] bg-white/[0.035] px-4 py-2.5 text-left text-sm text-white/35 shadow-[inset_0_1px_0_rgba(255,255,255,.03)] transition hover:border-white/[0.14] hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 lg:flex">
                 <span className="mr-3 text-white/45">⌕</span>
-                Search posts, media, brands, or accounts…
+                Search posts, brands, channels…
                 <span className="ml-auto rounded-md border border-white/10 px-1.5 py-0.5 text-[9px] text-white/25">Ctrl K</span>
               </button>
-              <div className="ml-auto flex items-center gap-2.5">
-                <div className="bm-theme-control">
+              <div className="bm-topbar-actions ml-auto flex items-center gap-2.5">
+                <div className="bm-theme-control bm-appearance-menu">
                   <button
                     type="button"
                     aria-haspopup="menu"
@@ -314,7 +317,7 @@ export default function DashboardShell({
                     className="rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2 text-sm text-white/60 hover:border-white/15 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80"
                     title="Change appearance"
                   >
-                    ◐ <span className="ml-1 hidden md:inline">{theme === "pearl" ? "Light" : "Dark"}</span>
+                    ◐ <span className="ml-1 hidden md:inline">{theme === "pearl" ? "Pearl" : "Midnight"}</span>
                   </button>
                   {themeOpen && (
                     <div className="bm-theme-menu" role="menu" aria-label="Appearance">
@@ -336,10 +339,10 @@ export default function DashboardShell({
                   )}
                 </div>
                 <div className="relative hidden sm:block">
-                  <button type="button" aria-expanded={notificationsOpen} aria-haspopup="dialog" onClick={() => setNotificationsOpen((open) => !open)} className="relative rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2 text-sm text-white/55 transition hover:border-white/15 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80" aria-label="Notifications">⌁<span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-cyan-300" /></button>
+                  <button type="button" aria-expanded={notificationsOpen} aria-haspopup="dialog" onClick={() => setNotificationsOpen((open) => !open)} className="relative rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2 text-sm text-white/55 transition hover:border-white/15 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80" aria-label="Workspace notifications"><NavSymbol name="Alerts" /><span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-cyan-300" /></button>
                   {notificationsOpen && <div role="dialog" aria-label="Workspace status" className="absolute right-0 top-[calc(100%+10px)] z-[80] w-[min(88vw,320px)] rounded-2xl border border-white/10 bg-[#101219] p-4 shadow-[0_24px_70px_rgba(0,0,0,.45)]"><div className="flex items-center justify-between"><p className="text-sm font-semibold text-white">Workspace status</p><button type="button" onClick={() => setNotificationsOpen(false)} className="rounded-md px-2 py-1 text-white/40 hover:bg-white/5" aria-label="Close notifications">×</button></div><div className="mt-3 flex gap-3 rounded-xl border border-white/[0.07] bg-white/[0.025] p-3"><span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-cyan-300" /><div><p className="text-xs font-semibold text-white/80">{visibleAccounts.length} connected channel{visibleAccounts.length===1?"":"s"}</p><p className="mt-1 text-[11px] leading-5 text-white/40">{visibleAccounts.length ? "Review account health and publishing permissions before scheduling." : "Connect a social account to unlock publishing and channel-level status."}</p><Link href={accountsUrl} onClick={() => setNotificationsOpen(false)} className="mt-2 inline-flex text-[11px] font-semibold text-cyan-200 hover:text-white">Review accounts →</Link></div></div><p className="mt-3 text-[10px] leading-4 text-white/25">This panel shows account setup status only; it does not claim to monitor live provider incidents.</p></div>}
                 </div>
-                <Link href="/dashboard/content-studio" className="bm-action-primary bm-top-create rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 shadow-[0_8px_30px_rgba(255,255,255,.08)] transition hover:-translate-y-0.5 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#08090c]">
+                <Link href="/dashboard/content-studio" className="bm-action-primary bm-top-create bm-primary-button rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 shadow-[0_8px_30px_rgba(255,255,255,.08)] transition hover:-translate-y-0.5 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#08090c]">
                   + Create
                 </Link>
               </div>
@@ -392,6 +395,8 @@ export default function DashboardShell({
 function NavSymbol({ name }: { name: string }) {
   const common = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   const shapes: Record<string, React.ReactNode> = {
+    Search: <><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></>,
+    Alerts: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></>,
     Home: <><path d="m3 10 9-7 9 7v10H3z" /><path d="M9 20v-7h6v7" /></>,
     Create: <><path d="M12 20h9" /><path d="m16 4 4 4-12 12-5 1 1-5z" /></>,
     Calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M7 3v4M17 3v4M3 10h18" /></>,
@@ -412,7 +417,7 @@ function NavGroup({ children }: { children: React.ReactNode }) {
 }
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
-  return <p className="px-2 text-[9px] font-bold uppercase tracking-[0.2em] text-white/25">{children}</p>;
+  return <p className="bm-dock-section-label px-2 text-[9px] font-bold uppercase tracking-[0.2em] text-white/25">{children}</p>;
 }
 
 function NavItem({
@@ -440,7 +445,7 @@ function NavItem({
       target={newTab ? "_blank" : undefined}
       rel={newTab ? "noopener noreferrer" : undefined}
       onClick={onClick}
-      className={`group flex items-center gap-3 rounded-xl ${compact ? "px-2.5" : "px-3"} py-2.5 text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a0b0f] ${active ? "bg-white/[0.09] text-white shadow-[inset_0_1px_0_rgba(255,255,255,.05)]" : "text-white/50 hover:bg-white/[0.045] hover:text-white"}`}
+      className={`bm-nav-link group flex items-center gap-3 rounded-xl ${compact ? "px-2.5" : "px-3"} py-2.5 text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a0b0f] ${active ? "bg-white/[0.09] text-white shadow-[inset_0_1px_0_rgba(255,255,255,.05)]" : "text-white/50 hover:bg-white/[0.045] hover:text-white"}`}
     >
       {icon && <span className="bm-nav-icon" aria-hidden="true"><NavSymbol name={label} /></span>}
       <span>{label}</span>
