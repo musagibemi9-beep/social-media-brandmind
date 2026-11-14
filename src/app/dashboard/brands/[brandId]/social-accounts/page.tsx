@@ -173,7 +173,7 @@ export default function SocialAccountsPage({ params }: { params: Promise<{ brand
   const metaAccounts = accounts.filter((account) => account.platform === "facebook" || account.platform === "instagram");
 
   return (
-    <main className="min-h-[calc(100vh-4.25rem)] bg-[radial-gradient(circle_at_78%_0%,rgba(124,58,237,.12),transparent_30rem),radial-gradient(circle_at_10%_20%,rgba(34,211,238,.05),transparent_25rem)] px-4 py-6 text-white sm:px-6 lg:px-8 lg:py-8">
+    <main className="bm-brand-detail-page min-h-[calc(100vh-4.25rem)] bg-[radial-gradient(circle_at_78%_0%,rgba(124,58,237,.12),transparent_30rem),radial-gradient(circle_at_10%_20%,rgba(34,211,238,.05),transparent_25rem)] px-4 py-6 text-white sm:px-6 lg:px-8 lg:py-8">
       <div>
         <h1 className="text-2xl font-semibold">Social Accounts</h1>
         <p className="mt-3 max-w-3xl text-sm leading-6 text-white/40">Connect your social platforms. For Facebook and Instagram, one Meta connection brings your business Pages and Instagram accounts into BrandMind.</p>
