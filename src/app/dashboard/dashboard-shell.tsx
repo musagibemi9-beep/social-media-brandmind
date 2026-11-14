@@ -186,7 +186,7 @@ export default function DashboardShell({
   const filteredItems = searchableItems.filter((item) => `${item.label} ${item.href}`.toLowerCase().includes(searchQuery.toLowerCase()));
 
   return (
-    <div className="bm-app min-h-screen" data-theme={theme}>
+    <div className="bm-app min-h-screen" data-theme={theme} data-design-system="royal-studio">
       <div className="bm-scroll-progress" aria-hidden="true"><span /></div>
       <div className="bm-social-atmosphere" aria-hidden="true">
         <span className="bm-social-float bm-social-float--instagram">◎</span>
@@ -328,7 +328,7 @@ export default function DashboardShell({
                           className="bm-theme-option"
                         >
                           <span className="bm-theme-dot" />
-                          {option === "pearl" ? "Studio Light" : "Studio Dark"}
+                          {option === "pearl" ? "Royal Pearl" : "Midnight Studio"}
                           {theme === option && <span className="ml-auto">✓</span>}
                         </button>
                       ))}
@@ -356,7 +356,7 @@ export default function DashboardShell({
           <div className="relative w-full max-w-xl overflow-hidden rounded-2xl border border-white/10 bg-[#101219] shadow-[0_30px_100px_rgba(0,0,0,.55)]">
             <div className="flex items-center gap-3 border-b border-white/[0.08] px-5 py-4"><span className="text-xl text-violet-200">⌕</span><input autoFocus value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search pages…" className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/30" /><kbd className="rounded-md border border-white/10 px-2 py-1 text-[10px] text-white/35">ESC</kbd></div>
             <div className="max-h-[50vh] overflow-y-auto p-2">
-              {filteredItems.length ? filteredItems.map((item) => <Link key={item.href} href={item.href} onClick={() => { setSearchOpen(false); setSearchQuery(""); }} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-white/70 hover:bg-white/[0.06] hover:text-white"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/[0.05] text-white/55">{item.icon}</span><span>{item.label}</span><span className="ml-auto text-xs text-white/25">Open →</span></Link>) : <p className="px-4 py-8 text-center text-sm text-white/35">No matching pages. Try “calendar”, “brands”, or “analytics”.</p>}
+              {filteredItems.length ? filteredItems.map((item) => <Link key={item.href} href={item.href} onClick={() => { setSearchOpen(false); setSearchQuery(""); }} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-white/70 hover:bg-white/[0.06] hover:text-white"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/[0.05] text-white/55"><NavSymbol name={item.label} /></span><span>{item.label}</span><span className="ml-auto text-xs text-white/25">Open →</span></Link>) : <p className="px-4 py-8 text-center text-sm text-white/35">No matching pages. Try “calendar”, “brands”, or “analytics”.</p>}
             </div>
             <div className="border-t border-white/[0.07] px-5 py-3 text-[10px] text-white/25">Navigate to a workspace area · Search is limited to available pages</div>
           </div>
@@ -387,6 +387,24 @@ export default function DashboardShell({
       )}
     </div>
   );
+}
+
+function NavSymbol({ name }: { name: string }) {
+  const common = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  const shapes: Record<string, React.ReactNode> = {
+    Home: <><path d="m3 10 9-7 9 7v10H3z" /><path d="M9 20v-7h6v7" /></>,
+    Create: <><path d="M12 20h9" /><path d="m16 4 4 4-12 12-5 1 1-5z" /></>,
+    Calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M7 3v4M17 3v4M3 10h18" /></>,
+    Accounts: <><circle cx="9" cy="8" r="3" /><path d="M3 20v-2a6 6 0 0 1 12 0v2M17 6h4M19 4v4" /></>,
+    Analytics: <><path d="M4 20V11M10 20V6M16 20v-9M22 20V3" /><path d="M2 21h21" /></>,
+    Library: <><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M8 8h8M8 12h8M8 16h5" /></>,
+    Brands: <><path d="M12 2 3 6v12l9 4 9-4V6zM3 6l9 5 9-5M12 11v11" /></>,
+    "AI Agents": <><rect x="5" y="8" width="14" height="12" rx="3" /><path d="M12 3v5M9 14h.01M15 14h.01M9 18h6" /></>,
+    Plans: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18M7 15h4" /></>,
+    Settings: <><circle cx="12" cy="12" r="3" /><path d="M12 2v2M12 20v2M22 12h-2M4 12H2m17.1-7.1-1.4 1.4M6.3 17.7l-1.4 1.4m14.2 0-1.4-1.4M6.3 6.3 4.9 4.9" /></>,
+    "Ideation Studio": <><path d="M9 18h6M10 22h4" /><path d="M8 15a7 7 0 1 1 8 0l-1 3H9z" /></>,
+  };
+  return <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" {...common}>{shapes[name] ?? <circle cx="12" cy="12" r="8" />}</svg>;
 }
 
 function NavGroup({ children }: { children: React.ReactNode }) {
@@ -424,7 +442,7 @@ function NavItem({
       onClick={onClick}
       className={`group flex items-center gap-3 rounded-xl ${compact ? "px-2.5" : "px-3"} py-2.5 text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a0b0f] ${active ? "bg-white/[0.09] text-white shadow-[inset_0_1px_0_rgba(255,255,255,.05)]" : "text-white/50 hover:bg-white/[0.045] hover:text-white"}`}
     >
-      {icon && <span className={`flex w-5 justify-center text-sm ${active ? "text-white" : "text-white/40"}`}>{icon}</span>}
+      {icon && <span className="bm-nav-icon" aria-hidden="true"><NavSymbol name={label} /></span>}
       <span>{label}</span>
       {active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-violet-300 shadow-[0_0_10px_rgba(167,139,250,.9)]" />}
     </Link>

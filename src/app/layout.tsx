@@ -8,6 +8,8 @@ import "./brandmind-unified-theme.css";
 import "./brandmind-photex-saas.css";
 // Final design-system layer applies consistently to public, auth and dashboard pages.
 import "./brandmind-studio-premium.css";
+// Royal Pearl / Midnight tokens are deliberately the last CSS layer.
+import "./brandmind-royal-studio.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
