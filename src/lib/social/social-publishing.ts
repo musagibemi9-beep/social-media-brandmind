@@ -129,6 +129,40 @@ async function createThreadsContainer(token: string, params: URLSearchParams, ac
   return { id: String(result.id), response: result };
 }
 
+async function waitForThreadsContainer(token: string, creationId: string, phase: string) {
+  for (let attempt = 0; attempt < 15; attempt += 1) {
+    const url = new URL("https://graph.threads.com/" + encodeURIComponent(creationId));
+    url.searchParams.set("fields", "status,error_message");
+    const response = await fetch(url, {
+      headers: { Authorization: "Bearer " + token }, cache: "no-store",
+    });
+    const result = await response.json().catch(() => ({})) as Record<string, unknown>;
+    if (!response.ok) {
+      throw new SocialPublishError(providerErrorMessage("Threads", phase + " status check", response.status, result), response.status, result);
+    }
+    if (result.status === "FINISHED") return;
+    if (result.status === "PUBLISHED") {
+      throw new SocialPublishError("Threads container has already been published. Check the account before making another attempt.", 409, {
+        code: "THREADS_ALREADY_PUBLISHED", creationId,
+      });
+    }
+    if (result.status === "ERROR" || result.status === "EXPIRED") {
+      throw new SocialPublishError("Threads " + phase + " failed: " + String(result.error_message || result.status).slice(0,300), 422, {
+        code: "THREADS_CONTAINER_ERROR", creationId, status: result.status,
+      });
+    }
+    if (result.status !== "IN_PROGRESS") {
+      throw new SocialPublishError("Threads returned an unexpected " + phase + " status.", 422, {
+        code: "THREADS_CONTAINER_STATUS", creationId, status: result.status,
+      });
+    }
+    if (attempt < 14) await new Promise((resolve) => setTimeout(resolve, 1700));
+  }
+  throw new SocialPublishError("Threads media is still processing. Publishing was not attempted. Check before retrying.", 422, {
+    code: "THREADS_MEDIA_PROCESSING", creationId,
+  });
+}
+
 async function publishThreadsContainer(token: string, creationId: string) {
   const response = await fetch("https://graph.threads.com/me/threads_publish", {
     method: "POST",
@@ -159,6 +193,7 @@ async function publishThreads(token: string, content: Content, media: string[]) 
         alt_text: content.title || "Community capacity-building session",
       }),
       "image container creation");
+    await waitForThreadsContainer(token, container.id, "image");
     return publishThreadsContainer(token, container.id);
   }
 
@@ -174,10 +209,14 @@ async function publishThreads(token: string, content: Content, media: string[]) 
       "carousel image creation");
     children.push(child.id);
   }
+  // Wait for Meta to finish processing each image before creating the carousel.
+  // Child creation success alone does not mean that the image is ready.
+  await Promise.all(children.map((id) => waitForThreadsContainer(token, id, "carousel image")));
   const carousel = await createThreadsContainer(token,
     new URLSearchParams({
       media_type: "CAROUSEL", children: children.join(","), text: content.caption,
     }), "carousel container creation");
+  await waitForThreadsContainer(token, carousel.id, "carousel");
   return publishThreadsContainer(token, carousel.id);
 }
 

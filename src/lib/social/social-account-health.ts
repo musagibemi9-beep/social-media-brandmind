@@ -206,13 +206,19 @@ export async function checkSocialAccountProviderHealth(account: HealthAccount): 
       url.searchParams.set("access_token", token);
       const response = await fetch(url, { cache: "no-store" });
       const data = await json(response);
+      const permissionError = !response.ok && (data?.error?.code === 190 || data?.error?.code === 200);
+      if (permissionError) {
+        const message = typeof data?.error?.message === "string" ? data.error.message : "Meta rejected the Page access token.";
+        await markSocialAccountError(account.id, "Facebook Page authorization requires reconnecting: " + message.slice(0, 500), "expired");
+      }
       return {
-        account: summary(account),
+        account: summary(account, permissionError ? "expired" : account.status),
         provider: {
           ok: response.ok,
           status: response.status,
           profile: response.ok ? { id: data.id ?? null, name: data.name ?? null } : null,
           error: response.ok ? null : data?.error ?? data,
+          needsReconnect: permissionError,
         },
       };
     }
