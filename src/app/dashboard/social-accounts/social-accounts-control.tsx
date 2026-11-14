@@ -83,6 +83,7 @@ export default function SocialAccountsControl({
 }) {
   const [query, setQuery] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [accountFilter, setAccountFilter] = useState<"all" | "connected" | "attention">("all");
   const [selectedPlatform, setSelectedPlatform] = useState<string | null>(null);
   const [selectedBrand, setSelectedBrand] = useState(activeBrandId);
   const [blueskyHandle, setBlueskyHandle] = useState("");
@@ -97,6 +98,10 @@ export default function SocialAccountsControl({
   const activeBrandName = brands.find((brand) => brand.id === activeBrandId)?.name ?? "Selected brand";
   const healthyCount = accounts.filter((account) => account.status === "connected").length;
   const attentionCount = accounts.length - healthyCount;
+  const visibleAccountCards = accounts.filter((account) =>
+    accountFilter === "all" || (accountFilter === "connected" ? account.status === "connected" : account.status !== "connected"),
+  );
+  const quickConnectNetworks = networks.filter((network) => network.live).slice(0, 7);
   const filtered = networks.filter((network) =>
     [network.name, network.category].some((value) => value.toLowerCase().includes(query.toLowerCase().trim())),
   );
@@ -136,6 +141,22 @@ export default function SocialAccountsControl({
 
   return (
     <>
+      <section className="bm-channel-launchpad" aria-label="Connect social networks">
+        <div className="bm-channel-launchpad-heading">
+          <div><span className="bm-channel-launchpad-kicker">ADD CHANNELS</span><h2>Connect your networks</h2><p>Approve each network securely. All accounts stay under the brand you choose.</p></div>
+          <button type="button" onClick={() => setPickerOpen(true)} className="bm-launchpad-browse">All networks ↗</button>
+        </div>
+        <div className="bm-connect-platform-grid">
+          {quickConnectNetworks.map((network) => (
+            <button key={network.id} type="button" onClick={() => openConnect(network.id)}
+              className="bm-connect-platform-button" data-platform={network.id}
+              aria-label={`Connect ${network.name} to ${activeBrandName}`}>
+              <span className="bm-connect-platform-mark"><SocialPlatformIcon platform={network.id} size={22} /></span>
+              <strong>{network.name}</strong><small>{platformPresence.has(network.id) ? "Add another" : "Connect"}</small>
+            </button>
+          ))}
+        </div>
+      </section>
       <section className="mt-6 overflow-hidden rounded-[26px] border border-white/[0.08] bg-white/[0.025] shadow-[0_22px_70px_rgba(0,0,0,.16)]">
         <div className="flex flex-col justify-between gap-4 border-b border-white/[0.07] px-5 py-5 sm:flex-row sm:items-center sm:px-6">
           <div>
@@ -155,6 +176,15 @@ export default function SocialAccountsControl({
           </div>
         </div>
 
+        <div className="bm-account-filter-bar" role="group" aria-label="Filter linked accounts">
+          {([
+            { value: "all", text: "All", count: accounts.length },
+            { value: "connected", text: "Connected", count: healthyCount },
+            { value: "attention", text: "Needs attention", count: attentionCount },
+          ] as const).map((option) => <button key={option.value} type="button"
+            aria-pressed={accountFilter === option.value} onClick={() => setAccountFilter(option.value)}
+            className="bm-account-filter-button">{option.text}<span>{option.count}</span></button>)}
+        </div>
         <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3 sm:p-5">
           {!accounts.length ? (
             <div className="p-6 sm:p-8">
@@ -166,10 +196,14 @@ export default function SocialAccountsControl({
                 <button type="button" onClick={() => setPickerOpen(true)} className="relative mt-5 inline-flex rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 hover:-translate-y-0.5">Connect account</button>
               </div>
             </div>
-          ) : accounts.map((account) => {
+          ) : visibleAccountCards.length === 0 ? (
+            <div className="bm-filter-empty sm:col-span-2 xl:col-span-3">
+              <p>No accounts in this view.</p><button type="button" onClick={() => setAccountFilter("all")}>Show all</button>
+            </div>
+          ) : visibleAccountCards.map((account) => {
             const state = statusTone(account.status);
             return (
-            <article key={account.id} className={`bm-account-card group rounded-2xl border ${state.border} bg-white/[0.025] p-4 transition hover:border-violet-200/70 hover:bg-white/[0.045] sm:p-5`}>
+            <article key={account.id} data-platform={account.platform} className={`bm-account-card bm-social-account-tile group rounded-2xl border ${state.border} bg-white/[0.025] p-4 transition hover:border-violet-200/70 hover:bg-white/[0.045] sm:p-5`}>
               <div className="flex min-w-0 items-center gap-4">
                 <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border bg-gradient-to-br text-sm font-black text-white ${tone(account.platform)}`}><SocialPlatformIcon platform={account.platform} size={23} /></div>
                 <div className="min-w-0">
@@ -209,10 +243,14 @@ export default function SocialAccountsControl({
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-violet-600">Connect destination</p>
                 <h3 id="add-social-title" className="mt-1 text-xl font-semibold text-[#25213f]">Choose a network</h3>
-                <p className="mt-2 text-xs text-[#52627e]"><a href="/dashboard/plans" className="font-semibold underline">Manage plan</a></p>{integrationNotice&&<p role="status" className="mt-3 rounded-xl bg-[#FFF3E2] p-3 text-xs font-semibold text-[#1B3764]">{integrationNotice}</p>}
+                <p className="mt-2 text-xs text-[#52627e]">Choose a network to authorize. You can repeat for other accounts.</p>{integrationNotice&&<p role="status" className="mt-3 rounded-xl bg-[#FFF3E2] p-3 text-xs font-semibold text-[#1B3764]">{integrationNotice}</p>}
               </div>
               <button type="button" onClick={() => setPickerOpen(false)} className="rounded-xl border border-violet-100 px-3 py-2 text-[#77768f] hover:bg-violet-50">×</button>
             </div>
+            <label className="bm-network-search-label">Find a network
+              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search networks" className="bm-network-search-input" />
+            </label>
             <div className="mt-5 grid gap-2 sm:grid-cols-2">
               {filtered.map((network) => (
                 <button key={network.id} type="button" disabled={Boolean(requestingPlatform)} onClick={() => network.live ? openConnect(network.id) : void requestInterest(network.id)} className="flex items-center gap-3 rounded-xl border border-[#D8E3ED] bg-white p-3 text-left transition hover:border-[#F39530] hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-45">

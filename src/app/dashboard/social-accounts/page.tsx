@@ -4,19 +4,7 @@ import Link from "next/link";
 import SocialAccountsControl from "./social-accounts-control";
 import { listMyWorkspacesAndBrands, getActiveWorkspace } from "@/lib/workspaces/workspace-service";
 import { inferAnalyticsPermissionState, normalizeSocialScopes } from "@/lib/social/social-scopes";
-
-const platformMark = (platform: string) =>
-  platform === "instagram" ? "◎" : platform === "facebook" ? "f" : platform === "linkedin" ? "in" : "•";
-
-const platformLabel = (platform: string) =>
-  platform.charAt(0).toUpperCase() + platform.slice(1);
-
-const platformTone = (platform: string) => {
-  if (platform === "instagram") return "from-fuchsia-300/20 via-pink-300/10 to-orange-300/10 border-fuchsia-200/15";
-  if (platform === "facebook") return "from-blue-300/20 to-cyan-300/10 border-blue-200/15";
-  if (platform === "linkedin") return "from-sky-300/20 to-blue-300/10 border-sky-200/15";
-  return "from-white/10 to-white/[0.03] border-white/10";
-};
+import SocialPlatformIcon from "@/components/social-platform-icon";
 
 export default async function SocialAccountsPage({ searchParams }: { searchParams: Promise<{ brandId?: string }> }) {
   const supabase = await createClient();
@@ -53,7 +41,16 @@ export default async function SocialAccountsPage({ searchParams }: { searchParam
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 shadow-[0_0_12px_rgba(110,231,183,.8)]" />
                 Brand channels
               </div>
-              <h1 className="text-3xl font-semibold tracking-[-0.045em] sm:text-4xl">Accounts</h1>
+              <h1 className="text-3xl font-semibold tracking-[-0.045em] sm:text-4xl">Every channel. One place.</h1>
+              <p className="bm-account-hero-description">Connect accounts and manage them by brand, without mixing destinations.</p>
+              <div className="bm-account-hero-platforms" aria-label="Supported or planned integrations">
+                {["facebook", "instagram", "linkedin", "threads", "bluesky", "tiktok", "x", "youtube"].map((platform) => (
+                  <span key={platform} className="bm-account-hero-platform" data-platform={platform} title={platform === "youtube" ? "YouTube (planned)" : platform}>
+                    <SocialPlatformIcon platform={platform} size={19} />
+                  </span>
+                ))}
+                <span className="bm-account-hero-platform-caption">Integrations</span>
+              </div>
               <Link href="/dashboard/publishing/visibility" className="mt-4 inline-flex rounded-xl border border-cyan-200/20 bg-cyan-200/[.06] px-4 py-2 text-xs font-semibold text-cyan-100">
                 Publishing checks
               </Link>
@@ -63,9 +60,10 @@ export default async function SocialAccountsPage({ searchParams }: { searchParam
               </Link>
 
             </div>
-            <div className="rounded-2xl border border-white/10 bg-white/[0.045] px-4 py-3 text-right">
-              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/50">Brand</p>
-              <p className="mt-1 text-sm font-semibold text-white/80">{activeBrand?.name ?? "No brand selected"}</p>
+            <div className="bm-active-brand-badge rounded-2xl border border-white/10 bg-white/[0.045] px-4 py-3">
+              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/50">CURRENT BRAND</p>
+              <p className="mt-1 text-sm font-semibold text-white/90">{activeBrand?.name ?? "No brand selected"}</p>
+              <Link href="/dashboard/brands" className="bm-active-brand-change">Change brand ↗</Link>
             </div>
           </div>
         </section>

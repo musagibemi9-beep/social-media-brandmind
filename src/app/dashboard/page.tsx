@@ -17,7 +17,7 @@ export default async function DashboardPage() {
       ? supabase.from("social_accounts").select("id,brand_id,platform,account_name,username,status").in("brand_id", brandIds)
       : Promise.resolve({ data: [] }),
     brandIds.length
-      ? supabase.from("content_items").select("id,brand_id,title,caption,status,updated_at,published_at,scheduled_at").in("brand_id", brandIds).order("updated_at", { ascending: false }).limit(30)
+      ? supabase.from("content_items").select("id,brand_id,title,caption,media_urls,status,updated_at,published_at,scheduled_at").in("brand_id", brandIds).order("updated_at", { ascending: false }).limit(30)
       : Promise.resolve({ data: [] }),
   ]);
 
@@ -39,6 +39,9 @@ export default async function DashboardPage() {
   const upcoming = targetRows.filter((target) => target.status === "queued" && target.scheduled_at && new Date(target.scheduled_at) >= new Date()).slice(0, 5);
   const contentById = new Map(items.map((item) => [item.id, item]));
   const accountById = new Map(allAccounts.map((account) => [account.id, account]));
+  const brandById = new Map(brands.map((brand) => [brand.id, brand]));
+  const linkedPlatforms = [...new Set(connectedAccounts.map((account) => account.platform))];
+  const platformNames: Record<string, string> = { facebook: "Facebook", instagram: "Instagram", linkedin: "LinkedIn", x: "X", bluesky: "Bluesky", threads: "Threads", tiktok: "TikTok", youtube: "YouTube" };
   const activityDays = Array.from({ length: 7 }, (_, index) => {
     const date = new Date();
     date.setHours(0, 0, 0, 0);
@@ -74,11 +77,55 @@ export default async function DashboardPage() {
         <div><h1>Overview <span aria-hidden="true">✦</span></h1></div>
         <span className="bm-v4-workspace">{activeWorkspace?.name ?? "Workspace"}</span>
       </header>
-      <section className="bm-v4-hero" aria-label="Your social growth hub">
-        <div className="bm-v4-hero-copy"><h2>What’s next?</h2></div>
-        <div className="bm-v4-hero-actions"><Link href="/dashboard/content-studio"><span>＋</span>Create</Link><Link href="/ideation-studio" target="_blank" rel="noopener noreferrer"><span>▦</span>Plan</Link><Link href="/dashboard/calendar"><span>◷</span>Calendar</Link></div>
+      <section className="bm-v4-hero bm-command-hero" aria-label="All-in-one social media workspace">
+        <div className="bm-command-intro">
+          <span className="bm-command-eyebrow"><span className="bm-command-spark" aria-hidden="true">✦</span> SOCIAL COMMAND CENTER</span>
+          <h2>Every brand. <span>Every channel.</span><br />One place.</h2>
+          <p>Create, schedule and track content while keeping brands separate.</p>
+          <div className="bm-command-facts" aria-label="Current workspace activity">
+            <span><strong>{brands.length}</strong> brand{brands.length === 1 ? "" : "s"}</span>
+            <span><strong>{connectedAccounts.length}</strong> connected account{connectedAccounts.length === 1 ? "" : "s"}</span>
+            <span><strong>{linkedPlatforms.length}</strong> network{linkedPlatforms.length === 1 ? "" : "s"}</span>
+          </div>
+          <div className="bm-v4-hero-actions bm-command-actions">
+            <Link href="/dashboard/content-studio"><span>＋</span>Create post</Link>
+            <Link href="/dashboard/social-accounts"><span>◎</span>Connect accounts</Link>
+            <Link href="/dashboard/brands"><span>◈</span>Brands</Link>
+          </div>
+        </div>
+        <div className="bm-command-network-panel">
+          <div className="bm-command-panel-top"><span>YOUR NETWORKS</span><span className="bm-command-live-dot" aria-label="Live account summary" /></div>
+          <div className="bm-command-network-icons">
+            {linkedPlatforms.length ? linkedPlatforms.slice(0, 8).map((platform) => (
+              <Link key={platform} href="/dashboard/social-accounts" title={platformNames[platform] ?? platform}
+                data-platform={platform} className="bm-command-platform-icon">
+                <SocialPlatformIcon platform={platform} size={25} />
+              </Link>
+            )) : <p>No channels connected yet.</p>}
+          </div>
+          <div className="bm-command-panel-footer">
+            <span>{linkedPlatforms.length ? "Connected to this workspace" : "Start with your first channel"}</span>
+            <Link href="/dashboard/social-accounts">Manage <span aria-hidden="true">↗</span></Link>
+          </div>
+        </div>
       </section>
       {brands.length === 0 ? <section className="bm-v4-empty"><h2>Create your first brand</h2><Link href="/dashboard/brands">Create a brand →</Link></section> : <>
+      <section className="bm-home-brands" aria-label="Manage brands separately">
+        <div className="bm-home-brands-header"><h2>Brand spaces</h2><Link href="/dashboard/brands">View all →</Link></div>
+        <div className="bm-home-brand-rail">
+          {brands.slice(0, 6).map((brand) => {
+            const brandLinked = connectedAccounts.filter((account) => account.brand_id === brand.id);
+            const brandPlatforms = [...new Set(brandLinked.map((account) => account.platform))];
+            return <Link href={`/dashboard/social-accounts?brandId=${encodeURIComponent(brand.id)}`} key={brand.id}
+              className="bm-home-brand-chip" title={`Open accounts for ${brand.name}`}>
+              <span className="bm-home-brand-avatar" aria-hidden="true">{brand.name.slice(0, 2).toUpperCase()}</span>
+              <span className="bm-home-brand-info"><strong>{brand.name}</strong><small>{brandLinked.length} linked · {brandPlatforms.length} network{brandPlatforms.length === 1 ? "" : "s"}</small></span>
+              <span className="bm-home-brand-arrow" aria-hidden="true">↗</span>
+            </Link>;
+          })}
+          <Link href="/dashboard/brands" className="bm-home-brand-add"><span aria-hidden="true">＋</span><span>Add brand</span></Link>
+        </div>
+      </section>
       <section className="bm-v4-metrics" aria-label="Publishing metrics from recent content">{metrics.map(m=><Link href={m.href} key={m.label} className={"bm-v4-metric bm-v4-"+m.tone}><span className="bm-v4-metric-icon">{m.icon}</span><span><small>{m.label}</small><strong>{m.value}</strong></span></Link>)}</section>
       <details className="bm-v4-data-note"><summary className="cursor-pointer">About these numbers</summary><p className="mt-1">Based on the latest 30 posts and their destinations, not lifetime analytics.</p></details>
       <nav className="bm-v4-quick" aria-label="Creative workflow">{quickLinks.map(link=><Link href={link.href} key={link.title}><span className="bm-v4-quick-icon">{link.icon}</span><span><strong>{link.title}</strong></span><span className="bm-v4-arrow">›</span></Link>)}</nav>
@@ -86,7 +133,17 @@ export default async function DashboardPage() {
         <section className="bm-v4-panel bm-v4-content">
           <div className="bm-v4-panel-head"><div><h2>Recent posts</h2></div><Link href="/dashboard/content">View Library →</Link></div>
           {!items.length ? <div className="bm-v4-empty"><p>No posts yet.</p><Link href="/dashboard/content-studio">Create a post →</Link></div> :
-          <div className="bm-v4-post-grid">{items.slice(0,4).map(item=><Link key={item.id} href="/dashboard/content" className="bm-v4-post"><div className="bm-v4-post-body"><div className="bm-v4-post-top"><span className="bm-v4-post-indicator" aria-hidden="true">{item.status==="published"?"↗":item.status==="draft"?"✎":"▦"}</span><h3>{item.title || "Untitled content"}</h3></div><p>{item.caption || "No caption added"}</p><div><span className={"bm-v4-status bm-v4-status-"+item.status}>{item.status}</span><time>{formatDate(item.updated_at)}</time></div></div></Link>)}</div>}
+          <div className="bm-v4-post-grid">{items.slice(0,4).map(item=>{
+            const thumbnail = Array.isArray(item.media_urls) ? item.media_urls.find((url): url is string => typeof url === "string" && /^https:\/\//i.test(url) && /\.(?:png|jpe?g|webp)(?:\?|$)/i.test(url)) : undefined;
+            return <Link key={item.id} href={`/dashboard/content-studio?contentId=${encodeURIComponent(item.id)}`} className="bm-v4-post bm-visual-recent-post">
+              {thumbnail ? <img src={thumbnail} alt="" loading="lazy" className="bm-recent-post-thumb" /> : <span className="bm-recent-post-fallback" aria-hidden="true">✎</span>}
+              <div className="bm-v4-post-body">
+                <div className="bm-v4-post-top"><h3>{item.title || "Untitled content"}</h3></div>
+                <p>{item.caption || "No caption added"}</p>
+                <div className="bm-recent-post-meta"><span className={"bm-v4-status bm-v4-status-"+item.status}>{item.status}</span><span>{brandById.get(item.brand_id)?.name ?? "Brand"}</span><time>{formatDate(item.updated_at)}</time></div>
+              </div>
+            </Link>;
+          })}</div>}
         </section>
         <section className="bm-v4-panel bm-v4-calendar">
           <div className="bm-v4-panel-head"><div><h2>Calendar</h2></div><Link href="/dashboard/calendar">Open →</Link></div>
