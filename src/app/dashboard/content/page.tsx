@@ -210,7 +210,24 @@ export default async function ContentLibraryPage({
 
   if (activeBrandIds.length) contentQuery = contentQuery.in("brand_id", activeBrandIds);
   if (allowedBrandFilter) contentQuery = contentQuery.eq("brand_id", allowedBrandFilter);
-  if (allowedPlatformFilter) contentQuery = contentQuery.eq("platform", allowedPlatformFilter);
+  // A content item can target several providers while its own platform field
+  // is "multi-platform". Filter through real publishing destinations instead.
+  let platformFilterError: string | null = null;
+  if (allowedPlatformFilter) {
+    const scopedBrandIds = allowedBrandFilter ? [allowedBrandFilter] : activeBrandIds;
+    const { data: matchingTargets, error: targetFilterError } = await supabase
+      .from("content_targets")
+      .select("content_id,social_accounts!inner(brand_id,platform)")
+      .eq("social_accounts.platform", allowedPlatformFilter)
+      .in("social_accounts.brand_id", scopedBrandIds);
+    if (targetFilterError) {
+      platformFilterError = "Could not filter by network. Please retry.";
+    } else {
+      const contentIds = Array.from(new Set((matchingTargets ?? []).map((target) => target.content_id)));
+      // Keep the active brand filter in effect even when a post targets other brands.
+      contentQuery = contentQuery.in("id", contentIds.length ? contentIds : ["00000000-0000-0000-0000-000000000000"]);
+    }
+  }
 
   // Needs attention is a target-level state: one channel can fail while another succeeds.
   let failedTargetsForDisplay: FailedTarget[] = [];
@@ -235,7 +252,10 @@ export default async function ContentLibraryPage({
 
   if (query) contentQuery = contentQuery.or(`title.ilike.%${query}%,caption.ilike.%${query}%`);
 
-  const { data: items, error, count } = await contentQuery;
+  const { data: items, error: contentError, count } = platformFilterError
+    ? { data: null, error: null, count: 0 }
+    : await contentQuery;
+  const error = platformFilterError || contentError;
   const totalPages = Math.max(1, Math.ceil((count ?? 0) / pageSize));
 
   return (
@@ -279,7 +299,7 @@ export default async function ContentLibraryPage({
               {workspaceBrands.map((brand) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}
             </select>
           </label>
-          <label>Network
+          <label>Publishing destination
             <select name="platform" defaultValue={allowedPlatformFilter} aria-label="Filter posts by network">
               <option value="">All networks</option>
               {allowedPlatforms.map((platform) => <option key={platform} value={platform}>{platform === "x" ? "X" : platformLabel(platform)}</option>)}
@@ -298,7 +318,7 @@ export default async function ContentLibraryPage({
           </div>
         ) : null}
         {error ? (
-          <div className="mt-6 rounded-2xl border border-red-300/15 bg-red-300/[0.05] p-5 text-sm text-red-200">Could not load your content.</div>
+          <div role="alert" className="mt-6 rounded-2xl border border-red-300/15 bg-red-300/[0.05] p-5 text-sm text-red-200">{platformFilterError || "Could not load your content."}</div>
         ) : !items?.length ? (
           <div className="mt-6 rounded-[26px] border border-dashed border-white/[0.10] bg-white/[0.02] p-12 text-center">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-white/[0.05] text-xl text-white/25">✦</div>

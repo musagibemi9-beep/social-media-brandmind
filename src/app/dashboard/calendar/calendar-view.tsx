@@ -193,6 +193,13 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
             </button>
           ))}
         </div>
+        {viewMode === "agenda" && (
+          <div className="bm-agenda-navigation" role="group" aria-label="Browse weeks">
+            <button type="button" onClick={() => moveMonth(-1)} aria-label="Previous seven days">←</button>
+            <button type="button" onClick={goToday}>Today</button>
+            <button type="button" onClick={() => moveMonth(1)} aria-label="Next seven days">→</button>
+          </div>
+        )}
         <label className="bm-calendar-status-filter">Show
           <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)} aria-label="Filter calendar by publishing status">
             <option value="all">All posts</option><option value="queued">Scheduled</option>
@@ -201,7 +208,7 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
         </label>
       </div>
     <div className="bm-calendar-layout mt-4 grid gap-5 xl:grid-cols-[minmax(0,1fr)_370px]">
-      <section className="bm-calendar-panel bm-calendar-month-panel bm-reveal overflow-hidden rounded-[26px] border border-white/[0.08] bg-white/[0.025] shadow-[0_24px_70px_rgba(0,0,0,.18)]">
+      {viewMode !== "agenda" && <section className="bm-calendar-panel bm-calendar-month-panel bm-reveal overflow-hidden rounded-[26px] border border-white/[0.08] bg-white/[0.025] shadow-[0_24px_70px_rgba(0,0,0,.18)]">
         <div className="bm-calendar-month-heading flex flex-col justify-between gap-4 border-b border-white/[0.07] p-5 sm:flex-row sm:items-center sm:p-6">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-blue-600">Publishing schedule</p>
@@ -299,13 +306,13 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
             );
           })}
         </div>
-      </section>
+      </section>}
 
       <aside className="bm-calendar-panel bm-calendar-agenda bm-reveal rounded-[26px] border border-white/[0.08] bg-white/[0.025] p-5 shadow-[0_24px_70px_rgba(0,0,0,.16)] sm:p-6">
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-blue-600">Daily schedule</p>
-            <h2 className="mt-2 text-xl font-semibold tracking-[-0.02em]">{viewMode === "agenda" ? "Next 7 days" : new Intl.DateTimeFormat("en-US", { weekday: "long", month: "short", day: "numeric" }).format(selectedDate)}</h2>
+            <h2 className="mt-2 text-xl font-semibold tracking-[-0.02em]">{viewMode === "agenda" ? `Agenda · ${new Intl.DateTimeFormat("en-UG", { month: "short", day: "numeric" }).format(selectedDate)} – ${new Intl.DateTimeFormat("en-UG", { month: "short", day: "numeric" }).format(new Date(agendaEnd.getTime() - 86400000))}` : new Intl.DateTimeFormat("en-US", { weekday: "long", month: "short", day: "numeric" }).format(selectedDate)}</h2>
           </div>
           <button type="button" onClick={() => { const next = new Date(selectedDate); const now = new Date(); next.setHours(sameDay(next, now) ? now.getHours() + 1 : 10, 0, 0, 0); setCreateAt(`${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}-${String(next.getDate()).padStart(2, "0")}T${String(next.getHours()).padStart(2, "0")}:${String(next.getMinutes()).padStart(2, "0")}`); }} className="bm-action-primary rounded-xl bg-white px-3 py-2 text-xs font-bold text-zinc-950">+ Create</button>
         </div>
