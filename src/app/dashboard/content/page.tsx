@@ -248,7 +248,7 @@ export default async function ContentLibraryPage({
         <div className="mt-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex gap-2 overflow-x-auto pb-1">
             {filters.map(([label, value]) => (
-              <Link key={value} href={hrefFor(1, value)} className={`shrink-0 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${(status ?? "all") === value ? "border-white/[0.12] bg-white/[0.09] text-white" : "border-white/[0.07] bg-white/[0.025] text-white/35 hover:text-white/65"}`}>{label}</Link>
+              <Link key={value} href={hrefFor(1, value)} aria-current={(status ?? "all") === value ? "page" : undefined} className={`shrink-0 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${(status ?? "all") === value ? "border-white/[0.12] bg-white/[0.09] text-white" : "border-white/[0.07] bg-white/[0.025] text-white/35 hover:text-white/65"}`}>{label}</Link>
             ))}
           </div>
           <form className="flex w-full gap-2 lg:max-w-sm" method="get">

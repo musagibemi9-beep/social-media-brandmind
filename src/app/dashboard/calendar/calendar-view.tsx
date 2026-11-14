@@ -200,6 +200,7 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
                 className="bm-calendar-day"
                 data-count={dayItems.length}
                 data-selected={isSelected}
+                data-today={isToday}
                 aria-label={`${new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric" }).format(date)}`}
               >
                 <div className="flex items-start justify-between gap-1">

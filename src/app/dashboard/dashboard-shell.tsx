@@ -305,7 +305,7 @@ export default function DashboardShell({
                 <span className="ml-auto rounded-md border border-white/10 px-1.5 py-0.5 text-[9px] text-white/25">Ctrl K</span>
               </button>
               <div className="ml-auto flex items-center gap-2.5">
-                <div className="bm-theme-control hidden sm:block">
+                <div className="bm-theme-control">
                   <button
                     type="button"
                     aria-haspopup="menu"

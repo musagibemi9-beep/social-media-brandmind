@@ -695,3 +695,86 @@
 .bm-app[data-theme] .bm-content-studio img[src]:not([src^="data:"]){object-fit:contain!important}
 .bm-app[data-theme] .bm-library-page img{object-fit:contain!important}
 @media(max-width:720px){.bm-app[data-theme] .bm-calendar-chip-thumb{width:16px;height:16px}}
+
+
+/* Dialogs and menus: match the selected theme instead of hard-coded white/dark. */
+.bm-app[data-theme] .bm-connect-context-dialog,
+.bm-app[data-theme] .bm-accounts-page [role="dialog"],
+.bm-app[data-theme] .bm-content-studio [role="dialog"]{
+ background:var(--rs-elevated)!important;border:1px solid var(--rs-border)!important;
+ color:var(--rs-ink)!important;border-radius:19px!important;box-shadow:0 24px 70px #091B3940!important
+}
+.bm-app[data-theme] .bm-connect-context-dialog :is(h2,h3,label,summary),
+.bm-app[data-theme] .bm-accounts-page [role="dialog"] :is(h2,h3,label,summary){
+ color:var(--rs-ink)!important
+}
+.bm-app[data-theme] .bm-connect-context-dialog :is(p,small),
+.bm-app[data-theme] .bm-accounts-page [role="dialog"] :is(p,small){
+ color:var(--rs-copy)!important
+}
+.bm-app[data-theme] .bm-accounts-page [role="dialog"] .grid>button{
+ background:var(--rs-surface)!important;color:var(--rs-ink)!important;
+ border:1px solid var(--rs-border)!important;border-radius:13px!important;
+}
+.bm-app[data-theme] .bm-accounts-page [role="dialog"] .grid>button:hover{
+ background:var(--rs-soft)!important;border-color:var(--rs-blue)!important;
+ transform:translateY(-2px)!important;box-shadow:var(--rs-shadow)!important
+}
+.bm-app[data-theme] .bm-accounts-page [role="dialog"] .grid>button :is(span){
+ color:var(--rs-copy)!important
+}
+.bm-app[data-theme] .bm-accounts-page [role="dialog"] .grid>button span[class*="font-semibold"]{
+ color:var(--rs-ink)!important
+}
+.bm-app[data-theme] .bm-connect-context-dialog :is(input,select){
+ background:var(--rs-surface)!important;border:1px solid var(--rs-border-strong)!important;
+ color:var(--rs-ink)!important
+}
+.bm-app[data-theme] .bm-connect-context-dialog option{
+ background:var(--rs-elevated)!important;color:var(--rs-ink)!important
+}
+.bm-app[data-theme] .bm-connect-context-dialog details{
+ background:var(--rs-soft)!important;border-color:var(--rs-border)!important
+}
+.bm-app[data-theme] .bm-connect-context-dialog button[class*="bg-white"]{
+ background:#2643D9!important;color:#FFF!important;border-color:#2643D9!important
+}
+.bm-app[data-theme] .bm-content-studio>div>div.mt-6>details{
+ background:var(--rs-surface)!important;border:1px solid var(--rs-border)!important;
+ border-radius:15px!important;box-shadow:var(--rs-shadow)!important
+}
+.bm-app[data-theme] .bm-content-studio>div>div.mt-6>details>summary{
+ color:var(--rs-blue)!important
+}
+.bm-app[data-theme] [role="dialog"][aria-label="Search BrandMind"]>div{
+ background:var(--rs-elevated)!important;color:var(--rs-ink)!important;
+ border:1px solid var(--rs-border)!important;border-radius:18px!important
+}
+.bm-app[data-theme] [role="dialog"][aria-label="Search BrandMind"] :is(a,p,span,kbd){
+ color:var(--rs-copy)!important
+}
+.bm-app[data-theme] [role="dialog"][aria-label="Search BrandMind"] input{
+ background:var(--rs-surface)!important;color:var(--rs-ink)!important
+}
+.bm-app[data-theme] .bm-topbar .bm-theme-control{position:relative;flex-shrink:0}
+.bm-app[data-theme] .bm-topbar .bm-theme-control>button{min-width:38px;min-height:38px}
+.bm-app[data-theme] .bm-library-page .flex.gap-2.overflow-x-auto a[aria-current="page"]{
+ background:var(--rs-blue)!important;color:#FFFFFF!important;border-color:var(--rs-blue)!important
+}
+.bm-app[data-theme] .bm-account-card [class*="text-emerald"]{color:var(--rs-success)!important}
+.bm-app[data-theme] .bm-account-card [class*="text-rose"]{color:var(--rs-danger)!important}
+.bm-app[data-theme] .bm-account-card [class*="text-amber"]{color:var(--rs-warning)!important}
+.bm-app[data-theme] .bm-library-page article span[class*="text-red"],
+.bm-app[data-theme] .bm-library-page article span[class*="text-rose"]{color:var(--rs-danger)!important}
+.bm-app[data-theme] .bm-library-page article span[class*="text-emerald"]{color:var(--rs-success)!important}
+/* Keep selected calendar day distinguishable in every color scheme. */
+.bm-app[data-theme] .bm-calendar-day[data-today="true"] .bm-calendar-day-number{
+ background:#2643D9!important;color:#FFFFFF!important;font-weight:800!important
+}
+.bm-app[data-theme] .bm-calendar-day[data-today="true"][data-selected="true"]{
+ box-shadow:inset 0 0 0 2px var(--rs-blue)!important
+}
+@media(max-width:550px){
+ .bm-app[data-theme] .bm-topbar .bm-theme-control{display:block!important}
+ .bm-app[data-theme] .bm-topbar .bm-theme-control .bm-theme-menu{right:0;left:auto}
+}
