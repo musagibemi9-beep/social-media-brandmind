@@ -71,6 +71,8 @@ function formatTime(value: string) {
 
 export default function CalendarView({ items, brands, accounts }: { items: CalendarItem[]; brands: { id: string; name: string; websiteUrl: string | null }[]; accounts: { id: string; brand_id: string; platform: string; account_name: string | null; username: string | null; status: string; provider_account_id: string }[] }) {
   const [month, setMonth] = useState(() => new Date());
+  const [viewMode, setViewMode] = useState<"month" | "week" | "agenda">("month");
+  const [statusFilter, setStatusFilter] = useState<"all" | "queued" | "published" | "failed">("all");
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [busyId, setBusyId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState("");
@@ -107,6 +109,10 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
     finally { setBusyId(null); }
   }
 
+  const filteredItems = useMemo(() => items.filter((item) =>
+    statusFilter === "all" || item.status === statusFilter,
+  ), [items, statusFilter]);
+
   const days = useMemo(() => {
     const first = new Date(month.getFullYear(), month.getMonth(), 1);
     const start = new Date(first);
@@ -124,7 +130,7 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
 
   const itemsByDay = useMemo(() => {
     const map = new Map<string, CalendarItem[]>();
-    for (const item of items) {
+    for (const item of filteredItems) {
       if (!item.scheduled_at) continue;
       const date = new Date(item.scheduled_at);
       const key = localDateKey(date);
@@ -133,12 +139,42 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
       map.set(key, current);
     }
     return map;
-  }, [items]);
+  }, [filteredItems]);
 
-  const selectedItems = items.filter((item) => item.scheduled_at && sameDay(new Date(item.scheduled_at), selectedDate));
+  const visibleDays = useMemo(() => {
+    if (viewMode !== "week") return days;
+    const start = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate());
+    start.setDate(start.getDate() - start.getDay());
+    return Array.from({ length: 7 }, (_, index) => {
+      const date = new Date(start);
+      date.setDate(start.getDate() + index);
+      return date;
+    });
+  }, [days, selectedDate, viewMode]);
+
+  const selectedItems = filteredItems.filter((item) =>
+    item.scheduled_at && sameDay(new Date(item.scheduled_at), selectedDate),
+  );
+  const agendaEnd = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate() + 7);
+  const agendaStart = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate());
+  const agendaItems = filteredItems.filter((item) =>
+    item.scheduled_at && new Date(item.scheduled_at) >= agendaStart && new Date(item.scheduled_at) < agendaEnd,
+  ).sort((a, b) => new Date(a.scheduled_at!).getTime() - new Date(b.scheduled_at!).getTime());
+  const visibleAgenda = viewMode === "agenda" ? agendaItems : selectedItems;
 
   const moveMonth = (offset: number) => {
-    setMonth((current) => new Date(current.getFullYear(), current.getMonth() + offset, 1));
+    if (viewMode !== "month") {
+      const next = new Date(selectedDate);
+      next.setDate(selectedDate.getDate() + offset * 7);
+      setSelectedDate(next);
+      setMonth(new Date(next.getFullYear(), next.getMonth(), 1));
+      return;
+    }
+    setMonth((current) => {
+      const next = new Date(current.getFullYear(), current.getMonth() + offset, 1);
+      setSelectedDate(next);
+      return next;
+    });
   };
 
   const goToday = () => {
@@ -148,17 +184,33 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
   };
 
   return (
-    <div className="bm-calendar-layout mt-6 grid gap-5 xl:grid-cols-[minmax(0,1fr)_370px]">
+    <div className="bm-calendar-experience mt-5" data-view={viewMode}>
+      <div className="bm-calendar-toolbar" aria-label="Calendar display controls">
+        <div className="bm-calendar-views" role="group" aria-label="Calendar view">
+          {(["month", "week", "agenda"] as const).map((mode) => (
+            <button key={mode} type="button" aria-pressed={viewMode === mode} onClick={() => setViewMode(mode)}>
+              {mode[0].toUpperCase() + mode.slice(1)}
+            </button>
+          ))}
+        </div>
+        <label className="bm-calendar-status-filter">Show
+          <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)} aria-label="Filter calendar by publishing status">
+            <option value="all">All posts</option><option value="queued">Scheduled</option>
+            <option value="published">Published</option><option value="failed">Failed</option>
+          </select>
+        </label>
+      </div>
+    <div className="bm-calendar-layout mt-4 grid gap-5 xl:grid-cols-[minmax(0,1fr)_370px]">
       <section className="bm-calendar-panel bm-calendar-month-panel bm-reveal overflow-hidden rounded-[26px] border border-white/[0.08] bg-white/[0.025] shadow-[0_24px_70px_rgba(0,0,0,.18)]">
         <div className="bm-calendar-month-heading flex flex-col justify-between gap-4 border-b border-white/[0.07] p-5 sm:flex-row sm:items-center sm:p-6">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-blue-600">Publishing schedule</p>
-            <h2 className="mt-2 text-xl font-semibold tracking-[-0.02em]">{monthLabel(month)}</h2>
+            <h2 className="mt-2 text-xl font-semibold tracking-[-0.02em]">{viewMode === "month" ? monthLabel(month) : `Week of ${new Intl.DateTimeFormat("en-UG", { month: "short", day: "numeric" }).format(visibleDays[0])}`}</h2>
           </div>
           <div className="flex items-center gap-2">
             <button onClick={goToday} className="bm-calendar-nav-button rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2 text-xs font-semibold hover:bg-white/[0.06]">Today</button>
-            <button onClick={() => moveMonth(-1)} aria-label="Previous month" className="bm-calendar-nav-button rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2 text-sm font-semibold hover:bg-white/[0.06]">←</button>
-            <button onClick={() => moveMonth(1)} aria-label="Next month" className="bm-calendar-nav-button rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2 text-sm font-semibold text-white/60 hover:bg-white/[0.06]">→</button>
+            <button onClick={() => moveMonth(-1)} aria-label={viewMode === "month" ? "Previous month" : "Previous week"} className="bm-calendar-nav-button rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2 text-sm font-semibold hover:bg-white/[0.06]">←</button>
+            <button onClick={() => moveMonth(1)} aria-label={viewMode === "month" ? "Next month" : "Next week"} className="bm-calendar-nav-button rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2 text-sm font-semibold text-white/60 hover:bg-white/[0.06]">→</button>
           </div>
         </div>
 
@@ -170,8 +222,8 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
           ))}
         </div>
 
-        <div className="grid grid-cols-7">
-          {days.map((date) => {
+        <div className="grid grid-cols-7 bm-calendar-day-grid">
+          {visibleDays.map((date) => {
             const key = localDateKey(date);
             const dayItems = itemsByDay.get(key) ?? [];
             const inMonth = date.getMonth() === month.getMonth();
@@ -240,7 +292,7 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
                         {item.content?.title || "Untitled"}
                       </span>
                     ))}
-                    {dayItems.length > 3 && <span className="block px-1 text-[10px] font-semibold text-white/25">+{dayItems.length - 3} more</span>}
+                    {dayItems.length > 3 && <span className="bm-calendar-more-count block px-1 text-[10px] font-semibold">+{dayItems.length - 3} more</span>}
                   </span>
                 </button>
               </div>
@@ -253,18 +305,18 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-blue-600">Daily schedule</p>
-            <h2 className="mt-2 text-xl font-semibold tracking-[-0.02em]">{new Intl.DateTimeFormat("en-US", { weekday: "long", month: "short", day: "numeric" }).format(selectedDate)}</h2>
+            <h2 className="mt-2 text-xl font-semibold tracking-[-0.02em]">{viewMode === "agenda" ? "Next 7 days" : new Intl.DateTimeFormat("en-US", { weekday: "long", month: "short", day: "numeric" }).format(selectedDate)}</h2>
           </div>
           <button type="button" onClick={() => { const next = new Date(selectedDate); const now = new Date(); next.setHours(sameDay(next, now) ? now.getHours() + 1 : 10, 0, 0, 0); setCreateAt(`${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}-${String(next.getDate()).padStart(2, "0")}T${String(next.getHours()).padStart(2, "0")}:${String(next.getMinutes()).padStart(2, "0")}`); }} className="bm-action-primary rounded-xl bg-white px-3 py-2 text-xs font-bold text-zinc-950">+ Create</button>
         </div>
 
         {feedback && <p aria-live="polite" className="mt-3 rounded-xl border border-violet-200 bg-violet-50 px-3 py-2 text-xs text-violet-800">{feedback}</p>}
         <div className="mt-5 space-y-3">
-          {!selectedItems.length ? (
+          {!visibleAgenda.length ? (
             <div className="rounded-2xl border border-dashed border-white/[0.08] bg-white/[0.02] p-5 text-sm text-white/30">
-              No scheduled content for this day.
+              {viewMode === "agenda" ? "No posts in the next seven days." : "No posts for this day."}
             </div>
-          ) : selectedItems.map((item) => (
+          ) : visibleAgenda.map((item) => (
             <article key={item.id} draggable={item.status !== "published" && item.status !== "publishing"} onDragStart={(event) => { event.dataTransfer.setData("text/brandmind-target", item.id); event.dataTransfer.effectAllowed = "move"; }} className="group rounded-2xl border border-white/[0.07] bg-black/10 p-4 transition hover:border-violet-200/70 hover:shadow-md">
               <div className="flex items-center justify-between gap-3">
                 <span className="flex min-w-0 items-center gap-2 text-xs font-semibold capitalize text-white/70">
@@ -273,6 +325,7 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
                 </span>
                 <span className="shrink-0 text-xs font-semibold text-white/30">{item.scheduled_at ? formatTime(item.scheduled_at) : "Unscheduled"}</span>
               </div>
+              {viewMode === "agenda" && <p className="bm-agenda-item-date">{new Intl.DateTimeFormat("en-UG", { month: "short", day: "numeric", weekday: "short" }).format(new Date(item.scheduled_at!))} · {item.brand?.name ?? "Brand"}</p>}
               <div className="mt-3 flex min-w-0 items-center gap-3">
                 {mediaThumbnail(item.content?.media_urls) ? <img src={mediaThumbnail(item.content?.media_urls)!} alt="" draggable={false} loading="lazy" className="bm-calendar-agenda-thumb h-16 w-16 shrink-0 rounded-xl object-contain" /> : null}
                 <p className="min-w-0 font-semibold text-white/85">{item.content?.title || "Untitled content"}</p>
@@ -289,6 +342,7 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
           ))}
         </div>
       </aside>
+      </div>
       {createAt && <ContentStudio brands={brands} accounts={accounts} initialScheduledAt={createAt} onClose={() => { setCreateAt(null); router.refresh(); }} />}
     </div>
   );

@@ -141,11 +141,13 @@ function SocialPreview({ item }: { item: any }) {
 export default async function ContentLibraryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; q?: string; page?: string }>;
+  searchParams: Promise<{ status?: string; q?: string; page?: string; brand?: string; platform?: string }>;
 }) {
   const params = await searchParams;
   const status = params.status && params.status !== "all" ? params.status : null;
   const query = params.q?.trim() ?? "";
+  const brandFilter = params.brand ?? "";
+  const platformFilter = params.platform ?? "";
   const requestedPage = Number(params.page);
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? Math.min(requestedPage, 10000) : 1;
   const pageSize = 24;
@@ -154,6 +156,8 @@ export default async function ContentLibraryPage({
     const next = new URLSearchParams();
     if (statusFilter && statusFilter !== "all") next.set("status", statusFilter);
     if (query) next.set("q", query);
+    if (brandFilter) next.set("brand", brandFilter);
+    if (platformFilter) next.set("platform", platformFilter);
     if (pageNumber > 1) next.set("page", String(pageNumber));
     return "/dashboard/content" + (next.size ? "?" + next.toString() : "");
   }
@@ -167,7 +171,11 @@ export default async function ContentLibraryPage({
 
   const workspaces = await listMyWorkspacesAndBrands();
   const activeWorkspace = await getActiveWorkspace(workspaces);
-  const activeBrandIds = (activeWorkspace?.brands ?? []).map((brand) => brand.id);
+  const workspaceBrands = activeWorkspace?.brands ?? [];
+  const activeBrandIds = workspaceBrands.map((brand) => brand.id);
+  const allowedBrandFilter = activeBrandIds.includes(brandFilter) ? brandFilter : "";
+  const allowedPlatforms = ["facebook", "instagram", "linkedin", "threads", "bluesky", "x", "tiktok", "youtube", "pinterest"];
+  const allowedPlatformFilter = allowedPlatforms.includes(platformFilter) ? platformFilter : "";
 
   if (!activeWorkspace || !activeBrandIds.length) {
     return (
@@ -201,6 +209,8 @@ export default async function ContentLibraryPage({
     .range(offset, offset + pageSize - 1);
 
   if (activeBrandIds.length) contentQuery = contentQuery.in("brand_id", activeBrandIds);
+  if (allowedBrandFilter) contentQuery = contentQuery.eq("brand_id", allowedBrandFilter);
+  if (allowedPlatformFilter) contentQuery = contentQuery.eq("platform", allowedPlatformFilter);
 
   // Needs attention is a target-level state: one channel can fail while another succeeds.
   let failedTargetsForDisplay: FailedTarget[] = [];
@@ -245,19 +255,39 @@ export default async function ContentLibraryPage({
           </div>
         </header>
 
-        <div className="mt-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="bm-library-toolbar mt-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex gap-2 overflow-x-auto pb-1">
             {filters.map(([label, value]) => (
               <Link key={value} href={hrefFor(1, value)} aria-current={(status ?? "all") === value ? "page" : undefined} className={`shrink-0 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${(status ?? "all") === value ? "border-white/[0.12] bg-white/[0.09] text-white" : "border-white/[0.07] bg-white/[0.025] text-white/35 hover:text-white/65"}`}>{label}</Link>
             ))}
           </div>
-          <form className="flex w-full gap-2 lg:max-w-sm" method="get">
+          <form className="bm-library-search flex w-full gap-2 lg:max-w-sm" method="get">
             {status && <input type="hidden" name="status" value={status} />}
-            <input name="q" defaultValue={query} placeholder="Search content…" className="min-w-0 flex-1 rounded-xl border border-white/[0.08] bg-white/[0.025] px-4 py-2.5 text-xs text-white outline-none placeholder:text-white/20 focus:border-violet-300/35" />
+            {allowedBrandFilter && <input type="hidden" name="brand" value={allowedBrandFilter} />}
+            {allowedPlatformFilter && <input type="hidden" name="platform" value={allowedPlatformFilter} />}
+            <input name="q" defaultValue={query} aria-label="Search posts" placeholder="Search posts…" className="min-w-0 flex-1 rounded-xl border border-white/[0.08] bg-white/[0.025] px-4 py-2.5 text-xs text-white outline-none placeholder:text-white/20 focus:border-violet-300/35" />
             <button className="rounded-xl border border-white/[0.08] bg-white/[0.05] px-4 py-2.5 text-xs font-semibold text-white/65">Search</button>
           </form>
         </div>
 
+        <form className="bm-library-scope mt-3" method="get" aria-label="Filter posts by brand and network">
+          {status && <input type="hidden" name="status" value={status} />}
+          {query && <input type="hidden" name="q" value={query} />}
+          <label>Brand
+            <select name="brand" defaultValue={allowedBrandFilter} aria-label="Filter posts by brand">
+              <option value="">All brands</option>
+              {workspaceBrands.map((brand) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}
+            </select>
+          </label>
+          <label>Network
+            <select name="platform" defaultValue={allowedPlatformFilter} aria-label="Filter posts by network">
+              <option value="">All networks</option>
+              {allowedPlatforms.map((platform) => <option key={platform} value={platform}>{platform === "x" ? "X" : platformLabel(platform)}</option>)}
+            </select>
+          </label>
+          <button type="submit">Apply</button>
+          {(allowedBrandFilter || allowedPlatformFilter || query || status) && <Link href="/dashboard/content" className="bm-library-clear">Clear</Link>}
+        </form>
         {!error && (count ?? 0) > 0 ? (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-white/50">
             <span>Showing {offset + 1}–{Math.min(offset + pageSize, count ?? 0)} of {count} posts · Page {page} of {totalPages}</span>
@@ -277,11 +307,11 @@ export default async function ContentLibraryPage({
             {!query && !status && <Link href="/dashboard/content-studio" className="mt-5 inline-block rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950">Create content</Link>}
           </div>
         ) : (
-          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          <div className="bm-library-card-grid mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             {items.map((item: any) => {
               const media = mediaList(item.media_urls);
               return (
-                <article key={item.id} className="flex min-w-0 flex-col rounded-2xl border border-white/[0.08] bg-white/[0.025] p-3 transition hover:border-violet-200/70">
+                <article key={item.id} className="bm-library-post-card flex min-w-0 flex-col rounded-2xl border border-white/[0.08] bg-white/[0.025] p-3 transition hover:border-violet-200/70">
                   <div className="flex h-full min-w-0 flex-col gap-2.5">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
