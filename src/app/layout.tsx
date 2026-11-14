@@ -16,6 +16,8 @@ import "./brandmind-phase1.css";
 import "./brandmind-phase2.css";
 // Phase 3: modern calendar, library, analytics, plans and settings.
 import "./brandmind-phase3.css";
+// Phase 4: workspace-safe search and functional cross-page polish.
+import "./brandmind-phase4.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",

@@ -1,0 +1,148 @@
+/* Phase 4 — interaction polish, true agenda mode and workspace-safe command search.
+   Scoped to authenticated BrandMind shell; no provider or payment changes. */
+.bm-app[data-theme]{
+ --p4-border:var(--p1-border);
+ --p4-surface:var(--p1-surface);
+ --p4-soft:var(--p1-soft);
+ --p4-ink:var(--p1-text);
+ --p4-muted:var(--p1-muted);
+ --p4-accent:var(--p1-blue);
+}
+/* Search / quick navigation: visible options and actual brand/channel results. */
+body .bm-app[data-theme] [role="dialog"][aria-label="Search BrandMind"]{
+ background:rgba(6,14,30,.65)!important;
+ backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)
+}
+body .bm-app[data-theme] [role="dialog"][aria-label="Search BrandMind"]>div.relative{
+ background:var(--p4-surface)!important;color:var(--p4-ink)!important;
+ border:1px solid var(--p4-border)!important;border-radius:20px!important;
+ box-shadow:0 32px 100px #050A1B68!important
+}
+body .bm-app[data-theme] [role="dialog"][aria-label="Search BrandMind"]>div>div:first-child{
+ border-bottom:1px solid var(--p4-border)!important
+}
+body .bm-app[data-theme] [role="dialog"][aria-label="Search BrandMind"] input.bm-command-input{
+ background:transparent!important;color:var(--p4-ink)!important;border:0!important;
+ box-shadow:none!important;outline:none!important;font-size:14px!important;
+ min-height:39px!important
+}
+body .bm-app[data-theme] [role="dialog"][aria-label="Search BrandMind"] input.bm-command-input::placeholder{
+ color:var(--p4-muted)!important;opacity:1!important
+}
+body .bm-app[data-theme] [role="dialog"][aria-label="Search BrandMind"] kbd{
+ color:var(--p4-muted)!important;background:var(--p4-soft)!important;
+ border:1px solid var(--p4-border)!important;border-radius:7px!important
+}
+body .bm-app[data-theme] [role="dialog"][aria-label="Search BrandMind"] .bm-command-result{
+ min-height:47px!important;border:1px solid transparent!important;border-radius:12px!important;
+ background:transparent!important;color:var(--p4-ink)!important;
+ font-size:13px!important;font-weight:660!important;margin:3px 0!important;
+ transition:transform .16s ease,background-color .16s ease,border-color .16s ease!important
+}
+body .bm-app[data-theme] [role="dialog"][aria-label="Search BrandMind"] .bm-command-result:hover,
+body .bm-app[data-theme] [role="dialog"][aria-label="Search BrandMind"] .bm-command-result[data-selected="true"]{
+ background:var(--p4-soft)!important;border-color:var(--p4-border)!important;
+ color:var(--p4-ink)!important;transform:translateX(2px)!important
+}
+body .bm-app[data-theme] [role="dialog"][aria-label="Search BrandMind"] .bm-command-result>span:first-child{
+ background:linear-gradient(145deg,#3154D5,#6753CF)!important;color:#FFFFFF!important;
+ border-radius:10px!important;flex-shrink:0
+}
+body .bm-app[data-theme] [role="dialog"][aria-label="Search BrandMind"] .bm-command-result>span:first-child svg{
+ color:#FFFFFF!important
+}
+body .bm-app[data-theme] [role="dialog"][aria-label="Search BrandMind"] .bm-command-type{
+ border:1px solid var(--p4-border)!important;background:var(--p4-surface)!important;
+ color:var(--p4-muted)!important;font-size:10px!important;font-weight:700!important;
+ padding:4px 7px!important;border-radius:8px!important;white-space:nowrap
+}
+body .bm-app[data-theme] [role="dialog"][aria-label="Search BrandMind"] .bm-command-footer{
+ color:var(--p4-muted)!important;background:var(--p4-soft)!important;
+ border-top:1px solid var(--p4-border)!important;font-size:10px!important
+}
+body .bm-app[data-theme] aside.bm-sidebar .bm-switch-error,
+body .bm-app[data-theme] aside.bm-app-mobile-drawer .bm-switch-error{
+ display:block;margin-top:8px;color:#FFDFBA!important;font-size:11px!important;
+ line-height:1.4!important;padding:8px;border:1px solid #B67D5F80!important;
+ background:#8C421A26!important;border-radius:9px!important
+}
+/* Agenda truly becomes a list, instead of a calendar with an irrelevant extra month. */
+body .bm-app[data-theme] .bm-calendar-experience[data-view="agenda"] .bm-calendar-layout{
+ display:grid!important;grid-template-columns:minmax(0,1fr)!important;
+ max-width:100%!important
+}
+body .bm-app[data-theme] .bm-calendar-experience[data-view="agenda"] .bm-calendar-agenda{
+ width:100%!important;max-width:100%!important;padding:21px!important
+}
+body .bm-app[data-theme] .bm-calendar-experience[data-view="agenda"] .bm-calendar-agenda>div.mt-5{
+ display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+ gap:11px!important;margin-top:14px!important
+}
+body .bm-app[data-theme] .bm-calendar-experience[data-view="agenda"] .bm-calendar-agenda article{
+ margin:0!important;min-width:0!important;padding:15px!important
+}
+body .bm-app[data-theme] .bm-calendar-experience[data-view="agenda"] .bm-calendar-agenda article p.font-semibold{
+ font-size:13px!important;font-weight:760!important
+}
+body .bm-app[data-theme] .bm-calendar-experience[data-view="agenda"] .bm-agenda-item-date{
+ color:var(--p4-accent)!important;font-weight:770!important;
+ margin-top:10px!important;font-size:11px!important
+}
+body .bm-app[data-theme] .bm-agenda-navigation{
+ display:inline-flex;align-items:center;gap:4px;padding:4px;
+ background:var(--p4-surface)!important;border:1px solid var(--p4-border)!important;
+ border-radius:11px!important;box-shadow:var(--p1-card-shadow)!important
+}
+body .bm-app[data-theme] .bm-agenda-navigation>button{
+ min-height:34px;min-width:34px;padding:6px 10px!important;
+ border-radius:8px!important;background:transparent!important;
+ color:var(--p4-ink)!important;font-size:12px!important;font-weight:730!important;
+}
+body .bm-app[data-theme] .bm-agenda-navigation>button:hover{
+ background:var(--p4-soft)!important;color:var(--p4-accent)!important
+}
+/* Distinguish status chips while preserving the actual provider status in text. */
+body .bm-app[data-theme] .bm-calendar-experience .bm-calendar-agenda article span.capitalize[class*="border-emerald"]{
+ border:1px solid #249C7770!important;background:color-mix(in srgb,#249C77 13%,var(--p4-surface))!important;
+ color:var(--rs-success)!important
+}
+body .bm-app[data-theme] .bm-calendar-experience .bm-calendar-agenda article span.capitalize[class*="border-red"]{
+ border:1px solid #CA4F6270!important;background:color-mix(in srgb,#CA4F62 12%,var(--p4-surface))!important;
+ color:var(--rs-danger)!important
+}
+body .bm-app[data-theme] .bm-calendar-experience .bm-calendar-agenda article span.capitalize[class*="border-amber"]{
+ border:1px solid #AD7A3D70!important;background:color-mix(in srgb,#AD7A3D 12%,var(--p4-surface))!important;
+ color:var(--rs-warning)!important
+}
+/* Accurate destination labels in library filters, with source images never cropped. */
+body .bm-app[data-theme] .bm-library-page .bm-library-scope{
+ box-shadow:0 3px 15px #112B4710!important
+}
+body .bm-app[data-theme] .bm-library-page .bm-library-scope label{
+ font-size:11px!important;font-weight:750!important;color:var(--p4-muted)!important
+}
+body .bm-app[data-theme] .bm-library-page .bm-library-post-card img{
+ object-fit:contain!important
+}
+@media(max-width:850px){
+ body .bm-app[data-theme] .bm-calendar-experience[data-view="agenda"] .bm-calendar-agenda>div.mt-5{
+  grid-template-columns:1fr!important
+ }
+}
+@media(max-width:550px){
+ body .bm-app[data-theme] [role="dialog"][aria-label="Search BrandMind"]>div.relative{
+  border-radius:15px!important
+ }
+ body .bm-app[data-theme] .bm-calendar-experience[data-view="agenda"] .bm-calendar-agenda{
+  padding:13px!important
+ }
+ body .bm-app[data-theme] .bm-command-result .bm-command-type{
+  font-size:9px!important;max-width:110px;overflow:hidden;text-overflow:ellipsis
+ }
+}
+@media(prefers-reduced-motion:reduce){
+ body .bm-app[data-theme] .bm-command-result,
+ body .bm-app[data-theme] .bm-calendar-agenda article{
+  animation:none!important;transition:none!important;transform:none!important
+ }
+}
