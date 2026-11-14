@@ -14,6 +14,8 @@ import "./brandmind-royal-studio.css";
 import "./brandmind-phase1.css";
 // Phase 2 social-first core pages. Last styling layer.
 import "./brandmind-phase2.css";
+// Phase 3: modern calendar, library, analytics, plans and settings.
+import "./brandmind-phase3.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",

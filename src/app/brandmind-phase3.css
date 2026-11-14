@@ -1,0 +1,685 @@
+/* BrandMind Phase 3 — Calendar, Library, Analytics, Plans and Settings.
+   Uses Phase 1 theme tokens. Essential text remains legible in both themes.
+   Does not change any publishing, billing or authorization behavior. */
+.bm-app[data-theme]{
+ --p3-radius:16px;--p3-blue:#2643D9;--p3-navy:#0F2349;
+ --p3-ease:cubic-bezier(.22,.82,.22,1);
+}
+body .bm-app[data-theme] :is(.bm-calendar-page,.bm-library-page,.bm-analytics,.bm-saas-plans-page,.bm-saas-settings-page){
+ background:var(--p1-bg)!important;color:var(--p1-text)!important;
+ font-family:var(--font-geist-sans),system-ui,sans-serif!important
+}
+body .bm-app[data-theme] :is(.bm-calendar-page,.bm-library-page,.bm-analytics,.bm-saas-plans-page,.bm-saas-settings-page)>div{
+ max-width:1360px!important
+}
+body .bm-app[data-theme] :is(.bm-calendar-page,.bm-library-page,.bm-analytics,.bm-saas-plans-page,.bm-saas-settings-page) :is(h1,h2,h3,h4){
+ color:var(--p1-text)!important;font-weight:750!important;letter-spacing:-.04em!important
+}
+body .bm-app[data-theme] :is(.bm-calendar-page,.bm-library-page,.bm-analytics,.bm-saas-plans-page,.bm-saas-settings-page) :is(p,small,label){
+ color:var(--p1-copy)!important
+}
+body .bm-app[data-theme] :is(.bm-calendar-page,.bm-library-page,.bm-analytics,.bm-saas-plans-page,.bm-saas-settings-page) :is(button,a,select):focus-visible{
+ outline:3px solid var(--p1-focus)!important;outline-offset:3px!important
+}
+/* Calendar: three genuine modes, visual scheduling and compact but clickable days. */
+body .bm-app[data-theme] .bm-calendar-page .bm-calendar-heading{
+ padding-bottom:15px!important;border-color:var(--p1-border)!important
+}
+body .bm-app[data-theme] .bm-calendar-page .bm-calendar-heading h1{
+ font-size:clamp(25px,2.6vw,32px)!important
+}
+body .bm-app[data-theme] .bm-calendar-page .bm-calendar-description{
+ color:var(--p1-muted)!important;font-size:12px!important;margin-top:7px!important
+}
+body .bm-app[data-theme] .bm-calendar-page .bm-calendar-heading>a,
+body .bm-app[data-theme] .bm-calendar-page .bm-calendar-heading a{
+ min-height:39px!important;display:inline-flex!important;align-items:center!important;
+ justify-content:center!important;border-radius:10px!important;
+ border:1px solid var(--p1-border)!important;color:var(--p1-blue)!important;
+ background:var(--p1-surface)!important
+}
+body .bm-app[data-theme] .bm-calendar-page .bm-calendar-heading a.bm-calendar-create{
+ background:#2643D9!important;border-color:#2643D9!important;color:#FFFFFF!important;
+ box-shadow:0 5px 16px #2643D92A!important
+}
+body .bm-app[data-theme] .bm-calendar-page .bm-calendar-heading a.bm-calendar-create:hover{
+ background:#1D36B5!important;color:#FFFFFF!important;transform:translateY(-2px)!important
+}
+body .bm-app[data-theme] .bm-calendar-summary{
+ gap:11px!important;margin-top:16px!important
+}
+body .bm-app[data-theme] .bm-calendar-summary .bm-calendar-stat{
+ background:var(--p1-surface)!important;border:1px solid var(--p1-border)!important;
+ border-top:3px solid #4674DF!important;border-radius:13px!important;
+ padding:14px 16px!important;box-shadow:var(--p1-card-shadow)!important
+}
+body .bm-app[data-theme] .bm-calendar-summary .bm-calendar-stat:nth-child(2){border-top-color:#18956E!important}
+body .bm-app[data-theme] .bm-calendar-summary .bm-calendar-stat:nth-child(3){border-top-color:#C64A63!important}
+body .bm-app[data-theme] .bm-calendar-summary .bm-calendar-stat:nth-child(4){border-top-color:#8E64DE!important}
+body .bm-app[data-theme] .bm-calendar-summary .bm-calendar-stat span{
+ color:var(--p1-muted)!important;font-size:12px!important;font-weight:660!important
+}
+body .bm-app[data-theme] .bm-calendar-summary .bm-calendar-stat strong{
+ color:var(--p1-text)!important;font-size:clamp(24px,2.6vw,29px)!important
+}
+body .bm-app[data-theme] .bm-calendar-toolbar{
+ display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+ margin-bottom:13px!important
+}
+body .bm-app[data-theme] .bm-calendar-views{
+ display:inline-flex;align-items:center;gap:3px;padding:4px;
+ background:var(--p1-surface)!important;border:1px solid var(--p1-border)!important;
+ border-radius:12px!important;box-shadow:var(--p1-card-shadow)!important
+}
+body .bm-app[data-theme] .bm-calendar-views>button{
+ min-width:68px;min-height:34px;padding:7px 14px;border:1px solid transparent!important;
+ border-radius:9px!important;background:transparent!important;
+ color:var(--p1-copy)!important;font-size:12px!important;font-weight:710!important
+}
+body .bm-app[data-theme] .bm-calendar-views>button:hover{
+ background:var(--p1-soft)!important;color:var(--p1-text)!important
+}
+body .bm-app[data-theme] .bm-calendar-views>button[aria-pressed="true"]{
+ background:#2643D9!important;border-color:#2643D9!important;color:#FFFFFF!important;
+ box-shadow:0 3px 9px #2643D928!important
+}
+body .bm-app[data-theme] .bm-calendar-status-filter{
+ display:flex;align-items:center;gap:8px;font-size:12px!important;font-weight:700!important;
+ color:var(--p1-muted)!important
+}
+body .bm-app[data-theme] .bm-calendar-status-filter select{
+ min-width:143px;min-height:40px;padding:7px 11px!important;
+ border:1px solid var(--p1-border)!important;border-radius:10px!important;
+ background:var(--p1-surface)!important;color:var(--p1-text)!important;
+ font-size:12px!important;font-weight:660!important
+}
+body .bm-app[data-theme] .bm-calendar-experience .bm-calendar-layout{
+ margin-top:0!important;gap:14px!important
+}
+body .bm-app[data-theme] .bm-calendar-experience[data-view="agenda"] .bm-calendar-layout{
+ grid-template-columns:minmax(0,.75fr) minmax(0,1.25fr)!important
+}
+body .bm-app[data-theme] .bm-calendar-experience[data-view="agenda"] .bm-calendar-month-panel{
+ opacity:.93
+}
+body .bm-app[data-theme] .bm-calendar-experience .bm-calendar-panel{
+ background:var(--p1-surface)!important;border:1px solid var(--p1-border)!important;
+ border-radius:18px!important;box-shadow:var(--p1-card-shadow)!important
+}
+body .bm-app[data-theme] .bm-calendar-experience .bm-calendar-month-heading{
+ background:var(--p1-surface)!important;border-bottom:1px solid var(--p1-border)!important;
+ padding:16px 18px!important
+}
+body .bm-app[data-theme] .bm-calendar-experience .bm-calendar-month-heading h2{
+ margin-top:4px!important;font-size:19px!important
+}
+body .bm-app[data-theme] .bm-calendar-experience .bm-calendar-month-heading p,
+body .bm-app[data-theme] .bm-calendar-experience .bm-calendar-agenda>div:first-child p{
+ color:var(--p1-blue)!important;font-size:10px!important;font-weight:730!important
+}
+body .bm-app[data-theme] .bm-calendar-experience .bm-calendar-nav-button{
+ min-height:34px!important;border:1px solid var(--p1-border)!important;
+ border-radius:9px!important;background:var(--p1-soft)!important;
+ color:var(--p1-text)!important;font-weight:730!important
+}
+body .bm-app[data-theme] .bm-calendar-experience .bm-calendar-nav-button:hover{
+ background:var(--p1-surface)!important;border-color:var(--p1-blue)!important
+}
+body .bm-app[data-theme] .bm-calendar-experience .bm-calendar-weekdays{
+ background:var(--p1-soft)!important;border-color:var(--p1-border)!important
+}
+body .bm-app[data-theme] .bm-calendar-experience .bm-calendar-weekday{
+ color:var(--p1-muted)!important;border-color:var(--p1-border)!important
+}
+body .bm-app[data-theme] .bm-calendar-experience .bm-calendar-day{
+ position:relative;min-height:100px!important;padding:7px!important;
+ background:var(--p1-surface)!important;border:1px solid var(--p1-border)!important;
+ transition:background .16s,box-shadow .16s,transform .16s!important
+}
+body .bm-app[data-theme] .bm-calendar-experience[data-view="week"] .bm-calendar-day{
+ min-height:164px!important
+}
+body .bm-app[data-theme] .bm-calendar-experience .bm-calendar-day:hover{
+ background:var(--p1-soft)!important;box-shadow:inset 0 0 0 1px var(--p1-strong)!important
+}
+body .bm-app[data-theme] .bm-calendar-experience .bm-calendar-day[data-selected="true"]{
+ background:color-mix(in srgb,#4369DB 9%,var(--p1-surface))!important;
+ box-shadow:inset 0 0 0 2px var(--p1-blue)!important;z-index:1
+}
+body .bm-app[data-theme] .bm-calendar-experience .bm-calendar-day-number{
+ background:transparent!important;color:var(--p1-text)!important;
+ min-width:29px!important;min-height:29px!important;font-weight:780!important;
+ border-radius:9px!important;font-size:12px!important
+}
+body .bm-app[data-theme] .bm-calendar-experience .bm-calendar-day[data-today="true"] .bm-calendar-day-number{
+ background:#2643D9!important;color:#FFFFFF!important
+}
+body .bm-app[data-theme] .bm-calendar-experience .bm-calendar-add{
+ color:var(--p1-blue)!important;opacity:1!important;font-weight:740!important
+}
+body .bm-app[data-theme] .bm-calendar-experience .bm-calendar-day span.block.truncate{
+ display:block!important;max-width:100%;overflow:hidden!important;white-space:nowrap!important;
+ text-overflow:ellipsis!important;border:1px solid var(--p1-border)!important;
+ padding:4px!important;border-radius:7px!important;background:var(--p1-soft)!important;
+ color:var(--p1-copy)!important;font-size:10px!important
+}
+body .bm-app[data-theme] .bm-calendar-experience .bm-calendar-day span.block.truncate:has([draggable]){
+ cursor:grab
+}
+body .bm-app[data-theme] .bm-calendar-experience .bm-calendar-day .bm-calendar-more-count{
+ color:var(--p1-muted)!important
+}
+body .bm-app[data-theme] .bm-calendar-experience .bm-calendar-agenda{
+ padding:17px!important
+}
+body .bm-app[data-theme] .bm-calendar-experience .bm-calendar-agenda>div:first-child h2{
+ font-size:18px!important;color:var(--p1-text)!important
+}
+body .bm-app[data-theme] .bm-calendar-experience .bm-calendar-agenda article{
+ background:var(--p1-soft)!important;border:1px solid var(--p1-border)!important;
+ padding:13px!important;border-radius:14px!important;color:var(--p1-text)!important;
+ box-shadow:none!important
+}
+body .bm-app[data-theme] .bm-calendar-experience .bm-calendar-agenda article:hover{
+ background:var(--p1-surface)!important;border-color:var(--p1-strong)!important;
+ box-shadow:var(--p1-card-shadow)!important;transform:translateY(-2px)!important
+}
+body .bm-app[data-theme] .bm-calendar-experience .bm-calendar-agenda article :is(p,span,time){
+ color:var(--p1-copy)!important
+}
+body .bm-app[data-theme] .bm-calendar-experience .bm-calendar-agenda article p.font-semibold{
+ color:var(--p1-text)!important
+}
+body .bm-app[data-theme] .bm-calendar-experience .bm-calendar-agenda article .bm-agenda-item-date{
+ color:var(--p1-blue)!important;font-size:11px!important;font-weight:730!important
+}
+body .bm-app[data-theme] .bm-calendar-experience .bm-calendar-agenda article a{
+ color:var(--p1-blue)!important;background:var(--p1-surface)!important;
+ border:1px solid var(--p1-border)!important;border-radius:8px!important
+}
+body .bm-app[data-theme] .bm-calendar-experience .bm-calendar-agenda article button[class*="text-red"]{
+ color:var(--p1-text)!important;border:1px solid #C75566!important
+}
+body .bm-app[data-theme] .bm-calendar-experience .bm-calendar-agenda .bm-calendar-agenda-thumb{
+ background:var(--p1-surface)!important;border:1px solid var(--p1-border)!important;
+ object-fit:contain!important;border-radius:10px!important
+}
+body .bm-app[data-theme] .bm-calendar-experience .bm-calendar-agenda>div.mt-5>div[class*="border-dashed"]{
+ background:var(--p1-soft)!important;border:1px dashed var(--p1-border)!important;
+ color:var(--p1-muted)!important
+}
+body .bm-app[data-theme] .bm-calendar-experience .bm-calendar-agenda>div:first-child button.bm-action-primary{
+ background:#2643D9!important;border-color:#2643D9!important;color:#FFFFFF!important
+}
+body .bm-app[data-theme] .bm-calendar-experience .bm-calendar-agenda article .bm-calendar-chip-thumb{
+ object-fit:contain!important
+}
+/* Library: color-safe filters, small media, brand separation and genuine pagination. */
+body .bm-app[data-theme] .bm-library-page>div>header{
+ border-color:var(--p1-border)!important;padding-bottom:14px!important
+}
+body .bm-app[data-theme] .bm-library-page>div>header h1{
+ font-size:clamp(25px,2.5vw,31px)!important
+}
+body .bm-app[data-theme] .bm-library-page>div>header :is(a){
+ min-height:38px!important;border-radius:10px!important;padding:9px 12px!important;
+ background:var(--p1-surface)!important;border:1px solid var(--p1-border)!important;
+ color:var(--p1-blue)!important
+}
+body .bm-app[data-theme] .bm-library-page>div>header a:last-child{
+ background:#2643D9!important;color:#FFFFFF!important;border-color:#2643D9!important
+}
+body .bm-app[data-theme] .bm-library-page .bm-library-toolbar{
+ align-items:center!important;gap:10px!important
+}
+body .bm-app[data-theme] .bm-library-page .bm-library-toolbar .flex.gap-2.overflow-x-auto{
+ padding-bottom:5px!important;gap:6px!important
+}
+body .bm-app[data-theme] .bm-library-page .bm-library-toolbar .flex.gap-2.overflow-x-auto a{
+ min-height:35px!important;display:inline-flex!important;align-items:center!important;
+ border:1px solid var(--p1-border)!important;background:var(--p1-surface)!important;
+ color:var(--p1-copy)!important;border-radius:999px!important;padding:7px 12px!important
+}
+body .bm-app[data-theme] .bm-library-page .bm-library-toolbar .flex.gap-2.overflow-x-auto a[aria-current="page"]{
+ background:#2643D9!important;color:#FFFFFF!important;border-color:#2643D9!important
+}
+body .bm-app[data-theme] .bm-library-page .bm-library-toolbar .flex.gap-2.overflow-x-auto a:hover:not([aria-current="page"]){
+ color:var(--p1-text)!important;border-color:var(--p1-strong)!important
+}
+body .bm-app[data-theme] .bm-library-page .bm-library-search input{
+ min-height:38px!important;border:1px solid var(--p1-border)!important;
+ color:var(--p1-text)!important;background:var(--p1-surface)!important;
+ border-radius:10px!important;font-size:12px!important
+}
+body .bm-app[data-theme] .bm-library-page .bm-library-search input::placeholder{
+ color:var(--p1-muted)!important
+}
+body .bm-app[data-theme] .bm-library-page .bm-library-search button{
+ min-height:38px!important;border-radius:10px!important;background:var(--p1-soft)!important;
+ color:var(--p1-blue)!important;border:1px solid var(--p1-border)!important
+}
+body .bm-app[data-theme] .bm-library-page .bm-library-scope{
+ display:flex;align-items:end;flex-wrap:wrap;gap:10px;padding:12px!important;
+ background:var(--p1-surface)!important;border:1px solid var(--p1-border)!important;
+ border-radius:14px!important
+}
+body .bm-app[data-theme] .bm-library-page .bm-library-scope label{
+ display:flex;flex-direction:column;gap:5px;min-width:150px;max-width:260px;
+ color:var(--p1-muted)!important;font-size:11px!important;font-weight:700!important
+}
+body .bm-app[data-theme] .bm-library-page .bm-library-scope select{
+ min-width:155px;max-width:260px;min-height:39px!important;
+ padding:8px 11px!important;border:1px solid var(--p1-border)!important;
+ background:var(--p1-soft)!important;color:var(--p1-text)!important;
+ border-radius:10px!important;font-size:12px!important
+}
+body .bm-app[data-theme] .bm-library-page .bm-library-scope button{
+ min-height:39px;padding:8px 14px!important;color:#FFFFFF!important;
+ background:#2643D9!important;border:1px solid #2643D9!important;
+ border-radius:10px!important;font-size:12px!important;font-weight:750!important
+}
+body .bm-app[data-theme] .bm-library-page .bm-library-scope .bm-library-clear{
+ display:inline-flex;align-items:center;min-height:39px;padding:8px 10px!important;
+ color:var(--p1-blue)!important;font-weight:690!important;font-size:12px!important
+}
+body .bm-app[data-theme] .bm-library-page .bm-library-card-grid{
+ grid-template-columns:repeat(4,minmax(0,1fr));gap:12px!important
+}
+body .bm-app[data-theme] .bm-library-page article.bm-library-post-card{
+ border:1px solid var(--p1-border)!important;border-radius:15px!important;
+ background:var(--p1-surface)!important;color:var(--p1-text)!important;
+ padding:12px!important;box-shadow:var(--p1-card-shadow)!important;
+ min-width:0!important
+}
+body .bm-app[data-theme] .bm-library-page article.bm-library-post-card:hover{
+ border-color:var(--p1-strong)!important;box-shadow:var(--p1-card-hover)!important;
+ transform:translateY(-3px)!important
+}
+body .bm-app[data-theme] .bm-library-page .bm-library-post-card :is(h2,strong){
+ color:var(--p1-text)!important
+}
+body .bm-app[data-theme] .bm-library-page .bm-library-post-card :is(p,time,small){
+ color:var(--p1-muted)!important
+}
+body .bm-app[data-theme] .bm-library-page .bm-library-post-card .relative.grid{
+ background:var(--p1-soft)!important;max-height:124px!important;border-radius:10px!important
+}
+body .bm-app[data-theme] .bm-library-page .bm-library-post-card .relative.grid img{
+ max-width:100%!important;max-height:118px!important;object-fit:contain!important
+}
+body .bm-app[data-theme] .bm-library-page .bm-library-post-card>div>div.details,
+body .bm-app[data-theme] .bm-library-page .bm-library-post-card details{
+ background:var(--p1-soft)!important;color:var(--p1-copy)!important;
+ border:1px solid var(--p1-border)!important
+}
+body .bm-app[data-theme] .bm-library-page .bm-library-post-card details summary{
+ color:var(--p1-blue)!important;font-weight:730!important
+}
+body .bm-app[data-theme] .bm-library-page .bm-library-post-card a:not([class*="bg-white"]){
+ color:var(--p1-blue)!important;border:1px solid var(--p1-border)!important;
+ background:var(--p1-soft)!important;border-radius:9px!important
+}
+body .bm-app[data-theme] .bm-library-page .bm-library-post-card :is(a,button){
+ min-height:32px!important;font-size:11px!important;padding:7px 10px!important
+}
+body .bm-app[data-theme] .bm-library-page .bm-library-post-card a[class*="bg-white"]{
+ color:#FFFFFF!important;border:1px solid #2643D9!important;
+ background:#2643D9!important;border-radius:9px!important
+}
+body .bm-app[data-theme] .bm-library-page .bm-library-post-card :is(span[class*="text-white"],span[class*="text-zinc"]){
+ color:var(--p1-copy)!important
+}
+body .bm-app[data-theme] .bm-library-page .bm-library-post-card :is(span[class*="text-emerald"],span[class*="text-green"]){color:var(--p1-text)!important}
+body .bm-app[data-theme] .bm-library-page .bm-library-post-card :is(span[class*="text-red"],span[class*="text-rose"]){
+ color:var(--p1-text)!important
+}
+/* Analytics: real metrics, compact visualization, confidence without fabricated scores. */
+body .bm-app[data-theme] .bm-analytics .bm-analytics-inner{
+ max-width:1370px!important
+}
+body .bm-app[data-theme] .bm-analytics .bm-analytics-hero{
+ background:linear-gradient(117deg,#0C1D3C,#23417D 65%,#3C357C)!important;
+ border:1px solid #4C6A9A!important;box-shadow:0 15px 42px #182C6044!important;
+ border-radius:21px!important;padding:24px 27px!important;min-height:174px!important
+}
+body .bm-app[data-theme] .bm-analytics .bm-analytics-hero h1{
+ font-size:clamp(27px,3vw,38px)!important;color:#FFFFFF!important
+}
+body .bm-app[data-theme] .bm-analytics .bm-analytics-hero :is(h1,h2,h3,p,span,strong,small){
+ color:#F4F7FF!important
+}
+body .bm-app[data-theme] .bm-analytics .bm-analytics-hero h1>span{color:#A5E5FF!important}
+body .bm-app[data-theme] .bm-analytics .bm-analytics-hero-copy>p{
+ max-width:490px;color:#DCE8FE!important;font-size:13px!important
+}
+body .bm-app[data-theme] .bm-analytics .bm-analytics-actions a.bm-analytics-primary{
+ background:#FFFFFF!important;color:#17345D!important;border:1px solid #FFFFFF!important;
+ border-radius:11px!important;font-weight:770!important
+}
+body .bm-app[data-theme] .bm-analytics .bm-analytics-actions a.bm-analytics-secondary{
+ background:#FFFFFF15!important;color:#FFFFFF!important;border:1px solid #FFFFFF45!important;
+ border-radius:11px!important
+}
+body .bm-app[data-theme] .bm-analytics .bm-analytics-metrics{
+ grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:12px!important;
+ margin-top:16px!important
+}
+body .bm-app[data-theme] .bm-analytics .bm-metric-card{
+ min-height:120px!important;border:1px solid var(--p1-border)!important;
+ border-radius:16px!important;padding:15px 17px!important;
+ background:var(--p1-surface)!important;color:var(--p1-text)!important;
+ box-shadow:var(--p1-card-shadow)!important
+}
+body .bm-app[data-theme] .bm-analytics .bm-metric-card:hover{
+ border-color:var(--p1-strong)!important;transform:translateY(-3px)!important;
+ box-shadow:var(--p1-card-hover)!important
+}
+body .bm-app[data-theme] .bm-analytics .bm-metric-card .bm-metric-top>span{
+ color:var(--p1-muted)!important;font-size:12px!important;font-weight:670!important
+}
+body .bm-app[data-theme] .bm-analytics .bm-metric-card>strong{
+ color:var(--p1-text)!important;font-size:clamp(23px,2.6vw,31px)!important
+}
+body .bm-app[data-theme] .bm-analytics .bm-metric-card>p{
+ color:var(--p1-muted)!important;font-size:10.5px!important;line-height:1.4!important
+}
+body .bm-app[data-theme] .bm-analytics .bm-metric-card .bm-metric-spark{
+ opacity:.68;max-height:13px!important
+}
+body .bm-app[data-theme] .bm-analytics .bm-analytics-panel{
+ background:var(--p1-surface)!important;border:1px solid var(--p1-border)!important;
+ border-radius:17px!important;box-shadow:var(--p1-card-shadow)!important;
+ padding:19px!important;color:var(--p1-text)!important
+}
+body .bm-app[data-theme] .bm-analytics .bm-analytics-panel .bm-panel-heading{
+ display:flex;align-items:start;justify-content:space-between;gap:12px;margin-bottom:10px
+}
+body .bm-app[data-theme] .bm-analytics .bm-analytics-panel .bm-panel-heading h2{
+ color:var(--p1-text)!important;font-size:16px!important;font-weight:770!important
+}
+body .bm-app[data-theme] .bm-analytics .bm-analytics-panel .bm-panel-heading p{
+ color:var(--p1-muted)!important;font-size:12px!important;margin-top:4px!important
+}
+body .bm-app[data-theme] .bm-analytics .bm-analytics-panel .bm-analytics-eyebrow{
+ color:var(--p1-blue)!important;font-size:9.5px!important
+}
+body .bm-app[data-theme] .bm-analytics .bm-analytics-panel :is(p,small,label,li,span){
+ color:var(--p1-copy)!important
+}
+body .bm-app[data-theme] .bm-analytics .bm-analytics-panel :is(strong,h3){
+ color:var(--p1-text)!important
+}
+body .bm-app[data-theme] .bm-analytics .bm-analytics-panel .bm-channel-track{
+ background:var(--p1-soft)!important
+}
+body .bm-app[data-theme] .bm-analytics .bm-analytics-panel .bm-channel-row{
+ border-color:var(--p1-border)!important
+}
+body .bm-app[data-theme] .bm-analytics .bm-analytics-panel :is(.bm-feedback-card,.rounded-2xl.border){
+ background:var(--p1-soft)!important;border:1px solid var(--p1-border)!important;
+ color:var(--p1-copy)!important;border-radius:13px!important
+}
+body .bm-app[data-theme] .bm-analytics .bm-analytics-panel table{
+ border-collapse:separate;border-spacing:0;font-size:12px!important
+}
+body .bm-app[data-theme] .bm-analytics .bm-analytics-panel table th{
+ color:var(--p1-muted)!important;background:var(--p1-soft)!important;
+ border-bottom:1px solid var(--p1-border)!important;font-size:10px!important
+}
+body .bm-app[data-theme] .bm-analytics .bm-analytics-panel table td{
+ border-bottom:1px solid var(--p1-border)!important;color:var(--p1-copy)!important;
+ background:var(--p1-surface)!important
+}
+body .bm-app[data-theme] .bm-analytics .bm-analytics-panel table td strong{
+ color:var(--p1-text)!important
+}
+body .bm-app[data-theme] .bm-analytics .bm-analytics-panel table tbody tr:hover td{
+ background:var(--p1-soft)!important
+}
+body .bm-app[data-theme] .bm-analytics .bm-donut-hole{
+ background:var(--p1-surface)!important
+}
+body .bm-app[data-theme] .bm-analytics .bm-donut-hole strong{color:var(--p1-text)!important}
+body .bm-app[data-theme] .bm-analytics .bm-donut-hole span{color:var(--p1-muted)!important}
+body .bm-app[data-theme] .bm-analytics .bm-analytics-panel .bm-insight-note{
+ border-radius:12px!important
+}
+body .bm-app[data-theme] .bm-analytics .bm-analytics-panel .bm-insight-note.warning{
+ background:color-mix(in srgb,#BD7220 10%,var(--p1-surface))!important;
+ border-color:color-mix(in srgb,#BD7220 36%,var(--p1-border))!important
+}
+body .bm-app[data-theme] .bm-analytics .bm-data-boundary{
+ background:var(--p1-surface)!important;color:var(--p1-copy)!important;
+ border:1px solid var(--p1-border)!important;border-radius:15px!important;
+ box-shadow:var(--p1-card-shadow)!important
+}
+body .bm-app[data-theme] .bm-analytics .bm-data-boundary :is(h2,strong){color:var(--p1-text)!important}
+body .bm-app[data-theme] .bm-analytics .bm-data-boundary :is(p,span){color:var(--p1-copy)!important}
+body .bm-app[data-theme] .bm-analytics .bm-analytics-service-status{
+ border:1px solid var(--p1-border)!important;background:var(--p1-soft)!important;
+ color:var(--p1-copy)!important;border-radius:13px!important
+}
+/* Plans: current usage and authentic, non-live price disclosure. */
+body .bm-app[data-theme] .bm-saas-plans-page>div>header.bm-pricing-hero{
+ background:linear-gradient(113deg,#0E1F43,#24417F 70%,#353A86)!important;
+ border:1px solid #4B66A0!important;border-radius:21px!important;
+ padding:24px 29px!important;box-shadow:0 14px 45px #0E255143!important
+}
+body .bm-app[data-theme] .bm-saas-plans-page .bm-pricing-hero :is(h1,p,span,strong){
+ color:#F2F6FF!important
+}
+body .bm-app[data-theme] .bm-saas-plans-page .bm-plans-intro{
+ max-width:600px;margin-top:9px;color:#DDEBFF!important;font-size:12.5px!important
+}
+body .bm-app[data-theme] .bm-saas-plans-page .bm-plan-usage{
+ display:block;margin-top:15px;padding:17px 19px!important;
+ border:1px solid var(--p1-border)!important;background:var(--p1-surface)!important;
+ border-radius:15px!important;box-shadow:var(--p1-card-shadow)!important
+}
+body .bm-app[data-theme] .bm-saas-plans-page .bm-plan-usage-heading{
+ display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap
+}
+body .bm-app[data-theme] .bm-saas-plans-page .bm-plan-usage-heading>div{
+ display:flex;flex-direction:column;gap:3px
+}
+body .bm-app[data-theme] .bm-saas-plans-page .bm-plan-usage-heading span{
+ font-size:11px!important;color:var(--p1-muted)!important;font-weight:650!important
+}
+body .bm-app[data-theme] .bm-saas-plans-page .bm-plan-usage-heading strong{
+ color:var(--p1-text)!important;font-size:19px!important;font-weight:780!important
+}
+body .bm-app[data-theme] .bm-saas-plans-page .bm-plan-usage-heading>a{
+ color:var(--p1-blue)!important;font-size:12px!important;font-weight:760!important
+}
+body .bm-app[data-theme] .bm-saas-plans-page .bm-plan-meter{
+ margin-top:12px;width:100%;height:9px;overflow:hidden;border-radius:999px;
+ background:var(--p1-soft)!important;border:1px solid var(--p1-border)!important
+}
+body .bm-app[data-theme] .bm-saas-plans-page .bm-plan-meter>div{
+ height:100%;border-radius:999px;background:linear-gradient(90deg,#2643D9,#6E5AE8)!important;
+ transition:width .5s ease
+}
+body .bm-app[data-theme] .bm-saas-plans-page .bm-plan-usage>p{
+ margin-top:7px;color:var(--p1-muted)!important;font-size:11px!important
+}
+body .bm-app[data-theme] .bm-saas-plans-page .bm-plan-disclosure{
+ display:flex;align-items:start;gap:9px;margin-top:13px;padding:11px 13px;
+ border:1px solid color-mix(in srgb,#B56A1B 26%,var(--p1-border))!important;
+ background:color-mix(in srgb,#BD8228 8%,var(--p1-surface))!important;
+ color:var(--p1-copy)!important;border-radius:12px!important
+}
+body .bm-app[data-theme] .bm-saas-plans-page .bm-plan-disclosure span{
+ color:var(--p1-copy)!important;font-size:11px!important;line-height:1.6!important
+}
+body .bm-app[data-theme] .bm-saas-plans-page .bm-plan-grid{
+ gap:15px!important;margin-top:19px!important
+}
+body .bm-app[data-theme] .bm-saas-plans-page .bm-pricing-card{
+ border:1px solid var(--p1-border)!important;background:var(--p1-surface)!important;
+ color:var(--p1-text)!important;border-radius:18px!important;
+ box-shadow:var(--p1-card-shadow)!important;padding:21px!important
+}
+body .bm-app[data-theme] .bm-saas-plans-page .bm-pricing-card:hover{
+ border-color:var(--p1-strong)!important;box-shadow:var(--p1-card-hover)!important;
+ transform:translateY(-4px)!important
+}
+body .bm-app[data-theme] .bm-saas-plans-page .bm-pricing-card[data-current="true"]{
+ border:2px solid var(--p1-blue)!important;
+ box-shadow:0 15px 42px #2643D91D!important
+}
+body .bm-app[data-theme] .bm-saas-plans-page .bm-pricing-card :is(h2,strong){color:var(--p1-text)!important}
+body .bm-app[data-theme] .bm-saas-plans-page .bm-pricing-card :is(p,li,span){color:var(--p1-copy)!important}
+body .bm-app[data-theme] .bm-saas-plans-page .bm-pricing-card .bm-current-plan{
+ color:#FFFFFF!important;background:#2643D9!important;font-size:10px!important
+}
+body .bm-app[data-theme] .bm-saas-plans-page .bm-pricing-card .bm-plan-limit{
+ color:var(--p1-text)!important;font-size:25px!important;border-color:var(--p1-border)!important
+}
+body .bm-app[data-theme] .bm-saas-plans-page .bm-plan-benefits li{
+ font-size:12px!important;line-height:1.65!important;display:flex;gap:6px
+}
+body .bm-app[data-theme] .bm-saas-plans-page .bm-pricing-card :is(button,a[class*="rounded-xl"]){
+ min-height:43px!important;border-radius:10px!important;font-weight:780!important
+}
+body .bm-app[data-theme] .bm-saas-plans-page .bm-pricing-card a[class*="rounded-xl"]{
+ display:flex!important;align-items:center;justify-content:center;
+ background:var(--p1-soft)!important;border:1px solid var(--p1-strong)!important;
+ color:var(--p1-blue)!important
+}
+body .bm-app[data-theme] .bm-saas-plans-page .bm-plan-help{
+ background:var(--p1-surface)!important;border:1px solid var(--p1-border)!important;
+ border-radius:11px!important;color:var(--p1-muted)!important
+}
+body .bm-app[data-theme] .bm-saas-plans-page .bm-plan-help summary{
+ color:var(--p1-blue)!important;font-weight:750!important
+}
+/* Settings: secure workflows stay functional; UI is now a compact action hub. */
+body .bm-app[data-theme] .bm-saas-settings-page .bm-settings-hero{
+ background:linear-gradient(113deg,#0E1F43,#254280)!important;
+ color:#FFFFFF!important;border:1px solid #4B67A0!important;
+ border-radius:19px!important;padding:22px 27px!important;
+ box-shadow:0 14px 40px #17294D37!important
+}
+body .bm-app[data-theme] .bm-saas-settings-page .bm-settings-hero :is(h1,p,span){color:#FFFFFF!important}
+body .bm-app[data-theme] .bm-saas-settings-page .bm-settings-eyebrow{
+ color:#CBE0FF!important;font-size:10px!important;font-weight:800!important;letter-spacing:.14em!important
+}
+body .bm-app[data-theme] .bm-saas-settings-page .bm-settings-intro{
+ color:#D9E8FF!important;font-size:12px!important;margin-top:9px
+}
+body .bm-app[data-theme] .bm-saas-settings-page .bm-settings-layout{
+ display:grid;grid-template-columns:minmax(0,1.3fr) minmax(280px,.7fr);
+ gap:17px;align-items:start
+}
+body .bm-app[data-theme] .bm-saas-settings-page .bm-settings-security-panel{
+ background:var(--p1-surface)!important;border:1px solid var(--p1-border)!important;
+ border-radius:17px!important;box-shadow:var(--p1-card-shadow)!important;
+ padding:24px!important
+}
+body .bm-app[data-theme] .bm-saas-settings-page .bm-settings-security-panel :is(h2,strong,label){
+ color:var(--p1-text)!important
+}
+body .bm-app[data-theme] .bm-saas-settings-page .bm-settings-security-panel :is(p,small,span){
+ color:var(--p1-copy)!important
+}
+body .bm-app[data-theme] .bm-saas-settings-page .bm-settings-security-panel>div[role="status"]{
+ background:var(--p1-soft)!important;color:var(--p1-copy)!important;
+ border:1px solid var(--p1-border)!important;border-radius:11px!important
+}
+body .bm-app[data-theme] .bm-saas-settings-page .bm-settings-security-panel button{
+ background:#2643D9!important;border:1px solid #2643D9!important;
+ color:#FFFFFF!important;min-height:40px!important;border-radius:10px!important
+}
+body .bm-app[data-theme] .bm-saas-settings-page .bm-settings-security-panel input{
+ background:var(--p1-surface)!important;color:var(--p1-text)!important;
+ border:1px solid var(--p1-border)!important;border-radius:10px!important
+}
+body .bm-app[data-theme] .bm-saas-settings-page .bm-settings-security-panel .bm-security-help{
+ color:var(--p1-muted)!important;background:var(--p1-soft)!important;
+ border:1px solid var(--p1-border)!important;border-radius:11px!important;
+ padding:11px 13px!important
+}
+body .bm-app[data-theme] .bm-saas-settings-page .bm-settings-security-panel .bm-security-help summary{
+ color:var(--p1-blue)!important;font-weight:740!important
+}
+body .bm-app[data-theme] .bm-saas-settings-page .bm-settings-shortcuts{
+ background:var(--p1-surface)!important;border:1px solid var(--p1-border)!important;
+ border-radius:17px!important;padding:18px!important;box-shadow:var(--p1-card-shadow)!important
+}
+body .bm-app[data-theme] .bm-saas-settings-page .bm-settings-shortcuts>h2{
+ font-size:15px!important;color:var(--p1-text)!important;font-weight:790!important;margin-bottom:15px
+}
+body .bm-app[data-theme] .bm-saas-settings-page a.bm-settings-shortcut{
+ display:flex!important;align-items:center!important;gap:11px!important;min-height:65px!important;
+ padding:10px 11px!important;margin-top:9px!important;border:1px solid var(--p1-border)!important;
+ background:var(--p1-soft)!important;color:var(--p1-text)!important;
+ border-radius:12px!important;text-decoration:none!important;
+ box-shadow:none!important;transition:transform .2s,box-shadow .2s,border-color .2s!important
+}
+body .bm-app[data-theme] .bm-saas-settings-page a.bm-settings-shortcut:hover{
+ transform:translateX(3px)!important;border-color:var(--p1-strong)!important;
+ background:var(--p1-surface)!important;box-shadow:var(--p1-card-shadow)!important
+}
+body .bm-app[data-theme] .bm-saas-settings-page .bm-settings-shortcut-icon{
+ display:inline-flex;align-items:center;justify-content:center;
+ width:35px;height:35px;flex:0 0 35px;
+ background:linear-gradient(140deg,#2643D9,#6552DB)!important;
+ border-radius:10px!important;color:#FFFFFF!important;font-size:17px!important
+}
+body .bm-app[data-theme] .bm-saas-settings-page .bm-settings-shortcut>span:nth-child(2){
+ display:flex;flex-direction:column;gap:3px;flex:1;min-width:0
+}
+body .bm-app[data-theme] .bm-saas-settings-page .bm-settings-shortcut strong{
+ color:var(--p1-text)!important;font-size:12px!important;font-weight:760!important
+}
+body .bm-app[data-theme] .bm-saas-settings-page .bm-settings-shortcut small{
+ color:var(--p1-muted)!important;font-size:10.5px!important
+}
+body .bm-app[data-theme] .bm-saas-settings-page .bm-settings-shortcut-arrow{
+ color:var(--p1-blue)!important;font-size:15px!important;font-weight:760!important
+}
+@media(max-width:1270px){
+ body .bm-app[data-theme] .bm-library-page .bm-library-card-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ body .bm-app[data-theme] .bm-analytics .bm-analytics-metrics{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ body .bm-app[data-theme] .bm-saas-settings-page .bm-settings-layout{grid-template-columns:1fr}
+}
+@media(max-width:1023px){
+ body .bm-app[data-theme] .bm-library-page .bm-library-card-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ body .bm-app[data-theme] .bm-calendar-experience[data-view="agenda"] .bm-calendar-layout{grid-template-columns:1fr!important}
+}
+@media(max-width:720px){
+ body .bm-app[data-theme] .bm-calendar-experience .bm-calendar-day{min-height:64px!important;padding:3px!important}
+ body .bm-app[data-theme] .bm-calendar-experience[data-view="week"] .bm-calendar-day{min-height:105px!important}
+ body .bm-app[data-theme] .bm-calendar-experience .bm-calendar-day span.block.truncate{display:none!important}
+ body .bm-app[data-theme] .bm-calendar-experience .bm-calendar-day[data-count]:not([data-count="0"])::after{
+  color:var(--p1-blue)!important;opacity:.8!important
+ }
+ body .bm-app[data-theme] .bm-calendar-experience .bm-calendar-day-grid{min-width:0}
+ body .bm-app[data-theme] .bm-calendar-experience .bm-calendar-agenda{padding:13px!important}
+ body .bm-app[data-theme] .bm-calendar-summary{gap:8px!important}
+ body .bm-app[data-theme] .bm-calendar-summary .bm-calendar-stat{padding:11px!important}
+ body .bm-app[data-theme] .bm-library-page .bm-library-card-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ body .bm-app[data-theme] .bm-library-page .bm-library-scope label{min-width:120px;max-width:calc(50% - 6px)}
+ body .bm-app[data-theme] .bm-library-page .bm-library-scope select{min-width:120px;max-width:100%}
+ body .bm-app[data-theme] .bm-analytics .bm-analytics-hero{padding:20px!important}
+ body .bm-app[data-theme] .bm-analytics .bm-analytics-metrics{gap:9px!important}
+ body .bm-app[data-theme] .bm-analytics .bm-metric-card{padding:12px!important;min-height:103px!important}
+ body .bm-app[data-theme] .bm-saas-plans-page .bm-pricing-card{padding:17px!important}
+ body .bm-app[data-theme] .bm-saas-settings-page .bm-settings-security-panel{padding:17px!important}
+}
+@media(max-width:530px){
+ body .bm-app[data-theme] .bm-library-page .bm-library-card-grid{grid-template-columns:1fr}
+ body .bm-app[data-theme] .bm-calendar-experience .bm-calendar-views>button{min-width:60px;padding:7px 10px!important}
+ body .bm-app[data-theme] .bm-analytics .bm-analytics-metrics{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ body .bm-app[data-theme] .bm-analytics .bm-analytics-hero .bm-hero-orbit{opacity:.4!important}
+}
+/* Respect reduced-motion preferences. */
+@media(prefers-reduced-motion:reduce){
+ body .bm-app[data-theme] .bm-calendar-experience *,
+ body .bm-app[data-theme] .bm-library-post-card,
+ body .bm-app[data-theme] .bm-analytics .bm-metric-card,
+ body .bm-app[data-theme] .bm-pricing-card,
+ body .bm-app[data-theme] .bm-settings-shortcut{
+  animation:none!important;transition:none!important;transform:none!important
+ }
+}
