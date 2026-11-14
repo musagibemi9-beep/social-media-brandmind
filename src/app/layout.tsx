@@ -10,6 +10,8 @@ import "./brandmind-photex-saas.css";
 import "./brandmind-studio-premium.css";
 // Royal Pearl / Midnight tokens are deliberately the last CSS layer.
 import "./brandmind-royal-studio.css";
+// Phase 1 control-dock and shared component contract. Import LAST.
+import "./brandmind-phase1.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",

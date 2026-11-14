@@ -1,0 +1,429 @@
+/* BrandMind Phase 1 — Control Dock + interaction foundations.
+   This is a deliberate final layer: legacy page styles must never recolor
+   sidebar links, buttons, workspace switcher, or mobile navigation. */
+.bm-app[data-theme="pearl"]{
+ --p1-bg:#F5F7FB;--p1-surface:#FFFFFF;--p1-soft:#EDF2FA;
+ --p1-text:#142033;--p1-copy:#354255;--p1-muted:#536176;
+ --p1-border:#D6E0ED;--p1-strong:#AEC0D6;
+ --p1-blue:#2643D9;--p1-blue-hover:#1937BE;--p1-focus:#3358EC;
+ --p1-card-shadow:0 2px 5px #102B4808,0 12px 35px #102B480C;
+ --p1-card-hover:0 12px 33px #183B6925,0 3px 10px #183B690D;
+}
+.bm-app[data-theme="obsidian"]{
+ --p1-bg:#081322;--p1-surface:#111E32;--p1-soft:#1C2B44;
+ --p1-text:#F5F8FE;--p1-copy:#D9E4F4;--p1-muted:#BACBE1;
+ --p1-border:#34465F;--p1-strong:#4D6180;
+ --p1-blue:#5D84FF;--p1-blue-hover:#84A2FF;--p1-focus:#9AB7FF;
+ --p1-card-shadow:0 4px 15px #00000033,0 16px 35px #0000001D;
+ --p1-card-hover:0 12px 37px #00000066,0 3px 10px #0000003D;
+}
+.bm-app[data-theme]{
+ --p1-dock:#0A162C;
+ --p1-dock-panel:#152943;
+ --p1-dock-hover:#253B59;
+ --p1-dock-line:#334968;
+ --p1-dock-copy:#E2ECFA;
+ --p1-dock-muted:#B8C9E2;
+ --p1-motion:cubic-bezier(.22,.82,.22,1);
+}
+/* Main app color contract */
+body .bm-app[data-theme] main{color:var(--p1-text)!important}
+body .bm-app[data-theme="pearl"] .min-h-screen{color:var(--p1-text)}
+body .bm-app[data-theme="obsidian"] .min-h-screen{color:var(--p1-text)}
+/* Desktop dock: SAME attractive, readable navy in both themes. */
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock{
+ width:242px!important;min-width:242px!important;flex:0 0 242px!important;
+ background:#0A162C!important;
+ background-image:radial-gradient(circle at 94% 1%,#4765D32E,transparent 38%),
+ linear-gradient(164deg,#0B162A 0%,#12243D 57%,#0C1D35 100%)!important;
+ color:#EDF4FF!important;border-right:1px solid #2F4568!important;
+ box-shadow:12px 0 40px #07162A13!important;
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock .bm-dock-brand{
+ padding:17px 17px 18px!important
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock .bm-dock-brand>a{
+ color:#FFFFFF!important;gap:12px!important
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock .bm-brandmark{
+ width:42px!important;height:42px!important;flex:0 0 42px!important;
+ background:linear-gradient(130deg,#273C9F 0%,#5D3DDD 66%,#EC8E4C 130%)!important;
+ border:1px solid #ACB8FF70!important;box-shadow:0 5px 18px #09042B56!important;
+ border-radius:14px!important;padding:3px!important;
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock .bm-brandmark img{
+ object-fit:contain!important;filter:drop-shadow(0 1px 3px #00000050);
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock .bm-brand-wordmark{
+ color:#FFFFFF!important;font-size:16px!important;font-weight:790!important;line-height:1.1!important;
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock .bm-dock-attribution{
+ color:#C5D4EE!important;letter-spacing:.14em!important;font-size:9px!important
+}
+/* Workspace switch: remove hardcoded white on the entire block and descendants. */
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock .bm-workspace-area{
+ padding:0 12px 13px!important
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock .bm-workspace-area .bm-workspace-switcher{
+ background:linear-gradient(125deg,#1D3456 0%,#142841 100%)!important;
+ background-image:linear-gradient(125deg,#1D3456,#142841)!important;
+ color:#ECF4FF!important;border:1px solid #45618A!important;
+ border-radius:15px!important;padding:12px!important;
+ box-shadow:0 4px 16px #06132435,inset 0 1px 0 #FFFFFF14!important;
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock .bm-workspace-switcher :is(.bm-workspace-label,span,p){
+ color:#C5D7F1!important
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock .bm-workspace-select{
+ display:block;background:transparent!important;background-image:none!important;
+ color:#FFFFFF!important;font-size:12px!important;font-weight:780!important;
+ padding:3px 20px 3px 0!important;min-height:31px!important;
+ max-width:100%!important;border:none!important;border-radius:6px!important;
+ text-overflow:ellipsis!important;white-space:nowrap!important;cursor:pointer!important;
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock .bm-workspace-select option{
+ color:#F7FAFF!important;background:#14243A!important
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock .bm-workspace-context{
+ display:flex;align-items:center;gap:6px;margin-top:3px;
+ border-top:1px solid #FFFFFF1F;padding-top:8px;
+ color:#D5E5F6!important;font-size:11px!important;font-weight:540!important
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock .bm-context-dot{
+ width:7px!important;height:7px!important;background:#76D3F5!important;
+ border-radius:50%!important;box-shadow:0 0 0 3px #76D3F51A!important
+}
+/* Navigation: don't let stale light-mode "aside.hidden" rules win. */
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock nav.bm-dock-navigation{
+ padding:5px 11px 13px!important;min-width:0!important;
+ scrollbar-color:#506480 transparent
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock nav.bm-dock-navigation>div{
+ margin-top:0!important
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock .bm-dock-section-label,
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock nav p[class*="uppercase"]{
+ color:#B8CCE7!important;letter-spacing:.13em!important;font-size:10px!important;
+ font-weight:760!important
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock nav a.bm-nav-link{
+ display:flex!important;align-items:center!important;gap:10px!important;
+ padding:8px 10px!important;margin:3px 0!important;min-height:42px!important;
+ background:transparent!important;background-image:none!important;
+ border:1px solid transparent!important;border-left:1px solid transparent!important;
+ border-radius:11px!important;box-shadow:none!important;
+ color:#D5E4F8!important;font-size:13px!important;font-weight:640!important;
+ line-height:1.2!important;text-shadow:none!important;
+ transform:none!important;
+ transition:transform .18s var(--p1-motion),background-color .18s ease,
+ border-color .18s ease,box-shadow .18s ease,color .18s ease!important
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock nav a.bm-nav-link>span:not(.bm-nav-icon){
+ color:inherit!important
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock nav a.bm-nav-link .bm-nav-icon{
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;
+ width:29px!important;height:29px!important;flex:0 0 29px!important;
+ border:1px solid #FFFFFF1F!important;border-radius:9px!important;
+ background:#FFFFFF0C!important;color:#ACCBFF!important;
+ transition:transform .18s var(--p1-motion),background-color .18s,
+ border-color .18s,color .18s!important;
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock nav a.bm-nav-link .bm-nav-icon svg{
+ width:17px!important;height:17px!important;stroke:currentColor!important
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock nav a.bm-nav-link:hover{
+ background:#273C5C!important;background-image:none!important;
+ border-color:#5D7CA247!important;border-left:1px solid #5D7CA247!important;
+ color:#FFFFFF!important;box-shadow:0 4px 14px #06152B32!important;
+ transform:translateX(2px)!important
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock nav a.bm-nav-link:hover .bm-nav-icon{
+ background:#3A547A!important;border-color:#86A6E04A!important;
+ color:#F4F8FF!important;transform:scale(1.06)!important
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock nav a.bm-nav-link[aria-current="page"]{
+ background:linear-gradient(100deg,#3354C5 0%,#3E49A8 100%)!important;
+ color:#FFFFFF!important;border:1px solid #738DFF88!important;
+ border-left:3px solid #A8C7FF!important;font-weight:790!important;
+ box-shadow:0 6px 18px #050B2255,inset 0 1px 0 #FFFFFF28!important;
+ transform:none!important
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock nav a.bm-nav-link[aria-current="page"]>span{
+ color:#FFFFFF!important
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock nav a.bm-nav-link[aria-current="page"] .bm-nav-icon{
+ background:#FFFFFF1C!important;border-color:#FFFFFF45!important;color:#FFFFFF!important
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock nav a.bm-nav-link[aria-current="page"]>span:last-child[class*="ml-auto"]{
+ background:#BDE1FF!important;box-shadow:0 0 10px #A8D7FFAA!important
+}
+/* Expandable More: same dock surface as every other tool, not a dark rectangle. */
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock details.bm-nav-more{
+ margin:9px 0!important;padding:0!important
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock details.bm-nav-more>summary{
+ display:flex!important;align-items:center!important;justify-content:space-between!important;
+ min-height:41px!important;margin:0!important;padding:9px 12px!important;
+ border:1px solid #3E5573!important;border-radius:11px!important;
+ background:#192C48!important;background-image:none!important;
+ color:#DFEBF9!important;font-size:12px!important;font-weight:720!important;
+ transition:background-color .18s,border-color .18s,color .18s!important
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock details.bm-nav-more>summary:hover{
+ background:#263E5F!important;border-color:#7A9AC466!important;color:#FFFFFF!important
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock details.bm-nav-more[open]>summary{
+ background:#263E5F!important;color:#FFFFFF!important
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock .bm-more-chevron{
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;
+ height:20px;width:20px;color:#D3E4F7!important;font-size:16px!important;
+ transition:transform .2s var(--p1-motion)!important
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock details[open] .bm-more-chevron{
+ transform:rotate(180deg)!important
+}
+/* Account chips: subtle platform accents, never washed-out or disabled-looking. */
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock .bm-dock-channels{
+ margin-top:21px!important;border-top:1px solid #FFFFFF19!important;padding-top:16px!important
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock .bm-dock-manage{
+ color:#C1D7F6!important;font-size:11px!important
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock .bm-dock-manage:hover{color:#FFFFFF!important}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock a.bm-connected-account{
+ --channel-accent:#87BFFF;
+ display:flex!important;align-items:center!important;min-height:47px!important;
+ gap:9px!important;padding:7px 9px!important;margin-bottom:5px!important;
+ background:#162940!important;background-image:none!important;
+ color:#E7F1FF!important;border:1px solid #344C6E!important;
+ border-left:2px solid var(--channel-accent)!important;
+ border-radius:11px!important;text-shadow:none!important;
+ transition:transform .18s var(--p1-motion),background-color .18s,
+ border-color .18s,box-shadow .18s!important
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock a.bm-connected-account[data-platform="facebook"]{--channel-accent:#5399FF}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock a.bm-connected-account[data-platform="instagram"]{--channel-accent:#FF89B5}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock a.bm-connected-account[data-platform="linkedin"]{--channel-accent:#81CBFF}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock a.bm-connected-account[data-platform="threads"]{--channel-accent:#E7F1FF}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock a.bm-connected-account[data-platform="bluesky"]{--channel-accent:#74C9FF}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock a.bm-connected-account[data-platform="tiktok"]{--channel-accent:#60E4DA}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock a.bm-connected-account[data-platform="youtube"]{--channel-accent:#FF7D8A}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock a.bm-connected-account:hover{
+ background:#263E5D!important;border-color:#6B85AC!important;
+ border-left-color:var(--channel-accent)!important;color:#FFFFFF!important;
+ box-shadow:0 7px 20px #020A1D4A!important;transform:translateX(2px)!important
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock a.bm-connected-account .bm-connected-icon{
+ width:29px!important;height:29px!important;flex-shrink:0!important;
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;
+ border:1px solid #FFFFFF2C!important;background:#FFFFFF10!important;
+ border-radius:9px!important;color:#FFFFFF!important
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock a.bm-connected-account .bm-connected-name{
+ color:#FFFFFF!important;font-size:11.5px!important;font-weight:720!important;
+ max-width:138px!important
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock a.bm-connected-account .bm-connected-platform{
+ color:#BBCEE8!important;font-size:10.5px!important
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock .bm-linked-dot{
+ width:6px!important;height:6px!important;flex-shrink:0!important;border-radius:50%!important;
+ background:#9AC7FF!important;box-shadow:0 0 0 3px #90C8FF20!important
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock a.bm-add-channel{
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ min-height:37px!important;padding:8px 12px!important;margin:8px 0 0!important;
+ background:#27436A!important;border:1px dashed #7EA9DF88!important;
+ border-radius:10px!important;color:#EFF6FF!important;
+ font-size:11.5px!important;font-weight:760!important;
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock a.bm-add-channel:hover{
+ background:#31558B!important;color:#FFFFFF!important;transform:translateY(-2px)!important
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock .bm-dock-profile{
+ background:#0B1C33!important;border-top:1px solid #324A6C!important;
+ padding:11px!important
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock .bm-dock-profile-card{
+ background:#162A45!important;border:1px solid #354C6C!important;
+ color:#DFEBF8!important;border-radius:13px!important
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock .bm-dock-profile :is(p,span){color:#D6E5F8!important}
+/* Mobile nav follows the exact same dock contract (no orange/washed-out modes). */
+body .bm-app[data-theme] aside.bm-app-mobile-drawer{
+ background:linear-gradient(165deg,#0B162B,#172B48)!important;
+ border-color:#3A5579!important;color:#EFF5FF!important
+}
+body .bm-app[data-theme] aside.bm-app-mobile-drawer .bm-nav-link{
+ color:#DDE9FB!important;background:transparent!important;border:1px solid transparent!important;
+ min-height:43px!important;border-radius:10px!important
+}
+body .bm-app[data-theme] aside.bm-app-mobile-drawer .bm-nav-link[aria-current="page"]{
+ background:#3354C5!important;color:#FFF!important;border:1px solid #7890F4!important
+}
+body .bm-app[data-theme] aside.bm-app-mobile-drawer .bm-nav-link .bm-nav-icon{
+ color:#BFD5F5!important;background:#FFFFFF12!important;border:1px solid #FFFFFF20!important
+}
+body .bm-app[data-theme] aside.bm-app-mobile-drawer .bm-nav-link:hover{
+ background:#263E5F!important;color:#FFF!important
+}
+body .bm-app[data-theme] aside.bm-app-mobile-drawer .bm-nav-link>span{
+ color:inherit!important
+}
+body .bm-app[data-theme] aside.bm-app-mobile-drawer select option{
+ background:#142841!important;color:#FFFFFF!important
+}
+/* Topbar: coherent with workspace, high contrast in both modes. */
+body .bm-app[data-theme] header.bm-topbar.sticky{
+ background:var(--p1-surface)!important;background-image:none!important;
+ color:var(--p1-text)!important;border-bottom:1px solid var(--p1-border)!important;
+ box-shadow:0 4px 22px #112C4C0B!important;backdrop-filter:blur(20px)!important
+}
+body .bm-app[data-theme] header.bm-topbar.sticky .bm-topbar-inner{
+ min-height:64px!important;height:64px!important;padding-inline:19px!important;gap:12px!important
+}
+body .bm-app[data-theme] header.bm-topbar.sticky .bm-topbar-context :is(span){
+ color:var(--p1-muted)!important;font-size:12px!important
+}
+body .bm-app[data-theme] header.bm-topbar.sticky .bm-topbar-context>span:last-child{
+ color:var(--p1-text)!important;font-weight:750!important;font-size:13px!important
+}
+body .bm-app[data-theme] header.bm-topbar.sticky button.bm-top-search{
+ background:var(--p1-soft)!important;border:1px solid var(--p1-border)!important;
+ color:var(--p1-muted)!important;min-height:39px!important;
+ border-radius:12px!important;max-width:560px!important;
+ padding:9px 13px!important;font-size:12px!important;
+ box-shadow:none!important
+}
+body .bm-app[data-theme] header.bm-topbar.sticky button.bm-top-search:hover{
+ background:var(--p1-surface)!important;border-color:var(--p1-strong)!important;
+ color:var(--p1-text)!important;box-shadow:0 3px 14px #152D4C12!important
+}
+body .bm-app[data-theme] header.bm-topbar.sticky .bm-top-search :is(span){
+ color:var(--p1-muted)!important
+}
+body .bm-app[data-theme] header.bm-topbar.sticky .bm-topbar-actions{
+ gap:8px!important
+}
+body .bm-app[data-theme] header.bm-topbar.sticky .bm-topbar-actions button,
+body .bm-app[data-theme] header.bm-topbar.sticky button.bm-mobile-search,
+body .bm-app[data-theme] header.bm-topbar.sticky button.bm-mobile-menu{
+ background:var(--p1-soft)!important;color:var(--p1-copy)!important;
+ border:1px solid var(--p1-border)!important;min-width:38px!important;
+ min-height:39px!important;padding:8px 10px!important;border-radius:11px!important;
+}
+body .bm-app[data-theme] header.bm-topbar.sticky .bm-topbar-actions button:hover,
+body .bm-app[data-theme] header.bm-topbar.sticky button.bm-mobile-search:hover,
+body .bm-app[data-theme] header.bm-topbar.sticky button.bm-mobile-menu:hover{
+ border-color:var(--p1-strong)!important;background:var(--p1-surface)!important;
+ color:var(--p1-text)!important;box-shadow:0 3px 12px #0A254014!important
+}
+body .bm-app[data-theme] header.bm-topbar.sticky .bm-topbar-actions button :is(span,svg){
+ color:inherit!important
+}
+body .bm-app[data-theme] header.bm-topbar.sticky a.bm-top-create{
+ color:#FFFFFF!important;background:#2643D9!important;
+ background-image:linear-gradient(112deg,#2643D9,#4B46DB)!important;
+ border:1px solid #3151D9!important;min-height:39px!important;
+ padding:9px 17px!important;border-radius:11px!important;
+ font-size:12px!important;font-weight:800!important;
+ box-shadow:0 5px 16px #2643D931!important;
+ transition:transform .18s var(--p1-motion),box-shadow .18s,filter .18s!important
+}
+body .bm-app[data-theme] header.bm-topbar.sticky a.bm-top-create:hover{
+ color:#FFFFFF!important;filter:brightness(1.08)!important;
+ box-shadow:0 9px 22px #2643D952!important;transform:translateY(-2px)!important
+}
+body .bm-app[data-theme] header.bm-topbar.sticky .bm-theme-menu{
+ background:var(--p1-surface)!important;border:1px solid var(--p1-border)!important;
+ border-radius:13px!important;box-shadow:var(--p1-card-hover)!important;
+}
+body .bm-app[data-theme] header.bm-topbar.sticky .bm-theme-menu button{
+ color:var(--p1-copy)!important;background:transparent!important
+}
+body .bm-app[data-theme] header.bm-topbar.sticky .bm-theme-menu button:hover,
+body .bm-app[data-theme] header.bm-topbar.sticky .bm-theme-menu button[data-active="true"]{
+ background:var(--p1-soft)!important;color:var(--p1-text)!important
+}
+body .bm-app[data-theme] header.bm-topbar.sticky [role="dialog"]{
+ background:var(--p1-surface)!important;border:1px solid var(--p1-border)!important;
+ color:var(--p1-text)!important;box-shadow:var(--p1-card-hover)!important
+}
+body .bm-app[data-theme] header.bm-topbar.sticky [role="dialog"] :is(h2,p,span,a){
+ color:var(--p1-copy)!important
+}
+body .bm-app[data-theme] header.bm-topbar.sticky [role="dialog"] a{
+ color:var(--p1-blue)!important
+}
+body .bm-app[data-theme] header.bm-topbar.sticky .bm-mobile-search{
+ display:inline-flex;align-items:center;justify-content:center;flex-shrink:0
+}
+/* Phase 1 shared card, button and hover contract across functional pages. */
+body .bm-app[data-theme] :is(.bm-v4-metric,.bm-v4-panel,.bm-v4-quick a,
+ .bm-library-page article,.bm-account-card,.bm-calendar-panel,
+ .bm-saas-plans-page article,.bm-saas-agents-page article,.bm-brands-page article){
+ border:1px solid var(--p1-border)!important;
+ border-radius:16px!important;box-shadow:var(--p1-card-shadow)!important;
+ transition:transform .19s var(--p1-motion),box-shadow .2s ease,
+ border-color .2s ease,background-color .2s ease!important
+}
+body .bm-app[data-theme] :is(.bm-v4-metric,.bm-v4-panel,.bm-v4-quick a,
+ .bm-library-page article,.bm-account-card,.bm-calendar-panel,
+ .bm-saas-plans-page article,.bm-saas-agents-page article,.bm-brands-page article):hover{
+ border-color:var(--p1-strong)!important;box-shadow:var(--p1-card-hover)!important;
+ transform:translateY(-3px)!important
+}
+body .bm-app[data-theme] main :is(h1,h2,h3){letter-spacing:-.04em}
+body .bm-app[data-theme] main :is(a,button,summary):focus-visible{
+ outline:3px solid var(--p1-focus)!important;outline-offset:3px!important
+}
+body .bm-app[data-theme] main :is(button,a)[class*="bg-white"][class*="font-bold"],
+body .bm-app[data-theme] main :is(button,a).bm-action-primary{
+ background:#2643D9!important;color:#FFFFFF!important;border:1px solid #2643D9!important;
+ border-radius:11px!important;box-shadow:0 5px 15px #2643D928!important
+}
+body .bm-app[data-theme] main :is(button,a)[class*="bg-white"][class*="font-bold"]:hover,
+body .bm-app[data-theme] main :is(button,a).bm-action-primary:hover{
+ background:#1D36B5!important;color:#FFFFFF!important;
+ box-shadow:0 10px 20px #2643D945!important;transform:translateY(-2px)!important
+}
+body .bm-app[data-theme] :is(a,button)[disabled]{
+ cursor:not-allowed!important;opacity:.57!important
+}
+body .bm-app[data-theme="pearl"] main :is(.bm-v4-panel,.bm-library-page article,.bm-calendar-panel)
+ :is(p,small,label){color:var(--p1-copy)!important}
+body .bm-app[data-theme="obsidian"] main :is(.bm-v4-panel,.bm-library-page article,.bm-calendar-panel)
+ :is(p,small,label){color:var(--p1-muted)!important}
+/* Motion is available but never compulsory. */
+@media(prefers-reduced-motion:reduce){
+ body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock :is(a,button,summary),
+ body .bm-app[data-theme] header.bm-topbar.sticky :is(a,button,summary),
+ body .bm-app[data-theme] main :is(a,button,article){
+ transition:none!important;animation:none!important;transform:none!important
+ }
+}
+@media(max-width:1120px){
+ body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock{
+  width:224px!important;min-width:224px!important;flex-basis:224px!important
+ }
+}
+@media(max-width:1023px){
+ body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock{display:none!important}
+}
+@media(max-width:630px){
+ body .bm-app[data-theme] header.bm-topbar.sticky .bm-topbar-inner{
+  min-height:57px!important;height:57px!important;padding-inline:10px!important;gap:6px!important
+ }
+ body .bm-app[data-theme] header.bm-topbar.sticky a.bm-top-create{
+  min-height:38px!important;padding:8px 11px!important;font-size:11px!important
+ }
+ body .bm-app[data-theme] header.bm-topbar.sticky .bm-topbar-actions{gap:5px!important}
+ body .bm-app[data-theme] header.bm-topbar.sticky .bm-appearance-menu>button{min-width:36px!important}
+}
+/* Prevent another design layer from washing out the dock or theme text. */
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock a:focus-visible,
+body .bm-app[data-theme] aside.bm-app-mobile-drawer a:focus-visible{
+ outline:3px solid #99B9FF!important;outline-offset:2px!important
+}
