@@ -18,6 +18,8 @@ import "./brandmind-phase2.css";
 import "./brandmind-phase3.css";
 // Phase 4: workspace-safe search and functional cross-page polish.
 import "./brandmind-phase4.css";
+// Plan Studio and AI Agent onboarding: accessibility and single-toolbar layout.
+import "./brandmind-phase4-extended.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
