@@ -405,3 +405,12 @@ body .bm-app[data-theme] :is(.bm-intelligence-page,.bm-visibility-page,.bm-publi
   animation:none!important;transition:none!important;scroll-behavior:auto!important
  }
 }
+
+body .bm-photex-ideation.bm-plan-studio-v4 .bm-plan-tools-group a.bm-plan-agent-link{
+ display:block;padding:8px 9px!important;border:1px solid #C3D4F4!important;
+ border-radius:8px!important;background:#EAF1FF!important;
+ color:#274BB8!important;font-size:11.5px!important;font-weight:770!important
+}
+body .bm-photex-ideation.bm-plan-studio-v4 .bm-plan-tools-group a.bm-plan-agent-link:hover{
+ background:#DCE8FF!important;color:#173A9C!important
+}
