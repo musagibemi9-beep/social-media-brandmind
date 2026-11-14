@@ -32,24 +32,24 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         <div className="absolute -right-12 top-44 h-64 w-64 rounded-full border border-white/10" />
         <div className="relative z-10"><BrandMark /></div>
         <div className="relative z-10 max-w-xl py-16">
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold text-[#D1FAF5]"><span className="h-2 w-2 rounded-full bg-[#F39530]" /> One workspace. Every channel.</div>
-          <h1 className="text-5xl font-bold leading-[1.08] tracking-tight xl:text-6xl">Make every post work <span className="text-[#F39530]">smarter.</span></h1>
-          <p className="mt-6 max-w-lg text-base leading-7 text-white/75">Create on-brand content, plan your calendar, publish across your channels and understand what drives results—all in one place.</p>
+          
+          <h1 className="text-5xl font-bold leading-[1.08] tracking-tight xl:text-6xl">Create. Plan. <span className="text-[#F39530]">Publish.</span></h1>
+          
           <div className="mt-10 grid max-w-lg grid-cols-3 gap-3">
             {[
-              ['01', 'Create', 'Content with context'],
-              ['02', 'Publish', 'One simple calendar'],
-              ['03', 'Improve', 'Learn from results'],
-            ].map(([number, title, description]) => <div key={number} className="rounded-2xl border border-white/10 bg-white/[0.07] p-4 backdrop-blur"><p className="text-xs font-bold text-[#F39530]">{number}</p><p className="mt-3 text-sm font-bold">{title}</p><p className="mt-1 text-xs leading-5 text-white/55">{description}</p></div>)}
+              ['01', 'Create', ''],
+              ['02', 'Schedule', ''],
+              ['03', 'Analyze', ''],
+            ].map(([number, title, description]) => <div key={number} className="rounded-2xl border border-white/10 bg-white/[0.07] p-4 backdrop-blur"><p className="text-xs font-bold text-[#F39530]">{number}</p><p className="mt-3 text-sm font-bold">{title}</p>{description ? <p className="mt-1 text-xs leading-5 text-white/55">{description}</p> : null}</div>)}
           </div>
         </div>
-        <p className="relative z-10 text-xs text-white/45">Your brand, your voice, your growth.</p>
+        
       </section>
       <section className="bm-auth-entry flex min-h-screen items-center justify-center px-5 py-10 sm:px-8">
         <div className="w-full max-w-md">
           <div className="mb-10 lg:hidden"><BrandMark /></div>
           <div className="bm-auth-card rounded-[28px] border border-slate-200/80 bg-white p-7 shadow-[0_24px_80px_rgba(28,55,120,.10)] sm:p-10">
-            <div className="mb-8"><p className="text-sm font-bold text-[#1B3764]">Welcome back</p><h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-950">Sign in to BrandMind</h2><p className="mt-3 text-sm leading-6 text-slate-500">Pick up where your team left off.</p></div>
+            <div className="mb-8"><h2 className="text-3xl font-bold tracking-tight text-slate-950">Sign in</h2></div>
             {params.message === 'check-email' && <div role="status" className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Account created. Confirm your email, then sign in.</div>}
             {params.error && <div role="alert" className="mb-5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{params.error}</div>}
             <form action={login} className="space-y-5">
@@ -65,7 +65,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
                   Continue with Google
                 </button>
               </form>
-              <p className="mt-2 text-xs leading-5 text-slate-500">Google login requires the Google provider and approved callback URL in Supabase Auth.</p>
+              <details className="mt-2 text-xs text-slate-500"><summary className="cursor-pointer">Google sign-in help</summary><p className="mt-1">Google sign-in requires an approved Supabase Auth setup.</p></details>
             </div>
             <details className="mt-4 rounded-xl border border-slate-200 bg-[#FBFCFE] p-4">
               <summary className="cursor-pointer text-sm font-semibold text-[#1B3764]">Other sign-in methods</summary>
@@ -85,10 +85,10 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
               </form>
             </details>
             {params.message === 'signin-email'&&<p role="status" className="mt-4 rounded-lg bg-[#FFF3E4] p-3 text-sm text-[#1B3764]">If that account is eligible, a sign-in link has been sent. Check your inbox.</p>}
-            <div className="my-7 flex items-center gap-3 text-xs text-slate-300"><span className="h-px flex-1 bg-slate-200" /><span className="text-slate-400">Secure workspace access</span><span className="h-px flex-1 bg-slate-200" /></div>
-            <p className="text-center text-sm text-slate-500">New to BrandMind? <Link href="/signup" className="font-bold text-[#1B3764] hover:text-[#1B3764]">Create an account</Link></p>
+            <div className="my-6 h-px bg-slate-200" />
+            <p className="text-center text-sm text-slate-500">New here? <Link href="/signup" className="font-bold text-[#1B3764] hover:text-[#1B3764]">Create an account</Link></p>
           </div>
-          <p className="mt-6 text-center text-xs leading-5 text-slate-400">Your brand, your voice, your growth.</p>
+          
         </div>
       </section>
     </main>
