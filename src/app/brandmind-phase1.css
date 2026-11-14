@@ -427,3 +427,25 @@ body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock a:focus-visible,
 body .bm-app[data-theme] aside.bm-app-mobile-drawer a:focus-visible{
  outline:3px solid #99B9FF!important;outline-offset:2px!important
 }
+
+/* Final Phase 1 polish: brand context, mobile drawer, and responsive controls */
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock .bm-dock-purpose{
+ margin-top:3px!important;font-size:10px!important;line-height:1.2!important;
+ color:#ADC7ED!important;font-weight:600!important;letter-spacing:.025em!important
+}
+body .bm-app[data-theme] aside.bm-sidebar.bm-control-dock .bm-no-channels{
+ background:#182C45!important;color:#C8D8EC!important;
+ border:1px dashed #6989AC!important;border-radius:11px!important
+}
+body .bm-app[data-theme] aside.bm-app-mobile-drawer .bm-mobile-channel{
+ background:#1B304D!important;color:#E2ECFA!important;border:1px solid #435D80!important;
+ min-height:44px!important
+}
+body .bm-app[data-theme] aside.bm-app-mobile-drawer .bm-mobile-channel:hover{
+ background:#284668!important;color:#FFFFFF!important;transform:translateX(2px)
+}
+@media(min-width:1024px){
+ body .bm-app[data-theme] header.bm-topbar.sticky button.bm-mobile-search{
+  display:none!important
+ }
+}
