@@ -116,20 +116,69 @@ async function uploadLinkedInImage(token: string, owner: string, mediaUrl: strin
   return imageUrn;
 }
 
-async function publishThreadsText(token: string, content: Content) {
-  const data = new URLSearchParams({
-    media_type: "TEXT", text: content.caption, auto_publish_text: "true",
-  });
+async function createThreadsContainer(token: string, params: URLSearchParams, action: string) {
   const response = await fetch("https://graph.threads.com/me/threads", {
     method: "POST",
     headers: { Authorization: "Bearer " + token, "Content-Type": "application/x-www-form-urlencoded" },
-    body: data, cache: "no-store",
+    body: params, cache: "no-store",
   });
   const result = await response.json().catch(() => ({})) as Record<string, unknown>;
   if (!response.ok || (typeof result.id !== "string" && typeof result.id !== "number")) {
-    throw new SocialPublishError(providerErrorMessage("Threads", "text publishing", response.status, result), response.status, result);
+    throw new SocialPublishError(providerErrorMessage("Threads", action, response.status, result), response.status, result);
+  }
+  return { id: String(result.id), response: result };
+}
+
+async function publishThreadsContainer(token: string, creationId: string) {
+  const response = await fetch("https://graph.threads.com/me/threads_publish", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + token, "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ creation_id: creationId }), cache: "no-store",
+  });
+  const result = await response.json().catch(() => ({})) as Record<string, unknown>;
+  if (!response.ok || (typeof result.id !== "string" && typeof result.id !== "number")) {
+    throw new SocialPublishError(providerErrorMessage("Threads", "publishing container", response.status, result), response.status, result);
   }
   return { providerPostId: String(result.id), response: result };
+}
+
+async function publishThreads(token: string, content: Content, media: string[]) {
+  if (!media.length) {
+    const textPost = await createThreadsContainer(
+      token,
+      new URLSearchParams({ media_type: "TEXT", text: content.caption, auto_publish_text: "true" }),
+      "text publishing",
+    );
+    return { providerPostId: textPost.id, response: textPost.response };
+  }
+
+  if (media.length === 1) {
+    const container = await createThreadsContainer(token,
+      new URLSearchParams({
+        media_type: "IMAGE", image_url: media[0], text: content.caption,
+        alt_text: content.title || "Community capacity-building session",
+      }),
+      "image container creation");
+    return publishThreadsContainer(token, container.id);
+  }
+
+  // Threads requires each carousel image to have its own unpublished child container.
+  // Never truncate a user-selected image batch or fall back to a text-only post.
+  const children: string[] = [];
+  for (const imageUrl of media) {
+    const child = await createThreadsContainer(token,
+      new URLSearchParams({
+        media_type: "IMAGE", image_url: imageUrl, is_carousel_item: "true",
+        alt_text: content.title || "Community capacity-building session",
+      }),
+      "carousel image creation");
+    children.push(child.id);
+  }
+  const carousel = await createThreadsContainer(token,
+    new URLSearchParams({
+      media_type: "CAROUSEL", children: children.join(","), text: content.caption,
+    }), "carousel container creation");
+  return publishThreadsContainer(token, carousel.id);
 }
 
 async function publishLinkedIn(
@@ -715,7 +764,7 @@ export async function publishToSocialAccount(
       return await publishInstagram(token, account, content, media);
     }
     if (account.platform === "tiktok") return await publishTikTok(token, content);
-    if (account.platform === "threads") return await publishThreadsText(token, content);
+    if (account.platform === "threads") return await publishThreads(token, content, media);
     throw new Error(`Publishing is not implemented for ${account.platform}.`);
   } catch (error) {
     // Provider/content failures belong to the publishing target, not the account.

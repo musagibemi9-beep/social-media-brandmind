@@ -26,11 +26,15 @@ describe("platform publishing preflight", () => {
     expect(check("instagram", "Hi", Array(11).fill(jpg))).toMatchObject({ valid: false, code: "INSTAGRAM_MEDIA_LIMIT" });
     expect(check("instagram", "Hi", [jpg])).toMatchObject({ valid: true });
   });
-  it("permits text-only Threads posts and blocks media or oversized captions", () => {
+  it("permits Threads text, image and carousels, and blocks invalid formats or oversized captions", () => {
     expect(check("threads", "Text only")).toEqual({ valid: true });
     expect(check("threads", "")).toMatchObject({ valid: false, code: "THREADS_TEXT_REQUIRED" });
     expect(check("threads", "a".repeat(501))).toMatchObject({ valid: false, code: "THREADS_TEXT_TOO_LONG" });
-    expect(check("threads", "Hello", [jpg])).toMatchObject({ valid: false, code: "THREADS_MEDIA_NOT_IMPLEMENTED" });
+    expect(check("threads", "Hello", [jpg])).toEqual({ valid: true });
+    expect(check("threads", "Hello", [jpg, jpg])).toEqual({ valid: true });
+    expect(check("threads", "Hello", Array(11).fill(jpg))).toMatchObject({ valid: false, code: "THREADS_MEDIA_LIMIT" });
+    expect(check("threads", "Hello", ["https://cdn.example.com/photo.webp"])).toMatchObject({ valid: false, code: "THREADS_MEDIA_FORMAT" });
+    expect(check("threads", "Hello", [mp4])).toMatchObject({ valid: false, code: "THREADS_VIDEO_NOT_IMPLEMENTED" });
   });
   it("requires one video for TikTok", () => {
     expect(check("tiktok")).toMatchObject({ valid: false, code: "TIKTOK_VIDEO_REQUIRED" });

@@ -8,6 +8,8 @@ describe("five social publishing adapter capabilities", () => {
       Boolean(getPublishingAdapterCapability(platform))
     )).toBe(true);
     expect(PUBLISHING_ADAPTER_CAPABILITIES.map(x=>x.platform)).toContain("tiktok");
+    expect(getPublishingAdapterCapability("threads")?.maxImages).toBe(10);
+    expect(unsupportedKnownImageExtensions("threads", ["https://cdn.example.com/photo.webp"])).toEqual(["webp"]);
   });
   it("recognizes signed CDN URLs by path, without confusing query strings", () => {
     expect(detectMediaExtension("https://assets.example/a/photo.PNG?token=.mp4")).toBe("png");

@@ -46,9 +46,9 @@ export const PUBLISHING_ADAPTER_CAPABILITIES: readonly PublishingAdapterCapabili
   },
   {
     platform: "threads", displayName: "Threads", textOnly: true,
-    minImages: 0, maxImages: 0, imageExtensions: [],
+    minImages: 0, maxImages: 10, imageExtensions: ["jpg","jpeg","png"],
     videoSupported: false, maxVideos: 0,
-    notes: "Text-only publishing initially. Image, video and carousel publishing are not enabled.",
+    notes: "Text posts, single images and 2–10-image carousels from publicly accessible URLs. Video not implemented.",
   },
   {
     platform: "tiktok", displayName: "TikTok", textOnly: false,

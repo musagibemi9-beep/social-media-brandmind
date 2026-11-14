@@ -72,7 +72,9 @@ export function validatePublishingPreflight(input: PreflightInput): PublishingPr
   if (platform === "threads") {
     if (!input.caption.trim()) return failure("THREADS_TEXT_REQUIRED", "A Threads post requires text.");
     if (Array.from(input.caption).length > 500) return failure("THREADS_TEXT_TOO_LONG", "Threads supports up to 500 characters in this adapter.");
-    if (media.length) return failure("THREADS_MEDIA_NOT_IMPLEMENTED", "Threads image and video publishing are not enabled yet. Use a text-only post.");
+    if (media.length > 10) return failure("THREADS_MEDIA_LIMIT", "Threads supports at most ten images in one carousel.");
+    if (media.some((url) => mediaKind(url) === "video")) return failure("THREADS_VIDEO_NOT_IMPLEMENTED", "Threads video publishing is not enabled yet.");
+    if (media.some((url) => mediaKind(url) === "unknown")) return failure("THREADS_IMAGE_FORMAT", "Threads requires image URLs ending in .jpg, .jpeg or .png.");
   }
   if (platform === "tiktok") {
     if (media.length !== 1) {
