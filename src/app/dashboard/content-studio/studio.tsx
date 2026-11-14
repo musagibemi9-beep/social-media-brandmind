@@ -104,6 +104,11 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
     }
     const params = new URLSearchParams(window.location.search);
     const contentId = params.get("contentId");
+    const brandFromLink = params.get("brandId");
+    if (!contentId && brandFromLink && brands.some((brand) => brand.id === brandFromLink)) {
+      setBrandId(brandFromLink);
+      setSelectedAccounts([]);
+    }
     const requestedScheduleAt = params.get("scheduledAt");
     const requestedReturnTo = params.get("returnTo");
     if (requestedReturnTo?.startsWith("/dashboard") && !requestedReturnTo.startsWith("//")) setReturnTo(requestedReturnTo);
@@ -530,6 +535,22 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
     }
   }
 
+  function changeBrandSafely(nextBrand: string) {
+    if (nextBrand === brandId || !brands.some((brand) => brand.id === nextBrand) || loading) return;
+    const hasWork = Boolean(draftId || caption.trim() || title.trim() || hashtags.trim() || sourceContent.trim() || media.length);
+    if (hasWork && !window.confirm("Switch brands? Your current post stays with its original brand. Start a new post for the selected brand?")) return;
+    setBrandId(nextBrand);
+    setSelectedAccounts([]);
+    setDraftId(null);
+    setTitle(""); setCaption(""); setHashtags(""); setRationale("");
+    setSourceContent(""); setSourceUrl(""); setPublishedLink(""); setMedia([]);
+    setScheduleAt(""); setSavedScheduleAt(""); setIsScheduled(false);
+    setPublishingResults(null); setFlowStep("compose");
+    setAutoSaveState("idle"); setStatus("");
+    setPreviewPlatform("instagram");
+    publishRequestKey.current = null;
+  }
+
   if (!brands.length) {
     return (
       <main className="min-h-screen bg-zinc-50 p-8">
@@ -543,25 +564,29 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
   }
 
   return (
-    <main className={`bm-content-studio bm-create-modal min-w-0 overflow-x-hidden overflow-y-auto px-3 py-4 sm:px-6 sm:py-6 lg:px-8 ${onClose ? "fixed inset-0 z-[100] max-h-[100dvh] bg-slate-950/65 backdrop-blur-md" : "relative z-0 min-h-[calc(100dvh-6rem)] w-full bg-[#f3f5fb]"}`}> 
-      <div className="mx-auto max-w-4xl">
-        <header className="flex items-center justify-between gap-4 border-b border-white/[0.07] pb-5">
+    <main className={`bm-content-studio bm-create-modal bm-studio-phase2 min-w-0 overflow-x-hidden overflow-y-auto px-3 py-4 sm:px-6 sm:py-6 lg:px-8 ${onClose ? "fixed inset-0 z-[100] max-h-[100dvh] bg-slate-950/65 backdrop-blur-md" : "relative z-0 min-h-[calc(100dvh-6rem)] w-full bg-[#f3f5fb]"}`}> 
+      <div className="bm-studio-phase2-frame mx-auto max-w-4xl">
+        <header className="bm-studio-phase2-header flex items-center justify-between gap-4 border-b border-white/[0.07] pb-5">
           <div>
             {onClose ? <button type="button" onClick={onClose} className="inline-flex items-center gap-1 rounded-lg border border-violet-100 px-2.5 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-50">× Close</button> : <Link href={returnTo} className="inline-flex items-center gap-1 rounded-lg border border-violet-100 px-2.5 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-50">× Close</Link>}
             <h1 className="mt-2 text-2xl font-semibold tracking-tight text-[#25213f]">Create post</h1>
+            <p className="bm-studio-brand-note">For <strong>{brands.find((brand) => brand.id === brandId)?.name ?? "your brand"}</strong> · {brandAccounts.length} connected account{brandAccounts.length === 1 ? "" : "s"}</p>
             
           </div>
           <div className="flex items-center gap-2">
-            <select value={brandId} onChange={(e) => { setBrandId(e.target.value); setSelectedAccounts([]); }} className="max-w-[170px] rounded-xl border border-violet-100 bg-white px-3 py-2.5 text-sm font-semibold text-[#292644] outline-none">
-              {brands.map((brand) => <option key={brand.id} value={brand.id} className="bg-[#11131a]">{brand.name}</option>)}
-            </select>
+            <label className="bm-studio-brand-selector"><span>Brand</span>
+              <select value={brandId} disabled={loading} onChange={(e) => changeBrandSafely(e.target.value)} className="max-w-[190px] rounded-xl border border-violet-100 bg-white px-3 py-2.5 text-sm font-semibold text-[#292644] outline-none" aria-label="Select post brand">
+                {brands.map((brand) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}
+              </select>
+            </label>
             <a href="/plan-studio" target="_blank" rel="noopener noreferrer" aria-label="Open Plan Studio in a new tab" className="rounded-xl border border-violet-200 bg-violet-50 px-3.5 py-2.5 text-xs font-semibold text-violet-800 transition duration-200 hover:-translate-y-0.5 hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600">↗ Plan</a>
             <Link href="/dashboard/content" className="rounded-xl border border-violet-100 bg-white px-3.5 py-2.5 text-xs font-semibold text-violet-700 hover:bg-violet-50">Library</Link>
           </div>
         </header>
 
-        <div className="mt-6 space-y-4">
-          <section className="rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-5 shadow-[0_18px_55px_rgba(0,0,0,.14)] sm:p-7">
+        <div className="bm-studio-flow mt-6 space-y-4">
+          <div className="bm-compose-grid">
+          <section className="bm-compose-editor rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-5 shadow-[0_18px_55px_rgba(0,0,0,.14)] sm:p-7">
             <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-violet-200/50">1 · Create</p>
@@ -572,6 +597,19 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
                 <span className="text-[10px] text-white/25">{autoSaveState === "saving" ? "Saving…" : autoSaveState === "saved" ? "Saved" : ""}</span>
                 <button type="button" onClick={() => setAiOpen((open) => !open)} aria-expanded={aiOpen} className="rounded-xl border border-violet-300/20 bg-violet-300/[0.07] px-3 py-2 text-xs font-semibold text-violet-100/80 hover:bg-violet-300/[0.12]">{aiOpen ? "Close AI helper" : "✨ Write with AI"}</button>
               </div>
+            </div>
+            <div className="bm-compose-connected-channels" aria-label="Networks connected to this brand">
+              {brandAccounts.length ? <>
+                <span className="bm-channel-heading">AVAILABLE FOR THIS BRAND</span>
+                <div className="bm-compose-channel-icons">
+                  {[...new Set(brandAccounts.map((account) => account.platform))].map((platform) => (
+                    <span key={platform} title={platformLabel[platform] || platform} className="bm-compose-channel-icon" data-platform={platform}>
+                      <SocialPlatformIcon platform={platform} size={18}/>
+                    </span>
+                  ))}
+                  <Link href={`/dashboard/social-accounts?brandId=${encodeURIComponent(brandId)}`} className="bm-compose-add-channel">+ Connect</Link>
+                </div>
+              </> : <Link href={`/dashboard/social-accounts?brandId=${encodeURIComponent(brandId)}`} className="bm-compose-no-channel">+ Connect a social account for this brand</Link>}
             </div>
             {aiOpen && (
               <div className="mt-5 rounded-2xl border border-violet-300/[0.14] bg-violet-300/[0.035] p-4 sm:p-5">
@@ -654,8 +692,8 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
             </div>
           </section>
 
-          <details className="rounded-2xl border border-violet-100 bg-white px-4 py-3">
-            <summary className="cursor-pointer text-sm font-semibold text-violet-800">Preview post <span className="ml-2 text-xs font-normal text-[#85849c]">Optional</span></summary>
+          <details open className="bm-compose-preview rounded-2xl border border-violet-100 bg-white px-4 py-3">
+            <summary className="cursor-pointer text-sm font-semibold text-violet-800">Live preview <span className="ml-2 text-xs font-normal text-[#85849c]">↗</span></summary>
           <section className="mt-3 rounded-[20px] border border-white/[0.08] bg-white/[0.025] p-4 shadow-[0_8px_24px_rgba(0,0,0,.06)] sm:p-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
@@ -707,9 +745,10 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
             </div>
           </section>
           </details>
+          </div>
 
           {flowStep !== "compose" && (
-          <section className="rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-5 shadow-[0_18px_55px_rgba(0,0,0,.12)] sm:p-7">
+          <section className="bm-compose-account-step rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-5 shadow-[0_18px_55px_rgba(0,0,0,.12)] sm:p-7">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-cyan-200/50">2 · Select</p>
