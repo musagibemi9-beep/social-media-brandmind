@@ -264,8 +264,8 @@ return <main className={`bm-photex-ideation bm-plan-studio-v4 min-h-screen bg-[#
         <button onClick={clusterByCategory}>Cluster themes</button>
         <button onClick={fitCanvas}>Fit canvas</button>
         <button onClick={centerSelectedCard} disabled={!selected}>Center selection</button>
-        <button onClick={()=>setSnapToGrid(v=>!v}>{snapToGrid?"Snap to grid: On":"Snap to grid: Off"}</button>
-        <button onClick={()=>setGridOn(v=>!v}>{gridOn?"Hide grid dots":"Show grid dots"}</button>
+        <button onClick={()=>setSnapToGrid(v=>!v)}>{snapToGrid?"Snap to grid: On":"Snap to grid: Off"}</button>
+        <button onClick={()=>setGridOn(v=>!v)}>{gridOn?"Hide grid dots":"Show grid dots"}</button>
         <button onClick={()=>setMiniMapOpen(v=>!v)}>{miniMapOpen?"Hide mini-map":"Show mini-map"}</button>
         <button onClick={()=>setCompactCards(v=>!v)}>{compactCards?"Roomy cards":"Compact cards"}</button>
         <label>Arrange by
