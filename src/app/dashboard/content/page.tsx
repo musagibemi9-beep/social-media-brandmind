@@ -56,6 +56,25 @@ function statusTone(status: string) {
   return "border-white/[0.08] bg-white/[0.04] text-white/50";
 }
 
+function CompactMediaThumb({ item }: { item: any }) {
+  const media = mediaList(item.media_urls);
+  if (!media.length) return (
+    <div className="flex h-28 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.025] text-xs text-white/30">
+      Text-only post
+    </div>
+  );
+  return (
+    <div className="relative grid h-28 grid-flow-col auto-cols-fr gap-1 overflow-hidden rounded-xl border border-white/[0.08] bg-black/20">
+      {media.slice(0, 3).map((url, index) => (
+        <div key={url + index} className="relative flex min-w-0 items-center justify-center overflow-hidden bg-white/[0.035]">
+          <img src={url} alt={`Attachment ${index + 1}`} loading="lazy" className="h-full w-full object-contain" />
+        </div>
+      ))}
+      {media.length > 3 && <span className="absolute bottom-1.5 right-2 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] text-white">+{media.length - 3}</span>}
+    </div>
+  );
+}
+
 function SocialPreview({ item }: { item: any }) {
   const media = mediaList(item.media_urls);
   const platform = item.platform ?? "social";
@@ -122,11 +141,22 @@ function SocialPreview({ item }: { item: any }) {
 export default async function ContentLibraryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; q?: string }>;
+  searchParams: Promise<{ status?: string; q?: string; page?: string }>;
 }) {
   const params = await searchParams;
   const status = params.status && params.status !== "all" ? params.status : null;
   const query = params.q?.trim() ?? "";
+  const requestedPage = Number(params.page);
+  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? Math.min(requestedPage, 10000) : 1;
+  const pageSize = 24;
+  const offset = (page - 1) * pageSize;
+  function hrefFor(pageNumber: number, statusFilter: string | null = status) {
+    const next = new URLSearchParams();
+    if (statusFilter && statusFilter !== "all") next.set("status", statusFilter);
+    if (query) next.set("q", query);
+    if (pageNumber > 1) next.set("page", String(pageNumber));
+    return "/dashboard/content" + (next.size ? "?" + next.toString() : "");
+  }
 
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
@@ -164,10 +194,11 @@ export default async function ContentLibraryPage({
   let contentQuery = supabase
     .from("content_items")
     .select(
-      "id,title,caption,platform,format,status,scheduled_at,updated_at,created_at,media_urls,brands(id,name)"
+      "id,title,caption,platform,format,status,scheduled_at,updated_at,created_at,media_urls,brands(id,name)",
+      { count: "exact" },
     )
     .order("updated_at", { ascending: false })
-    .limit(60);
+    .range(offset, offset + pageSize - 1);
 
   if (activeBrandIds.length) contentQuery = contentQuery.in("brand_id", activeBrandIds);
 
@@ -194,7 +225,8 @@ export default async function ContentLibraryPage({
 
   if (query) contentQuery = contentQuery.or(`title.ilike.%${query}%,caption.ilike.%${query}%`);
 
-  const { data: items, error } = await contentQuery;
+  const { data: items, error, count } = await contentQuery;
+  const totalPages = Math.max(1, Math.ceil((count ?? 0) / pageSize));
 
   return (
     <main className="bm-library-page min-h-[calc(100vh-4.25rem)] bg-[radial-gradient(circle_at_80%_0%,rgba(124,58,237,.08),transparent_30rem)] px-4 py-6 text-white sm:px-6 lg:px-8 lg:py-8">
@@ -202,7 +234,7 @@ export default async function ContentLibraryPage({
         <header className="flex flex-col gap-5 border-b border-white/[0.07] pb-6 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-violet-200/45">Content</p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">Library</h1>
+            <h1 className="mt-1 text-2xl font-semibold tracking-[-0.04em] sm:text-3xl">Library</h1>
             <p className="mt-2 text-sm text-white/35">Everything you have created, scheduled, published or needs attention.</p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -216,7 +248,7 @@ export default async function ContentLibraryPage({
         <div className="mt-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex gap-2 overflow-x-auto pb-1">
             {filters.map(([label, value]) => (
-              <Link key={value} href={value === "all" ? "/dashboard/content" : `/dashboard/content?status=${value}`} className={`shrink-0 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${(status ?? "all") === value ? "border-white/[0.12] bg-white/[0.09] text-white" : "border-white/[0.07] bg-white/[0.025] text-white/35 hover:text-white/65"}`}>{label}</Link>
+              <Link key={value} href={hrefFor(1, value)} className={`shrink-0 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${(status ?? "all") === value ? "border-white/[0.12] bg-white/[0.09] text-white" : "border-white/[0.07] bg-white/[0.025] text-white/35 hover:text-white/65"}`}>{label}</Link>
             ))}
           </div>
           <form className="flex w-full gap-2 lg:max-w-sm" method="get">
@@ -226,6 +258,15 @@ export default async function ContentLibraryPage({
           </form>
         </div>
 
+        {!error && (count ?? 0) > 0 ? (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-white/50">
+            <span>Showing {offset + 1}–{Math.min(offset + pageSize, count ?? 0)} of {count} posts · Page {page} of {totalPages}</span>
+            <div className="flex items-center gap-2">
+              {page > 1 && <Link href={hrefFor(page - 1)} className="rounded-lg border border-white/15 px-3 py-1.5 hover:bg-white/10">Previous</Link>}
+              {page < totalPages && <Link href={hrefFor(page + 1)} className="rounded-lg border border-white/15 px-3 py-1.5 hover:bg-white/10">Next</Link>}
+            </div>
+          </div>
+        ) : null}
         {error ? (
           <div className="mt-6 rounded-2xl border border-red-300/15 bg-red-300/[0.05] p-5 text-sm text-red-200">Could not load your content.</div>
         ) : !items?.length ? (
@@ -236,20 +277,21 @@ export default async function ContentLibraryPage({
             {!query && !status && <Link href="/dashboard/content-studio" className="mt-5 inline-block rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950">Create content</Link>}
           </div>
         ) : (
-          <div className="mt-6 grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             {items.map((item: any) => {
               const media = mediaList(item.media_urls);
               return (
-                <article key={item.id} className="flex min-w-0 flex-col rounded-[22px] border border-white/[0.08] bg-white/[0.025] p-4 transition hover:border-violet-200/70 sm:p-5">
-                  <div className="flex h-full min-w-0 flex-col gap-4">
+                <article key={item.id} className="flex min-w-0 flex-col rounded-2xl border border-white/[0.08] bg-white/[0.025] p-3 transition hover:border-violet-200/70">
+                  <div className="flex h-full min-w-0 flex-col gap-2.5">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="rounded-lg bg-white/[0.05] px-2.5 py-1 text-[10px] font-semibold text-white/45">{item.brands?.name ?? "Brand"}</span>
                         <span className="rounded-lg bg-white/[0.05] px-2.5 py-1 text-[10px] font-semibold text-white/45">{platformLabel(item.platform)}</span>
                         <span className={`rounded-lg border px-2.5 py-1 text-[10px] font-semibold capitalize ${statusTone(item.status)}`}>{item.status === "published" ? "Provider accepted" : item.status}</span>
                       </div>
-                      <h2 className="mt-3 text-base font-semibold text-white/90">{item.title}</h2>
-                      <p className="mt-2 line-clamp-3 whitespace-pre-wrap break-words text-sm leading-5 text-white/45">{item.caption || "No caption yet."}</p>
+                      <h2 className="mt-2 line-clamp-2 text-sm font-semibold text-white/90">{item.title}</h2>
+                      <div className="mt-2"><CompactMediaThumb item={item} /></div>
+                      <p className="mt-2 line-clamp-2 whitespace-pre-wrap break-words text-xs leading-5 text-white/45">{item.caption || "No caption yet."}</p>
                       {(status === "failed" || status === "partial") && failedTargetsForDisplay.filter((target) => target.content_id === item.id).map((target) => {
                         const account = Array.isArray(target.social_accounts) ? target.social_accounts[0] : target.social_accounts;
                         const recovery = getPublishingRecoveryGuidance({
@@ -262,11 +304,10 @@ export default async function ContentLibraryPage({
                         });
                         const brandId = Array.isArray(item.brands) ? item.brands[0]?.id : item.brands?.id;
                         return (
-                          <div key={target.id} className="mt-4 rounded-2xl border border-red-300/15 bg-red-300/[0.045] p-4">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <p className="text-xs font-semibold text-red-100">{platformLabel(account?.platform ?? null)} · {account?.account_name || account?.username || "Social account"}</p>
-                              <span className="rounded-lg border border-red-300/15 bg-red-300/[0.06] px-2 py-1 text-[10px] font-semibold text-red-200">Needs attention</span>
-                            </div>
+                          <details key={target.id} className="mt-2 rounded-xl border border-red-300/15 bg-red-300/[0.045] p-2.5">
+                            <summary className="cursor-pointer text-xs font-semibold text-red-100">{platformLabel(account?.platform ?? null)} · Needs attention · View error</summary>
+                            <div className="mt-2">
+                            <p className="text-xs text-red-100">{account?.account_name || account?.username || "Social account"}</p>
                             <p className="mt-2 break-words text-xs leading-5 text-red-100/65">{target.last_error || "The platform did not complete publishing."}</p>
                             <p className="mt-2 text-[11px] leading-5 text-white/45">{recovery.reason}</p>
                             {recovery.action === "retry_publish" ? (
@@ -280,28 +321,39 @@ export default async function ContentLibraryPage({
                                 Manage social accounts →
                               </Link>
                             )}
-                          </div>
+                            </div>
+                          </details>
                         );
                       })}
-                      <div className="mt-5 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-white/25">
+                      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-white/35">
                         <span>{media.length} media {media.length === 1 ? "item" : "items"}</span>
                         <span>Updated {new Date(item.updated_at).toLocaleDateString()}</span>
                         {item.scheduled_at && <span>Scheduled {new Date(item.scheduled_at).toLocaleString()}</span>}
                       </div>
-                      <div className="mt-5 flex flex-wrap gap-2">
+                      <div className="mt-3 flex flex-wrap gap-2">
                         <Link href={`/dashboard/content-studio?contentId=${item.id}`} className="rounded-xl border border-white/[0.09] bg-white/[0.025] px-3.5 py-2.5 text-xs font-semibold text-white/65 hover:bg-white/[0.06]">View / Edit</Link>
                         {item.status === "draft" && <Link href={`/dashboard/content-studio?contentId=${item.id}&action=publish`} className="rounded-xl bg-white px-3.5 py-2.5 text-xs font-bold text-zinc-950">Publish now</Link>}
                         <Link href={`/dashboard/content-studio?duplicateFrom=${item.id}`} className="rounded-xl border border-white/[0.09] bg-white/[0.025] px-3.5 py-2.5 text-xs font-semibold text-white/65 hover:bg-white/[0.06]">Duplicate</Link>
                         <ContentLibraryActions contentId={item.id} />
                       </div>
                     </div>
-                    <div className="flex justify-center overflow-hidden rounded-2xl border border-white/[0.06] bg-white/[0.02] p-2"><SocialPreview item={item} /></div>
+                    <details className="group rounded-lg border border-white/[0.06] bg-white/[0.02] p-2">
+                      <summary className="cursor-pointer text-[11px] font-semibold text-white/50">Expand full post preview</summary>
+                      <div className="mt-2 flex justify-center"><SocialPreview item={item} /></div>
+                    </details>
                   </div>
                 </article>
               );
             })}
           </div>
         )}
+        {!error && (count ?? 0) > pageSize ? (
+          <nav aria-label="Library pages" className="mt-5 flex items-center justify-center gap-3 text-xs text-white/70">
+            {page > 1 && <Link href={hrefFor(page - 1)} className="rounded-lg border border-white/15 px-4 py-2 hover:bg-white/10">← Previous</Link>}
+            <span>Page {page} of {totalPages}</span>
+            {page < totalPages && <Link href={hrefFor(page + 1)} className="rounded-lg border border-white/15 px-4 py-2 hover:bg-white/10">Next →</Link>}
+          </nav>
+        ) : null}
       </div>
     </main>
   )
