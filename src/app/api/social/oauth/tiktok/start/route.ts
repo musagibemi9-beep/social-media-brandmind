@@ -33,9 +33,15 @@ export async function GET(request: Request) {
     authUrl.searchParams.set("response_type", "code");
     authUrl.searchParams.set("scope", TIKTOK_OAUTH_SCOPES.join(","));
     authUrl.searchParams.set("redirect_uri", redirectUri);
-    authUrl.searchParams.set("state", createTikTokState(brandId));
+    const oauthState = createTikTokState(brandId, userId);
+    authUrl.searchParams.set("state", oauthState);
 
-    return NextResponse.redirect(authUrl);
+    const response = NextResponse.redirect(authUrl);
+    response.cookies.set("brandmind_tiktok_oauth", oauthState, {
+      httpOnly: true, secure: true, sameSite: "lax",
+      path: "/api/social/oauth/tiktok", maxAge: 600,
+    });
+    return response;
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Unable to start TikTok OAuth." }, { status: 400 });
   }

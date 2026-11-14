@@ -65,7 +65,9 @@ export default function SocialAccountsPage({ params }: { params: Promise<{ brand
     const query = new URLSearchParams(window.location.search);
     const connected = query.get("connected");
     const connectionError = query.get("error");
-    if (connected) setMessage(`${connected} connected successfully.`);
+    if (connected) setMessage(connected === "tiktok" && query.get("publishing") === "pending"
+      ? "TikTok account connected. Direct video publishing is not yet verified for this account; TikTok permission or app approval may still be required."
+      : `${connected} connected successfully.`);
     if (connectionError) setError(connectionError);
     if (query.get("select")) void loadCandidates();
     if (connected || connectionError || query.get("select")) window.history.replaceState({}, "", `/dashboard/brands/${brandId}/social-accounts`);

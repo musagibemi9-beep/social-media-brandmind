@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 export const TIKTOK_OAUTH_SCOPES = ["user.info.basic", "video.publish", "video.list"] as const;
 
@@ -23,10 +23,11 @@ export function requireTikTokClient() {
   };
 }
 
-export function createTikTokState(brandId: string) {
+export function createTikTokState(brandId: string, userId: string) {
   const payload = Buffer.from(JSON.stringify({
     brandId,
-    nonce: cryptoRandomNonce(),
+    userId,
+    nonce: randomBytes(24).toString("base64url"),
     createdAt: Date.now(),
   }), "utf8").toString("base64url");
   const signature = createHmac("sha256", secret()).update(payload).digest("base64url");
@@ -46,18 +47,15 @@ export function verifyTikTokState(value: string) {
 
   const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as {
     brandId?: string;
+    userId?: string;
     createdAt?: number;
   };
 
-  if (!data.brandId || typeof data.createdAt !== "number" || Date.now() - data.createdAt > 10 * 60 * 1000) {
+  if (!data.brandId || !data.userId || !Number.isFinite(data.createdAt) || !data.createdAt || data.createdAt > Date.now() || Date.now() - data.createdAt > 10 * 60 * 1000) {
     throw new Error("TikTok OAuth state has expired.");
   }
 
-  return { brandId: data.brandId };
-}
-
-function cryptoRandomNonce() {
-  return Math.random().toString(36).slice(2) + Date.now().toString(36);
+  return { brandId: data.brandId, userId: data.userId };
 }
 
 export function getTikTokRedirectUri(request: Request) {
@@ -70,7 +68,7 @@ export async function exchangeTikTokCode(code: string, redirectUri: string) {
   const body = new URLSearchParams({
     client_key: config.clientKey,
     client_secret: config.clientSecret,
-    code: decodeURIComponent(code),
+    code,
     grant_type: "authorization_code",
     redirect_uri: redirectUri,
   });
