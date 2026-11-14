@@ -34,7 +34,7 @@ export default async function DashboardLayout({
     <DashboardShell
       workspaceName={activeWorkspace?.name ?? "Workspace"}
       workspaceId={activeWorkspace?.id ?? ""}
-      workspaces={workspaces.map((workspace) => ({ id: workspace.id, name: workspace.name, brandIds: workspace.brands.map((brand) => brand.id) }))}
+      workspaces={workspaces.map((workspace) => ({ id: workspace.id, name: workspace.name, brandIds: workspace.brands.map((brand) => brand.id), brands: workspace.brands.map((brand) => ({ id: brand.id, name: brand.name })) }))}
       email={email}
       accounts={(accounts ?? []).map((account) => ({
         id: account.id,

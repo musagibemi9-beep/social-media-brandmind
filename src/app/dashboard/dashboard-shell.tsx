@@ -15,7 +15,7 @@ type Account = {
   username: string | null;
 };
 
-type Workspace = { id: string; name: string; brandIds: string[] };
+type Workspace = { id: string; name: string; brandIds: string[]; brands: { id: string; name: string }[] };
 
 type DashboardShellProps = {
   children: React.ReactNode;
@@ -98,6 +98,8 @@ export default function DashboardShell({
   const [themeOpen, setThemeOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [searchSelection, setSearchSelection] = useState(0);
+  const [switchError, setSwitchError] = useState("");
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const syncWorkspaceRef = useRef<string | null>(null);
   const accountScope = resolveAccountScope(pathname, workspaces, workspaceId);
@@ -155,7 +157,8 @@ export default function DashboardShell({
   }
 
   async function switchWorkspace(nextId: string) {
-    if (!nextId || nextId === activeWorkspaceId) return;
+    if (!nextId || nextId === activeWorkspaceId || switching) return;
+    setSwitchError("");
     setSwitching(true);
     try {
       const response = await fetch("/api/workspace/switch", {
@@ -163,9 +166,13 @@ export default function DashboardShell({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ workspaceId: nextId }),
       });
-      if (!response.ok) throw new Error("Could not switch workspace.");
+      if (!response.ok) throw new Error("Could not switch workspace. Try again.");
+      setMobileOpen(false);
+      setSearchOpen(false);
       router.push("/dashboard");
       router.refresh();
+    } catch (error) {
+      setSwitchError(error instanceof Error ? error.message : "Could not switch workspace.");
     } finally {
       setSwitching(false);
     }
@@ -182,8 +189,32 @@ export default function DashboardShell({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const searchableItems = [...contextNavigation, ...advancedNavigation, ...workspaceNavigation];
-  const filteredItems = searchableItems.filter((item) => `${item.label} ${item.href}`.toLowerCase().includes(searchQuery.toLowerCase()));
+  const currentBrandSearch = (workspaces.find((item) => item.id === activeWorkspaceId)?.brands ?? []).map((brand) => ({
+    label: brand.name,
+    href: `/dashboard/brands/${encodeURIComponent(brand.id)}`,
+    icon: "Brands",
+    category: "Brand",
+    keywords: `brand workspace ${brand.name}`,
+  }));
+  const accountSearch = visibleAccounts.map((account) => ({
+    label: account.account_name || account.username || platformLabel(account.platform),
+    href: `/dashboard/brands/${encodeURIComponent(account.brand_id)}/social-accounts`,
+    icon: "Accounts",
+    category: platformLabel(account.platform),
+    keywords: `${account.platform} ${account.username ?? ""} ${account.account_name ?? ""} social account channel`,
+  }));
+  const pageSearch = [...contextNavigation, ...advancedNavigation, ...workspaceNavigation].map((item) => ({
+    label: item.label,
+    href: item.href,
+    icon: item.label,
+    category: "Page",
+    keywords: `${item.href} ${item.label}`,
+  }));
+  const searchableItems = [...pageSearch, ...currentBrandSearch, ...accountSearch];
+  const normalizedQuery = searchQuery.trim().toLocaleLowerCase();
+  const filteredItems = searchableItems.filter((item) =>
+    !normalizedQuery || `${item.label} ${item.keywords} ${item.category}`.toLocaleLowerCase().includes(normalizedQuery)
+  ).slice(0, 18);
 
   return (
     <div className="bm-app min-h-screen" data-theme={theme} data-design-system="royal-studio">
@@ -225,6 +256,7 @@ export default function DashboardShell({
                 ))}
               </select>
               <div className="bm-workspace-context" aria-live="polite"><span className="bm-context-dot" aria-hidden="true" />{visibleAccounts.length} linked channel{visibleAccounts.length === 1 ? "" : "s"}</div>
+              {switchError && <p role="alert" className="bm-switch-error">{switchError}</p>}
             </div>
           </div>
 
@@ -355,11 +387,34 @@ export default function DashboardShell({
         <div className="fixed inset-0 z-[90] flex items-start justify-center bg-black/70 px-4 pt-[12vh] backdrop-blur-md" role="dialog" aria-modal="true" aria-label="Search BrandMind">
           <button type="button" aria-label="Close search" className="absolute inset-0 cursor-default" onClick={() => { setSearchOpen(false); setSearchQuery(""); }} />
           <div className="relative w-full max-w-xl overflow-hidden rounded-2xl border border-white/10 bg-[#101219] shadow-[0_30px_100px_rgba(0,0,0,.55)]">
-            <div className="flex items-center gap-3 border-b border-white/[0.08] px-5 py-4"><span className="text-xl text-violet-200">⌕</span><input autoFocus value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search pages…" className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/30" /><kbd className="rounded-md border border-white/10 px-2 py-1 text-[10px] text-white/35">ESC</kbd></div>
+            <div className="flex items-center gap-3 border-b border-white/[0.08] px-5 py-4"><span className="text-xl text-violet-200">⌕</span><input autoFocus value={searchQuery}
+  onChange={(event) => { setSearchQuery(event.target.value); setSearchSelection(0); }}
+  onKeyDown={(event) => {
+    if (event.key === "ArrowDown") { event.preventDefault(); setSearchSelection((index) => Math.min(filteredItems.length - 1, index + 1)); }
+    if (event.key === "ArrowUp") { event.preventDefault(); setSearchSelection((index) => Math.max(0, index - 1)); }
+    if (event.key === "Enter" && filteredItems.length) {
+      event.preventDefault();
+      router.push(filteredItems[Math.min(searchSelection, filteredItems.length - 1)].href);
+      setSearchOpen(false); setSearchQuery(""); setSearchSelection(0);
+    }
+  }}
+  aria-label="Search pages, brands and linked channels"
+  placeholder="Search pages, brands, channels…" className="bm-command-input min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/30" /><kbd className="rounded-md border border-white/10 px-2 py-1 text-[10px] text-white/35">ESC</kbd></div>
             <div className="max-h-[50vh] overflow-y-auto p-2">
-              {filteredItems.length ? filteredItems.map((item) => <Link key={item.href} href={item.href} onClick={() => { setSearchOpen(false); setSearchQuery(""); }} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-white/70 hover:bg-white/[0.06] hover:text-white"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/[0.05] text-white/55"><NavSymbol name={item.label} /></span><span>{item.label}</span><span className="ml-auto text-xs text-white/25">Open →</span></Link>) : <p className="px-4 py-8 text-center text-sm text-white/35">No matching pages. Try “calendar”, “brands”, or “analytics”.</p>}
+              {filteredItems.length ? filteredItems.map((item, index) => (
+                <Link key={`${item.category}-${item.href}-${index}`} href={item.href}
+                  onMouseEnter={() => setSearchSelection(index)}
+                  onClick={() => { setSearchOpen(false); setSearchQuery(""); setSearchSelection(0); }}
+                  data-selected={searchSelection === index}
+                  className="bm-command-result flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-white/70 hover:bg-white/[0.06] hover:text-white">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/[0.05] text-white/55"><NavSymbol name={item.icon} /></span>
+                  <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                  <span className="bm-command-type">{item.category}</span>
+                  <span className="text-xs text-white/25" aria-hidden="true">↗</span>
+                </Link>
+              )) : <p className="px-4 py-8 text-center text-sm text-white/35">No matches in this workspace.</p>}
             </div>
-            <div className="border-t border-white/[0.07] px-5 py-3 text-[10px] text-white/25">Navigate to a workspace area · Search is limited to available pages</div>
+            <div className="bm-command-footer border-t border-white/[0.07] px-5 py-3 text-[10px] text-white/25">↑↓ Select · Enter Open · Esc Close · Results stay in this workspace</div>
           </div>
         </div>
       )}
@@ -374,6 +429,7 @@ export default function DashboardShell({
                 <select value={activeWorkspaceId} disabled={switching} onChange={(event) => switchWorkspace(event.target.value)} className="mt-1 max-w-[220px] rounded-lg bg-transparent text-xs font-semibold text-white/55 outline-none focus-visible:ring-2 focus-visible:ring-violet-300/70">
                   {workspaces.map((workspace) => <option key={workspace.id} value={workspace.id} className="bg-[#11131a] text-white">{workspace.name}</option>)}
                 </select>
+                {switchError && <p role="alert" className="bm-switch-error">{switchError}</p>}
               </div>
               <button type="button" onClick={closeMobile} className="rounded-xl border border-white/10 px-3 py-2 text-white/60">×</button>
             </div>
