@@ -5,6 +5,9 @@ import { decryptSocialToken, encryptSocialToken } from "./social-token-crypto";
 import { getProviderConfig, getInstagramDirectProviderConfig } from "./social-oauth";
 
 const REFRESH_WINDOW_MS = 10 * 60 * 1000;
+// Refresh long-lived Threads tokens before their final days. Meta permits
+// refresh for tokens at least 24 hours old and not yet expired.
+const THREADS_REFRESH_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 export async function getValidSocialAccessToken(account: {
   id: string; platform: string; access_token_encrypted: string | null; refresh_token_encrypted?: string | null;
@@ -12,7 +15,8 @@ export async function getValidSocialAccessToken(account: {
 }) {
   if (!account.access_token_encrypted) throw new Error("Social account has no access token.");
   const now = Date.now();
-  if (!account.token_expires_at || new Date(account.token_expires_at).getTime() > now + REFRESH_WINDOW_MS) return decryptSocialToken(account.access_token_encrypted);
+  const refreshWindowMs = account.platform === "threads" ? THREADS_REFRESH_WINDOW_MS : REFRESH_WINDOW_MS;
+  if (!account.token_expires_at || new Date(account.token_expires_at).getTime() > now + refreshWindowMs) return decryptSocialToken(account.access_token_encrypted);
 
   if (account.platform === "threads") {
     const accessToken = await decryptSocialToken(account.access_token_encrypted);

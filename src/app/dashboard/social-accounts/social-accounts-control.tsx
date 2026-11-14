@@ -90,6 +90,10 @@ export default function SocialAccountsControl({
   const [requestingPlatform,setRequestingPlatform]=useState<string|null>(null);
 
   const platformPresence = useMemo(() => new Set(accounts.map((account) => account.platform)), [accounts]);
+  const connectedThreads = accounts.filter(
+    (account) => selectedPlatform === "threads" && account.platform === "threads" &&
+      account.brand_id === selectedBrand && account.status === "connected",
+  );
   const activeBrandName = brands.find((brand) => brand.id === activeBrandId)?.name ?? "Selected brand";
   const healthyCount = accounts.filter((account) => account.status === "connected").length;
   const attentionCount = accounts.length - healthyCount;
@@ -202,7 +206,7 @@ export default function SocialAccountsControl({
       {pickerOpen && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
           <button aria-label="Close add social account dialog" className="absolute inset-0 bg-slate-950/35 backdrop-blur-md" onClick={() => setPickerOpen(false)} />
-          <div role="dialog" aria-modal="true" aria-labelledby="add-social-title" className="relative w-full max-w-2xl rounded-[26px] border border-violet-100 bg-white p-5 text-[#272541] shadow-[0_30px_100px_rgba(20,16,60,.24)] sm:p-6">
+          <div role="dialog" aria-modal="true" aria-labelledby="add-social-title" className="relative max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-[26px] border border-violet-100 bg-white p-5 text-[#272541] shadow-[0_30px_100px_rgba(20,16,60,.24)] sm:p-6">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-violet-600">Connect destination</p>
@@ -227,11 +231,24 @@ export default function SocialAccountsControl({
       {selectedPlatform && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
           <button aria-label="Close connection setup" className="absolute inset-0 bg-black/70 backdrop-blur-md" onClick={() => setSelectedPlatform(null)} />
-          <div role="dialog" aria-modal="true" className="bm-connect-context-dialog relative w-full max-w-md rounded-[24px] border border-white/10 bg-[#0c0e13] p-6 shadow-[0_30px_100px_rgba(0,0,0,.45)]">
+          <div role="dialog" aria-modal="true" className="bm-connect-context-dialog relative max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[24px] border border-white/10 bg-[#0c0e13] p-6 shadow-[0_30px_100px_rgba(0,0,0,.45)]">
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-violet-200/60">Connection context</p>
             <h3 className="mt-2 text-xl font-semibold">Connect {label(selectedPlatform)}</h3>
             <p className="mt-2 text-sm leading-6 text-white/35">Select the brand that will own this social destination. Only that brand can use it for publishing.</p>
             <p className="mt-3 rounded-xl border border-[#F39530]/25 bg-[#F39530]/10 p-3 text-xs leading-5 text-white/70">{connectorDisclosure(selectedPlatform)} Connection does not guarantee live publishing permission.</p>
+            {selectedPlatform === "threads" ? (
+              <div className="mt-3 rounded-xl border border-sky-300/25 bg-sky-300/10 p-3 text-xs leading-5 text-white/75">
+                <p className="font-semibold text-sky-100">Threads connection on mobile</p>
+                <p className="mt-1">Continue in your browser to approve BrandMind. Threads may recognize a browser sign-in, but an installed Threads app alone does not guarantee automatic login. After approval, you return here.</p>
+                {connectedThreads.length > 0 ? (
+                  <div className="mt-2 rounded-lg border border-emerald-300/20 bg-emerald-300/10 p-2">
+                    <p className="font-semibold text-emerald-100">Already connected: {connectedThreads.map((a) => a.account_name || a.username || "Threads").join(", ")}</p>
+                    <p className="mt-1">No need to authorize again unless you want to connect another account.</p>
+                    <Link className="mt-1 inline-block font-semibold text-emerald-100 underline" href={`/dashboard/brands/${selectedBrand}/social-accounts`}>Manage connected Threads account</Link>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
             <label className="mt-5 block text-xs font-semibold text-white/60">Connect to brand</label>
             <select value={selectedBrand} onChange={(event) => setSelectedBrand(event.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-3 text-sm text-white outline-none focus:border-violet-300/40">
               {brands.map((brand) => <option key={brand.id} value={brand.id} className="bg-[#11131a] text-white">{brand.name}</option>)}
@@ -242,7 +259,7 @@ export default function SocialAccountsControl({
             </> : null}
             <div className="mt-6 flex justify-end gap-2">
               <button type="button" onClick={() => setSelectedPlatform(null)} className="rounded-xl border border-white/10 px-4 py-2.5 text-sm font-semibold text-white/55 hover:text-white">Cancel</button>
-              <button type="button" disabled={!selectedBrand || (selectedPlatform === "bluesky" && !blueskyHandle.trim())} onClick={continueConnect} className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 disabled:opacity-40">Continue to {label(selectedPlatform)}</button>
+              <button type="button" disabled={!selectedBrand || (selectedPlatform === "bluesky" && !blueskyHandle.trim())} onClick={continueConnect} className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 disabled:opacity-40">{selectedPlatform === "threads" ? (connectedThreads.length ? "Connect another Threads account" : "Continue securely with Threads") : `Continue to ${label(selectedPlatform)}`}</button>
             </div>
           </div>
         </div>
