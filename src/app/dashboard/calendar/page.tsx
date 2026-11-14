@@ -97,7 +97,8 @@ export default async function CalendarPage() {
         <div className="bm-calendar-heading flex flex-col gap-5 border-b pb-6 lg:flex-row lg:items-end lg:justify-between">
           <div>
             
-            <h1 className="mt-2 text-3xl font-bold tracking-[-0.045em] sm:text-4xl">Calendar</h1>
+            <h1 className="mt-2 text-3xl font-bold tracking-[-0.045em] sm:text-4xl">Publishing calendar</h1>
+            <p className="bm-calendar-description">Plan posts by day, week or agenda.</p>
             
           </div>
           <div className="flex flex-wrap gap-2">
@@ -105,7 +106,7 @@ export default async function CalendarPage() {
             <Link href="/dashboard/content-studio" className="bm-calendar-create rounded-xl px-4 py-2.5 text-sm font-bold text-white transition">+ Create</Link>
           </div>
         </div>
-        <div className="bm-calendar-stats mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="bm-calendar-stats bm-calendar-summary mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
           <div className="bm-calendar-stat"><span>Scheduled</span><strong>{items.filter((item) => item.status === "queued").length}</strong></div>
           <div className="bm-calendar-stat"><span>Published</span><strong>{items.filter((item) => item.status === "published").length}</strong></div>
           <div className="bm-calendar-stat"><span>Failed</span><strong>{items.filter((item) => item.status === "failed").length}</strong></div>

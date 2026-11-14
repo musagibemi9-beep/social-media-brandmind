@@ -43,10 +43,10 @@ export default function AccountSecurityPanel(){
   }catch(e){setMessage(e instanceof Error?e.message:"Could not verify the code.");}
   finally{setBusy(false);}
  }
- return <section className="rounded-[24px] border border-[#CBD8E5] bg-white p-6 shadow-[0_14px_30px_#1B376412] sm:p-8">
+ return <section className="bm-settings-security-panel rounded-[24px] border border-[#CBD8E5] bg-white p-6 shadow-[0_14px_30px_#1B376412] sm:p-8">
   <p className="text-xs font-extrabold uppercase tracking-[.14em] text-[#AE6A2B]">Account security</p>
-  <h2 className="mt-2 text-2xl font-extrabold">Two-factor authentication</h2>
-  <p className="mt-3 text-sm leading-7 text-[#5C738A]">Protect your account with an authenticator app. This extra verification is required after sign-in if you enroll a factor.</p>
+  <h2 className="mt-2 text-2xl font-extrabold">Sign-in security</h2>
+  <p className="mt-2 text-sm leading-7 text-[#5C738A]">Secure your login with an authenticator app.</p>
   <div className="mt-5 rounded-xl border border-[#D6E2EC] bg-[#F4F7FA] p-4 text-xs font-semibold" role="status">
    {status==="loading"?"Checking your account…":status==="enabled"?"Authenticator enabled": "Authenticator not enabled"}
   </div>
@@ -64,6 +64,6 @@ export default function AccountSecurityPanel(){
    <button disabled={busy} type="submit" className="rounded-xl bg-[#F39530] px-5 py-3 text-sm font-bold text-[#1B3764] disabled:opacity-50">Verify and enable</button>
   </form>}
   {message&&<p role="status" className="mt-4 text-xs leading-6 text-[#A15A27]">{message}</p>}
-  <p className="mt-5 text-xs leading-6 text-[#63788E]">Phone SMS verification requires a supported SMS provider. BrandMind will not collect or store SMS credentials in the browser. Keep secure access to your authenticator in case you change devices.</p>
+  <details className="bm-security-help mt-5 text-xs leading-6 text-[#63788E]"><summary className="cursor-pointer">Security details</summary><p className="mt-2">SMS verification requires a supported provider. BrandMind does not store SMS credentials in your browser. Keep access to your authenticator if you change devices.</p></details>
  </section>;
 }

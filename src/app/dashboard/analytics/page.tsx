@@ -142,11 +142,11 @@ export default async function AnalyticsPage() {
         <header className="bm-analytics-hero">
           <div className="bm-analytics-hero-copy">
             <span className="bm-analytics-eyebrow"><span className="bm-live-dot" /> PERFORMANCE STUDIO / OVERVIEW</span>
-            <h1>Make every post <span>count.</span></h1>
-            <p>Your publishing operation at a glance. See what’s moving, what needs attention, and where your content is going.</p>
+            <h1>See what <span>works.</span></h1>
+            <p>Performance and publishing across your connected brands.</p>
             <div className="bm-analytics-actions">
-              <Link href="/dashboard/content-studio" className="bm-analytics-primary">＋ Create a post <span>↗</span></Link>
-              <Link href="/dashboard/social-accounts" className="bm-analytics-secondary">Connected accounts →</Link>
+              <Link href="/dashboard/content-studio" className="bm-analytics-primary">＋ Create <span>↗</span></Link>
+              <Link href="/dashboard/social-accounts" className="bm-analytics-secondary">Accounts →</Link>
               <AnalyticsSyncButton disabledReason={providerBackendConfigured ? undefined : "Provider syncing is not configured for this preview."} />
             </div>
           </div>
@@ -167,9 +167,9 @@ export default async function AnalyticsPage() {
         {error && <div className="bm-analytics-error" role="alert">Some workspace content could not be loaded. Your other analytics remain accessible.</div>}
         <>
           <section className="bm-analytics-metrics" aria-label="Content overview">
-            <MetricCard label="Total content" value={all.length} detail="Across this workspace" tone="violet" icon="✳" />
-            <MetricCard label="Drafts in progress" value={count("draft")} detail="Ready for your next move" tone="orange" icon="✎" />
-            <MetricCard label="Scheduled posts" value={count("scheduled")} detail="Waiting in the queue" tone="cyan" icon="◷" />
+            <MetricCard label="Posts" value={all.length} detail="Across this workspace" tone="violet" icon="✳" />
+            <MetricCard label="Drafts" value={count("draft")} detail="Ready for your next move" tone="orange" icon="✎" />
+            <MetricCard label="Scheduled" value={count("scheduled")} detail="Waiting in the queue" tone="cyan" icon="◷" />
             <MetricCard label="Published" value={count("published")} detail={`${publishedThisMonth} published this month`} tone="green" icon="↗" />
           </section>
 
@@ -310,7 +310,7 @@ export default async function AnalyticsPage() {
 
           <section className="bm-analytics-main-grid">
             <article className="bm-analytics-panel bm-activity-panel">
-              <div className="bm-panel-heading"><div><span className="bm-analytics-eyebrow">YOUR RHYTHM</span><h2>Publishing activity</h2><p>Content created and destinations published over the last 7 days</p></div><span className="bm-panel-icon violet">⌁</span></div>
+              <div className="bm-panel-heading"><div><span className="bm-analytics-eyebrow">YOUR RHYTHM</span><h2>Publishing activity</h2><p>Last seven days</p></div><span className="bm-panel-icon violet">⌁</span></div>
               <div className="bm-activity-legend"><span><i className="legend-created" /> Content created</span><span><i className="legend-published" /> Destinations published</span></div>
               <div className="bm-bar-chart" role="img" aria-label="Bar chart showing daily content created and destinations published over the last seven days">
                 {weeklyActivity.map((day) => <div className="bm-bar-day" key={day.label}><div className="bm-bars"><span className="bm-bar bm-bar-created" style={{ height: `${Math.max(day.created ? 8 : 3, day.created / maxActivity * 100)}%` }} title={`${day.created} created`} /><span className="bm-bar bm-bar-published" style={{ height: `${Math.max(day.sent ? 8 : 3, day.sent / maxActivity * 100)}%` }} title={`${day.sent} published`} /></div><span className="bm-bar-label">{day.label}</span></div>)}
@@ -330,7 +330,7 @@ export default async function AnalyticsPage() {
 
           <section className="bm-analytics-bottom-grid">
             <article className="bm-analytics-panel bm-channels-panel">
-              <div className="bm-panel-heading"><div><span className="bm-analytics-eyebrow">DISTRIBUTION</span><h2>Your channels</h2><p>Compare publishing volume across connected social platforms</p></div><span className="bm-count-pill">{platforms.length} channels</span></div>
+              <div className="bm-panel-heading"><div><span className="bm-analytics-eyebrow">DISTRIBUTION</span><h2>Your channels</h2><p>Results by platform</p></div><span className="bm-count-pill">{platforms.length} channels</span></div>
               {platforms.length ? <div className="bm-channel-list">{platforms.map((platform, index) => {
                 const platformAccounts = accounts.filter((account) => account.platform === platform);
                 const platformTargets = targets.filter((target) => platformAccounts.some((account) => account.id === target.social_account_id));
@@ -355,7 +355,7 @@ export default async function AnalyticsPage() {
               <div>
                 <span className="bm-analytics-eyebrow">CONNECTION HEALTH</span>
                 <h2>Analytics permission health</h2>
-                <p>See which connected accounts can return performance data and which need attention.</p>
+                <p>Performance access by account</p>
               </div>
               <span className="bm-count-pill">{analyticsHealth.summary.ready} ready</span>
             </div>
