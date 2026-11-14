@@ -101,7 +101,7 @@ function SocialPreview({ item }: { item: any }) {
         <div className={media.length > 1 ? "grid grid-cols-2 gap-0.5 bg-zinc-100" : ""}>
           {media.slice(0, 4).map((url, index) => (
             <div key={url + index} className="relative aspect-square overflow-hidden bg-zinc-100">
-              <img src={url} alt="" className="h-full w-full object-cover" />
+              <img src={url} alt="" className="h-full w-full object-contain" />
               {index === 3 && media.length > 4 && (
                 <div className="absolute inset-0 flex items-center justify-center bg-black/45 text-xl font-semibold text-white">
                   +{media.length - 4}

@@ -24,10 +24,10 @@ export default async function PlansPage(){
  const activePlan=subs.data?.plan_key||"free";
  return <main className="bm-saas-plans-page min-h-[calc(100vh-4.25rem)] bg-[#F3F6FA] px-5 py-9 text-[#1B3764] lg:px-10">
  <div className="mx-auto max-w-6xl">
-  <header className="rounded-[25px] bg-[#1B3764] px-7 py-8 text-white sm:px-10">
+  <header className="bm-pricing-hero rounded-[25px] bg-[#1B3764] px-7 py-8 text-white sm:px-10">
    <p className="text-xs font-bold uppercase tracking-[.2em] text-[#FFC17B]">BrandMind · Account plans</p>
-   <h1 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">Grow at your own pace.</h1>
-   <p className="mt-3 max-w-2xl text-sm leading-7 text-white/75">Connect your channels, create with purpose, and upgrade when you need more social account slots.</p>
+   <h1 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">Choose your plan</h1>
+   
    <div className="mt-6 flex flex-wrap items-center gap-3 text-xs font-bold">
     <span className="rounded-full border border-white/20 px-4 py-2">Workspace: {workspace?.name??"None selected"}</span>
     <span className="rounded-full border border-[#F39530]/60 px-4 py-2">{quota.used} / {quota.limit} account slots used</span>
@@ -39,8 +39,11 @@ export default async function PlansPage(){
   </p>
   <section className="mt-7 grid gap-5 lg:grid-cols-3" aria-label="Subscription options">
    {BRANDMIND_PLANS.map(plan=><article key={plan.key}
-     className="flex flex-col rounded-[24px] border border-[#CBD8E5] bg-white p-7 shadow-[0_15px_36px_#1B376410] transition duration-300 hover:-translate-y-1 hover:border-[#F39530]">
-    <p className="text-xs font-extrabold uppercase tracking-[.16em] text-[#AC6E2D]">{plan.name}</p>
+     className="bm-pricing-card flex flex-col rounded-[24px] border border-[#CBD8E5] bg-white p-7 shadow-[0_15px_36px_#1B376410] transition duration-300 hover:-translate-y-1 hover:border-[#F39530]" data-current={activePlan===plan.key}
+    <div className="flex min-h-8 items-center justify-between gap-3">
+      <p className="text-xs font-extrabold uppercase tracking-[.16em] text-[#AC6E2D]">{plan.name}</p>
+      {activePlan===plan.key && <span className="bm-current-plan">Current plan</span>}
+    </div>
     <h2 className="mt-4 text-3xl font-extrabold text-[#1B3764]">
      {plan.monthlyUGX===0?"Free":"UGX "+plan.monthlyUGX?.toLocaleString("en-UG")}
      {plan.monthlyUGX!==0&&<span className="ml-1 text-xs font-normal text-[#667F97]">/month</span>}
@@ -53,7 +56,7 @@ export default async function PlansPage(){
     :<p className="mt-4 text-xs text-[#556E82]">Create a workspace first.</p>}
    </article>)}
   </section>
-  <p className="mt-7 text-xs leading-6 text-[#63778B]">Extra slots become active only after a verified payment and merchant integration. Supported platforms still require their own API permissions. Existing accounts are retained during this preview phase.</p>
+  <details className="bm-plan-help mt-6 text-xs leading-6 text-[#63778B]"><summary className="cursor-pointer">Plan details</summary><p className="mt-2">Extra slots require verified payment integration. Platform API permissions still apply. Existing connections stay saved.</p></details>
   <Link href="/dashboard/social-accounts" className="mt-6 inline-block text-sm font-semibold text-[#1B3764] underline underline-offset-4">Back to connected accounts</Link>
  </div>
  </main>;

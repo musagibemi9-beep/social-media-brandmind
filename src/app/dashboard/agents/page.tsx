@@ -11,8 +11,8 @@ export default function AgentHubPage(){
   <header className="relative overflow-hidden rounded-[27px] bg-[#1B3764] px-7 py-9 text-white sm:px-10">
    <div className="pointer-events-none absolute -right-12 -top-24 h-80 w-80 rounded-full border border-[#F39530]/30 shadow-[0_0_0_45px_#F395300A,0_0_0_90px_#F3953008]"/>
    <p className="relative text-xs font-bold uppercase tracking-[.2em] text-[#FFB469]">BrandMind · Agent Hub</p>
-   <h1 className="relative mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">Your AI. Your brands. Your approval.</h1>
-   <p className="relative mt-3 max-w-2xl text-sm leading-7 text-white/75">Connect a supported AI assistant to authorized BrandMind tools. No passwords or paid model API keys should be pasted into BrandMind.</p>
+   <h1 className="relative mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">AI Agents</h1>
+   <p className="relative mt-3 max-w-2xl text-sm leading-7 text-white/80">Connect authorized assistants. Keep passwords and API keys private.</p>
   </header>
   <section className="mt-7 grid gap-4 md:grid-cols-3" aria-label="Assistant compatibility">
    {assistants.map(a=><article key={a.name} className="rounded-[23px] border border-[#D2DFEB] bg-white p-6 shadow-[0_12px_30px_#1B376411] transition hover:-translate-y-1 hover:border-[#F39530]">

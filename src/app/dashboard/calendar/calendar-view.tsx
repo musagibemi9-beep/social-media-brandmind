@@ -56,6 +56,15 @@ function localDateKey(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
+function mediaThumbnail(value: unknown): string | null {
+  if (!Array.isArray(value)) return null;
+  const first = value.find((entry): entry is string =>
+    typeof entry === "string" && /^https:\/\//i.test(entry) &&
+    /\.(?:jpe?g|png|webp|avif)(?:\?|$)/i.test(entry),
+  );
+  return first ?? null;
+}
+
 function formatTime(value: string) {
   return new Intl.DateTimeFormat("en-UG", { hour: "numeric", minute: "2-digit" }).format(new Date(value));
 }
@@ -226,6 +235,7 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
                     {dayItems.slice(0, 3).map((item) => (
                       <span key={item.id} draggable={item.status !== "published" && item.status !== "publishing"} onDragStart={(event) => { event.dataTransfer.setData("text/brandmind-target", item.id); event.dataTransfer.effectAllowed = "move"; }} title="Drag to move this post to another day" className={`block truncate rounded-lg border px-1.5 py-1 text-[10px] font-semibold sm:text-xs ${item.status === "published" ? "border-emerald-300/15 bg-emerald-300/[0.07] text-emerald-200" : item.status === "failed" ? "border-red-300/15 bg-red-300/[0.07] text-red-200" : item.status === "publishing" ? "border-amber-300/15 bg-amber-300/[0.07] text-amber-200" : "border-cyan-300/15 bg-cyan-300/[0.07] text-cyan-200"}`}>
                         <span className="mr-1 inline-flex align-middle"><SocialPlatformIcon platform={item.account?.platform || ""} size={12} /></span>
+                        {mediaThumbnail(item.content?.media_urls) ? <img src={mediaThumbnail(item.content?.media_urls)!} alt="" draggable={false} loading="lazy" className="bm-calendar-chip-thumb mr-1 inline-block h-5 w-5 rounded align-middle object-contain" /> : null}
                         {item.content?.title || "Untitled"}
                       </span>
                     ))}
@@ -262,7 +272,10 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
                 </span>
                 <span className="shrink-0 text-xs font-semibold text-white/30">{item.scheduled_at ? formatTime(item.scheduled_at) : "Unscheduled"}</span>
               </div>
-              <p className="mt-3 font-semibold text-white/85">{item.content?.title || "Untitled content"}</p>
+              <div className="mt-3 flex min-w-0 items-center gap-3">
+                {mediaThumbnail(item.content?.media_urls) ? <img src={mediaThumbnail(item.content?.media_urls)!} alt="" draggable={false} loading="lazy" className="bm-calendar-agenda-thumb h-16 w-16 shrink-0 rounded-xl object-contain" /> : null}
+                <p className="min-w-0 font-semibold text-white/85">{item.content?.title || "Untitled content"}</p>
+              </div>
               <p className="mt-1 line-clamp-2 text-xs leading-5 text-white/30">{item.content?.caption || "No caption"}</p>
               <div className="mt-3 flex items-center justify-between gap-2">
                 <span className={`inline-flex rounded-lg border px-2.5 py-1 text-[10px] font-bold capitalize ${item.status === "published" ? "border-emerald-300/15 bg-emerald-300/[0.07] text-emerald-200" : item.status === "failed" ? "border-red-300/15 bg-red-300/[0.07] text-red-200" : item.status === "publishing" ? "border-amber-300/15 bg-amber-300/[0.07] text-amber-200" : "border-cyan-300/15 bg-cyan-300/[0.07] text-cyan-200"}`}>{item.status === "published" ? "Provider accepted" : item.status}</span>

@@ -647,3 +647,51 @@
 @media(max-width:720px){
  .bm-app[data-theme] .bm-brand-detail-page .bm-brand-detail-hero{padding:17px!important;border-radius:14px!important}
 }
+
+
+/* Accurate plan emphasis, readable dark mode, and image-first planning */
+.bm-app[data-theme] .bm-saas-plans-page>div>section article:nth-child(2)::before{content:none!important;display:none!important}
+.bm-app[data-theme] .bm-pricing-card[data-current="true"]{
+ border:2px solid var(--rs-blue)!important;box-shadow:0 13px 38px #2643D530!important
+}
+.bm-app[data-theme] .bm-current-plan{
+ background:#2643D9!important;color:#FFF!important;border-radius:999px;
+ padding:5px 10px;font-size:10px!important;font-weight:750!important
+}
+.bm-app[data-theme] .bm-pricing-card button{
+ min-height:43px;border-radius:11px!important;background:#2643D9!important;
+ border:1px solid #2643D9!important;color:#FFF!important;font-size:12px!important
+}
+.bm-app[data-theme] .bm-pricing-card button:hover{background:#1D36B5!important}
+.bm-app[data-theme] .bm-plan-help{
+ padding:11px 15px;border:1px solid var(--rs-border);
+ background:var(--rs-surface);color:var(--rs-copy);border-radius:12px
+}
+.bm-app[data-theme="obsidian"] main :is(.bm-account-card,.bm-brands-page article,.bm-library-page article,.bm-pricing-card,.bm-calendar-agenda article)
+ :is(p,small,label,span,li){color:var(--rs-copy)!important}
+.bm-app[data-theme="obsidian"] main :is(.bm-account-card,.bm-brands-page article,.bm-library-page article,.bm-pricing-card,.bm-calendar-agenda article)
+ :is(h2,h3,strong){color:var(--rs-ink)!important}
+.bm-app[data-theme="obsidian"] main [class*="text-emerald"],
+.bm-app[data-theme="obsidian"] main [class*="text-green"]{color:var(--rs-success)!important}
+.bm-app[data-theme="obsidian"] main [class*="text-red"],
+.bm-app[data-theme="obsidian"] main [class*="text-rose"]{color:var(--rs-danger)!important}
+.bm-app[data-theme="obsidian"] main [class*="text-amber"]{color:var(--rs-warning)!important}
+.bm-app[data-theme="obsidian"] :is(.bm-saas-agents-page,.bm-saas-settings-page,.bm-saas-plans-page)>div>header :is(h1,p,span,small){color:#F3F6FF!important}
+.bm-app[data-theme="obsidian"] .bm-accounts-page>div>section:first-child :is(h1,p,span,a),
+.bm-app[data-theme="obsidian"] .bm-brands-page>div>header :is(h1,p,span){color:#F3F6FF!important}
+.bm-app[data-theme="obsidian"] main code{background:var(--rs-soft)!important;color:var(--rs-blue)!important}
+.bm-app[data-theme="obsidian"] :is(.bm-saas-settings-page,.bm-saas-agents-page) :is(section,article){
+ background:var(--rs-surface)!important;color:var(--rs-copy)!important;border-color:var(--rs-border)!important
+}
+.bm-app[data-theme="obsidian"] .bm-saas-settings-page [role="status"]{
+ background:var(--rs-soft)!important;color:var(--rs-copy)!important;border-color:var(--rs-border)!important
+}
+.bm-app[data-theme] .bm-calendar-chip-thumb,
+.bm-app[data-theme] .bm-calendar-agenda-thumb{
+ background:var(--rs-surface)!important;border:1px solid var(--rs-border)!important;
+ vertical-align:middle;object-fit:contain!important
+}
+.bm-app[data-theme] .bm-calendar-agenda-thumb{border-radius:12px!important}
+.bm-app[data-theme] .bm-content-studio img[src]:not([src^="data:"]){object-fit:contain!important}
+.bm-app[data-theme] .bm-library-page img{object-fit:contain!important}
+@media(max-width:720px){.bm-app[data-theme] .bm-calendar-chip-thumb{width:16px;height:16px}}

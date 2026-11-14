@@ -5,8 +5,8 @@ export default function SettingsPage(){
   <div className="mx-auto max-w-5xl">
    <header className="mb-7 rounded-[25px] bg-[#1B3764] px-7 py-8 text-white sm:px-9">
     <p className="text-xs font-bold uppercase tracking-[.18em] text-[#F6B267]">BrandMind · Settings</p>
-    <h1 className="mt-2 text-3xl font-extrabold tracking-tight">Your account, protected.</h1>
-    <p className="mt-3 max-w-2xl text-sm leading-7 text-white/75">Manage your security and SaaS workspace without exposing provider passwords or API tokens.</p>
+    <h1 className="mt-2 text-3xl font-extrabold tracking-tight">Settings</h1>
+    
    </header>
    <AccountSecurityPanel/>
    <div className="mt-6 grid gap-4 sm:grid-cols-3">

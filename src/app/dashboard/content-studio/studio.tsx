@@ -640,7 +640,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
                 <div className="flex gap-2 overflow-x-auto rounded-2xl border border-white/[0.08] bg-black/10 p-2">
                   {media.map((item, index) => (
                     <div key={item.url || item.previewUrl || item.name + index} className="group relative h-16 w-16 shrink-0 overflow-hidden rounded-xl">
-                      <img src={item.previewUrl || item.url} alt="" className="h-full w-full object-cover" />
+                      <img src={item.previewUrl || item.url} alt="" className="h-full w-full object-contain" />
                       <button type="button" onClick={() => removeMedia(item.url || item.previewUrl || "")} className="absolute right-1 top-1 rounded-md bg-black/70 px-1.5 py-0.5 text-[9px] text-white">×</button>
                     </div>
                   ))}
@@ -681,7 +681,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
                 </div>
                 {previewMedia ? (
                   <div className="relative mx-auto w-full overflow-hidden bg-black/20" style={{ aspectRatio: previewRatio[previewPlatform]?.ratio || "4 / 5", maxHeight: previewPlatform === "tiktok" || previewPlatform === "youtube" ? "430px" : "360px" }}>
-                    <img src={previewMedia.previewUrl || previewMedia.url} alt="Preview of the post media" className="h-full w-full object-cover" />
+                    <img src={previewMedia.previewUrl || previewMedia.url} alt="Preview of the post media" className="h-full w-full object-contain" />
                     {previewMedia.status === "uploading" && <div className="absolute inset-0 flex items-center justify-center bg-black/55 text-xs font-semibold text-white">Uploading media…</div>}
                   </div>
                 ) : (
