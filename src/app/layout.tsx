@@ -12,6 +12,8 @@ import "./brandmind-studio-premium.css";
 import "./brandmind-royal-studio.css";
 // Phase 1 control-dock and shared component contract. Import LAST.
 import "./brandmind-phase1.css";
+// Phase 2 social-first core pages. Last styling layer.
+import "./brandmind-phase2.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
