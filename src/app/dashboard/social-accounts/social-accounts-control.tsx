@@ -59,10 +59,10 @@ function statusLabel(status: string) {
 
 function analyticsLabel(status: string) {
   if (status === "ready") return "Analytics ready";
-  if (status === "permission_required") return "Analytics permission required";
-  if (status === "unsupported") return "Analytics not enabled";
+  if (status === "permission_required") return "Analytics access needed";
+  if (status === "unsupported") return "No analytics";
   if (status === "error") return "Analytics error";
-  return "Analytics not checked";
+  return "Analytics unchecked";
 }
 
 function analyticsTone(status: string) {
@@ -118,7 +118,7 @@ export default function SocialAccountsControl({
       });
       const result=await response.json().catch(()=>({}));
       if(!response.ok)throw new Error(result.error||"Unable to record integration request.");
-      setIntegrationNotice(platform+" interest recorded. This provider is not yet authorized for BrandMind publishing.");
+      setIntegrationNotice(platform+" requested. Not yet available.");
     }catch(error){setIntegrationNotice(error instanceof Error?error.message:"Request failed.")}
     finally{setRequestingPlatform(null);}
   }
@@ -140,7 +140,7 @@ export default function SocialAccountsControl({
         <div className="flex flex-col justify-between gap-4 border-b border-white/[0.07] px-5 py-5 sm:flex-row sm:items-center sm:px-6">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/30">{activeBrandName} channels</p>
-            <h2 className="mt-1 text-xl font-semibold tracking-[-0.025em]">Connected accounts</h2>
+            <h2 className="mt-1 text-xl font-semibold tracking-[-0.025em]">Connected</h2>
           </div>
           <div className="flex items-center gap-2">
             {brands.length > 1 && <label className="flex items-center gap-2 text-xs text-white/60">Brand
@@ -150,7 +150,7 @@ export default function SocialAccountsControl({
             </label>}
             <span className="rounded-full border border-white/10 bg-white/[0.06] px-3 py-1.5 text-xs font-bold text-white/65">{healthyCount} connected{attentionCount ? ` · ${attentionCount} need attention` : ""}</span>
             <button type="button" onClick={() => setPickerOpen(true)} className="rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-zinc-950 shadow-[0_8px_28px_rgba(255,255,255,.08)] hover:-translate-y-0.5">
-              + Add social account
+              + Connect
             </button>
           </div>
         </div>
@@ -161,9 +161,9 @@ export default function SocialAccountsControl({
               <div className="relative overflow-hidden rounded-[22px] border border-dashed border-white/10 bg-[linear-gradient(135deg,rgba(124,58,237,.07),rgba(255,255,255,.02))] p-9 text-center">
                 <div className="absolute -right-12 -top-12 h-32 w-32 rounded-full bg-violet-400/10 blur-3xl" />
                 <div className="relative mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.06] text-xl text-white">+</div>
-                <p className="relative mt-4 font-semibold">No social accounts connected to this brand</p>
-                <p className="relative mx-auto mt-1 max-w-md text-sm leading-6 text-white/35">Add a network once its BrandMind integration is available. Connected destinations will appear in Create and Calendar.</p>
-                <button type="button" onClick={() => setPickerOpen(true)} className="relative mt-5 inline-flex rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 hover:-translate-y-0.5">Add a social account</button>
+                <p className="relative mt-4 font-semibold">No accounts yet</p>
+                
+                <button type="button" onClick={() => setPickerOpen(true)} className="relative mt-5 inline-flex rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 hover:-translate-y-0.5">Connect account</button>
               </div>
             </div>
           ) : accounts.map((account) => {
@@ -179,14 +179,12 @@ export default function SocialAccountsControl({
                     <span>·</span>
                     <span className={`inline-flex items-center gap-1.5 font-semibold ${state.text}`}><span className={`h-1.5 w-1.5 rounded-full ${state.dot}`} />{statusLabel(account.status)}</span>
                   </div>
-                  {account.status !== "connected" ? <p className="mt-2 text-[11px] leading-4 text-rose-200/65">Reconnect this destination before scheduling or retrying posts.</p> : null}
+                  {account.status !== "connected" ? <p className="mt-2 text-[11px] leading-4 text-rose-200/75">Reconnect needed</p> : null}
                   <p className={`mt-2 text-[11px] font-semibold ${analyticsTone(account.analytics_status)}`}>
                     {analyticsLabel(account.analytics_status)}
                   </p>
                   {account.analytics_status === "permission_required" ? (
-                    <p className="mt-1 text-[11px] leading-4 text-amber-100/55">
-                      Publishing is connected, but this provider still requires analytics permission or app review.
-                    </p>
+                    <p className="mt-1 text-[11px] leading-4 text-amber-100/70">Enable analytics access in your provider settings.</p>
                   ) : account.analytics_status === "unsupported" && account.analytics_message ? (
                     <p className="mt-1 text-[11px] leading-4 text-white/40">
                       {account.analytics_message}
@@ -210,8 +208,8 @@ export default function SocialAccountsControl({
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-violet-600">Connect destination</p>
-                <h3 id="add-social-title" className="mt-1 text-xl font-semibold text-[#25213f]">Choose a social network</h3>
-                <p className="mt-2 text-sm text-[#77768f]">Connect supported channels, or request planned integrations. Additional APIs require provider approval; BrandMind cannot bypass verification.</p><p className="mt-2 text-xs text-[#1B3764]">Need more account slots? <a href="/dashboard/plans" className="font-bold underline">View account plans</a></p>{integrationNotice&&<p role="status" className="mt-3 rounded-xl bg-[#FFF3E2] p-3 text-xs font-semibold text-[#1B3764]">{integrationNotice}</p>}
+                <h3 id="add-social-title" className="mt-1 text-xl font-semibold text-[#25213f]">Choose a network</h3>
+                <p className="mt-2 text-xs text-[#52627e]"><a href="/dashboard/plans" className="font-semibold underline">Manage plan</a></p>{integrationNotice&&<p role="status" className="mt-3 rounded-xl bg-[#FFF3E2] p-3 text-xs font-semibold text-[#1B3764]">{integrationNotice}</p>}
               </div>
               <button type="button" onClick={() => setPickerOpen(false)} className="rounded-xl border border-violet-100 px-3 py-2 text-[#77768f] hover:bg-violet-50">×</button>
             </div>
@@ -219,8 +217,8 @@ export default function SocialAccountsControl({
               {filtered.map((network) => (
                 <button key={network.id} type="button" disabled={Boolean(requestingPlatform)} onClick={() => network.live ? openConnect(network.id) : void requestInterest(network.id)} className="flex items-center gap-3 rounded-xl border border-[#D8E3ED] bg-white p-3 text-left transition hover:border-[#F39530] hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-45">
                   <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-violet-100 bg-violet-50 text-violet-700"><SocialPlatformIcon platform={network.id} size={20} /></span>
-                  <span className="flex-1"><span className="block text-sm font-semibold text-[#25213f]">{network.name}</span><span className="block text-[10px] text-[#85849c]">{platformPresence.has(network.id) ? "A connection exists · manage or add another" : network.live ? connectorDisclosure(network.id) : "Planned · official authorization required"}</span></span>
-                  <span className="text-xs text-white/35">{network.live ? (platformPresence.has(network.id) ? "Add another →" : "Connect →") : "Request"}</span>
+                  <span className="flex-1"><span className="block text-sm font-semibold text-[#25213f]">{network.name}</span><span className="block text-[10px] text-[#85849c]">{platformPresence.has(network.id) ? "Connected · add another" : network.live ? "Ready to connect" : "Coming soon"}</span></span>
+                  <span className="text-xs font-semibold text-[#1B3764]">{network.live ? (platformPresence.has(network.id) ? "Add +" : "Connect") : "Request"}</span>
                 </button>
               ))}
             </div>
@@ -232,24 +230,24 @@ export default function SocialAccountsControl({
         <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
           <button aria-label="Close connection setup" className="absolute inset-0 bg-black/70 backdrop-blur-md" onClick={() => setSelectedPlatform(null)} />
           <div role="dialog" aria-modal="true" className="bm-connect-context-dialog relative max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[24px] border border-white/10 bg-[#0c0e13] p-6 shadow-[0_30px_100px_rgba(0,0,0,.45)]">
-            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-violet-200/60">Connection context</p>
+            
             <h3 className="mt-2 text-xl font-semibold">Connect {label(selectedPlatform)}</h3>
-            <p className="mt-2 text-sm leading-6 text-white/35">Select the brand that will own this social destination. Only that brand can use it for publishing.</p>
-            <p className="mt-3 rounded-xl border border-[#F39530]/25 bg-[#F39530]/10 p-3 text-xs leading-5 text-white/70">{connectorDisclosure(selectedPlatform)} Connection does not guarantee live publishing permission.</p>
+            
+            <details className="mt-3 rounded-xl border border-white/10 p-3 text-xs leading-5 text-white/70"><summary className="cursor-pointer font-semibold">How it works</summary><p className="mt-2">{connectorDisclosure(selectedPlatform)} Provider approval may be required before publishing.</p></details>
             {selectedPlatform === "threads" ? (
               <div className="mt-3 rounded-xl border border-sky-300/25 bg-sky-300/10 p-3 text-xs leading-5 text-white/75">
-                <p className="font-semibold text-sky-100">Threads connection on mobile</p>
-                <p className="mt-1">Continue in your browser to approve BrandMind. Threads may recognize a browser sign-in, but an installed Threads app alone does not guarantee automatic login. After approval, you return here.</p>
+                <p className="font-semibold text-sky-100">Threads sign-in</p>
+                <p className="mt-1">Authorize in your browser. You’ll return here.</p><details className="mt-2"><summary className="cursor-pointer underline">Mobile sign-in help</summary><p className="mt-1">Being signed in to the Threads app may not sign you into your browser.</p></details>
                 {connectedThreads.length > 0 ? (
                   <div className="mt-2 rounded-lg border border-emerald-300/20 bg-emerald-300/10 p-2">
                     <p className="font-semibold text-emerald-100">Already connected: {connectedThreads.map((a) => a.account_name || a.username || "Threads").join(", ")}</p>
-                    <p className="mt-1">No need to authorize again unless you want to connect another account.</p>
-                    <Link className="mt-1 inline-block font-semibold text-emerald-100 underline" href={`/dashboard/brands/${selectedBrand}/social-accounts`}>Manage connected Threads account</Link>
+                    
+                    <Link className="mt-1 inline-block font-semibold text-emerald-100 underline" href={`/dashboard/brands/${selectedBrand}/social-accounts`}>Manage Threads</Link>
                   </div>
                 ) : null}
               </div>
             ) : null}
-            <label className="mt-5 block text-xs font-semibold text-white/60">Connect to brand</label>
+            <label className="mt-5 block text-xs font-semibold text-white/70">Brand</label>
             <select value={selectedBrand} onChange={(event) => setSelectedBrand(event.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-3 text-sm text-white outline-none focus:border-violet-300/40">
               {brands.map((brand) => <option key={brand.id} value={brand.id} className="bg-[#11131a] text-white">{brand.name}</option>)}
             </select>
@@ -259,7 +257,7 @@ export default function SocialAccountsControl({
             </> : null}
             <div className="mt-6 flex justify-end gap-2">
               <button type="button" onClick={() => setSelectedPlatform(null)} className="rounded-xl border border-white/10 px-4 py-2.5 text-sm font-semibold text-white/55 hover:text-white">Cancel</button>
-              <button type="button" disabled={!selectedBrand || (selectedPlatform === "bluesky" && !blueskyHandle.trim())} onClick={continueConnect} className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 disabled:opacity-40">{selectedPlatform === "threads" ? (connectedThreads.length ? "Connect another Threads account" : "Continue securely with Threads") : `Continue to ${label(selectedPlatform)}`}</button>
+              <button type="button" disabled={!selectedBrand || (selectedPlatform === "bluesky" && !blueskyHandle.trim())} onClick={continueConnect} className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 disabled:opacity-40">{selectedPlatform === "threads" ? (connectedThreads.length ? "Add another" : "Continue") : `Continue to ${label(selectedPlatform)}`}</button>
             </div>
           </div>
         </div>

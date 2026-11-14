@@ -14,9 +14,7 @@ export default async function BrandsPage() {
           <div className="relative">
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/35">Brand intelligence</p>
             <h1 className="mt-2 text-3xl font-semibold tracking-[-0.045em] sm:text-4xl">Brands</h1>
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-white/45">
-              Give BrandMind the facts it needs to understand each brand, its audience and its communication context.
-            </p>
+
           </div>
         </header>
 
@@ -25,7 +23,7 @@ export default async function BrandsPage() {
             <div className="border-b border-white/[0.07] pb-5">
               <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-violet-200/35">Brand foundation</p>
               <h2 className="mt-1 text-xl font-semibold">Create a brand</h2>
-              <p className="mt-2 text-sm leading-6 text-white/35">These details become part of BrandMind&apos;s communication context.</p>
+              
             </div>
 
             <form action={createBrandAction} className="mt-6 grid gap-4">
@@ -34,11 +32,11 @@ export default async function BrandsPage() {
               <details className="group rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4">
                 <summary className="cursor-pointer list-none text-sm font-semibold text-white/75 marker:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300">
                   <span className="flex items-center justify-between gap-3">
-                    Add brand details <span className="text-xs font-medium text-white/35">Optional · can be added later</span>
+                    More details <span className="text-xs font-medium text-white/35">Optional</span>
                     <span className="text-white/45 transition group-open:rotate-180">⌄</span>
                   </span>
                 </summary>
-                <p className="mt-3 text-xs leading-5 text-white/35">These details help BrandMind write in your brand’s voice. Skip them for now if you’re not sure.</p>
+                
                 <div className="mt-4 grid gap-4">
                   <TextAreaField label="Mission" name="mission" />
                   <TextAreaField label="Vision" name="vision" />
@@ -88,10 +86,10 @@ export default async function BrandsPage() {
                         <h3 className="mt-5 text-lg font-semibold text-white/90">{brand.name}</h3>
                         {brand.website_url && <p className="mt-1 truncate text-sm text-white/30">{brand.website_url}</p>}
                         <div className="mt-5 grid gap-2 sm:grid-cols-2">
-                          <Link href={`/dashboard/brands/${brand.id}`} className="rounded-xl bg-white px-4 py-2.5 text-center text-xs font-bold text-zinc-950 transition hover:bg-zinc-100">Open Brand Brain</Link>
-                          <Link href={`/dashboard/brands/${brand.id}/content-studio`} className="rounded-xl border border-white/[0.09] bg-white/[0.04] px-4 py-2.5 text-center text-xs font-semibold text-white/65 transition hover:bg-white/[0.08] hover:text-white">Content Studio</Link>
-                          <Link href={`/dashboard/brands/${brand.id}/intelligence`} className="rounded-xl border border-white/[0.08] px-4 py-2.5 text-center text-xs font-semibold text-white/45 transition hover:bg-white/[0.05] hover:text-white">Website Intelligence</Link>
-                          <Link href={`/dashboard/brands/${brand.id}/identity`} className="rounded-xl border border-white/[0.08] px-4 py-2.5 text-center text-xs font-semibold text-white/45 transition hover:bg-white/[0.05] hover:text-white">Brand Identity</Link>
+                          <Link href={`/dashboard/brands/${brand.id}`} className="rounded-xl bg-white px-4 py-2.5 text-center text-xs font-bold text-zinc-950 transition hover:bg-zinc-100">Open brand</Link>
+                          <Link href={`/dashboard/brands/${brand.id}/content-studio`} className="rounded-xl border border-white/[0.09] bg-white/[0.04] px-4 py-2.5 text-center text-xs font-semibold text-white/65 transition hover:bg-white/[0.08] hover:text-white">Create post</Link>
+                          <Link href={`/dashboard/brands/${brand.id}/intelligence`} className="rounded-xl border border-white/[0.08] px-4 py-2.5 text-center text-xs font-semibold text-white/45 transition hover:bg-white/[0.05] hover:text-white">Website</Link>
+                          <Link href={`/dashboard/brands/${brand.id}/identity`} className="rounded-xl border border-white/[0.08] px-4 py-2.5 text-center text-xs font-semibold text-white/45 transition hover:bg-white/[0.05] hover:text-white">Identity</Link>
                         </div>
                       </div>
                     </article>

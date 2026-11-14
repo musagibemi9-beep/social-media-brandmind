@@ -117,7 +117,7 @@ function SocialPreview({ item }: { item: any }) {
               {platformIcon(platform)}
             </div>
             <p className="text-sm font-medium text-zinc-500">No media attached</p>
-            <p className="mt-1 text-xs text-zinc-400">Text-only post preview</p>
+            
           </div>
         </div>
       )}
@@ -235,13 +235,13 @@ export default async function ContentLibraryPage({
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-violet-200/45">Content</p>
             <h1 className="mt-1 text-2xl font-semibold tracking-[-0.04em] sm:text-3xl">Library</h1>
-            <p className="mt-2 text-sm text-white/35">Everything you have created, scheduled, published or needs attention.</p>
+            
           </div>
           <div className="flex flex-wrap gap-2">
-            <Link href="/dashboard/publishing/recovery" className="inline-flex items-center rounded-xl border border-amber-200/20 px-4 py-2.5 text-xs font-semibold text-amber-100/85">Verify unconfirmed posts →</Link>
-            <Link href="/dashboard/publishing/visibility" className="inline-flex items-center rounded-xl border border-cyan-200/20 px-4 py-2.5 text-xs font-semibold text-cyan-100/85">Verify published destinations →</Link>
-            <Link href="/dashboard/publishing/certification" className="inline-flex items-center rounded-xl border border-violet-200/20 px-4 py-2.5 text-xs font-semibold text-violet-100/85">Check media readiness →</Link>
-            <Link href="/dashboard/content-studio" className="inline-flex justify-center rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 transition hover:bg-zinc-100">+ Create content</Link>
+            <Link href="/dashboard/publishing/recovery" className="inline-flex items-center rounded-xl border border-amber-200/20 px-4 py-2.5 text-xs font-semibold text-amber-100/85">Review</Link>
+            <Link href="/dashboard/publishing/visibility" className="inline-flex items-center rounded-xl border border-cyan-200/20 px-4 py-2.5 text-xs font-semibold text-cyan-100/85">Verify</Link>
+            <Link href="/dashboard/publishing/certification" className="inline-flex items-center rounded-xl border border-violet-200/20 px-4 py-2.5 text-xs font-semibold text-violet-100/85">Media</Link>
+            <Link href="/dashboard/content-studio" className="inline-flex justify-center rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 transition hover:bg-zinc-100">+ Create</Link>
           </div>
         </header>
 
@@ -338,7 +338,7 @@ export default async function ContentLibraryPage({
                       </div>
                     </div>
                     <details className="group rounded-lg border border-white/[0.06] bg-white/[0.02] p-2">
-                      <summary className="cursor-pointer text-[11px] font-semibold text-white/50">Expand full post preview</summary>
+                      <summary className="cursor-pointer text-[11px] font-semibold text-white/60">Preview</summary>
                       <div className="mt-2 flex justify-center"><SocialPreview item={item} /></div>
                     </details>
                   </div>

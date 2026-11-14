@@ -58,47 +58,47 @@ export default async function DashboardPage() {
   }).join(" ");
 
   const quickLinks = [
-    {title:"Campaign ideas",detail:"Explore in Ideation Studio",href:"/ideation-studio",icon:"✳"},
-    {title:"Accounts",detail:"Manage connected channels",href:"/dashboard/social-accounts",icon:"◎"},
-    {title:"Analytics",detail:"Understand performance",href:"/dashboard/analytics",icon:"◒"},
+    {title:"Ideas",detail:"",href:"/ideation-studio",icon:"✳"},
+    {title:"Accounts",detail:"",href:"/dashboard/social-accounts",icon:"◎"},
+    {title:"Analytics",detail:"",href:"/dashboard/analytics",icon:"◒"},
   ];
   const metrics = [
     {label:"Drafts",value:drafts,href:"/dashboard/content?status=draft",icon:"✎",tone:"violet"},
     {label:"Scheduled",value:scheduled,href:"/dashboard/calendar",icon:"▦",tone:"blue"},
-    {label:"Published destinations",value:published,href:"/dashboard/content?status=published",icon:"↗",tone:"green"},
-    {label:"Needs attention",value:failed,href:"/dashboard/content?status=failed",icon:"!",tone:"pink"},
+    {label:"Published",value:published,href:"/dashboard/content?status=published",icon:"↗",tone:"green"},
+    {label:"Failed",value:failed,href:"/dashboard/content?status=failed",icon:"!",tone:"pink"},
   ];
   return (
     <div className="bm-dashboard-v4 mx-auto w-full max-w-[1680px] px-4 py-5 sm:px-6 lg:px-8">
       <header className="bm-v4-heading">
-        <div><h1>Welcome to BrandMind <span aria-hidden="true">✦</span></h1><p>Plan, create, publish and grow your brands in one place.</p></div>
+        <div><h1>Overview <span aria-hidden="true">✦</span></h1></div>
         <span className="bm-v4-workspace">{activeWorkspace?.name ?? "Workspace"}</span>
       </header>
       <section className="bm-v4-hero" aria-label="Your social growth hub">
-        <div className="bm-v4-hero-copy"><p className="bm-v4-eyebrow">YOUR CREATIVE WORKSPACE</p><h2>Your Social Growth Hub</h2><p>From the first idea to your next published post.</p></div>
-        <div className="bm-v4-hero-actions"><Link href="/dashboard/content-studio"><span>＋</span>Create Post</Link><Link href="/ideation-studio" target="_blank" rel="noopener noreferrer"><span>▦</span>Plan Content</Link><Link href="/dashboard/calendar"><span>◷</span>Calendar</Link></div>
+        <div className="bm-v4-hero-copy"><h2>What’s next?</h2></div>
+        <div className="bm-v4-hero-actions"><Link href="/dashboard/content-studio"><span>＋</span>Create</Link><Link href="/ideation-studio" target="_blank" rel="noopener noreferrer"><span>▦</span>Plan</Link><Link href="/dashboard/calendar"><span>◷</span>Calendar</Link></div>
       </section>
-      {brands.length === 0 ? <section className="bm-v4-empty"><h2>Start with your first brand</h2><p>Add a brand to unlock planning, content and publishing.</p><Link href="/dashboard/brands">Create a brand →</Link></section> : <>
+      {brands.length === 0 ? <section className="bm-v4-empty"><h2>Create your first brand</h2><Link href="/dashboard/brands">Create a brand →</Link></section> : <>
       <section className="bm-v4-metrics" aria-label="Publishing metrics from recent content">{metrics.map(m=><Link href={m.href} key={m.label} className={"bm-v4-metric bm-v4-"+m.tone}><span className="bm-v4-metric-icon">{m.icon}</span><span><small>{m.label}</small><strong>{m.value}</strong></span></Link>)}</section>
-      <p className="bm-v4-data-note">Publishing counts are based on the 30 most recently updated content items and their destinations, not lifetime analytics.</p>
-      <nav className="bm-v4-quick" aria-label="Creative workflow">{quickLinks.map(link=><Link href={link.href} key={link.title}><span className="bm-v4-quick-icon">{link.icon}</span><span><strong>{link.title}</strong><small>{link.detail}</small></span><span className="bm-v4-arrow">›</span></Link>)}</nav>
+      <details className="bm-v4-data-note"><summary className="cursor-pointer">About these numbers</summary><p className="mt-1">Based on the latest 30 posts and their destinations, not lifetime analytics.</p></details>
+      <nav className="bm-v4-quick" aria-label="Creative workflow">{quickLinks.map(link=><Link href={link.href} key={link.title}><span className="bm-v4-quick-icon">{link.icon}</span><span><strong>{link.title}</strong></span><span className="bm-v4-arrow">›</span></Link>)}</nav>
       <div className="bm-v4-main-grid">
         <section className="bm-v4-panel bm-v4-content">
-          <div className="bm-v4-panel-head"><div><h2>Recent Content</h2><p>Latest drafts and published content</p></div><Link href="/dashboard/content">View Library →</Link></div>
-          {!items.length ? <div className="bm-v4-empty"><p>No posts yet. Start creating your first piece of content.</p><Link href="/dashboard/content-studio">Create a post →</Link></div> :
+          <div className="bm-v4-panel-head"><div><h2>Recent posts</h2></div><Link href="/dashboard/content">View Library →</Link></div>
+          {!items.length ? <div className="bm-v4-empty"><p>No posts yet.</p><Link href="/dashboard/content-studio">Create a post →</Link></div> :
           <div className="bm-v4-post-grid">{items.slice(0,4).map(item=><Link key={item.id} href="/dashboard/content" className="bm-v4-post"><div className="bm-v4-post-body"><div className="bm-v4-post-top"><span className="bm-v4-post-indicator" aria-hidden="true">{item.status==="published"?"↗":item.status==="draft"?"✎":"▦"}</span><h3>{item.title || "Untitled content"}</h3></div><p>{item.caption || "No caption added"}</p><div><span className={"bm-v4-status bm-v4-status-"+item.status}>{item.status}</span><time>{formatDate(item.updated_at)}</time></div></div></Link>)}</div>}
         </section>
         <section className="bm-v4-panel bm-v4-calendar">
-          <div className="bm-v4-panel-head"><div><h2>Publishing Calendar</h2><p>Next scheduled posts</p></div><Link href="/dashboard/calendar">Open →</Link></div>
+          <div className="bm-v4-panel-head"><div><h2>Calendar</h2></div><Link href="/dashboard/calendar">Open →</Link></div>
           <div className="bm-v4-days">{Array.from({length:7},(_,i)=>{const d=new Date();d.setDate(d.getDate()+i);return <div key={i} className={i===0?"today":""}><small>{d.toLocaleDateString("en-UG",{weekday:"short"})}</small><strong>{d.getDate()}</strong></div>})}</div>
-          <div className="bm-v4-queue">{upcoming.length?upcoming.map(target=>{const item=contentById.get(target.content_id);const account=accountById.get(target.social_account_id);return <div className="bm-v4-queue-item" key={target.id}><span className="bm-v4-queue-icon"><SocialPlatformIcon platform={account?.platform || ""} size={18}/></span><div><strong>{item?.title || "Untitled post"}</strong><small>{account?.platform || "Channel"} · {formatDate(target.scheduled_at)}</small></div></div>}) : <div className="bm-v4-empty"><p>No posts scheduled yet.</p><Link href="/dashboard/calendar">Schedule a post →</Link></div>}</div>
+          <div className="bm-v4-queue">{upcoming.length?upcoming.map(target=>{const item=contentById.get(target.content_id);const account=accountById.get(target.social_account_id);return <div className="bm-v4-queue-item" key={target.id}><span className="bm-v4-queue-icon"><SocialPlatformIcon platform={account?.platform || ""} size={18}/></span><div><strong>{item?.title || "Untitled post"}</strong><small>{account?.platform || "Channel"} · {formatDate(target.scheduled_at)}</small></div></div>}) : <div className="bm-v4-empty"><p>Nothing scheduled.</p><Link href="/dashboard/calendar">Schedule a post →</Link></div>}</div>
         </section>
       </div>
       <div className="bm-v4-bottom-grid">
-        <section className="bm-v4-panel bm-v4-performance"><div className="bm-v4-panel-head"><div><h2>Publishing Activity</h2><p>Last seven days · saved publishing destinations</p></div><Link href="/dashboard/analytics">Analytics →</Link></div>{activityDays.some(day=>day.published>0||day.scheduled>0)
+        <section className="bm-v4-panel bm-v4-performance"><div className="bm-v4-panel-head"><div><h2>Activity · 7 days</h2></div><Link href="/dashboard/analytics">Analytics →</Link></div>{activityDays.some(day=>day.published>0||day.scheduled>0)
           ? <><div className="bm-v4-bars">{activityDays.map(day=><div key={day.label} className="bm-v4-bar-group"><div className="bm-v4-bar-pair"><span style={{height:`${Math.max(3,(day.published/activityMax)*100)}%`}} title={`${day.published} published`}/><span style={{height:`${Math.max(3,(day.scheduled/activityMax)*100)}%`}} title={`${day.scheduled} scheduled`}/></div><small>{day.label}</small></div>)}</div><p className="bm-v4-legend"><span>● Published</span><span>● Scheduled</span></p></>
-          : <div className="bm-v4-activity-empty"><p>No publishing activity in the past seven days.</p><Link href="/dashboard/analytics">Review analytics →</Link></div>}</section>
-        <section className="bm-v4-panel bm-v4-next"><div className="bm-v4-panel-head"><div><h2>Next Steps</h2><p>Keep your content moving</p></div></div><Link href="/ideation-studio" target="_blank" rel="noopener noreferrer">✳ Develop your ideas <span>›</span></Link><Link href="/dashboard/content-studio">✎ Prepare a new post <span>›</span></Link><Link href="/dashboard/calendar">▦ Review your schedule <span>›</span></Link>{failed>0&&<Link href="/dashboard/content?status=failed">! Review failed destinations <span>›</span></Link>}</section>
+          : <div className="bm-v4-activity-empty"><p>No activity yet.</p><Link href="/dashboard/analytics">Review analytics →</Link></div>}</section>
+        <section className="bm-v4-panel bm-v4-next"><div className="bm-v4-panel-head"><div><h2>Quick actions</h2></div></div><Link href="/ideation-studio" target="_blank" rel="noopener noreferrer">✳ Ideas <span>›</span></Link><Link href="/dashboard/content-studio">✎ New post <span>›</span></Link><Link href="/dashboard/calendar">▦ Schedule <span>›</span></Link>{failed>0&&<Link href="/dashboard/content?status=failed">! Fix failed posts <span>›</span></Link>}</section>
       </div>
       </>}
     </div>

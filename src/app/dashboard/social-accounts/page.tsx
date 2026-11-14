@@ -53,20 +53,18 @@ export default async function SocialAccountsPage({ searchParams }: { searchParam
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 shadow-[0_0_12px_rgba(110,231,183,.8)]" />
                 Brand channels
               </div>
-              <h1 className="text-3xl font-semibold tracking-[-0.045em] sm:text-4xl">Social Accounts</h1>
+              <h1 className="text-3xl font-semibold tracking-[-0.045em] sm:text-4xl">Accounts</h1>
               <Link href="/dashboard/publishing/visibility" className="mt-4 inline-flex rounded-xl border border-cyan-200/20 bg-cyan-200/[.06] px-4 py-2 text-xs font-semibold text-cyan-100">
-                Audit actual publishing destinations →
+                Publishing checks
               </Link>
               <Link href="/dashboard/publishing/certification"
                 className="mt-4 inline-flex rounded-xl border border-violet-200/25 bg-white/10 px-4 py-2 text-xs font-semibold text-white/85 hover:bg-white/15">
-                Media readiness &amp; provider certification →
+                Media checks
               </Link>
-              <p className="mt-3 max-w-2xl text-sm leading-6 text-white/45">
-                Manage connected social destinations for the selected brand only.
-              </p>
+
             </div>
             <div className="rounded-2xl border border-white/10 bg-white/[0.045] px-4 py-3 text-right">
-              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/30">Selected brand</p>
+              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/50">Brand</p>
               <p className="mt-1 text-sm font-semibold text-white/80">{activeBrand?.name ?? "No brand selected"}</p>
             </div>
           </div>

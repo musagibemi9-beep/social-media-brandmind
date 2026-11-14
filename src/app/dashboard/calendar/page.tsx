@@ -96,20 +96,20 @@ export default async function CalendarPage() {
       <div className="mx-auto max-w-[1480px]">
         <div className="bm-calendar-heading flex flex-col gap-5 border-b pb-6 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-blue-600">Planning workspace</p>
-            <h1 className="mt-2 text-3xl font-bold tracking-[-0.045em] sm:text-4xl">Content calendar</h1>
-            <p className="mt-2 text-sm text-slate-500">Plan your publishing week, move scheduled posts and manage each destination.</p>
+            
+            <h1 className="mt-2 text-3xl font-bold tracking-[-0.045em] sm:text-4xl">Calendar</h1>
+            
           </div>
           <div className="flex flex-wrap gap-2">
-            <Link href="/dashboard/publishing/visibility" className="rounded-xl border border-cyan-200/30 px-3 py-2.5 text-xs font-semibold text-cyan-700">Verify published posts →</Link>
-            <Link href="/dashboard/content-studio" className="bm-calendar-create rounded-xl px-4 py-2.5 text-sm font-bold text-white transition">+ Create content</Link>
+            <Link href="/dashboard/publishing/visibility" className="rounded-xl border border-cyan-200/30 px-3 py-2.5 text-xs font-semibold text-cyan-700">Check posts</Link>
+            <Link href="/dashboard/content-studio" className="bm-calendar-create rounded-xl px-4 py-2.5 text-sm font-bold text-white transition">+ Create</Link>
           </div>
         </div>
         <div className="bm-calendar-stats mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <div className="bm-calendar-stat"><span>Scheduled destinations</span><strong>{items.filter((item) => item.status === "queued").length}</strong><small>In the calendar</small></div>
-          <div className="bm-calendar-stat"><span>Provider accepted</span><strong>{items.filter((item) => item.status === "published").length}</strong><small>Visibility is checked separately</small></div>
-          <div className="bm-calendar-stat"><span>Needs attention</span><strong>{items.filter((item) => item.status === "failed").length}</strong><small>Failed destinations</small></div>
-          <div className="bm-calendar-stat"><span>Scheduled days</span><strong>{new Set(items.filter((item) => item.scheduled_at && item.status === "queued").map((item) => new Date(item.scheduled_at!).toLocaleDateString("en-CA"))).size}</strong><small>Days with queued posts</small></div>
+          <div className="bm-calendar-stat"><span>Scheduled</span><strong>{items.filter((item) => item.status === "queued").length}</strong></div>
+          <div className="bm-calendar-stat"><span>Published</span><strong>{items.filter((item) => item.status === "published").length}</strong></div>
+          <div className="bm-calendar-stat"><span>Failed</span><strong>{items.filter((item) => item.status === "failed").length}</strong></div>
+          <div className="bm-calendar-stat"><span>Days</span><strong>{new Set(items.filter((item) => item.scheduled_at && item.status === "queued").map((item) => new Date(item.scheduled_at!).toLocaleDateString("en-CA"))).size}</strong></div>
         </div>
         {error ? (
           <div className="mt-6 rounded-2xl border border-red-300/15 bg-red-300/[0.05] p-5 text-sm text-red-200">Unable to load the publishing calendar: {error.message}</div>

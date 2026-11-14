@@ -224,7 +224,7 @@ export default function DashboardShell({
                   <option key={workspace.id} value={workspace.id} className="bg-[#11131a] text-white">{workspace.name}</option>
                 ))}
               </select>
-              <p className="mt-1 text-[10px] text-white/35">{switching ? "Switching workspace…" : "Active workspace"}</p>
+              
             </div>
           </div>
 
@@ -237,7 +237,7 @@ export default function DashboardShell({
               ))}
               </div>
               <details className="bm-more-navigation group mt-3 px-1" open={moreOpen} onToggle={(event)=>setMoreOpen(event.currentTarget.open)}>
-                <summary className="cursor-pointer rounded-xl px-3 py-2.5 text-xs font-semibold text-white/65 transition hover:bg-white/10">More tools <span className="float-right">⌄</span></summary>
+                <summary className="cursor-pointer rounded-xl px-3 py-2.5 text-xs font-semibold text-white/65 transition hover:bg-white/10">More <span className="float-right">⌄</span></summary>
                 <div className="mt-1">{advancedNavigation.map(item=><NavItem key={item.href} {...item} active={isActive(pathname,item.href)} />)}</div>
               </details>
             </NavGroup>
@@ -258,7 +258,7 @@ export default function DashboardShell({
                   </Link>
                 )) : (
                   <Link href={accountsUrl} className="block rounded-xl border border-dashed border-white/10 px-3 py-3 text-xs leading-5 text-white/35 hover:border-white/20 hover:text-white/55">
-                    Connect your first channel to activate publishing.
+                    + Connect account
                   </Link>
                 )}
               </div>

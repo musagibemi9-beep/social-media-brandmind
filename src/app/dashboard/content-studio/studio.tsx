@@ -549,13 +549,13 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
           <div>
             {onClose ? <button type="button" onClick={onClose} className="inline-flex items-center gap-1 rounded-lg border border-violet-100 px-2.5 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-50">× Close</button> : <Link href={returnTo} className="inline-flex items-center gap-1 rounded-lg border border-violet-100 px-2.5 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-50">× Close</Link>}
             <h1 className="mt-2 text-2xl font-semibold tracking-tight text-[#25213f]">Create post</h1>
-            <p className="mt-1 text-xs text-[#77768f]">One post · Multiple channels</p>
+            
           </div>
           <div className="flex items-center gap-2">
             <select value={brandId} onChange={(e) => { setBrandId(e.target.value); setSelectedAccounts([]); }} className="max-w-[170px] rounded-xl border border-violet-100 bg-white px-3 py-2.5 text-sm font-semibold text-[#292644] outline-none">
               {brands.map((brand) => <option key={brand.id} value={brand.id} className="bg-[#11131a]">{brand.name}</option>)}
             </select>
-            <a href="/plan-studio" target="_blank" rel="noopener noreferrer" aria-label="Open Plan Studio in a new tab" className="rounded-xl border border-violet-200 bg-violet-50 px-3.5 py-2.5 text-xs font-semibold text-violet-800 transition duration-200 hover:-translate-y-0.5 hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600">↗ New planning area</a>
+            <a href="/plan-studio" target="_blank" rel="noopener noreferrer" aria-label="Open Plan Studio in a new tab" className="rounded-xl border border-violet-200 bg-violet-50 px-3.5 py-2.5 text-xs font-semibold text-violet-800 transition duration-200 hover:-translate-y-0.5 hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600">↗ Plan</a>
             <Link href="/dashboard/content" className="rounded-xl border border-violet-100 bg-white px-3.5 py-2.5 text-xs font-semibold text-violet-700 hover:bg-violet-50">Library</Link>
           </div>
         </header>
@@ -564,9 +564,9 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
           <section className="rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-5 shadow-[0_18px_55px_rgba(0,0,0,.14)] sm:p-7">
             <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-violet-200/50">1 · Your message</p>
-                <h2 className="mt-1.5 text-xl font-semibold">What do you want to say?</h2>
-                <p className="mt-1 text-xs text-white/35">Write your own caption or let BrandMind help you create one.</p>
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-violet-200/50">1 · Create</p>
+                <h2 className="mt-1.5 text-xl font-semibold">Your post</h2>
+                
               </div>
               <div className="flex items-center gap-3">
                 <span className="text-[10px] text-white/25">{autoSaveState === "saving" ? "Saving…" : autoSaveState === "saved" ? "Saved" : ""}</span>
@@ -575,8 +575,8 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
             </div>
             {aiOpen && (
               <div className="mt-5 rounded-2xl border border-violet-300/[0.14] bg-violet-300/[0.035] p-4 sm:p-5">
-                <label className="block text-xs font-semibold text-white/65" htmlFor="ai-source-content">What do you want GPT to help with?</label>
-                <textarea id="ai-source-content" value={sourceContent} onChange={(e) => setSourceContent(e.target.value)} placeholder="Describe a topic, campaign goal, announcement, audience need, or content idea…" className="mt-2 min-h-24 w-full rounded-xl border border-white/[0.08] bg-black/10 p-3 text-sm leading-6 text-white outline-none placeholder:text-white/20" />
+                <label className="block text-xs font-semibold text-white/65" htmlFor="ai-source-content">Your idea</label>
+                <textarea id="ai-source-content" value={sourceContent} onChange={(e) => setSourceContent(e.target.value)} placeholder="What should the post say?" className="mt-2 min-h-24 w-full rounded-xl border border-white/[0.08] bg-black/10 p-3 text-sm leading-6 text-white outline-none placeholder:text-white/20" />
                 <label className="mt-3 block text-[11px] text-white/40">Creative task
                   <select value={aiTask} onChange={(e) => setAiTask(e.target.value as typeof aiTask)} className="mt-1 block w-full rounded-xl border border-white/[0.08] bg-[#11131a] px-3 py-3 text-xs text-white outline-none">
                     <option value="draft">Draft a post</option>
@@ -590,12 +590,12 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
                       {platforms.map((platform) => <option key={platform} value={platform}>{platformLabel[platform] || platform}</option>)}
                     </select>
                   </label>
-                  <label className="text-[11px] text-white/40">Reference link (context only; not automatically fetched)
+                  <label className="text-[11px] text-white/40">Reference link (optional)
                     <input value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} placeholder="https://…" className="mt-1 block w-full rounded-xl border border-white/[0.08] bg-black/10 px-3 py-3 text-xs text-white outline-none placeholder:text-white/20" />
                   </label>
                 </div>
                 <button type="button" onClick={generate} disabled={loading || (!sourceContent.trim() && !(aiTask === "rewrite" && caption.trim()))} className="bm-action-primary mt-3 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-zinc-950 disabled:opacity-40">{loading ? "GPT is working…" : aiTask === "ideas" ? "Generate ideas" : aiTask === "campaign" ? "Plan content series" : aiTask === "rewrite" ? "Improve draft" : "Generate a post"}</button>
-                <p className="mt-2 text-[10px] leading-4 text-white/30">GPT uses this brand’s approved knowledge and voice. Results stay editable; nothing is published automatically.</p>
+                <details className="mt-2 text-[11px] text-white/55"><summary className="cursor-pointer">AI details</summary><p className="mt-1">AI uses your approved brand context. Edit before publishing.</p></details>
                 {aiIdeas.length > 0 && <div className="mt-3 space-y-2"><p className="text-[10px] font-bold uppercase tracking-wider text-violet-100/60">Suggested concepts</p>{aiIdeas.map((idea, index) => <button key={index} type="button" onClick={() => { setSourceContent(idea); setAiTask("draft"); }} className="block w-full rounded-xl border border-white/[0.08] bg-black/10 p-3 text-left text-xs leading-5 text-white/75 hover:border-violet-300/30">{idea}<span className="mt-1 block text-[10px] text-violet-200/50">Use this idea →</span></button>)}</div>}
                 {rationale && <p className="mt-3 rounded-xl border border-violet-300/10 bg-violet-300/[0.04] p-3 text-xs leading-5 text-violet-100/60"><span className="font-semibold text-violet-100/80">Why this draft:</span> {rationale}</p>}
                 {caption.trim() && <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -659,9 +659,9 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
           <section className="mt-3 rounded-[20px] border border-white/[0.08] bg-white/[0.025] p-4 shadow-[0_8px_24px_rgba(0,0,0,.06)] sm:p-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-cyan-200/50">Live preview</p>
-                <h2 className="mt-1.5 text-xl font-semibold">See your post take shape</h2>
-                <p className="mt-1 text-xs text-white/35">Updates as you edit. Platform interfaces can change, so this is a layout preview—not a pixel-perfect promise.</p>
+                
+                <h2 className="mt-1.5 text-xl font-semibold">Preview</h2>
+                
               </div>
               <label className="text-xs text-white/40">Preview channel
                 <select value={previewPlatform} onChange={(e) => setPreviewPlatform(e.target.value)} className="mt-1 block w-full rounded-xl border border-white/[0.09] bg-[#11131a] px-3 py-2.5 text-xs font-semibold text-white outline-none sm:min-w-40">
@@ -686,7 +686,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
                   </div>
                 ) : (
                   <div className="flex items-center justify-center bg-gradient-to-br from-white/[0.04] to-violet-300/[0.04] px-6 text-center" style={{ aspectRatio: previewRatio[previewPlatform]?.ratio || "4 / 5", maxHeight: "300px" }}>
-                    <div><span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-white/[0.09] bg-white/[0.04] text-xl text-white/45">＋</span><p className="mt-3 text-xs font-semibold text-white/60">Your media appears here</p><p className="mt-1 text-[10px] leading-4 text-white/30">Add an image or video to preview the visual layout.</p></div>
+                    <div><span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-white/[0.09] bg-white/[0.04] text-xl text-white/45">＋</span><p className="mt-3 text-xs font-semibold text-white/60">Add media</p></div>
                   </div>
                 )}
                 <div className="p-4">
@@ -698,9 +698,9 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
               <div className="rounded-2xl border border-white/[0.07] bg-black/10 p-4">
                 <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/35">Recommended canvas</p>
                 <p className="mt-2 text-sm font-semibold text-white/80">{previewRatio[previewPlatform]?.label || "Portrait · 4:5"}</p>
-                <p className="mt-2 text-[11px] leading-5 text-white/35">Keep important text away from the edges. Some channels crop media differently across feed, profile, and device sizes.</p>
+                <details className="mt-2 text-[11px] text-white/45"><summary className="cursor-pointer">Image tips</summary><p className="mt-1">Keep important text away from edges. Platforms may crop previews.</p></details>
                 <div className="mt-4 border-t border-white/[0.07] pt-3">
-                  <p className="text-[10px] font-semibold text-white/45">Preview checklist</p>
+                  <p className="text-[10px] font-semibold text-white/45">Checklist</p>
                   <p className="mt-2 text-[11px] leading-5 text-white/35">{caption.trim() ? "✓ Caption added" : "○ Add a caption"}<br />{previewMedia ? "✓ Media selected" : "○ Add media if needed"}<br />{selectedAccounts.some((id) => accounts.find((account) => account.id === id)?.platform === previewPlatform) ? "✓ This channel is selected" : "○ Select this channel to publish there"}</p>
                 </div>
               </div>
@@ -712,9 +712,9 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
           <section className="rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-5 shadow-[0_18px_55px_rgba(0,0,0,.12)] sm:p-7">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-cyan-200/50">2 · Choose accounts</p>
-                <h2 className="mt-1.5 text-xl font-semibold">Choose your accounts</h2>
-                <p className="mt-1 text-xs text-white/30">Tick the places where you want this post to appear.</p>
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-cyan-200/50">2 · Select</p>
+                <h2 className="mt-1.5 text-xl font-semibold">Post to</h2>
+                
               </div>
               {brandAccounts.length > 0 && (
                 <button type="button" onClick={selectAll} className="self-start rounded-xl border border-white/[0.09] bg-white/[0.035] px-3 py-2 text-xs font-semibold text-white/65 hover:bg-white/[0.07] sm:self-auto">
@@ -730,7 +730,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
                   <span className="min-w-0">
                     <span className="block text-sm font-semibold text-white/80">{platformLabel[account.platform] || account.platform}</span>
                     <span className="block truncate text-[11px] text-white/30">{account.account_name || account.username || "Connected account"}</span>
-                  <span className="block truncate text-[10px] text-amber-200/65">Provider ID: {account.provider_account_id}</span>
+                  <details className="text-[10px] text-amber-200/65"><summary className="cursor-pointer">Account ID</summary>{account.provider_account_id}</details>
                   </span>
                 </label>
               )) : (
@@ -755,10 +755,10 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
 
           {flowStep === "schedule" && (
           <section className="rounded-[24px] border border-cyan-200 bg-cyan-50 p-5 sm:p-6">
-            <div className="flex items-center justify-between gap-3"><div><h2 className="text-base font-semibold text-[#25213f]">Schedule post</h2><p className="mt-1 text-xs text-[#77768f]">Choose date, time and accounts.</p></div><button type="button" onClick={() => setFlowStep("compose")} className="rounded-lg border border-cyan-200 bg-white px-3 py-2 text-xs font-semibold text-cyan-800">Back</button></div>
+            <div className="flex items-center justify-between gap-3"><div><h2 className="text-base font-semibold text-[#25213f]">Schedule post</h2></div><button type="button" onClick={() => setFlowStep("compose")} className="rounded-lg border border-cyan-200 bg-white px-3 py-2 text-xs font-semibold text-cyan-800">Back</button></div>
             <label className="mt-4 block text-xs font-semibold text-[#6f6d86]">Date and time</label>
             <input type="datetime-local" min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)} value={scheduleAt} onChange={(e) => setScheduleAt(e.target.value)} className="mt-2 w-full rounded-xl border border-violet-100 bg-white px-3 py-3 text-sm text-[#292644]" />
-            <p className="mt-3 text-xs text-[#77768f]">Choose one or more accounts below. You can schedule multiple posts on the same day.</p>
+            
             <button onClick={async () => { setLoading(true); setStatus("Scheduling…"); try { await scheduleContent(); } catch (error) { setStatus(error instanceof Error ? error.message : "Scheduling failed."); } finally { setLoading(false); } }} disabled={loading || !selectedAccounts.length || !scheduleAt || blueskyCaptionTooLong} className="bm-action-primary mt-4 w-full rounded-xl bg-white px-5 py-3 text-sm font-bold text-zinc-950 disabled:opacity-40">{loading ? "Scheduling…" : "Confirm schedule"}</button>
           </section>
           )}
@@ -778,7 +778,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-violet-200/50">3 · Publish</p>
                 <h2 className="mt-1.5 text-xl font-semibold">Ready?</h2>
-                <p className="mt-1 text-xs text-white/30">{selectedAccounts.length ? `${selectedAccounts.length} account${selectedAccounts.length === 1 ? "" : "s"} selected` : "Choose at least one account above."}</p>
+                <p className="mt-1 text-xs text-white/40">{selectedAccounts.length} selected</p>
               </div>
               <div className="flex w-full flex-col gap-2 sm:w-auto sm:min-w-56">
                 <button onClick={publishEverywhere} disabled={loading || !selectedAccounts.length || blueskyCaptionTooLong} className="bm-action-primary w-full rounded-2xl bg-white px-6 py-3.5 text-sm font-bold text-zinc-950 shadow-[0_10px_35px_rgba(255,255,255,.07)] disabled:cursor-not-allowed disabled:opacity-40">
