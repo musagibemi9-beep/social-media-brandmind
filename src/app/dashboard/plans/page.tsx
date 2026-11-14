@@ -39,7 +39,7 @@ export default async function PlansPage(){
   </p>
   <section className="mt-7 grid gap-5 lg:grid-cols-3" aria-label="Subscription options">
    {BRANDMIND_PLANS.map(plan=><article key={plan.key}
-     className="bm-pricing-card flex flex-col rounded-[24px] border border-[#CBD8E5] bg-white p-7 shadow-[0_15px_36px_#1B376410] transition duration-300 hover:-translate-y-1 hover:border-[#F39530]" data-current={activePlan===plan.key}
+     className="bm-pricing-card flex flex-col rounded-[24px] border border-[#CBD8E5] bg-white p-7 shadow-[0_15px_36px_#1B376410] transition duration-300 hover:-translate-y-1 hover:border-[#F39530]" data-current={activePlan===plan.key}>
     <div className="flex min-h-8 items-center justify-between gap-3">
       <p className="text-xs font-extrabold uppercase tracking-[.16em] text-[#AC6E2D]">{plan.name}</p>
       {activePlan===plan.key && <span className="bm-current-plan">Current plan</span>}
