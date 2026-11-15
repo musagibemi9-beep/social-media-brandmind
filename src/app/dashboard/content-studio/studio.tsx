@@ -10,6 +10,10 @@ type Account = { id: string; brand_id: string; platform: string; account_name: s
 type Generated = { title: string; caption: string; hashtags: string[]; rationale: string; ideas?: string[]; creativeDirections?: string[]; suggestedPlatforms?: string[] };
 type Media = { url: string; previewUrl?: string; name: string; size: number; kind?: "image" | "video"; status: "uploading" | "uploaded" | "failed"; error?: string };
 
+function isVideoMedia(item: Media) {
+  return item.kind === "video" || /\.(?:mp4|webm|mov)(?:[?#]|$)/i.test(item.url || item.previewUrl || "");
+}
+
 const platforms = ["tiktok", "instagram", "facebook", "linkedin", "x", "pinterest", "bluesky"] as const;
 
 const networkOptions = [
@@ -95,6 +99,12 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
   const [feedbackStatus, setFeedbackStatus] = useState("");
   const hydrated = useRef(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const temporaryMediaUrls = useRef<string[]>([]);
+
+  useEffect(() => {
+    const urls = temporaryMediaUrls.current;
+    return () => urls.forEach((url) => URL.revokeObjectURL(url));
+  }, []);
 
   useEffect(() => {
     if (initialScheduledAt) {
@@ -274,26 +284,38 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
   }
 
   async function uploadFiles(files: FileList | null) {
-    if (!files?.length) return;
+    if (!files?.length || loading) return;
     setLoading(true);
-    setStatus("Uploading media to Supabase Storage…");
+    setStatus("Uploading media to secure BrandMind storage…");
+    let errors = 0;
     try {
       for (const file of Array.from(files)) {
-        setMedia((current) => [...current, { url: "", previewUrl: URL.createObjectURL(file), name: file.name, size: file.size, status: "uploading" }]);
-        const form = new FormData();
-        form.append("file", file);
-        form.append("brandId", brandId);
-        const response = await fetch("/api/content-media", { method: "POST", body: form });
-        const data = await response.json();
-        if (!response.ok) {
-          setMedia((current) => current.map((item) => item.name === file.name && item.status === "uploading" ? { ...item, status: "failed", error: data.error || "Media upload failed." } : item));
-          throw new Error(data.error || "Media upload failed.");
+        // A local object URL uniquely identifies each upload, even when names repeat.
+        const previewUrl = URL.createObjectURL(file);
+        temporaryMediaUrls.current.push(previewUrl);
+        setMedia((current) => [...current, {
+          url: "", previewUrl, name: file.name, size: file.size,
+          kind: file.type.startsWith("video/") ? "video" : "image", status: "uploading",
+        }]);
+        try {
+          const form = new FormData();
+          form.append("file", file);
+          form.append("brandId", brandId);
+          const response = await fetch("/api/content-media", { method: "POST", body: form });
+          const data = await response.json();
+          if (!response.ok || !data.url) throw new Error(data.error || "Media upload failed.");
+          setMedia((current) => current.map((item) => item.previewUrl === previewUrl
+            ? { ...item, url: data.url, status: "uploaded" as const, error: undefined } : item));
+        } catch (error) {
+          errors++;
+          const message = error instanceof Error ? error.message : "Media upload failed.";
+          setMedia((current) => current.map((item) => item.previewUrl === previewUrl
+            ? { ...item, status: "failed" as const, error: message } : item));
         }
-        setMedia((current) => current.map((item) => item.name === file.name && item.status === "uploading" ? { ...item, url: data.url, size: file.size, status: "uploaded" } : item));
       }
-      setStatus("Media uploaded and stored in Supabase Storage.");
-    } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Media upload failed.");
+      setStatus(errors
+        ? `${errors} media file${errors === 1 ? "" : "s"} failed to upload. Remove or replace them before publishing.`
+        : "All media uploaded. Review the order and preview before publishing.");
     } finally {
       setLoading(false);
       if (fileInput.current) fileInput.current.value = "";
@@ -301,7 +323,18 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
   }
 
   function removeMedia(url: string) {
+    if (url.startsWith("blob:")) URL.revokeObjectURL(url);
     setMedia((current) => current.filter((item) => item.url !== url && item.previewUrl !== url));
+  }
+
+  function moveMedia(index: number, direction: -1 | 1) {
+    setMedia((current) => {
+      const target = index + direction;
+      if (target < 0 || target >= current.length) return current;
+      const next = [...current];
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
   }
 
   async function generate() {
@@ -688,18 +721,28 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
             </div>
             <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]">
               <button type="button" onClick={() => fileInput.current?.click()} disabled={loading} className="flex min-h-20 items-center justify-center rounded-2xl border border-dashed border-white/[0.10] bg-black/10 px-4 text-sm font-semibold text-white/55 hover:border-violet-300/30 hover:text-white/80 disabled:opacity-40">
-                {media.length ? `📷 ${media.length} photo${media.length === 1 ? "" : "s"} added · Add more` : "＋ Add a photo"}
+                {media.length ? `◈ ${media.length} attachment${media.length === 1 ? "" : "s"} · Add more` : "＋ Add photo or video"}
               </button>
               <input ref={fileInput} type="file" accept="image/*,video/*" multiple hidden onChange={(e) => uploadFiles(e.target.files)} />
               {media.length > 0 && (
                 <div className="flex gap-2 overflow-x-auto rounded-2xl border border-white/[0.08] bg-black/10 p-2">
                   {media.map((item, index) => (
-                    <div key={item.url || item.previewUrl || item.name + index} className="group relative h-16 w-16 shrink-0 overflow-hidden rounded-xl">
-                      <img src={item.previewUrl || item.url} alt="" className="h-full w-full object-contain" />
-                      <button type="button" onClick={() => removeMedia(item.url || item.previewUrl || "")} className="absolute right-1 top-1 rounded-md bg-black/70 px-1.5 py-0.5 text-[9px] text-white">×</button>
+                    <div key={item.previewUrl || item.url || `${item.name}-${index}`} className="bm-studio-media-tile group relative min-w-0">
+                      <div className="bm-studio-media-preview">
+                        {isVideoMedia(item)
+                          ? <video src={item.previewUrl || item.url} muted playsInline preload="metadata" aria-label={item.name} />
+                          : <img src={item.previewUrl || item.url} alt={item.name} loading="lazy" />}
+                        <span className="bm-studio-media-kind">{isVideoMedia(item) ? "VIDEO" : "IMAGE"}</span>
+                      </div>
+                      <span className="bm-studio-media-filename" title={item.name}>{item.name}</span>
+                      {item.status !== "uploaded" && <span className="bm-studio-media-state" role="status">{item.error || item.status}</span>}
+                      <div className="bm-studio-media-actions" aria-label={`Actions for ${item.name}`}>
+                        <button type="button" aria-label={`Move ${item.name} earlier`} disabled={index === 0 || loading} onClick={() => moveMedia(index, -1)}>←</button>
+                        <button type="button" aria-label={`Move ${item.name} later`} disabled={index === media.length - 1 || loading} onClick={() => moveMedia(index, 1)}>→</button>
+                        <button type="button" aria-label={`Remove ${item.name}`} disabled={loading} onClick={() => removeMedia(item.url || item.previewUrl || "")}>×</button>
+                      </div>
                     </div>
-                  ))}
-                </div>
+                  ))}                </div>
               )}
             </div>
             <div className="mt-4 flex flex-wrap gap-2 border-t border-violet-100 pt-4">
@@ -736,7 +779,9 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
                 </div>
                 {previewMedia ? (
                   <div className="relative mx-auto w-full overflow-hidden bg-black/20" style={{ aspectRatio: previewRatio[previewPlatform]?.ratio || "4 / 5", maxHeight: previewPlatform === "tiktok" || previewPlatform === "youtube" ? "430px" : "360px" }}>
-                    <img src={previewMedia.previewUrl || previewMedia.url} alt="Preview of the post media" className="h-full w-full object-contain" />
+                    {isVideoMedia(previewMedia)
+                       ? <video src={previewMedia.previewUrl || previewMedia.url} controls playsInline preload="metadata" aria-label="Preview of post video" className="h-full w-full object-contain" />
+                       : <img src={previewMedia.previewUrl || previewMedia.url} alt="Preview of the post media" className="h-full w-full object-contain" />}
                     {previewMedia.status === "uploading" && <div className="absolute inset-0 flex items-center justify-center bg-black/55 text-xs font-semibold text-white">Uploading media…</div>}
                   </div>
                 ) : (
