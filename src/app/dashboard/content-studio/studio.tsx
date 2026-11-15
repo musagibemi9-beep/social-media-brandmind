@@ -8,7 +8,7 @@ import { BLUESKY_MAX_GRAPHEMES, inspectBlueskyText } from "@/lib/social/bluesky-
 type Brand = { id: string; name: string; websiteUrl: string | null };
 type Account = { id: string; brand_id: string; platform: string; account_name: string | null; username: string | null; status: string; provider_account_id: string };
 type Generated = { title: string; caption: string; hashtags: string[]; rationale: string; ideas?: string[]; creativeDirections?: string[]; suggestedPlatforms?: string[] };
-type Media = { url: string; previewUrl?: string; name: string; size: number; status: "uploading" | "uploaded" | "failed"; error?: string };
+type Media = { url: string; previewUrl?: string; name: string; size: number; kind?: "image" | "video"; status: "uploading" | "uploaded" | "failed"; error?: string };
 
 const platforms = ["tiktok", "instagram", "facebook", "linkedin", "x", "pinterest", "bluesky"] as const;
 
@@ -104,6 +104,9 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
     }
     const params = new URLSearchParams(window.location.search);
     const contentId = params.get("contentId");
+    const duplicateFrom = contentId ? null : params.get("duplicateFrom");
+    const sourceId = contentId || duplicateFrom;
+    const duplicating = Boolean(duplicateFrom);
     const brandFromLink = params.get("brandId");
     if (!contentId && brandFromLink && brands.some((brand) => brand.id === brandFromLink)) {
       setBrandId(brandFromLink);
@@ -133,38 +136,49 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
         setStatus("Template loaded. Replace the prompts with your brand's message.");
       }
     }
-    if (!contentId) {
+    if (!sourceId) {
       hydrated.current = true;
       return;
     }
     (async () => {
       try {
-        const response = await fetch(`/api/content?contentId=${contentId}`);
+        const response = await fetch(`/api/content?contentId=${encodeURIComponent(sourceId)}`, { cache: "no-store" });
         const data = await response.json();
-        if (!response.ok || !data.item) throw new Error(data.error || "Draft not found.");
+        if (!response.ok || !data.item) throw new Error(data.error || "Post not found.");
         const item = data.item;
-        setDraftId(item.id);
-        setBrandId(item.brand_id);
-        const publishMode = new URLSearchParams(window.location.search).get("action") === "publish";
-        if (publishMode) {
-          setSelectedAccounts([]);
-          setStatus("Draft loaded. Choose exact destinations and inspect their real provider identities before publishing.");
+        if (!brands.some((brand) => brand.id === item.brand_id)) {
+          throw new Error("This post is unavailable in the active workspace.");
         }
-        setTitle(item.title ?? "");
+        // Reuse starts a brand-scoped draft. No existing post ID, targets or schedule.
+        setDraftId(duplicating ? null : item.id);
+        setBrandId(item.brand_id);
+        setSelectedAccounts([]);
+        setFlowStep("compose");
+        setTitle(duplicating ? `${item.title || "Untitled post"} (copy)` : item.title ?? "");
         setCaption(item.caption ?? "");
         setRationale(item.ai_rationale ?? "");
         setHashtags(Array.isArray(item.hashtags) ? item.hashtags.join(" ") : "");
         setSourceContent(item.source_content ?? "");
         setSourceUrl(item.source_url ?? "");
-        const loadedScheduleAt = item.scheduled_at ? toLocalDateTimeInput(item.scheduled_at) : "";
+        const loadedScheduleAt = !duplicating && item.scheduled_at ? toLocalDateTimeInput(item.scheduled_at) : "";
         setScheduleAt(loadedScheduleAt);
         setSavedScheduleAt(loadedScheduleAt);
-        setIsScheduled(item.status === "scheduled" && Boolean(loadedScheduleAt));
+        setIsScheduled(!duplicating && item.status === "scheduled" && Boolean(loadedScheduleAt));
         setObjective(item.objective ?? "Educate and build trust");
-        setMedia(Array.isArray(item.media_urls) ? item.media_urls.map((url: string) => ({ url: /^https?:\/\//i.test(url) ? url : "", previewUrl: url, name: "Saved media", size: 0, status: /^https?:\/\//i.test(url) ? "uploaded" as const : "failed" as const, error: /^https?:\/\//i.test(url) ? undefined : "This draft contains a temporary browser media URL. Re-upload the image before publishing." })) : []);
-        setStatus("Draft loaded.");
+        setMedia(Array.isArray(item.media_urls) ? item.media_urls.filter((url: unknown): url is string => typeof url === "string").map((url: string) => ({
+          url: /^https?:\/\//i.test(url) ? url : "",
+          previewUrl: url,
+          name: "Saved media",
+          size: 0,
+          status: /^https?:\/\//i.test(url) ? "uploaded" as const : "failed" as const,
+          error: /^https?:\/\//i.test(url) ? undefined : "The source media needs re-uploading.",
+          kind: /\.(?:mp4|mov|webm)(?:[?#]|$)/i.test(url) ? "video" as const : "image" as const,
+        })) : []);
+        setStatus(duplicating ? "Reusable draft loaded under the original brand. Review media and choose destinations."
+          : new URLSearchParams(window.location.search).get("action") === "publish"
+            ? "Post loaded. Review and select the exact destinations before publishing." : "Post loaded.");
       } catch (error) {
-        setStatus(error instanceof Error ? error.message : "Could not load draft.");
+        setStatus(error instanceof Error ? error.message : "Could not load post.");
       } finally {
         hydrated.current = true;
       }
