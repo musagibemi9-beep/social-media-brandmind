@@ -28,6 +28,10 @@ export function inferAnalyticsPermissionState(
   if (platform === "linkedin" && !scopes.includes("r_member_postAnalytics")) {
     return { status: "permission_required" as const, message: "LinkedIn analytics permission is not present on this connection." };
   }
+  if (platform === "youtube") {
+    return { status: "unsupported" as const,
+      message: "YouTube analytics is not available in BrandMind yet. Channel connection does not grant analytics access." };
+  }
   if (platform === "tiktok" && !scopes.includes("video.list")) {
     return { status: "permission_required" as const, message: "TikTok video analytics permission is not present on this connection." };
   }

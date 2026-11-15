@@ -1,6 +1,6 @@
-export const ACTIVE_SOCIAL_CONNECTORS = ["facebook","instagram","linkedin","x","bluesky","tiktok","threads"] as const;
+export const ACTIVE_SOCIAL_CONNECTORS = ["facebook","instagram","linkedin","x","bluesky","tiktok","threads","youtube"] as const;
 export const REQUESTABLE_SOCIAL_CONNECTORS = [
- "pinterest","youtube","reddit","snapchat","mastodon","telegram","google_business"
+ "pinterest","reddit","snapchat","mastodon","telegram","google_business"
 ] as const;
 export type RequestableSocialConnector = typeof REQUESTABLE_SOCIAL_CONNECTORS[number];
 export function isRequestableSocialConnector(value:unknown):value is RequestableSocialConnector {
@@ -14,6 +14,7 @@ export function connectorDisclosure(platform:string):string {
   case "facebook":return "A Facebook Page and approved Meta permissions are required.";
   case "linkedin":return "Personal publishing is supported; organization analytics and permissions are separate.";
   case "bluesky":return "ATProto OAuth; media and character limits apply.";
+  case "youtube":return "YouTube needs a Google OAuth project, YouTube Data API, channel consent and app verification. Uploads are disabled until setup and testing are complete.";
   case "threads":return "Threads requires a separate Meta Threads app, the threads_content_publish permission and app review before general availability. Text publishing is supported initially.";
   default:return "Planned integration. We cannot connect this provider until official API authorization is available.";
  }

@@ -118,6 +118,36 @@ export async function getValidSocialAccessToken(account: {
     return data.access_token;
   }
 
+  if (account.platform === "youtube") {
+    if (!account.refresh_token_encrypted) throw new Error("YouTube refresh permission is missing. Reconnect the channel.");
+    const config = getProviderConfig("youtube");
+    if (!config.clientId || !config.clientSecret || !config.tokenUrl) throw new Error("YouTube OAuth is not configured.");
+    const refreshToken = await decryptSocialToken(account.refresh_token_encrypted);
+    const response = await fetch(config.tokenUrl, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_id: config.clientId, client_secret: config.clientSecret,
+        grant_type: "refresh_token", refresh_token: refreshToken,
+      }),
+      cache: "no-store",
+    });
+    const data = await response.json().catch(() => ({})) as Record<string, unknown>;
+    if (!response.ok || typeof data.access_token !== "string") {
+      throw new Error("YouTube authorization expired or was revoked. Reconnect this channel.");
+    }
+    const tokenExpiresAt = typeof data.expires_in === "number"
+      ? new Date(Date.now() + data.expires_in * 1000).toISOString() : null;
+    const admin = createAdminClient();
+    const { error } = await admin.from("social_accounts").update({
+      access_token_encrypted: await encryptSocialToken(data.access_token),
+      token_expires_at: tokenExpiresAt,
+      last_error: null, status: "connected", updated_at: new Date().toISOString(),
+    }).eq("id", account.id);
+    if (error) throw new Error("Could not save YouTube's refreshed authorization.");
+    return data.access_token;
+  }
+
   if (account.platform === "x" && account.refresh_token_encrypted) {
     const config = getProviderConfig("x");
     if (!config.clientId || !config.clientSecret || !config.tokenUrl) throw new Error("X OAuth is not configured.");

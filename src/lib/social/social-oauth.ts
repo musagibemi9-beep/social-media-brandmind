@@ -68,6 +68,12 @@ export function getProviderConfig(provider: SocialPlatform) {
       authorizationUrl: "https://www.threads.com/oauth/authorize",
       tokenUrl: "https://graph.threads.com/oauth/access_token",
     },
+    youtube: {
+      clientId: process.env.YOUTUBE_CLIENT_ID,
+      clientSecret: process.env.YOUTUBE_CLIENT_SECRET,
+      authorizationUrl: "https://accounts.google.com/o/oauth2/v2/auth",
+      tokenUrl: "https://oauth2.googleapis.com/token",
+    },
     tiktok: {
       clientId: process.env.TIKTOK_CLIENT_KEY,
       clientSecret: process.env.TIKTOK_CLIENT_SECRET,

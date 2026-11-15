@@ -11,12 +11,13 @@ const LINKEDIN_SCOPES = process.env.LINKEDIN_ENABLE_POST_ANALYTICS === "true"
 const INSTAGRAM_DIRECT_SCOPES = ["instagram_business_basic", "instagram_business_content_publish"];
 const X_SCOPES = ["tweet.read", "tweet.write", "users.read", "offline.access", "media.write"];
 const THREADS_SCOPES = ["threads_basic", "threads_content_publish"];
+const YOUTUBE_SCOPES = ["https://www.googleapis.com/auth/youtube.readonly", "https://www.googleapis.com/auth/youtube.upload"];
 
 export async function GET(request: Request, context: { params: Promise<{ provider: string }> }) {
   try {
     const { provider } = await context.params;
     const platform = provider as SocialPlatform;
-    if (!["facebook", "instagram", "linkedin", "x", "threads"].includes(platform)) return NextResponse.json({ error: "Unsupported OAuth provider." }, { status: 400 });
+    if (!["facebook", "instagram", "linkedin", "x", "threads", "youtube"].includes(platform)) return NextResponse.json({ error: "Unsupported OAuth provider." }, { status: 400 });
 
     const requestUrl = new URL(request.url);
     const brandId = requestUrl.searchParams.get("brandId");
@@ -68,6 +69,11 @@ export async function GET(request: Request, context: { params: Promise<{ provide
       url.searchParams.set("prompt", "consent");
     } else if (platform === "threads") {
       url.searchParams.set("scope", THREADS_SCOPES.join(","));
+    } else if (platform === "youtube") {
+      url.searchParams.set("scope", YOUTUBE_SCOPES.join(" "));
+      url.searchParams.set("access_type", "offline");
+      url.searchParams.set("prompt", "consent");
+      url.searchParams.set("include_granted_scopes", "true");
     } else {
       url.searchParams.set("scope", LINKEDIN_SCOPES.join(" "));
     }

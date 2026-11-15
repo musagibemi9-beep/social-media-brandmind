@@ -31,6 +31,10 @@ export async function inspectProviderAccountIdentity(input:AccountIdentityInput,
     if(!token)return fail("LinkedIn provider identity cannot be checked without a valid session.");
     url="https://api.linkedin.com/v2/userinfo";
     headers.Authorization="Bearer "+token;
+  }else if(platform==="youtube"){
+    if(!token)return fail("YouTube channel authorization is not available. Reconnect the channel.");
+    url="https://www.googleapis.com/youtube/v3/channels?part=id,snippet&mine=true";
+    headers.Authorization="Bearer "+token;
   }else if(platform==="x"){
     if(!token)return fail("X provider identity cannot be checked without an authorized token.");
     url="https://api.x.com/2/users/me";
@@ -44,7 +48,11 @@ export async function inspectProviderAccountIdentity(input:AccountIdentityInput,
     if(!response.ok||!data||typeof data!=="object"||Array.isArray(data))
       return fail("Provider identity could not be verified. Account permissions may have changed.");
     const body=data as Record<string,unknown>;
-    const profile=platform==="x"&&body.data&&typeof body.data==="object"
+    const profile=platform==="youtube"
+      ?(Array.isArray(body.items) && body.items[0] && typeof body.items[0]==="object"
+          ? { ...(body.items[0] as Record<string,unknown>),
+              name: (body.items[0] as {snippet?:{title?:string}}).snippet?.title ?? null } : {})
+      :platform==="x"&&body.data&&typeof body.data==="object"
       ?body.data as Record<string,unknown>:body;
     const id=platform==="linkedin"?profile.sub:platform==="bluesky"?profile.did:profile.id;
     const name=typeof profile.name==="string"?profile.name:
