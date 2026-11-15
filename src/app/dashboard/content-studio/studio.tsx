@@ -231,7 +231,9 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
     [accounts, brandId],
   );
 
-  const allSelected = brandAccounts.length > 0 && brandAccounts.every((a) => selectedAccounts.includes(a.id));
+  const availableAccounts = useMemo(() => brandAccounts.filter((account) => account.status === "connected"), [brandAccounts]);
+  const unavailableAccounts = brandAccounts.length - availableAccounts.length;
+  const allSelected = availableAccounts.length > 0 && availableAccounts.every((account) => selectedAccounts.includes(account.id));
   const connectedPlatformCounts = useMemo(
     () => brandAccounts.reduce<Record<string, number>>((counts, account) => {
       counts[account.platform] = (counts[account.platform] ?? 0) + 1;
@@ -263,11 +265,12 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
   const blueskyCaptionTooLong = blueskySelected && !blueskyValidation.valid;
 
   function toggleAccount(id: string) {
+    if (!availableAccounts.some((account) => account.id === id)) return;
     setSelectedAccounts((current) => current.includes(id) ? current.filter((x) => x !== id) : [...current, id]);
   }
 
   function selectAll() {
-    setSelectedAccounts(allSelected ? [] : brandAccounts.map((a) => a.id));
+    setSelectedAccounts(allSelected ? [] : availableAccounts.map((account) => account.id));
   }
 
   async function uploadFiles(files: FileList | null) {
@@ -410,8 +413,8 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
     }
 
     const destinations = selectedAccounts.map((id) => brandAccounts.find((a) => a.id === id)).filter((a): a is Account => Boolean(a));
-    if (destinations.length !== selectedAccounts.length) {
-      setStatus("Some destinations are unavailable for this brand. Reselect the accounts.");
+    if (destinations.length !== selectedAccounts.length || destinations.some((account) => account.status !== "connected")) {
+      setStatus("A destination is disconnected or unavailable. Reconnect it in Accounts before publishing.");
       return;
     }
     const confirmed = window.confirm(
@@ -479,8 +482,8 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
     }
     if (media.some((item) => item.status !== "uploaded" || !/^https?:\/\//i.test(item.url))) { setStatus("All media must finish uploading before scheduling."); return; }
     const destinations = selectedAccounts.map((id) => brandAccounts.find((a) => a.id === id)).filter((a): a is Account => Boolean(a));
-    if (destinations.length !== selectedAccounts.length) {
-      setStatus("Some selected destinations are unavailable. Reselect the accounts.");
+    if (destinations.length !== selectedAccounts.length || destinations.some((account) => account.status !== "connected")) {
+      setStatus("A destination is disconnected or unavailable. Reconnect it in Accounts before scheduling.");
       return;
     }
     const confirmed = window.confirm(
@@ -769,27 +772,33 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
                 <h2 className="mt-1.5 text-xl font-semibold">Post to</h2>
                 
               </div>
-              {brandAccounts.length > 0 && (
+              {availableAccounts.length > 0 && (
                 <button type="button" onClick={selectAll} className="self-start rounded-xl border border-white/[0.09] bg-white/[0.035] px-3 py-2 text-xs font-semibold text-white/65 hover:bg-white/[0.07] sm:self-auto">
                   {allSelected ? "Clear selection" : "Select all accounts"}
                 </button>
               )}
             </div>
-            <div className="mt-5 grid gap-2 sm:grid-cols-2">
+            <div className="bm-compose-destination-summary" role="status">
+              <strong>{brands.find((brand) => brand.id === brandId)?.name ?? "Brand"}</strong>
+              <span>{selectedAccounts.length} of {availableAccounts.length} connected destinations selected</span>
+              {unavailableAccounts > 0 && <Link href={`/dashboard/social-accounts?brandId=${encodeURIComponent(brandId)}`}>{unavailableAccounts} need reconnection ↗</Link>}
+            </div>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
               {brandAccounts.length ? brandAccounts.map((account) => (
-                <label key={account.id} className="flex cursor-pointer items-center gap-3 rounded-2xl border border-white/[0.07] bg-black/10 p-3.5 hover:border-white/[0.14]">
-                  <input type="checkbox" checked={selectedAccounts.includes(account.id)} onChange={() => toggleAccount(account.id)} className="h-4 w-4 accent-violet-400" />
+                <label key={account.id} data-selected={selectedAccounts.includes(account.id)} data-unavailable={account.status !== "connected"} className="bm-compose-destination flex cursor-pointer items-center gap-3 rounded-2xl border border-white/[0.07] bg-black/10 p-3.5 hover:border-white/[0.14]">
+                  <input type="checkbox" disabled={account.status !== "connected"} checked={selectedAccounts.includes(account.id)} onChange={() => toggleAccount(account.id)} className="h-4 w-4 accent-violet-400" />
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-violet-100 bg-violet-50 text-violet-700"><SocialPlatformIcon platform={account.platform} size={21} /></span>
                   <span className="min-w-0">
                     <span className="block text-sm font-semibold text-white/80">{platformLabel[account.platform] || account.platform}</span>
-                    <span className="block truncate text-[11px] text-white/30">{account.account_name || account.username || "Connected account"}</span>
+                    <span className="block truncate text-[11px] text-white/30">{account.account_name || account.username || "Account"}</span>
+                    {account.status !== "connected" && <span className="bm-compose-unavailable">Reconnect required · {account.status}</span>}
                   <details className="text-[10px] text-amber-200/65"><summary className="cursor-pointer">Account ID</summary>{account.provider_account_id}</details>
                   </span>
                 </label>
               )) : (
                 <div className="rounded-2xl border border-dashed border-white/10 p-5 sm:col-span-2">
                   <p className="text-sm text-white/45">No social accounts are connected yet.</p>
-                  <Link href="/dashboard/social-accounts" className="mt-2 inline-block text-xs font-semibold text-white/75 hover:text-white">Connect an account →</Link>
+                  <Link href={`/dashboard/social-accounts?brandId=${encodeURIComponent(brandId)}`} className="mt-2 inline-block text-xs font-semibold text-white/75 hover:text-white">Connect an account →</Link>
                 </div>
               )}
             </div>
