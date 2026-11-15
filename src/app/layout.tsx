@@ -26,6 +26,8 @@ import "./brandmind-brand-workspace.css";
 import "./brandmind-publishing-workspace.css";
 // Content media previews, brand-safe destination picker and reusable drafts.
 import "./brandmind-content-workflow.css";
+// YouTube OAuth guided setup: compact cards, readable statuses and mobile support.
+import "./brandmind-youtube-onboarding.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
