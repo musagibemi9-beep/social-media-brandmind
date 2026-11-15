@@ -170,7 +170,7 @@ async function fetchMetaInstagramAccounts(page: Record<string, unknown>, pageAcc
 export async function GET(request: Request, context: { params: Promise<{ provider: string }> }) {
   const { provider } = await context.params;
   const platform = provider as SocialPlatform;
-  if (!["facebook", "instagram", "linkedin", "x", "threads"].includes(platform)) return NextResponse.json({ error: "Unsupported OAuth provider." }, { status: 400 });
+  if (!["facebook", "instagram", "linkedin", "x", "threads", "youtube"].includes(platform)) return NextResponse.json({ error: "Unsupported OAuth provider." }, { status: 400 });
 
   const url = new URL(request.url);
   const state = url.searchParams.get("state");
@@ -234,7 +234,46 @@ export async function GET(request: Request, context: { params: Promise<{ provide
       ? await fetchMetaGrantedPermissions(accessToken)
       : [];
 
-    if (platform === "threads") {
+    if (platform === "youtube") {
+      if (!refreshToken) {
+        throw new Error("Google did not grant offline YouTube access. Reconnect and approve the requested permissions.");
+      }
+      const response = await fetch("https://www.googleapis.com/youtube/v3/channels?part=id,snippet&mine=true", {
+        headers: { Authorization: "Bearer " + accessToken }, cache: "no-store",
+        signal: AbortSignal.timeout(10000),
+      });
+      const payload = await response.json().catch(() => ({})) as {
+        items?: Array<{ id?: string; snippet?: { title?: string; customUrl?: string } }>;
+        error?: { message?: string };
+      };
+      if (!response.ok) {
+        throw new Error("YouTube channel lookup failed: " + String(payload.error?.message || response.status).slice(0,180));
+      }
+      const channel = payload.items?.find((item) => typeof item.id === "string" && item.id.length > 0);
+      if (!channel?.id) {
+        throw new Error("No YouTube channel was available to this Google account. Create or select a channel in YouTube first.");
+      }
+      const actualScopes = typeof token.scope === "string" ? token.scope.split(/\s+/).filter(Boolean) : [];
+      const requiredScopes = ["https://www.googleapis.com/auth/youtube.readonly", "https://www.googleapis.com/auth/youtube.upload"];
+      if (requiredScopes.some((scope) => !actualScopes.includes(scope))) {
+        throw new Error("Google did not grant both YouTube channel access and video upload permission.");
+      }
+      await saveSocialAccount({
+        brandId: oauthState.brand_id,
+        platform: "youtube",
+        providerAccountId: channel.id,
+        accountName: channel.snippet?.title || "YouTube channel",
+        username: channel.snippet?.customUrl || null,
+        profileUrl: "https://www.youtube.com/channel/" + encodeURIComponent(channel.id),
+        accessToken, refreshToken, tokenExpiresAt, refreshTokenExpiresAt, scopes: actualScopes,
+        metadata: {
+          provider: "youtube",
+          connectionMethod: "google_oauth",
+          publishingValidation: "pending",
+          connectedAt: new Date().toISOString(),
+        },
+      });
+    } else if (platform === "threads") {
       const longToken = await exchangeThreadsLongLivedToken(accessToken);
       const profile = await fetchThreadsProfile(longToken.accessToken);
       await saveSocialAccount({
