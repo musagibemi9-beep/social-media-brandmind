@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import SocialPlatformIcon from "@/components/social-platform-icon";
 import ProviderIdentityCheck from "./provider-identity-check";
@@ -28,7 +28,7 @@ const networks = [
   { id: "pinterest", name: "Pinterest", mark: "P", category: "Discovery", live: false },
   { id: "bluesky", name: "Bluesky", mark: "✦", category: "Conversation", live: true },
   { id: "threads", name: "Threads", mark: "@", category: "Conversation", live: true },
-  { id: "youtube", name: "YouTube", mark: "▶", category: "Video", live: false },
+  { id: "youtube", name: "YouTube", mark: "▶", category: "Video", live: true },
   { id: "reddit", name: "Reddit", mark: "r/", category: "Community", live: false },
   { id: "snapchat", name: "Snapchat", mark: "⌁", category: "Video", live: false },
   { id: "mastodon", name: "Mastodon", mark: "M", category: "Conversation", live: false },
@@ -89,6 +89,49 @@ export default function SocialAccountsControl({
   const [blueskyHandle, setBlueskyHandle] = useState("");
   const [integrationNotice,setIntegrationNotice]=useState("");
   const [requestingPlatform,setRequestingPlatform]=useState<string|null>(null);
+  const [youtubeSetup,setYoutubeSetup]=useState<{
+    configured:boolean; publishingEnabled:boolean; callbackUrl:string;
+  }|null>(null);
+  const [youtubeSetupLoading,setYoutubeSetupLoading]=useState(false);
+  const [youtubeSetupError,setYoutubeSetupError]=useState("");
+  const [copiedCallback,setCopiedCallback]=useState(false);
+
+  async function refreshYouTubeSetup() {
+    setYoutubeSetupLoading(true);
+    setYoutubeSetupError("");
+    try {
+      const response = await fetch("/api/social/youtube/setup", { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok || typeof result.configured !== "boolean" ||
+          typeof result.callbackUrl !== "string") {
+        throw new Error(result.error || "YouTube setup status could not be checked.");
+      }
+      setYoutubeSetup({
+        configured: result.configured,
+        publishingEnabled: Boolean(result.publishingEnabled),
+        callbackUrl: result.callbackUrl,
+      });
+    } catch(error) {
+      setYoutubeSetup(null);
+      setYoutubeSetupError(error instanceof Error ? error.message : "YouTube setup check failed.");
+    } finally { setYoutubeSetupLoading(false); }
+  }
+
+  useEffect(() => {
+    if (selectedPlatform !== "youtube") return;
+    void refreshYouTubeSetup();
+  }, [selectedPlatform]);
+
+  async function copyYouTubeCallback() {
+    if (!youtubeSetup?.callbackUrl) return;
+    try {
+      await navigator.clipboard.writeText(youtubeSetup.callbackUrl);
+      setCopiedCallback(true);
+    } catch {
+      setCopiedCallback(false);
+      setYoutubeSetupError("Copy unavailable. Select the callback address and copy it manually.");
+    }
+  }
 
   const platformPresence = useMemo(() => new Set(accounts.map((account) => account.platform)), [accounts]);
   const connectedThreads = accounts.filter(
@@ -101,7 +144,7 @@ export default function SocialAccountsControl({
   const visibleAccountCards = accounts.filter((account) =>
     accountFilter === "all" || (accountFilter === "connected" ? account.status === "connected" : account.status !== "connected"),
   );
-  const quickConnectNetworks = networks.filter((network) => network.live).slice(0, 7);
+  const quickConnectNetworks = networks.filter((network) => network.live).slice(0, 8);
   const filtered = networks.filter((network) =>
     [network.name, network.category].some((value) => value.toLowerCase().includes(query.toLowerCase().trim())),
   );
@@ -110,6 +153,7 @@ export default function SocialAccountsControl({
     setSelectedPlatform(platform);
     setSelectedBrand(activeBrandId);
     setBlueskyHandle("");
+    setCopiedCallback(false);
   }
 
   async function requestInterest(platform:string){
@@ -130,6 +174,7 @@ export default function SocialAccountsControl({
 
   function continueConnect() {
     if (!selectedPlatform || !selectedBrand) return;
+    if (selectedPlatform === "youtube" && !youtubeSetup?.configured) return;
     if (selectedPlatform === "bluesky") {
       const handle = blueskyHandle.trim().replace(/^@+/, "");
       if (!handle) return;
@@ -152,7 +197,7 @@ export default function SocialAccountsControl({
               className="bm-connect-platform-button" data-platform={network.id}
               aria-label={`Connect ${network.name} to ${activeBrandName}`}>
               <span className="bm-connect-platform-mark"><SocialPlatformIcon platform={network.id} size={22} /></span>
-              <strong>{network.name}</strong><small>{platformPresence.has(network.id) ? "Add another" : "Connect"}</small>
+              <strong>{network.name}</strong><small>{network.id === "youtube" ? (platformPresence.has("youtube") ? "Add channel" : "Setup") : platformPresence.has(network.id) ? "Add another" : "Connect"}</small>
             </button>
           ))}
         </div>
@@ -255,8 +300,8 @@ export default function SocialAccountsControl({
               {filtered.map((network) => (
                 <button key={network.id} type="button" disabled={Boolean(requestingPlatform)} onClick={() => network.live ? openConnect(network.id) : void requestInterest(network.id)} className="flex items-center gap-3 rounded-xl border border-[#D8E3ED] bg-white p-3 text-left transition hover:border-[#F39530] hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-45">
                   <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-violet-100 bg-violet-50 text-violet-700"><SocialPlatformIcon platform={network.id} size={20} /></span>
-                  <span className="flex-1"><span className="block text-sm font-semibold text-[#25213f]">{network.name}</span><span className="block text-[10px] text-[#85849c]">{platformPresence.has(network.id) ? "Connected · add another" : network.live ? "Ready to connect" : "Coming soon"}</span></span>
-                  <span className="text-xs font-semibold text-[#1B3764]">{network.live ? (platformPresence.has(network.id) ? "Add +" : "Connect") : "Request"}</span>
+                  <span className="flex-1"><span className="block text-sm font-semibold text-[#25213f]">{network.name}</span><span className="block text-[10px] text-[#85849c]">{network.id === "youtube" ? "Google OAuth setup · uploads pending" : platformPresence.has(network.id) ? "Connected · add another" : network.live ? "Ready to connect" : "Coming soon"}</span></span>
+                  <span className="text-xs font-semibold text-[#1B3764]">{network.id === "youtube" ? "Set up" : network.live ? (platformPresence.has(network.id) ? "Add +" : "Connect") : "Request"}</span>
                 </button>
               ))}
             </div>
@@ -285,6 +330,49 @@ export default function SocialAccountsControl({
                 ) : null}
               </div>
             ) : null}
+            {selectedPlatform === "youtube" && (
+              <section className="bm-youtube-setup mt-4" aria-label="Set up YouTube channel connection">
+                <div className="bm-youtube-setup-heading">
+                  <span aria-hidden="true">▶</span>
+                  <div><h4>YouTube Shorts · Guided setup</h4>
+                    <p>Connect a real channel securely through Google. No API key or password is entered here.</p></div>
+                </div>
+                <ol className="bm-youtube-setup-steps">
+                  <li><a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener noreferrer">Enable YouTube Data API v3 ↗</a> in your Google Cloud project.</li>
+                  <li>Configure the <a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noopener noreferrer">OAuth consent screen ↗</a>, permitted test users and YouTube upload permissions.</li>
+                  <li>Create a Web application OAuth client under <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener noreferrer">Google Credentials ↗</a> and register the redirect URI below.</li>
+                  <li>In Vercel, set <code>YOUTUBE_CLIENT_ID</code> and <code>YOUTUBE_CLIENT_SECRET</code> as private server environment variables, then redeploy.</li>
+                  <li>Return here, check setup and authorize your actual channel. The first upload requires a supervised private test.</li>
+                </ol>
+                <label className="bm-youtube-callback-label" htmlFor="youtube-callback-url">Authorized redirect URI</label>
+                <div className="bm-youtube-callback">
+                  <input id="youtube-callback-url" readOnly value={youtubeSetup?.callbackUrl || "https://social-media-brandmind.vercel.app/api/social/oauth/youtube/callback"} onFocus={(event) => event.currentTarget.select()} />
+                  <button type="button" onClick={() => void copyYouTubeCallback()} disabled={!youtubeSetup?.callbackUrl}>
+                    {copiedCallback ? "Copied ✓" : "Copy"}
+                  </button>
+                </div>
+                <div className="bm-youtube-status" role="status">
+                  <strong>{youtubeSetupLoading ? "Checking server setup…" :
+                    youtubeSetup?.configured ? "OAuth credentials installed ✓" : "Google OAuth setup required"}</strong>
+                  <span>{youtubeSetup?.publishingEnabled
+                    ? "Private video upload pilot enabled. Public visibility is not verified."
+                    : "Video uploads disabled until credentials, review and a test upload are approved."}</span>
+                </div>
+                {youtubeSetupError && <p className="bm-youtube-setup-error" role="alert">{youtubeSetupError}</p>}
+                <div className="bm-youtube-setup-links">
+                  <button type="button" onClick={() => void refreshYouTubeSetup()} disabled={youtubeSetupLoading}>
+                    {youtubeSetupLoading ? "Checking…" : "↻ Check setup"}
+                  </button>
+                  <a href="https://support.google.com/youtube/answer/12779649" target="_blank" rel="noopener noreferrer">
+                    Shorts requirements ↗
+                  </a>
+                </div>
+                <p className="bm-youtube-privacy-note">
+                  YouTube decides Shorts eligibility. Eligible Shorts are square/vertical and up to 3 minutes.
+                  BrandMind pilot uploads are private by default, and public publishing is not yet certified.
+                </p>
+              </section>
+            )}
             <label className="mt-5 block text-xs font-semibold text-white/70">Brand</label>
             <select value={selectedBrand} onChange={(event) => setSelectedBrand(event.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-3 text-sm text-white outline-none focus:border-violet-300/40">
               {brands.map((brand) => <option key={brand.id} value={brand.id} className="bg-[#11131a] text-white">{brand.name}</option>)}
@@ -295,7 +383,7 @@ export default function SocialAccountsControl({
             </> : null}
             <div className="mt-6 flex justify-end gap-2">
               <button type="button" onClick={() => setSelectedPlatform(null)} className="rounded-xl border border-white/10 px-4 py-2.5 text-sm font-semibold text-white/55 hover:text-white">Cancel</button>
-              <button type="button" disabled={!selectedBrand || (selectedPlatform === "bluesky" && !blueskyHandle.trim())} onClick={continueConnect} className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 disabled:opacity-40">{selectedPlatform === "threads" ? (connectedThreads.length ? "Add another" : "Continue") : `Continue to ${label(selectedPlatform)}`}</button>
+              <button type="button" disabled={!selectedBrand || (selectedPlatform === "bluesky" && !blueskyHandle.trim()) || (selectedPlatform === "youtube" && !youtubeSetup?.configured)} onClick={continueConnect} className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 disabled:opacity-40">{selectedPlatform === "youtube" && !youtubeSetup?.configured ? "Set up Google OAuth first" : selectedPlatform === "threads" ? (connectedThreads.length ? "Add another" : "Continue") : `Continue to ${label(selectedPlatform)}`}</button>
             </div>
           </div>
         </div>
