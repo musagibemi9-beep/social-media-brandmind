@@ -382,12 +382,25 @@ async function fetchTikTokVideo(mediaUrl: string) {
  * Uploads are disabled by default until an administrator explicitly enables
  * them after Google verification, quota checks and end-to-end testing.
  */
-async function publishYouTubeShort(token: string, content: Content) {
+async function publishYouTubeShort(token: string, account: SocialAccount, content: Content) {
   if (process.env.YOUTUBE_PUBLISHING_ENABLED !== "true") {
     throw new SocialPublishError(
       "YouTube video uploads are pending Google app setup and provider testing.",
       403, { code: "YOUTUBE_UPLOADS_NOT_CERTIFIED" },
     );
+  }
+  // The authenticated Google channel must match the stored publishing target.
+  // Refuse ambiguous Brand Account selections or revoked channel access.
+  const channelResponse = await fetch("https://www.googleapis.com/youtube/v3/channels?part=id&mine=true", {
+    headers: { Authorization: "Bearer " + token },
+    cache: "no-store", signal: AbortSignal.timeout(10000),
+  });
+  const channelData = await channelResponse.json().catch(() => ({})) as {
+    items?: Array<{ id?: string }>;
+  };
+  if (!channelResponse.ok || !channelData.items?.some((item) => item.id === account.provider_account_id)) {
+    throw new SocialPublishError("Google did not confirm the selected YouTube channel. Reconnect the correct channel before uploading.",
+      403, { code: "YOUTUBE_CHANNEL_MISMATCH" });
   }
   const url = content.media_urls[0];
   if (!url || content.media_urls.length !== 1) {
@@ -925,7 +938,7 @@ export async function publishToSocialAccount(
     if (account.platform === "instagram") {
       return await publishInstagram(token, account, content, media);
     }
-    if (account.platform === "youtube") return await publishYouTubeShort(token, content);
+    if (account.platform === "youtube") return await publishYouTubeShort(token, account, content);
     if (account.platform === "tiktok") return await publishTikTok(token, content);
     if (account.platform === "threads") return await publishThreads(token, content, media);
     throw new Error(`Publishing is not implemented for ${account.platform}.`);

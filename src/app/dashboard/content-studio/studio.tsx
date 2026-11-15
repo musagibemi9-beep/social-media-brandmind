@@ -66,7 +66,7 @@ const platformLabel: Record<string, string> = {
   snapchat: "Snapchat",
 };
 
-export default function ContentStudio({ brands, accounts, initialScheduledAt, onClose }: { brands: Brand[]; accounts: Account[]; initialScheduledAt?: string; onClose?: () => void }) {
+export default function ContentStudio({ brands, accounts, initialScheduledAt, onClose, youtubePublishingEnabled = false }: { brands: Brand[]; accounts: Account[]; initialScheduledAt?: string; onClose?: () => void; youtubePublishingEnabled?: boolean }) {
   const [brandId, setBrandId] = useState(brands[0]?.id ?? "");
   const [flowStep, setFlowStep] = useState<"compose" | "accounts" | "schedule" | "legacy">("compose");
   const [returnTo, setReturnTo] = useState("/dashboard");
@@ -241,7 +241,9 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
     [accounts, brandId],
   );
 
-  const availableAccounts = useMemo(() => brandAccounts.filter((account) => account.status === "connected"), [brandAccounts]);
+  const availableAccounts = useMemo(() => brandAccounts.filter((account) =>
+    account.status === "connected" && (account.platform !== "youtube" || youtubePublishingEnabled)
+  ), [brandAccounts, youtubePublishingEnabled]);
   const unavailableAccounts = brandAccounts.length - availableAccounts.length;
   const allSelected = availableAccounts.length > 0 && availableAccounts.every((account) => selectedAccounts.includes(account.id));
   const connectedPlatformCounts = useMemo(
@@ -446,7 +448,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
     }
 
     const destinations = selectedAccounts.map((id) => brandAccounts.find((a) => a.id === id)).filter((a): a is Account => Boolean(a));
-    if (destinations.length !== selectedAccounts.length || destinations.some((account) => account.status !== "connected")) {
+    if (destinations.length !== selectedAccounts.length || destinations.some((account) => account.status !== "connected" || (account.platform === "youtube" && !youtubePublishingEnabled))) {
       setStatus("A destination is disconnected or unavailable. Reconnect it in Accounts before publishing.");
       return;
     }
@@ -515,7 +517,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
     }
     if (media.some((item) => item.status !== "uploaded" || !/^https?:\/\//i.test(item.url))) { setStatus("All media must finish uploading before scheduling."); return; }
     const destinations = selectedAccounts.map((id) => brandAccounts.find((a) => a.id === id)).filter((a): a is Account => Boolean(a));
-    if (destinations.length !== selectedAccounts.length || destinations.some((account) => account.status !== "connected")) {
+    if (destinations.length !== selectedAccounts.length || destinations.some((account) => account.status !== "connected" || (account.platform === "youtube" && !youtubePublishingEnabled))) {
       setStatus("A destination is disconnected or unavailable. Reconnect it in Accounts before scheduling.");
       return;
     }
@@ -830,13 +832,15 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
             </div>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
               {brandAccounts.length ? brandAccounts.map((account) => (
-                <label key={account.id} data-selected={selectedAccounts.includes(account.id)} data-unavailable={account.status !== "connected"} className="bm-compose-destination flex cursor-pointer items-center gap-3 rounded-2xl border border-white/[0.07] bg-black/10 p-3.5 hover:border-white/[0.14]">
-                  <input type="checkbox" disabled={account.status !== "connected"} checked={selectedAccounts.includes(account.id)} onChange={() => toggleAccount(account.id)} className="h-4 w-4 accent-violet-400" />
+                <label key={account.id} data-selected={selectedAccounts.includes(account.id)} data-unavailable={account.status !== "connected" || (account.platform === "youtube" && !youtubePublishingEnabled)} className="bm-compose-destination flex cursor-pointer items-center gap-3 rounded-2xl border border-white/[0.07] bg-black/10 p-3.5 hover:border-white/[0.14]">
+                  <input type="checkbox" disabled={account.status !== "connected" || (account.platform === "youtube" && !youtubePublishingEnabled)} checked={selectedAccounts.includes(account.id)} onChange={() => toggleAccount(account.id)} className="h-4 w-4 accent-violet-400" />
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-violet-100 bg-violet-50 text-violet-700"><SocialPlatformIcon platform={account.platform} size={21} /></span>
                   <span className="min-w-0">
                     <span className="block text-sm font-semibold text-white/80">{platformLabel[account.platform] || account.platform}</span>
                     <span className="block truncate text-[11px] text-white/30">{account.account_name || account.username || "Account"}</span>
                     {account.status !== "connected" && <span className="bm-compose-unavailable">Reconnect required · {account.status}</span>}
+                    {account.platform === "youtube" && !youtubePublishingEnabled &&
+                      <span className="bm-compose-unavailable">YouTube video publishing pending Google approval and a private test</span>}
                   <details className="text-[10px] text-amber-200/65"><summary className="cursor-pointer">Account ID</summary>{account.provider_account_id}</details>
                   </span>
                 </label>

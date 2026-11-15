@@ -11,5 +11,5 @@ export default async function ContentStudioPage() {
   const { data: accounts } = brandIds.length
     ? await supabase.from("social_accounts").select("id,brand_id,platform,account_name,username,status,provider_account_id").in("brand_id", brandIds).eq("status", "connected").order("created_at", { ascending: false })
     : { data: [] };
-  return <ContentStudio brands={brands} accounts={accounts ?? []} />;
+  return <ContentStudio brands={brands} accounts={accounts ?? []} youtubePublishingEnabled={process.env.YOUTUBE_PUBLISHING_ENABLED === "true"} />;
 }
