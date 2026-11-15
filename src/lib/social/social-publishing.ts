@@ -4,7 +4,7 @@ import { getValidSocialAccessToken, markSocialAccountError } from "./social-toke
 import { getBlueskyOAuthClient } from "./bluesky-oauth";
 import { inspectBlueskyText } from "./bluesky-text";
 import { validatePublishingPreflight } from "./publishing-preflight";
-import { inspectMediaForPlatform } from "@/lib/media/media-readiness";
+import { inspectMediaForPlatform, isTrustedMediaStorageUrl } from "@/lib/media/media-readiness";
 import {
   buildLinkedInPostPayload,buildXPostPayload,buildBlueskyPostRecord,
   buildFacebookSinglePhotoParams,buildFacebookMultiPhotoFeedParams,
@@ -372,6 +372,129 @@ async function fetchTikTokVideo(mediaUrl: string) {
   if (bytes.byteLength === 0) throw new SocialPublishError("TikTok video is empty.", 400, null);
   if (bytes.byteLength > 4 * 1024 * 1024 * 1024) throw new SocialPublishError("TikTok videos must be 4 GB or smaller.", 400, null);
   return { bytes, contentType };
+}
+
+/**
+ * Conservative YouTube Data API upload pilot.
+ *
+ * The initial upload is intentionally PRIVATE. A provider receipt is not
+ * proof of public visibility, Shorts classification or channel certification.
+ * Uploads are disabled by default until an administrator explicitly enables
+ * them after Google verification, quota checks and end-to-end testing.
+ */
+async function publishYouTubeShort(token: string, content: Content) {
+  if (process.env.YOUTUBE_PUBLISHING_ENABLED !== "true") {
+    throw new SocialPublishError(
+      "YouTube video uploads are pending Google app setup and provider testing.",
+      403, { code: "YOUTUBE_UPLOADS_NOT_CERTIFIED" },
+    );
+  }
+  const url = content.media_urls[0];
+  if (!url || content.media_urls.length !== 1) {
+    throw new SocialPublishError("YouTube requires exactly one video.", 400, { code: "YOUTUBE_SINGLE_VIDEO_REQUIRED" });
+  }
+  const trustedOrigin = process.env.NEXT_PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL ?? null;
+  if (!isTrustedMediaStorageUrl(url, trustedOrigin)) {
+    throw new SocialPublishError("Upload the video through BrandMind first. YouTube cannot fetch arbitrary external URLs.", 400, {
+      code: "YOUTUBE_STORAGE_REQUIRED",
+    });
+  }
+
+  // Stream directly from trusted first-party storage, rather than buffering a
+  // large video in serverless memory. Redirects are never followed.
+  const source = await fetch(url, {
+    cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(45000),
+  });
+  if (source.status !== 200 || !source.body) {
+    await source.body?.cancel().catch(() => undefined);
+    throw new SocialPublishError("The saved video could not be read from storage.", 400, {
+      code: "YOUTUBE_MEDIA_UNAVAILABLE", status: source.status,
+    });
+  }
+  const lengthText = source.headers.get("content-length") || "";
+  const size = /^\d+$/.test(lengthText) ? Number(lengthText) : 0;
+  const max = 64 * 1024 * 1024;
+  const mime = (source.headers.get("content-type") ?? "").split(";")[0].toLowerCase().trim();
+  if (!Number.isSafeInteger(size) || size <= 0 || size > max ||
+      !["video/mp4", "video/webm", "video/quicktime"].includes(mime)) {
+    await source.body.cancel().catch(() => undefined);
+    throw new SocialPublishError(
+      "YouTube pilot supports a saved MP4, WebM or MOV video with a confirmed size of at most 64 MB.",
+      400, { code: "YOUTUBE_VIDEO_LIMIT", size, mime },
+    );
+  }
+
+  const metadata = {
+    snippet: {
+      title: (content.title.trim() || "BrandMind video").slice(0, 100),
+      description: content.caption.slice(0, 5000),
+      categoryId: "22",
+    },
+    status: { privacyStatus: "private" },
+  };
+  const initUrl = "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status";
+  const init = await fetch(initUrl, {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + token,
+      "Content-Type": "application/json; charset=UTF-8",
+      "X-Upload-Content-Type": mime,
+      "X-Upload-Content-Length": String(size),
+    },
+    body: JSON.stringify(metadata),
+    cache: "no-store",
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!init.ok) {
+    await source.body.cancel().catch(() => undefined);
+    const body = await init.json().catch(() => ({})) as { error?: { message?: string } };
+    throw new SocialPublishError(
+      "YouTube upload could not be initialized: " + String(body.error?.message || init.status).slice(0,200),
+      init.status, { code: "YOUTUBE_INIT_REJECTED" },
+    );
+  }
+  const session = init.headers.get("location");
+  let sessionUrl: URL;
+  try {
+    sessionUrl = new URL(session || "");
+    if (sessionUrl.protocol !== "https:" ||
+      !["www.googleapis.com", "upload.googleapis.com"].includes(sessionUrl.hostname) ||
+      sessionUrl.username || sessionUrl.password) throw new Error("Untrusted upload location.");
+  } catch {
+    await source.body.cancel().catch(() => undefined);
+    throw new SocialPublishError("YouTube returned an invalid resumable upload location.", 502, {
+      code: "YOUTUBE_UPLOAD_LOCATION_INVALID",
+    });
+  }
+
+  // Google may complete the video even if the connection drops. Treat every
+  // transport failure or incomplete session as uncertain, never auto-retry.
+  const upload = await fetch(sessionUrl.toString(), {
+    method: "PUT",
+    headers: { "Content-Type": mime, "Content-Length": String(size) },
+    body: source.body,
+    duplex: "half",
+    redirect: "manual",
+    cache: "no-store",
+    signal: AbortSignal.timeout(45000),
+  } as RequestInit & { duplex: "half" });
+  if (upload.status === 308) {
+    throw new SocialPublishError("YouTube upload did not finish. Verify the channel before retrying.", 409, {
+      code: "YOUTUBE_UPLOAD_INCOMPLETE",
+    });
+  }
+  const response = await upload.json().catch(() => ({})) as { id?: unknown; error?: { message?: string } };
+  if (!upload.ok || typeof response.id !== "string" || !response.id) {
+    throw new SocialPublishError(
+      "YouTube upload was not confirmed: " + String(response.error?.message || upload.status).slice(0,220),
+      upload.ok ? 503 : upload.status, { code: "YOUTUBE_UPLOAD_NOT_CONFIRMED" },
+    );
+  }
+  return {
+    providerPostId: response.id,
+    response: { id: response.id, privacyStatus: "private", publicVisibilityVerified: false,
+      message: "YouTube accepted a PRIVATE upload. Manage public visibility in YouTube Studio. Shorts classification is not guaranteed." },
+  };
 }
 
 async function publishTikTok(token: string, content: Content) {
@@ -802,6 +925,7 @@ export async function publishToSocialAccount(
     if (account.platform === "instagram") {
       return await publishInstagram(token, account, content, media);
     }
+    if (account.platform === "youtube") return await publishYouTubeShort(token, content);
     if (account.platform === "tiktok") return await publishTikTok(token, content);
     if (account.platform === "threads") return await publishThreads(token, content, media);
     throw new Error(`Publishing is not implemented for ${account.platform}.`);

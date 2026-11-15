@@ -10,6 +10,8 @@ import { isUncertainPublishFailure, UNCONFIRMED_PUBLISHING_MESSAGE } from "@/lib
 import { requireVerifiedStepUp } from "@/lib/auth/require-step-up";
 import { allowLocalMcpDevelopmentToken } from "@/lib/oauth/dev-token-policy";
 
+export const maxDuration = 60;
+
 export async function POST(request: Request) {
   try {
     const supabase = await createClient();
