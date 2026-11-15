@@ -2,7 +2,7 @@ import { inspectBlueskyText } from "./bluesky-text";
 import { getPublishingAdapterCapability, unsupportedKnownImageExtensions } from "./publishing-capabilities";
 
 export const SUPPORTED_PUBLISHING_PLATFORMS = [
-  "facebook", "instagram", "linkedin", "x", "bluesky", "tiktok", "threads",
+  "facebook", "instagram", "linkedin", "x", "bluesky", "tiktok", "threads", "youtube",
 ] as const;
 
 export type PublishingPlatform = typeof SUPPORTED_PUBLISHING_PLATFORMS[number];
@@ -76,6 +76,19 @@ export function validatePublishingPreflight(input: PreflightInput): PublishingPr
     if (media.some((url) => mediaKind(url) === "video")) return failure("THREADS_VIDEO_NOT_IMPLEMENTED", "Threads video publishing is not enabled yet.");
     if (media.some((url) => mediaKind(url) === "unknown")) return failure("THREADS_IMAGE_FORMAT", "Threads requires image URLs ending in .jpg, .jpeg or .png.");
   }
+  if (platform === "youtube") {
+    if (process.env.YOUTUBE_PUBLISHING_ENABLED !== "true") {
+      return failure("YOUTUBE_UPLOADS_NOT_CERTIFIED",
+        "YouTube connection is available for setup, but BrandMind video publishing is not enabled until Google credentials, approval and upload testing are complete.");
+    }
+    if (media.length !== 1 || mediaKind(media[0]) !== "video") {
+      return failure("YOUTUBE_SINGLE_VIDEO_REQUIRED",
+        "YouTube Shorts upload requires one stored MP4, MOV or WebM video. Image and text-only uploads are not supported.");
+    }
+    if (input.caption.length > 5000) {
+      return failure("YOUTUBE_DESCRIPTION_TOO_LONG", "YouTube video descriptions must be 5,000 characters or shorter.");
+    }
+  }
   if (platform === "tiktok") {
     if (media.length !== 1) {
       return failure("TIKTOK_VIDEO_REQUIRED", "TikTok publishing currently requires exactly one video.");
@@ -87,7 +100,7 @@ export function validatePublishingPreflight(input: PreflightInput): PublishingPr
 
   // These BrandMind adapters currently publish images only. Reject known
   // video URLs before scheduling, rather than silently sending to image APIs.
-  if (platform !== "tiktok" && media.some((url) => mediaKind(url) === "video")) {
+  if (platform !== "tiktok" && platform !== "youtube" && media.some((url) => mediaKind(url) === "video")) {
     return failure("VIDEO_NOT_IMPLEMENTED", `Video publishing on ${platform} is not supported in BrandMind yet.`);
   }
   const unsupported = unsupportedKnownImageExtensions(platform, media);

@@ -51,6 +51,12 @@ export const PUBLISHING_ADAPTER_CAPABILITIES: readonly PublishingAdapterCapabili
     notes: "Text posts, single images and 2–10-image carousels from publicly accessible URLs. Video not implemented.",
   },
   {
+    platform: "youtube", displayName: "YouTube Shorts (pilot)", textOnly: false,
+    minImages: 0, maxImages: 0, imageExtensions: [],
+    videoSupported: true, maxVideos: 1,
+    notes: "Pilot: one MP4/MOV/WebM video, 64 MB BrandMind limit, private upload only. Google consent, API audit and a real test are required; Shorts classification is controlled by YouTube.",
+  },
+  {
     platform: "tiktok", displayName: "TikTok", textOnly: false,
     minImages: 0, maxImages: 0, imageExtensions: [],
     videoSupported: true, maxVideos: 1,

@@ -67,6 +67,7 @@ function platformMaxBytes(platform: string): number {
   // Conservative BrandMind adapter guard, not a claim about every provider tier.
   if (platform === "bluesky") return 2 * 1024 * 1024;
   if (platform === "x") return 5 * 1024 * 1024;
+  if (platform === "youtube") return 64 * 1024 * 1024;
   if (platform === "instagram") return 8 * 1024 * 1024;
   if (platform === "linkedin") return 20 * 1024 * 1024;
   if (platform === "facebook") return 30 * 1024 * 1024;
