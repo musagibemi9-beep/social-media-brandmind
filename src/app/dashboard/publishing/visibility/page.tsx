@@ -107,7 +107,7 @@ export default async function PublishingVisibilityPage(){
       </header>
       {!verificationAvailable&&(
         <div className="bm-visibility-service-status mt-5" role="status">
-          <strong>Provider verification unavailable in this preview</strong>
+          <strong>Provider verification is currently unavailable</strong>
           <span>Published destination records are still shown. Previous visibility checks and new verification actions need the private server-side verification service; they are not counted as failures.</span>
         </div>
       )}
