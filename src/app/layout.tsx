@@ -22,6 +22,8 @@ import "./brandmind-phase4.css";
 import "./brandmind-phase4-extended.css";
 // Shared, accessible navigation and styling for every brand subpage.
 import "./brandmind-brand-workspace.css";
+// Shared Publishing reliability navigation and page styling.
+import "./brandmind-publishing-workspace.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
