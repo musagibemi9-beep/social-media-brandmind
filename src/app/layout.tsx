@@ -20,6 +20,8 @@ import "./brandmind-phase3.css";
 import "./brandmind-phase4.css";
 // Plan Studio and AI Agent onboarding: accessibility and single-toolbar layout.
 import "./brandmind-phase4-extended.css";
+// Shared, accessible navigation and styling for every brand subpage.
+import "./brandmind-brand-workspace.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",

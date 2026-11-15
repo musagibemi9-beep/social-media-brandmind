@@ -17,6 +17,7 @@ const tabs: BrandTab[] = [
   { segment: "/intelligence", label: "Website", description: "Public discovery", icon: "◎" },
   { segment: "/knowledge", label: "Knowledge", description: "Approved facts", icon: "▦" },
   { segment: "/brain-setup", label: "Brain setup", description: "Review AI analysis", icon: "✦" },
+  { segment: "/brand-status", label: "Status", description: "Publishing reliability", icon: "◷" },
   { segment: "/social-accounts", label: "Accounts", description: "Connected channels", icon: "◉" },
   { segment: "/content-studio", label: "Content", description: "Brand-safe drafts", icon: "✎" },
 ];

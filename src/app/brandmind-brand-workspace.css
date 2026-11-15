@@ -1,0 +1,300 @@
+/* BrandMind Brand Workspace — unified subpage navigation and calm data-dense work areas.
+   Scoped to brand detail routes. Respects theme tokens and existing provider flows. */
+body .bm-app[data-theme] .bm-brand-workspace-shell{
+ min-height:calc(100dvh - 66px);
+ background:var(--p1-bg)!important;
+ color:var(--p1-text)!important;
+}
+/* Single visible place to move between all brand subpages. */
+body .bm-app[data-theme] .bm-brand-workspace-nav-container{
+ position:sticky;top:64px;z-index:27;
+ padding:9px 14px 7px;
+ background:color-mix(in srgb,var(--p1-bg) 91%,transparent)!important;
+ border-bottom:1px solid var(--p1-border)!important;
+ backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+}
+body .bm-app[data-theme] .bm-brand-workspace-nav{
+ display:flex;align-items:center;gap:10px;margin:0 auto;max-width:1380px;
+ min-height:40px;min-width:0
+}
+body .bm-app[data-theme] .bm-brand-workspace-return{
+ display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;
+ min-height:36px;padding:7px 10px;border-radius:9px!important;
+ color:var(--p1-blue)!important;background:var(--p1-surface)!important;
+ border:1px solid var(--p1-border)!important;font-size:11px!important;
+ font-weight:750!important;text-decoration:none!important
+}
+body .bm-app[data-theme] .bm-brand-workspace-return:hover{
+ background:var(--p1-soft)!important;border-color:var(--p1-strong)!important
+}
+body .bm-app[data-theme] .bm-brand-nav-divider{
+ display:block;height:25px;width:1px;flex-shrink:0;background:var(--p1-border)
+}
+body .bm-app[data-theme] .bm-brand-tabs{
+ display:flex;align-items:center;gap:4px;flex:1;min-width:0;
+ overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;
+ padding:3px 1px 5px
+}
+body .bm-app[data-theme] .bm-brand-tab{
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;
+ min-height:36px;padding:8px 10px!important;white-space:nowrap;
+ color:var(--p1-copy)!important;border:1px solid transparent!important;
+ background:transparent!important;border-radius:9px!important;
+ text-decoration:none!important;font-size:11px!important;line-height:1.2!important;
+ font-weight:720!important;
+ transition:background-color .18s,border-color .18s,color .18s,box-shadow .18s!important
+}
+body .bm-app[data-theme] .bm-brand-tab:hover{
+ color:var(--p1-blue)!important;background:var(--p1-soft)!important;
+ border-color:var(--p1-border)!important;transform:none!important
+}
+body .bm-app[data-theme] .bm-brand-tab[aria-current="page"]{
+ background:#2643D9!important;color:#FFFFFF!important;
+ border:1px solid #2643D9!important;box-shadow:0 4px 13px #2643D930!important
+}
+body .bm-app[data-theme] .bm-brand-tab[aria-current="page"] .bm-brand-tab-icon{
+ color:#FFFFFF!important
+}
+body .bm-app[data-theme] .bm-brand-tab-icon{
+ display:inline-flex;align-items:center;justify-content:center;
+ font-size:13px!important;line-height:1!important;color:var(--p1-blue)!important;
+}
+body .bm-app[data-theme] .bm-brand-tab:focus-visible,
+body .bm-app[data-theme] .bm-brand-workspace-return:focus-visible{
+ outline:3px solid var(--p1-focus)!important;outline-offset:2px!important
+}
+/* Tighten hierarchy across subpages and keep the approved Royal/Midnight look. */
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page{
+ min-height:calc(100dvh - 125px)!important;
+ padding:18px 21px 36px!important;
+ background:var(--p1-bg)!important;color:var(--p1-text)!important;
+}
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page>div{
+ margin-left:auto;margin-right:auto;max-width:1380px!important
+}
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page>div>a:first-child{
+ display:inline-flex!important;align-items:center!important;
+ color:var(--p1-blue)!important;font-size:11.5px!important;font-weight:740!important;
+ text-decoration:none!important;transition:color .16s!important
+}
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page .bm-brand-detail-hero{
+ background:linear-gradient(110deg,#10254D 0%,#213D78 68%,#35337C 100%)!important;
+ border:1px solid #48689D!important;border-radius:19px!important;
+ box-shadow:0 12px 32px #17325C28!important;
+ color:#F1F5FE!important;padding:20px 24px!important;
+}
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page .bm-brand-detail-hero :is(h1,h2,h3,strong,p,span,small,label){
+ color:#F0F6FF!important
+}
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page .bm-brand-detail-hero :is(p[class*="uppercase"],p[class*="tracking-"]){
+ color:#D3E8FF!important;font-size:10px!important;letter-spacing:.13em!important;
+ font-weight:760!important
+}
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page .bm-brand-detail-hero h1{
+ color:#FFFFFF!important;font-size:clamp(25px,2.8vw,34px)!important;
+ line-height:1.1!important;letter-spacing:-.048em!important;
+}
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page .bm-brand-detail-hero p[class*="leading-6"]{
+ color:#DDEAFF!important;font-size:12px!important;line-height:1.65!important;max-width:790px
+}
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page .bm-brand-detail-hero a{
+ color:#FFFFFF!important;border-color:#FFFFFF4D!important
+}
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page .bm-brand-detail-hero a:hover{
+ background:#FFFFFF26!important;color:#FFFFFF!important
+}
+/* Shared surface, text, typography and meaningful compact spacing. */
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page :is(section,article)[class*="rounded"],
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page form>div[class*="rounded"]{
+ background:var(--p1-surface)!important;
+ border:1px solid var(--p1-border)!important;
+ border-radius:16px!important;
+ box-shadow:var(--p1-card-shadow)!important;
+ color:var(--p1-text)!important
+}
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page :is(section,article)[class*="rounded"]{
+ padding:18px!important
+}
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page :is(h2,h3,h4){
+ color:var(--p1-text)!important;font-weight:780!important;letter-spacing:-.036em!important
+}
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page :is(p,small,label,span,li){
+ color:var(--p1-copy)!important
+}
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page label{
+ font-size:12px!important;font-weight:680!important;line-height:1.5!important
+}
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page :is(input,textarea,select):not([type="checkbox"]){
+ background:var(--p1-soft)!important;border:1px solid var(--p1-border)!important;
+ border-radius:10px!important;color:var(--p1-text)!important;
+ padding:10px 12px!important;font-size:12px!important;
+ line-height:1.6!important;
+ transition:border-color .16s ease,box-shadow .16s ease!important
+}
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page :is(input,textarea,select):not([type="checkbox"]):focus-visible{
+ border-color:var(--p1-blue)!important;outline:3px solid color-mix(in srgb,var(--p1-blue) 18%,transparent)!important;
+ outline-offset:2px!important
+}
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page :is(input,textarea)::placeholder{
+ color:var(--p1-muted)!important;opacity:1!important
+}
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page :is(select,option){
+ color:var(--p1-text)!important;background:var(--p1-surface)!important
+}
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page :is(a,button){
+ border-radius:10px;transition:background-color .18s,border-color .18s,box-shadow .18s,transform .18s!important
+}
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page :is(a,button):focus-visible{
+ outline:3px solid var(--p1-focus)!important;outline-offset:2px!important
+}
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page :is(button,a)[class*="bg-white"][class*="font-bold"],
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page button[type="submit"][class*="bg-white"]{
+ background:#2643D9!important;color:#FFFFFF!important;
+ border:1px solid #2643D9!important;box-shadow:0 4px 12px #2643D927!important;
+ font-weight:770!important
+}
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page :is(button,a)[class*="bg-white"][class*="font-bold"]:hover,
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page button[type="submit"][class*="bg-white"]:hover{
+ background:#1D35B4!important;border-color:#1D35B4!important;transform:translateY(-2px)!important
+}
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page a[class*="text-zinc"]{
+ color:var(--p1-blue)!important
+}
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page [class*="border-dashed"]{
+ border-style:dashed!important;border-color:var(--p1-strong)!important
+}
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page .grid{
+ min-width:0!important
+}
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page .grid>*{
+ min-width:0!important
+}
+/* Overview: no artificial 0% website score. Only measured readiness gets a progress bar. */
+body .bm-app[data-theme] .bm-brand-overview-grid{
+ gap:12px!important;margin-top:14px!important
+}
+body .bm-app[data-theme] .bm-brand-overview-grid>a{
+ display:flex;flex-direction:column;min-height:159px;padding:16px 17px!important;
+ border:1px solid var(--p1-border)!important;background:var(--p1-surface)!important;
+ color:var(--p1-text)!important;border-radius:15px!important;box-shadow:var(--p1-card-shadow)!important
+}
+body .bm-app[data-theme] .bm-brand-overview-grid>a:hover{
+ border-color:var(--p1-strong)!important;box-shadow:var(--p1-card-hover)!important;
+ transform:translateY(-3px)!important
+}
+body .bm-app[data-theme] .bm-brand-overview-grid>a>p:first-child{
+ color:var(--p1-text)!important;font-size:13px!important;font-weight:780!important
+}
+body .bm-app[data-theme] .bm-brand-overview-grid>a>p:nth-child(2){
+ color:var(--p1-blue)!important;font-size:23px!important;font-weight:810!important
+}
+body .bm-app[data-theme] .bm-brand-overview-grid>a>p:last-child,
+body .bm-app[data-theme] .bm-brand-overview-grid>a>.bm-brand-action-link{
+ color:var(--p1-blue)!important;font-size:11px!important;
+ font-weight:740!important;margin-top:auto!important;padding-top:10px!important
+}
+body .bm-app[data-theme] .bm-brand-overview-grid>a>.bm-brand-action-status{
+ font-size:18px!important;font-weight:780!important;margin-top:10px!important;
+ color:var(--p1-text)!important
+}
+body .bm-app[data-theme] .bm-brand-overview-grid>a.bm-brand-action-card>p:nth-child(3){
+ color:var(--p1-muted)!important;font-size:11px!important;line-height:1.55!important
+}
+body .bm-app[data-theme] .bm-brand-overview-grid>a>div[class*="h-2"]{
+ background:var(--p1-soft)!important;border:1px solid var(--p1-border)!important
+}
+body .bm-app[data-theme] .bm-brand-overview-grid>a>div[class*="h-2"]>div{
+ background:linear-gradient(90deg,#3154D5,#6E5BE1)!important
+}
+body .bm-app[data-theme] .bm-brand-health-meter{
+ min-width:150px;padding:14px 16px!important;
+ background:#FFFFFF19!important;border:1px solid #FFFFFF35!important;
+ border-radius:13px!important;box-shadow:none!important;color:#FFFFFF!important
+}
+body .bm-app[data-theme] .bm-brand-health-meter p{
+ color:#EAF3FF!important
+}
+body .bm-app[data-theme] .bm-brand-progress-track{
+ height:7px;width:100%;min-width:155px;overflow:hidden;margin-top:8px;
+ border:1px solid #FFFFFF35;border-radius:999px;background:#FFFFFF25!important;
+}
+body .bm-app[data-theme] .bm-brand-progress-track>span{
+ display:block;height:100%;border-radius:999px;background:#78E0F8!important
+}
+body .bm-app[data-theme] .bm-brand-foundation-grid{
+ gap:15px!important;margin-top:15px!important
+}
+body .bm-app[data-theme] .bm-brand-foundation-grid>section{
+ min-height:170px!important;padding:20px!important
+}
+body .bm-app[data-theme] .bm-brand-foundation-grid>section :is(p[class*="uppercase"],p[class*="tracking-"]){
+ color:var(--p1-muted)!important;font-size:10px!important
+}
+body .bm-app[data-theme] .bm-brand-foundation-grid>section p[class*="leading-6"]{
+ color:var(--p1-copy)!important;font-size:12.5px!important;line-height:1.65!important
+}
+body .bm-app[data-theme] .bm-brand-next-step{
+ margin-top:15px!important;background:var(--p1-surface)!important;
+ border:1px solid var(--p1-border)!important;border-radius:16px!important
+}
+body .bm-app[data-theme] .bm-brand-next-step p{
+ font-size:12px!important;color:var(--p1-muted)!important
+}
+/* Long forms and knowledge reviews: keep actions readable and inputs appropriately sized. */
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page form[class*="grid"]{
+ gap:15px!important;margin-top:15px!important
+}
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page form textarea{
+ min-height:110px!important;resize:vertical!important
+}
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page form input[type="url"]{
+ min-height:40px!important
+}
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page form>div[class*="justify-between"]{
+ background:var(--p1-surface)!important;border:1px solid var(--p1-border)!important;
+ border-radius:13px!important;padding:13px!important
+}
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page .grid article h3{
+ color:var(--p1-text)!important
+}
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page .grid article>p{
+ color:var(--p1-copy)!important
+}
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page .grid article :is(a,button){
+ font-size:11px!important;min-height:35px!important
+}
+/* Do not recolor actual success/error states into generic body text. */
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page [class*="text-emerald"]{
+ color:var(--rs-success)!important
+}
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page [class*="text-red"],
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page [class*="text-rose"]{
+ color:var(--rs-danger)!important
+}
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page [class*="text-amber"]{
+ color:var(--rs-warning)!important
+}
+body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page [role="alert"]{
+ border:1px solid var(--rs-danger)!important;border-radius:12px!important;
+ background:color-mix(in srgb,var(--rs-danger) 9%,var(--p1-surface))!important;
+ color:var(--p1-text)!important
+}
+@media(max-width:1150px){
+ body .bm-app[data-theme] .bm-brand-tabs{scrollbar-width:none}
+}
+@media(max-width:690px){
+ body .bm-app[data-theme] .bm-brand-workspace-nav-container{top:57px;padding:7px 10px 5px!important}
+ body .bm-app[data-theme] .bm-brand-workspace-return{padding:7px!important}
+ body .bm-app[data-theme] .bm-brand-workspace-return span:last-child{display:none}
+ body .bm-app[data-theme] .bm-brand-tab{padding:7px 9px!important;font-size:10.5px!important}
+ body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page{padding:12px 12px 25px!important}
+ body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page .bm-brand-detail-hero{padding:16px!important}
+ body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page :is(section,article)[class*="rounded"]{padding:13px!important}
+ body .bm-app[data-theme] .bm-brand-health-meter{width:100%;min-width:0}
+}
+@media(prefers-reduced-motion:reduce){
+ body .bm-app[data-theme] .bm-brand-tab,
+ body .bm-app[data-theme] .bm-brand-workspace-shell .bm-brand-detail-page :is(a,button){
+ transition:none!important;animation:none!important;transform:none!important
+ }
+}
