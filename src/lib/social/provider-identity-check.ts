@@ -48,7 +48,7 @@ export async function inspectProviderAccountIdentity(input:AccountIdentityInput,
     if(!response.ok||!data||typeof data!=="object"||Array.isArray(data))
       return fail("Provider identity could not be verified. Account permissions may have changed.");
     const body=data as Record<string,unknown>;
-    const profile=platform==="youtube"
+    const profile:Record<string,unknown>=platform==="youtube"
       ?(Array.isArray(body.items) && body.items[0] && typeof body.items[0]==="object"
           ? { ...(body.items[0] as Record<string,unknown>),
               name: (body.items[0] as {snippet?:{title?:string}}).snippet?.title ?? null } : {})
