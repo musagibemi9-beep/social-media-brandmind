@@ -33,7 +33,11 @@ function platformIcon(platform: string | null) {
 
 function mediaList(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
-  return value.filter((item): item is string => typeof item === "string");
+  return value.filter((item): item is string => typeof item === "string" && /^https?:\/\//i.test(item));
+}
+
+function isVideoUrl(url: string) {
+  return /\.(?:mp4|mov|webm)(?:[?#]|$)/i.test(url);
 }
 
 type FailedTarget = {
@@ -67,7 +71,9 @@ function CompactMediaThumb({ item }: { item: any }) {
     <div className="relative grid h-28 grid-flow-col auto-cols-fr gap-1 overflow-hidden rounded-xl border border-white/[0.08] bg-black/20">
       {media.slice(0, 3).map((url, index) => (
         <div key={url + index} className="relative flex min-w-0 items-center justify-center overflow-hidden bg-white/[0.035]">
-          <img src={url} alt={`Attachment ${index + 1}`} loading="lazy" className="h-full w-full object-contain" />
+          {isVideoUrl(url)
+             ? <video src={url} muted playsInline preload="metadata" aria-label={`Video attachment ${index + 1}`} className="h-full w-full object-contain" />
+             : <img src={url} alt={`Attachment ${index + 1}`} loading="lazy" className="h-full w-full object-contain" />}
         </div>
       ))}
       {media.length > 3 && <span className="absolute bottom-1.5 right-2 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] text-white">+{media.length - 3}</span>}
@@ -101,7 +107,9 @@ function SocialPreview({ item }: { item: any }) {
         <div className={media.length > 1 ? "grid grid-cols-2 gap-0.5 bg-zinc-100" : ""}>
           {media.slice(0, 4).map((url, index) => (
             <div key={url + index} className="relative aspect-square overflow-hidden bg-zinc-100">
-              <img src={url} alt="" className="h-full w-full object-contain" />
+              {isVideoUrl(url)
+                ? <video src={url} controls playsInline preload="metadata" aria-label="Post video" className="h-full w-full object-contain" />
+                : <img src={url} alt="" className="h-full w-full object-contain" />}
               {index === 3 && media.length > 4 && (
                 <div className="absolute inset-0 flex items-center justify-center bg-black/45 text-xl font-semibold text-white">
                   +{media.length - 4}
@@ -264,7 +272,8 @@ export default async function ContentLibraryPage({
         <header className="flex flex-col gap-5 border-b border-white/[0.07] pb-6 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-violet-200/45">Content</p>
-            <h1 className="mt-1 text-2xl font-semibold tracking-[-0.04em] sm:text-3xl">Library</h1>
+            <h1 className="mt-1 text-2xl font-semibold tracking-[-0.04em] sm:text-3xl">Content Library</h1>
+            <p className="bm-library-help">Find, preview, edit or reuse posts within their original brands.</p>
             
           </div>
           <div className="flex flex-wrap gap-2">
@@ -334,7 +343,7 @@ export default async function ContentLibraryPage({
                 <article key={item.id} className="bm-library-post-card flex min-w-0 flex-col rounded-2xl border border-white/[0.08] bg-white/[0.025] p-3 transition hover:border-violet-200/70">
                   <div className="flex h-full min-w-0 flex-col gap-2.5">
                     <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2 bm-library-card-tags">
                         <span className="rounded-lg bg-white/[0.05] px-2.5 py-1 text-[10px] font-semibold text-white/45">{item.brands?.name ?? "Brand"}</span>
                         <span className="rounded-lg bg-white/[0.05] px-2.5 py-1 text-[10px] font-semibold text-white/45">{platformLabel(item.platform)}</span>
                         <span className={`rounded-lg border px-2.5 py-1 text-[10px] font-semibold capitalize ${statusTone(item.status)}`}>{item.status === "published" ? "Provider accepted" : item.status}</span>
@@ -376,14 +385,14 @@ export default async function ContentLibraryPage({
                         );
                       })}
                       <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-white/35">
-                        <span>{media.length} media {media.length === 1 ? "item" : "items"}</span>
+                        <span>{media.length} attachment{media.length === 1 ? "" : "s"}</span>
                         <span>Updated {new Date(item.updated_at).toLocaleDateString()}</span>
                         {item.scheduled_at && <span>Scheduled {new Date(item.scheduled_at).toLocaleString()}</span>}
                       </div>
                       <div className="mt-3 flex flex-wrap gap-2">
                         <Link href={`/dashboard/content-studio?contentId=${item.id}`} className="rounded-xl border border-white/[0.09] bg-white/[0.025] px-3.5 py-2.5 text-xs font-semibold text-white/65 hover:bg-white/[0.06]">View / Edit</Link>
                         {item.status === "draft" && <Link href={`/dashboard/content-studio?contentId=${item.id}&action=publish`} className="rounded-xl bg-white px-3.5 py-2.5 text-xs font-bold text-zinc-950">Publish now</Link>}
-                        <Link href={`/dashboard/content-studio?duplicateFrom=${item.id}`} className="rounded-xl border border-white/[0.09] bg-white/[0.025] px-3.5 py-2.5 text-xs font-semibold text-white/65 hover:bg-white/[0.06]">Duplicate</Link>
+                        <Link href={`/dashboard/content-studio?duplicateFrom=${encodeURIComponent(item.id)}`} className="bm-library-reuse rounded-xl border border-white/[0.09] bg-white/[0.025] px-3.5 py-2.5 text-xs font-semibold text-white/65 hover:bg-white/[0.06]" title="Make a new draft for this brand without reusing scheduled times or publishing destinations">Reuse as draft</Link>
                         <ContentLibraryActions contentId={item.id} />
                       </div>
                     </div>
