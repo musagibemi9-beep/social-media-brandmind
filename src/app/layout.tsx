@@ -24,6 +24,8 @@ import "./brandmind-phase4-extended.css";
 import "./brandmind-brand-workspace.css";
 // Shared Publishing reliability navigation and page styling.
 import "./brandmind-publishing-workspace.css";
+// Content media previews, brand-safe destination picker and reusable drafts.
+import "./brandmind-content-workflow.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
