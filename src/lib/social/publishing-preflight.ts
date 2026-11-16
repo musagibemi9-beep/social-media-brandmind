@@ -2,7 +2,7 @@ import { inspectBlueskyText } from "./bluesky-text";
 import { getPublishingAdapterCapability, unsupportedKnownImageExtensions } from "./publishing-capabilities";
 
 export const SUPPORTED_PUBLISHING_PLATFORMS = [
-  "facebook", "instagram", "linkedin", "x", "bluesky", "tiktok", "threads", "youtube",
+  "facebook", "instagram", "linkedin", "x", "bluesky", "tiktok", "threads", "youtube", "pinterest",
 ] as const;
 
 export type PublishingPlatform = typeof SUPPORTED_PUBLISHING_PLATFORMS[number];
@@ -75,6 +75,20 @@ export function validatePublishingPreflight(input: PreflightInput): PublishingPr
     if (media.length > 10) return failure("THREADS_MEDIA_LIMIT", "Threads supports at most ten images in one carousel.");
     if (media.some((url) => mediaKind(url) === "video")) return failure("THREADS_VIDEO_NOT_IMPLEMENTED", "Threads video publishing is not enabled yet.");
     if (media.some((url) => mediaKind(url) === "unknown")) return failure("THREADS_IMAGE_FORMAT", "Threads requires image URLs ending in .jpg, .jpeg or .png.");
+  }
+  if (platform === "pinterest") {
+    if (process.env.PINTEREST_PUBLISHING_ENABLED !== "true") {
+      return failure("PINTEREST_PUBLISHING_NOT_CERTIFIED",
+        "Pinterest can be connected, but publishing is disabled until Pinterest approval and an end-to-end test are completed.");
+    }
+    if (media.length !== 1 || mediaKind(media[0]) !== "image" ||
+        !/\.(jpg|jpeg|png)$/i.test(new URL(media[0]).pathname)) {
+      return failure("PINTEREST_IMAGE_REQUIRED",
+        "Pinterest image Pin publishing needs exactly one saved JPEG or PNG image.");
+    }
+    if (Array.from(input.caption).length > 500) {
+      return failure("PINTEREST_DESCRIPTION_TOO_LONG", "Pinterest Pin descriptions must be 500 characters or shorter.");
+    }
   }
   if (platform === "youtube") {
     if (process.env.YOUTUBE_PUBLISHING_ENABLED !== "true") {

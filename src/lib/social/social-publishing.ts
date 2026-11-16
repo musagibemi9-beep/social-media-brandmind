@@ -4,6 +4,7 @@ import { getValidSocialAccessToken, markSocialAccountError } from "./social-toke
 import { getBlueskyOAuthClient } from "./bluesky-oauth";
 import { inspectBlueskyText } from "./bluesky-text";
 import { validatePublishingPreflight } from "./publishing-preflight";
+import { buildPinterestImagePin, isPinterestBoardId } from "./pinterest";
 import { inspectMediaForPlatform, isTrustedMediaStorageUrl } from "@/lib/media/media-readiness";
 import {
   buildLinkedInPostPayload,buildXPostPayload,buildBlueskyPostRecord,
@@ -174,6 +175,52 @@ async function publishThreadsContainer(token: string, creationId: string) {
     throw new SocialPublishError(providerErrorMessage("Threads", "publishing container", response.status, result), response.status, result);
   }
   return { providerPostId: String(result.id), response: result };
+}
+
+async function publishPinterest(token: string, account: SocialAccount, content: Content, media: string[]) {
+  if (process.env.PINTEREST_PUBLISHING_ENABLED !== "true") {
+    throw new SocialPublishError("Pinterest publishing has not been certified.", 403,
+      { code: "PINTEREST_PUBLISHING_NOT_CERTIFIED" });
+  }
+  const boardId = account.metadata?.pinterestBoardId;
+  if (!isPinterestBoardId(boardId)) {
+    throw new SocialPublishError("Select a Pinterest board in Social Accounts before publishing.", 400,
+      { code: "PINTEREST_BOARD_REQUIRED" });
+  }
+  if (media.length !== 1) {
+    throw new SocialPublishError("Pinterest image Pins require exactly one image.", 400,
+      { code: "PINTEREST_SINGLE_IMAGE" });
+  }
+  const imageUrl = media[0];
+  const storageOrigin = process.env.NEXT_PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL;
+  if (!isTrustedMediaStorageUrl(imageUrl, storageOrigin)) {
+    throw new SocialPublishError("Upload the image to BrandMind's public Media Library first.", 400,
+      { code: "PINTEREST_PUBLIC_MEDIA_REQUIRED" });
+  }
+  let payload: ReturnType<typeof buildPinterestImagePin>;
+  try {
+    payload = buildPinterestImagePin({
+      boardId, title: content.title || "", description: content.caption || "", imageUrl,
+    });
+  } catch (error) {
+    throw new SocialPublishError(error instanceof Error ? error.message : "Invalid Pinterest image Pin.", 400,
+      { code: "PINTEREST_INVALID_PIN" });
+  }
+  const response = await fetch("https://api.pinterest.com/v5/pins", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    body: JSON.stringify(payload), cache: "no-store",
+    signal: AbortSignal.timeout(20000),
+  });
+  const result = await response.json().catch(() => ({})) as Record<string, unknown>;
+  if (!response.ok || !isPinterestBoardId(result.id)) {
+    throw new SocialPublishError("Pinterest did not confirm image Pin publication. Check the selected board before retrying.",
+      response.ok ? 502 : response.status,
+      { code: "PINTEREST_PUBLISH_UNCONFIRMED", status: response.status,
+        providerCode: typeof result.code === "number" ? result.code : null });
+  }
+  return { providerPostId: result.id, response: { id: result.id, board_id: result.board_id,
+    link: "https://www.pinterest.com/pin/" + result.id + "/" } };
 }
 
 async function publishThreads(token: string, content: Content, media: string[]) {
@@ -938,6 +985,7 @@ export async function publishToSocialAccount(
     if (account.platform === "instagram") {
       return await publishInstagram(token, account, content, media);
     }
+    if (account.platform === "pinterest") return await publishPinterest(token, account, content, media);
     if (account.platform === "youtube") return await publishYouTubeShort(token, account, content);
     if (account.platform === "tiktok") return await publishTikTok(token, content);
     if (account.platform === "threads") return await publishThreads(token, content, media);

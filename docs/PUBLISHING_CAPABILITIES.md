@@ -12,7 +12,8 @@ The API-side `src/lib/social/publishing-preflight.ts` is called by manual schedu
 | X | Text; image upload | At most 4 media; JPEG/PNG/GIF only by known filename | Video; provider-tier media upload/refresh acceptance |
 | Bluesky | Text; up to 4 images | Max 300 graphemes and 3,000 UTF-8 bytes; at most 4 images | Video, media variant features |
 | TikTok | Exactly one video, provider Direct Post adapter | Requires one video; rejects known images | Platform/provider approvals; multi-media video variants |
-| Threads, Pinterest, YouTube, Reddit, Snapchat | No verified BrandMind publisher | Not implemented; reject early | OAuth + adapter + end-to-end provider approval required |
+| Pinterest | OAuth, board selector and one-image Pin publisher (pilot) | Exactly one stored JPEG/PNG, chosen board, provider credentials | Real Pinterest account approval and controlled acceptance tests; disabled by default |
+| Threads, YouTube, Reddit, Snapchat | Existing adapters differ; review current platform registry | Provider-specific checks | Real-provider certification still required |
 
 ## Validation contracts
 

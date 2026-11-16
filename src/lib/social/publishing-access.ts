@@ -37,6 +37,17 @@ export function getPublishingAccessSummary(account: AccessAccount): PublishingAc
   else if(platform==="x") needed=["tweet.write","media.write"];
   else if(platform==="tiktok") needed=["video.publish"];
   else if(platform==="threads") needed=["threads_content_publish"];
+  else if(platform==="pinterest") {
+    needed=["boards:read","pins:write"];
+    if (process.env.PINTEREST_PUBLISHING_ENABLED !== "true") return {
+      state:"unverified",message:"Pinterest connection can be configured, but image publishing is pending provider acceptance.",
+      requiredScopes:needed,missingScopes:[],
+    };
+    if (typeof account.metadata?.pinterestBoardId !== "string") return {
+      state:"permission_required",message:"Select a Pinterest board before publishing.",
+      requiredScopes:needed,missingScopes:[],
+    };
+  }
   else if(platform==="bluesky") return {
     state:"unverified",message:"OAuth connection exists; publishing session and provider result still require live certification.",
     requiredScopes:[],missingScopes:[],

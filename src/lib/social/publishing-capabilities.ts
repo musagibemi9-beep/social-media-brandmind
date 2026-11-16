@@ -51,6 +51,12 @@ export const PUBLISHING_ADAPTER_CAPABILITIES: readonly PublishingAdapterCapabili
     notes: "Text posts, single images and 2–10-image carousels from publicly accessible URLs. Video not implemented.",
   },
   {
+    platform: "pinterest", displayName: "Pinterest image Pins (pilot)",
+    textOnly: false, minImages: 1, maxImages: 1, imageExtensions: ["jpg","jpeg","png"],
+    videoSupported: false, maxVideos: 0,
+    notes: "One saved JPEG/PNG image per Pin. A user-selected board and Pinterest OAuth authorization are required. Publishing is gated until setup and provider acceptance are verified.",
+  },
+  {
     platform: "youtube", displayName: "YouTube Shorts (pilot)", textOnly: false,
     minImages: 0, maxImages: 0, imageExtensions: [],
     videoSupported: true, maxVideos: 1,
