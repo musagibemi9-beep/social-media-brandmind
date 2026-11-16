@@ -11,8 +11,33 @@ describe("platform publishing preflight", () => {
     expect(check("linkedin")).toEqual({ valid: true });
   });
   it("rejects unimplemented publishing destinations", () => {
-    expect(check("pinterest")).toMatchObject({ valid: false, code: "PUBLISHING_NOT_IMPLEMENTED" });
+    expect(check("reddit")).toMatchObject({ valid: false, code: "PUBLISHING_NOT_IMPLEMENTED" });
     expect(check("threads")).toEqual({ valid: true });
+  });
+  it("keeps Pinterest image publishing disabled until provider certification", () => {
+    const previous = process.env.PINTEREST_PUBLISHING_ENABLED;
+    delete process.env.PINTEREST_PUBLISHING_ENABLED;
+    try {
+      expect(check("pinterest")).toMatchObject({ valid: false, code: "PINTEREST_PUBLISHING_NOT_CERTIFIED" });
+      expect(check("pinterest","A Pin",[jpg])).toMatchObject({ valid: false, code: "PINTEREST_PUBLISHING_NOT_CERTIFIED" });
+    } finally {
+      if (previous === undefined) delete process.env.PINTEREST_PUBLISHING_ENABLED;
+      else process.env.PINTEREST_PUBLISHING_ENABLED = previous;
+    }
+  });
+  it("checks Pinterest media limits after explicitly enabling the pilot", () => {
+    const previous = process.env.PINTEREST_PUBLISHING_ENABLED;
+    process.env.PINTEREST_PUBLISHING_ENABLED = "true";
+    try {
+      expect(check("pinterest","Image",[])).toMatchObject({valid:false,code:"PINTEREST_IMAGE_REQUIRED"});
+      expect(check("pinterest","Image",[jpg,jpg])).toMatchObject({valid:false,code:"PINTEREST_IMAGE_REQUIRED"});
+      expect(check("pinterest","Image",[mp4])).toMatchObject({valid:false,code:"PINTEREST_IMAGE_REQUIRED"});
+      expect(check("pinterest","Image",[jpg])).toEqual({valid:true});
+      expect(check("pinterest","x".repeat(501),[jpg])).toMatchObject({valid:false,code:"PINTEREST_DESCRIPTION_TOO_LONG"});
+    } finally {
+      if (previous === undefined) delete process.env.PINTEREST_PUBLISHING_ENABLED;
+      else process.env.PINTEREST_PUBLISHING_ENABLED = previous;
+    }
   });
   it("rejects overlength Bluesky text before scheduling", () => {
     expect(check("bluesky", "a".repeat(301))).toMatchObject({ valid: false, code: "BLUESKY_TEXT_TOO_LONG" });
