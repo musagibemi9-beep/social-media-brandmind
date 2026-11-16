@@ -28,6 +28,8 @@ import "./brandmind-publishing-workspace.css";
 import "./brandmind-content-workflow.css";
 // YouTube OAuth guided setup: compact cards, readable statuses and mobile support.
 import "./brandmind-youtube-onboarding.css";
+// Public marketing styles are scoped to .bm-site; authenticated UI is untouched.
+import "./brandmind-marketing-site.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -40,8 +42,19 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "BrandMind — Social Intelligence & Publishing",
-  description: "Create, plan, publish, and understand your social content across brands and channels with BrandMind.",
+  metadataBase: new URL("https://social-media-brandmind.vercel.app"),
+  title: {
+    default: "BrandMind — Social Intelligence & Publishing",
+    template: "%s",
+  },
+  description: "Plan, create and publish social content in a connected BrandMind workspace, with brand intelligence, scheduling and publishing visibility.",
+  openGraph: {
+    type: "website",
+    siteName: "BrandMind",
+    title: "BrandMind — Social Publishing Workspace",
+    description: "Bring your brands, ideas, calendar and publishing into one organized workspace.",
+    url: "https://social-media-brandmind.vercel.app/",
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
