@@ -25,15 +25,15 @@ function BrandMark() {
 export default async function LoginPage({ searchParams }: LoginPageProps) {
   const params = await searchParams
   return (
-    <main className="bm-photex-public bm-auth-page min-h-screen bg-[#FFFFFF] text-slate-900 lg:grid lg:grid-cols-[1.05fr_.95fr]">
+    <main className="bm-auth-experience bm-auth-page min-h-screen text-slate-900 lg:grid lg:grid-cols-[1.05fr_.95fr]">
       <section className="bm-auth-story relative hidden min-h-screen overflow-hidden bg-[#1B3764] px-12 py-10 text-white lg:flex lg:flex-col lg:justify-between xl:px-20">
-        <div className="absolute inset-0 bg-transparent" />
-        <div className="absolute -right-28 top-28 h-80 w-80 rounded-full border border-white/10" />
-        <div className="absolute -right-12 top-44 h-64 w-64 rounded-full border border-white/10" />
-        <div className="relative z-10"><BrandMark /></div>
+        <div className="bm-auth-depth" aria-hidden="true" />
+        <div className="bm-auth-ring bm-auth-ring-one" aria-hidden="true" />
+        <div className="bm-auth-ring bm-auth-ring-two" aria-hidden="true" />
+        <div className="relative z-10 bm-auth-brand"><BrandMark /></div>
         <div className="relative z-10 max-w-xl py-16">
           
-          <h1 className="text-5xl font-bold leading-[1.08] tracking-tight xl:text-6xl">Create. Plan. <span className="text-[#F39530]">Publish.</span></h1>
+          <h1 className="text-5xl font-bold leading-[1.08] tracking-tight xl:text-6xl">Think bigger. <span>Publish smarter.</span></h1>
           
           <div className="mt-10 grid max-w-lg grid-cols-3 gap-3">
             {[
@@ -49,7 +49,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         <div className="w-full max-w-md">
           <div className="mb-10 lg:hidden"><BrandMark /></div>
           <div className="bm-auth-card rounded-[28px] border border-slate-200/80 bg-white p-7 shadow-[0_24px_80px_rgba(28,55,120,.10)] sm:p-10">
-            <div className="mb-8"><h2 className="text-3xl font-bold tracking-tight text-slate-950">Sign in</h2></div>
+            <div className="mb-8"><p className="bm-auth-form-eyebrow">WELCOME BACK</p><h2 className="text-3xl font-bold tracking-tight text-slate-950">Sign in to BrandMind</h2><p className="bm-auth-form-description">Pick up where your ideas left off.</p></div>
             {params.message === 'check-email' && <div role="status" className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Account created. Confirm your email, then sign in.</div>}
             {params.error && <div role="alert" className="mb-5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{params.error}</div>}
             <form action={login} className="space-y-5">
@@ -88,7 +88,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
             <div className="my-6 h-px bg-slate-200" />
             <p className="text-center text-sm text-slate-500">New here? <Link href="/signup" className="font-bold text-[#1B3764] hover:text-[#1B3764]">Create an account</Link></p>
           </div>
-          
+          <p className="bm-auth-back"><Link href="/">← Back to BrandMind website</Link></p>
         </div>
       </section>
     </main>

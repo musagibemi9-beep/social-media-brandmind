@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import PublicMotion from "@/components/marketing/public-motion";
 
 export type PublicSection = "home" | "features" | "workflows" | "integrations";
 
@@ -28,6 +29,7 @@ export default function SiteShell({
 }: {children:ReactNode;current?:PublicSection}) {
   return (
     <div className="bm-site">
+      <PublicMotion/>
       <a className="bm-site-skip" href="#main-content">Skip to content</a>
       <header className="bm-site-header">
         <div className="bm-site-container bm-site-header-inner">
@@ -100,7 +102,7 @@ export function Eyebrow({children}: {children:ReactNode}) {
 export function BottomCTA({title="Give every brand a clearer publishing workflow",description="Build your workspace and move from scattered ideas to a focused content process."}: {
   title?:string; description?:string;
 }) {
-  return <section className="bm-site-final-outer">
+  return <section className="bm-site-final-outer bm-cinematic-reveal">
     <div className="bm-site-container">
       <div className="bm-site-final">
         <div><p className="bm-site-final-kicker">YOUR NEXT STEP</p><h2>{title}</h2><p>{description}</p></div>

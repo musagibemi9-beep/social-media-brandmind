@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import SiteShell, { BottomCTA, Eyebrow } from "@/components/marketing/site-shell";
 import WorkspacePreview from "@/components/marketing/workspace-preview";
+import FluidCursorCanvas from "@/components/marketing/fluid-cursor-canvas";
 
 export const metadata:Metadata = {
   title:"BrandMind — Plan, Create & Publish Social Content",
@@ -26,18 +27,22 @@ const process = [
 export default function Home() {
   return <SiteShell current="home">
     <section className="bm-site-hero">
+      <div className="bm-site-hero-glow bm-site-hero-glow-one" aria-hidden="true"/>
+      <div className="bm-site-hero-glow bm-site-hero-glow-two" aria-hidden="true"/>
+      <div className="bm-site-hero-gridlines" aria-hidden="true"/>
+      <FluidCursorCanvas/>
       <div className="bm-site-container bm-site-hero-grid">
         <div className="bm-site-hero-copy">
           <Eyebrow>BRANDMIND · SOCIAL WORKSPACE</Eyebrow>
-          <h1>Good content starts with <span>a better system.</span></h1>
-          <p className="bm-site-hero-lead">Bring your brands, ideas, content calendar and social publishing into one workspace. Less tab-switching. More clarity from planning to publication.</p>
+          <h1>Your content deserves <span>a smarter universe.</span></h1>
+          <p className="bm-site-hero-lead">One command center for brands, ideas, content and publishing. Plan with intention, create with context, and manage every authorized channel.</p>
           <div className="bm-site-actions">
             <Link href="/signup" className="bm-site-button">Build your workspace <span aria-hidden="true">↗</span></Link>
             <Link href="/workflows" className="bm-site-button bm-site-button-outline">See how it works <span aria-hidden="true">→</span></Link>
           </div>
           <div className="bm-site-benefit-line"><span>✓ Brand-aware planning</span><span>✓ Connected social accounts</span><span>✓ Publishing visibility</span></div>
         </div>
-        <WorkspacePreview />
+        <div className="bm-cinematic-product"><WorkspacePreview /></div>
       </div>
       <div className="bm-site-container">
         <div className="bm-site-channel-strip">
@@ -50,7 +55,7 @@ export default function Home() {
       </div>
     </section>
 
-    <section className="bm-site-section bm-site-advantages">
+    <section className="bm-site-section bm-site-advantages bm-cinematic-reveal">
       <div className="bm-site-container">
         <div className="bm-site-section-header bm-site-section-header-split">
           <div><Eyebrow>ONE CONNECTED PROCESS</Eyebrow><h2>Built for the work behind every post.</h2></div>
@@ -66,7 +71,7 @@ export default function Home() {
       </div>
     </section>
 
-    <section className="bm-site-section bm-site-method-section">
+    <section className="bm-site-section bm-site-method-section bm-cinematic-reveal">
       <div className="bm-site-container bm-site-method-layout">
         <div className="bm-site-method-intro">
           <Eyebrow>HOW IT WORKS</Eyebrow><h2>One clear path from idea to impact.</h2>
@@ -79,7 +84,7 @@ export default function Home() {
       </div>
     </section>
 
-    <section className="bm-site-section">
+    <section className="bm-site-section bm-cinematic-reveal">
       <div className="bm-site-container bm-site-connect-layout">
         <div className="bm-site-connect-preview">
           <div className="bm-site-connect-card">

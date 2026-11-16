@@ -30,6 +30,8 @@ import "./brandmind-content-workflow.css";
 import "./brandmind-youtube-onboarding.css";
 // Public marketing styles are scoped to .bm-site; authenticated UI is untouched.
 import "./brandmind-marketing-site.css";
+// Last public/auth design layer: BrandMind cinema, not Photex.
+import "./brandmind-cinematic.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
