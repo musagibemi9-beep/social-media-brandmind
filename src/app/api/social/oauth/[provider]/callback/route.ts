@@ -4,6 +4,7 @@ import { getInstagramDirectProviderConfig, requireInstagramDirectProvider, requi
 import { saveSocialAccount } from "@/lib/social/social-account-persistence";
 import { encryptSocialToken } from "@/lib/social/social-token-crypto";
 import type { SocialPlatform } from "@/lib/social/social-account-types";
+import { PINTEREST_SCOPES, pinterestBasicAuthorization, parsePinterestGrantedScopes } from "@/lib/social/pinterest";
 import { recordOperationalEvent, resolveOperationalEvent } from "@/lib/operations/monitoring";
 
 function redirectToAccounts(request: Request, brandId: string, params: Record<string, string>) {
@@ -14,6 +15,24 @@ function redirectToAccounts(request: Request, brandId: string, params: Record<st
 
 async function exchangeCode(platform: SocialPlatform, code: string, redirectUri: string, codeVerifier?: string | null) {
   const config = requireProviderClient(platform);
+  // Pinterest v5 exchanges OAuth codes with HTTP Basic client credentials.
+  if (platform === "pinterest") {
+    const response = await fetch(config.tokenUrl, {
+      method: "POST",
+      headers: {
+        "content-type": "application/x-www-form-urlencoded",
+        Authorization: pinterestBasicAuthorization(config.clientId, config.clientSecret),
+      },
+      body: new URLSearchParams({ code, redirect_uri: redirectUri, grant_type: "authorization_code" }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(15000),
+    });
+    const result = await response.json().catch(() => ({})) as Record<string, unknown>;
+    if (!response.ok || typeof result.access_token !== "string") {
+      throw new Error("Pinterest OAuth token exchange failed. Check app permissions, credentials and exact callback URL.");
+    }
+    return result;
+  }
   const body = new URLSearchParams({ client_id: config.clientId, code, redirect_uri: redirectUri, grant_type: "authorization_code" });
   if (config.clientSecret) body.set("client_secret", config.clientSecret);
   if (codeVerifier) body.set("code_verifier", codeVerifier);
@@ -170,7 +189,7 @@ async function fetchMetaInstagramAccounts(page: Record<string, unknown>, pageAcc
 export async function GET(request: Request, context: { params: Promise<{ provider: string }> }) {
   const { provider } = await context.params;
   const platform = provider as SocialPlatform;
-  if (!["facebook", "instagram", "linkedin", "x", "threads", "youtube"].includes(platform)) return NextResponse.json({ error: "Unsupported OAuth provider." }, { status: 400 });
+  if (!["facebook", "instagram", "linkedin", "x", "threads", "youtube", "pinterest"].includes(platform)) return NextResponse.json({ error: "Unsupported OAuth provider." }, { status: 400 });
 
   const url = new URL(request.url);
   const state = url.searchParams.get("state");
@@ -234,7 +253,35 @@ export async function GET(request: Request, context: { params: Promise<{ provide
       ? await fetchMetaGrantedPermissions(accessToken)
       : [];
 
-    if (platform === "youtube") {
+    if (platform === "pinterest") {
+      const profileResponse = await fetch("https://api.pinterest.com/v5/user_account", {
+        headers: { Authorization: "Bearer " + accessToken },
+        cache: "no-store",
+        signal: AbortSignal.timeout(12000),
+      });
+      const profile = await profileResponse.json().catch(() => ({})) as Record<string, unknown>;
+      if (!profileResponse.ok || typeof profile.id !== "string" || !/^\\d+$/.test(profile.id)) {
+        throw new Error("Pinterest did not confirm the account identity. Check permissions and reconnect.");
+      }
+      const actualScopes = parsePinterestGrantedScopes(token.scope);
+      if (PINTEREST_SCOPES.some(scope => !actualScopes.includes(scope))) {
+        throw new Error("Pinterest did not grant the required permissions for image Pins and board selection.");
+      }
+      const username = typeof profile.username === "string" ? profile.username : null;
+      await saveSocialAccount({
+        brandId: oauthState.brand_id, platform: "pinterest", providerAccountId: profile.id,
+        accountName: typeof profile.business_name === "string" && profile.business_name.trim()
+          ? profile.business_name : username ?? "Pinterest account",
+        username, profileUrl: username ? "https://www.pinterest.com/" + encodeURIComponent(username) + "/" : null,
+        accessToken, refreshToken, tokenExpiresAt, refreshTokenExpiresAt, scopes: actualScopes,
+        metadata: {
+          provider: "pinterest",
+          connectionMethod: "pinterest_oauth",
+          publishingValidation: "pending",
+          connectedAt: new Date().toISOString(),
+        },
+      });
+    } else if (platform === "youtube") {
       if (!refreshToken) {
         throw new Error("Google did not grant offline YouTube access. Reconnect and approve the requested permissions.");
       }

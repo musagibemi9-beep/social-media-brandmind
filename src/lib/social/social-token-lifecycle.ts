@@ -3,6 +3,7 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { decryptSocialToken, encryptSocialToken } from "./social-token-crypto";
 import { getProviderConfig, getInstagramDirectProviderConfig } from "./social-oauth";
+import { pinterestBasicAuthorization } from "./pinterest";
 
 const REFRESH_WINDOW_MS = 10 * 60 * 1000;
 // Refresh long-lived Threads tokens before their final days. Meta permits
@@ -115,6 +116,51 @@ export async function getValidSocialAccessToken(account: {
       last_error: null,
       updated_at: new Date().toISOString(),
     }).eq("id", account.id);
+    return data.access_token;
+  }
+
+  if (account.platform === "pinterest") {
+    if (!account.refresh_token_encrypted) {
+      throw new Error("Pinterest refresh authorization is missing. Reconnect the account.");
+    }
+    if (account.refresh_token_expires_at &&
+        new Date(account.refresh_token_expires_at).getTime() <= now) {
+      throw new Error("Pinterest refresh token expired. Reconnect the account.");
+    }
+    const config = getProviderConfig("pinterest");
+    if (!config.clientId || !config.clientSecret || !config.tokenUrl) {
+      throw new Error("Pinterest OAuth credentials are not configured.");
+    }
+    const refreshToken = await decryptSocialToken(account.refresh_token_encrypted);
+    const response = await fetch(config.tokenUrl, {
+      method: "POST",
+      headers: {
+        "content-type": "application/x-www-form-urlencoded",
+        Authorization: pinterestBasicAuthorization(config.clientId, config.clientSecret),
+      },
+      body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: refreshToken }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(15000),
+    });
+    const data = await response.json().catch(() => ({})) as Record<string, unknown>;
+    if (!response.ok || typeof data.access_token !== "string") {
+      throw new Error("Pinterest authorization refresh failed. Reconnect the account.");
+    }
+    const nextRefreshToken = typeof data.refresh_token === "string" ? data.refresh_token : refreshToken;
+    const tokenExpiresAt = typeof data.expires_in === "number"
+      ? new Date(Date.now() + data.expires_in * 1000).toISOString() : null;
+    const refreshTokenExpiresAt = typeof data.refresh_token_expires_in === "number"
+      ? new Date(Date.now() + data.refresh_token_expires_in * 1000).toISOString()
+      : account.refresh_token_expires_at ?? null;
+    const admin = createAdminClient();
+    const { error } = await admin.from("social_accounts").update({
+      access_token_encrypted: await encryptSocialToken(data.access_token),
+      refresh_token_encrypted: await encryptSocialToken(nextRefreshToken),
+      token_expires_at: tokenExpiresAt,
+      refresh_token_expires_at: refreshTokenExpiresAt,
+      status: "connected", last_error: null, updated_at: new Date().toISOString(),
+    }).eq("id", account.id).eq("platform", "pinterest");
+    if (error) throw new Error("Could not save refreshed Pinterest authorization.");
     return data.access_token;
   }
 
