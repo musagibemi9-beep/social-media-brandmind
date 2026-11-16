@@ -3,6 +3,7 @@ import { checkSocialAccountProviderHealth } from "@/lib/social/social-account-he
 import { createAdminClient } from "@/lib/supabase/admin";
 import { verifyAccessToken } from "@/lib/oauth/server";
 import { allowLocalMcpDevelopmentToken } from "@/lib/oauth/dev-token-policy";
+import { requiredToolScope, toolIsAuthorized } from "@/lib/oauth/permissions";
 import { addMcpPlanIdeas, createMcpCampaignPlan, getMcpBrandContext, getMcpPlan, loadMcpWorkspaceScope } from "@/lib/mcp/ai-actions";
 import { cancelMcpSchedule, connectMcpConnectionCandidates, deleteMcpContent, dismissMcpFailedPublishing, disconnectMcpSocialAccount, getMcpAnalyticsHealth, getMcpAttentionItems, getMcpCalendar, getMcpContent, getMcpOperationalAnalytics, getMcpPublishingStatus, getMcpSystemHealth, getMcpSocialConnectionLink, listMcpConnectionCandidates, rescheduleMcpTarget, retryMcpPublishing, scheduleMcpContent, syncMcpSocialPerformance, updateMcpContent } from "@/lib/mcp/product-actions";
 import { addMcpBrandKnowledge, listMcpBrandAssets, listMcpBrandKnowledge, listMcpWorkspaceMembers, reviewMcpBrandKnowledge, updateMcpBrandIdentity, updateMcpBrandProfile } from "@/lib/mcp/brand-actions";
@@ -1244,7 +1245,10 @@ export async function POST(request: Request) {
 
   if (method === "ping") return jsonRpc(id, {});
 
-  if (method === "tools/list") return jsonRpc(id, { tools });
+  if (method === "tools/list") return jsonRpc(id, { tools: tools.map(tool => ({
+    ...tool,
+    securitySchemes: [{ type: "oauth2", scopes: [requiredToolScope(tool.name)] }],
+  })) });
 
   if (method === "tools/call") {
     const auth = authenticate(request);
@@ -1263,28 +1267,9 @@ export async function POST(request: Request) {
     const params = body.params ?? {};
     const name = typeof params.name === "string" ? params.name : "";
     const args = params.arguments && typeof params.arguments === "object" ? params.arguments as Record<string, unknown> : {};
-    const readOnlyTools = new Set([
-      "brandmind_profile",
-      "brandmind_get_brand_context",
-      "brandmind_list_brand_knowledge",
-      "brandmind_list_brand_assets",
-      "brandmind_list_workspace_members",
-      "brandmind_get_plan",
-      "brandmind_list_accounts",
-      "brandmind_list_content",
-      "brandmind_get_content",
-      "brandmind_get_calendar",
-      "brandmind_get_publishing_status",
-      "brandmind_get_analytics",
-      "brandmind_get_analytics_health",
-      "brandmind_get_attention_items",
-      "brandmind_get_account_connection_link",
-      "brandmind_list_connection_candidates",
-      "brandmind_check_account",
-    ]);
-    const requiredScope = readOnlyTools.has(name) ? "brandmind:read" : "brandmind:write";
+    const requiredScope = requiredToolScope(name);
 
-    if (!auth.scopes.has(requiredScope)) {
+    if (!toolIsAuthorized(auth.scopes, name)) {
       return jsonRpc(id, {
         content: [{ type: "text", text: `Missing required scope: ${requiredScope}` }],
         isError: true,
