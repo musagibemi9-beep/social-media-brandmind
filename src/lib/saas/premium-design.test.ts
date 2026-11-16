@@ -23,7 +23,11 @@ describe("BrandMind premium studio design system",()=>{
   for(const name of [".bm-site-home",".bm-auth-page",".bm-auth-story",".bm-auth-entry",".bm-auth-card",".bm-auth-status",".bm-legal-page"]){
     expect(css).toContain(name);
   }
-  for(const route of ["src/app/page.tsx","src/app/login/page.tsx","src/app/signup/page.tsx"]){
+  // Public marketing now uses its own scoped site shell, while authentication
+  // pages preserve their established BrandMind design system.
+  expect(src("src/app/page.tsx")).toContain("<SiteShell");
+  expect(src("src/components/marketing/site-shell.tsx")).toContain("bm-site");
+  for(const route of ["src/app/login/page.tsx","src/app/signup/page.tsx"]){
     expect(src(route)).toContain("bm-photex-public");
   }
   expect(src("src/app/login/page.tsx")).toContain("bm-auth-card");

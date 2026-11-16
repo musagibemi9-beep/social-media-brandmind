@@ -1,0 +1,42 @@
+import {describe,expect,it} from "vitest";
+import {readFileSync} from "node:fs";
+
+const read=(path:string)=>readFileSync(new URL("../../../"+path,import.meta.url),"utf8");
+
+describe("BrandMind public marketing entry point",()=>{
+  it("opens a public website, not an authenticated dashboard",()=>{
+    const home=read("src/app/page.tsx");
+    expect(home).toContain("<SiteShell");
+    expect(home).toContain('href="/signup"');
+    expect(home).toContain('href="/integrations"');
+    expect(home).not.toContain('redirect("/dashboard")');
+  });
+  it("preserves separate product information pages",()=>{
+    const shell=read("src/components/marketing/site-shell.tsx");
+    expect(shell).toContain('href:"/features"');
+    expect(shell).toContain('href:"/workflows"');
+    expect(shell).toContain('href:"/integrations"');
+    expect(shell).toContain('href="/support"');
+    for(const path of ["features","workflows","integrations"]){
+      expect(read("src/app/"+path+"/page.tsx")).toContain("SiteShell");
+    }
+  });
+  it("provides discoverable site routes but excludes private endpoints from robots",()=>{
+    const sitemap=read("src/app/sitemap.ts");
+    for(const path of ["/features","/workflows","/integrations","/support"]){
+      expect(sitemap).toContain(path);
+    }
+    const robots=read("src/app/robots.ts");
+    expect(robots).toContain('"/dashboard/"');
+    expect(robots).toContain('"/api/"');
+    const layout=read("src/app/layout.tsx");
+    expect(layout).toContain('brandmind-marketing-site.css');
+  });
+  it("does not misrepresent pending provider approval",()=>{
+    const integrations=read("src/app/integrations/page.tsx");
+    expect(integrations).toContain("pending");
+    expect(integrations).toContain("provider");
+    expect(integrations).toContain("Pinterest");
+    expect(integrations).toContain("YouTube");
+  });
+});
