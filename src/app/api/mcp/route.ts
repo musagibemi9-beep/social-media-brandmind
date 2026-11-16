@@ -6,6 +6,7 @@ import { allowLocalMcpDevelopmentToken } from "@/lib/oauth/dev-token-policy";
 import { requiredToolScope, toolIsAuthorized } from "@/lib/oauth/permissions";
 import { publicationAnnotations } from "@/lib/mcp/tool-annotations";
 import { internalPublishingUrl } from "@/lib/oauth/publishing-delegation";
+import { isAllowedMcpOrigin, mcpAuthChallengeHeader } from "@/lib/mcp/transport-security";
 import { addMcpPlanIdeas, createMcpCampaignPlan, getMcpBrandContext, getMcpPlan, loadMcpWorkspaceScope } from "@/lib/mcp/ai-actions";
 import { cancelMcpSchedule, connectMcpConnectionCandidates, deleteMcpContent, dismissMcpFailedPublishing, disconnectMcpSocialAccount, getMcpAnalyticsHealth, getMcpAttentionItems, getMcpCalendar, getMcpContent, getMcpOperationalAnalytics, getMcpPublishingStatus, getMcpSystemHealth, getMcpSocialConnectionLink, listMcpConnectionCandidates, rescheduleMcpTarget, retryMcpPublishing, scheduleMcpContent, syncMcpSocialPerformance, updateMcpContent } from "@/lib/mcp/product-actions";
 import { addMcpBrandKnowledge, listMcpBrandAssets, listMcpBrandKnowledge, listMcpWorkspaceMembers, reviewMcpBrandKnowledge, updateMcpBrandIdentity, updateMcpBrandProfile } from "@/lib/mcp/brand-actions";
@@ -1230,6 +1231,12 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
 }
 
 export async function POST(request: Request) {
+  if (!isAllowedMcpOrigin(request.headers.get("origin"), new URL(request.url).origin,
+    process.env.NODE_ENV !== "production")) {
+    return NextResponse.json({ error: "Origin not allowed" }, {
+      status: 403, headers: { "Cache-Control": "no-store" },
+    });
+  }
   let body: JsonRpcRequest;
   try {
     body = await request.json() as JsonRpcRequest;
@@ -1253,22 +1260,43 @@ export async function POST(request: Request) {
 
   if (method === "ping") return jsonRpc(id, {});
 
-  if (method === "tools/list") return jsonRpc(id, { tools: tools.map(tool => ({
-    ...tool,
-    securitySchemes: [{ type: "oauth2", scopes: [requiredToolScope(tool.name)] }],
-    annotations: publicationAnnotations(tool.name),
-  })) });
+  if (method === "tools/list") {
+    // OAuth discovery must happen at the HTTP layer. A JSON-RPC tool error with
+    // HTTP 200 cannot trigger most clients' login connection flow.
+    const auth = authenticate(request);
+    if (!auth) {
+      return NextResponse.json({ error: "invalid_token", error_description: "Connect your BrandMind account." }, {
+        status: 401,
+        headers: {
+          "WWW-Authenticate": mcpAuthChallengeHeader(request.url),
+          "Cache-Control": "no-store",
+        },
+      });
+    }
+    if (!auth.scopes.has("brandmind:read")) {
+      return NextResponse.json({ error: "insufficient_scope" }, {
+        status: 403,
+        headers: {
+          "WWW-Authenticate": mcpAuthChallengeHeader(request.url, "insufficient_scope", "brandmind:read"),
+          "Cache-Control": "no-store",
+        },
+      });
+    }
+    return jsonRpc(id, { tools: tools.map(tool => ({
+      ...tool,
+      securitySchemes: [{ type: "oauth2", scopes: [requiredToolScope(tool.name)] }],
+      annotations: publicationAnnotations(tool.name),
+    })) });
+  }
 
   if (method === "tools/call") {
     const auth = authenticate(request);
     if (!auth) {
-      return jsonRpc(id, {
-        content: [{ type: "text", text: "Authentication required." }],
-        isError: true,
-        _meta: {
-          "mcp/www_authenticate": [
-            `Bearer resource_metadata="${new URL("/.well-known/oauth-protected-resource", request.url)}", error="invalid_token", error_description="Connect BrandMind with an authorized account before using private tools."`,
-          ],
+      return NextResponse.json({ error: "invalid_token", error_description: "Connect BrandMind to use private tools." }, {
+        status: 401,
+        headers: {
+          "WWW-Authenticate": mcpAuthChallengeHeader(request.url),
+          "Cache-Control": "no-store",
         },
       });
     }
@@ -1279,13 +1307,14 @@ export async function POST(request: Request) {
     const requiredScope = requiredToolScope(name);
 
     if (!toolIsAuthorized(auth.scopes, name)) {
-      return jsonRpc(id, {
-        content: [{ type: "text", text: `Missing required scope: ${requiredScope}` }],
-        isError: true,
-        _meta: {
-          "mcp/www_authenticate": [
-            `Bearer resource_metadata="${new URL("/.well-known/oauth-protected-resource", request.url)}", error="insufficient_scope", scope="${requiredScope}", error_description="Reconnect BrandMind with the required permission."`,
-          ],
+      return NextResponse.json({
+        error: "insufficient_scope",
+        error_description: `Grant the ${requiredScope} permission to use this BrandMind tool.`,
+      }, {
+        status: 403,
+        headers: {
+          "WWW-Authenticate": mcpAuthChallengeHeader(request.url, "insufficient_scope", requiredScope),
+          "Cache-Control": "no-store",
         },
       });
     }
@@ -1312,12 +1341,12 @@ export async function POST(request: Request) {
   return errorRpc(id, -32601, `Method not found: ${method}`);
 }
 
+// This MCP server uses JSON-RPC request/response POSTs. It does not offer a
+// server-initiated SSE stream. Streamable HTTP requires GET to return an SSE
+// stream or 405; do not send an unrelated health JSON response on the MCP URL.
 export async function GET() {
-  return NextResponse.json({
-    name: SERVER_NAME,
-    version: SERVER_VERSION,
-    endpoint: "/api/mcp",
-    status: "ready",
-    authentication: "OAuth integration is the production path; developer token is currently used for controlled dogfooding.",
-  }, { headers: { "Cache-Control": "no-store" } });
+  return new NextResponse(null, {
+    status: 405,
+    headers: { Allow: "POST", "Cache-Control": "no-store" },
+  });
 }
