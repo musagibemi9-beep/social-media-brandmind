@@ -112,6 +112,7 @@ export default function TermsPage() {
         <footer className="mt-16 border-t border-zinc-100 pt-6 text-sm text-zinc-500">
           <div className="flex flex-wrap gap-5">
             <Link href="/" className="hover:text-zinc-900">BrandMind</Link>
+            <Link href="/support" className="hover:text-zinc-900">Support</Link>
             <Link href="/privacy" className="hover:text-zinc-900">Privacy Policy</Link>
           </div>
         </footer>

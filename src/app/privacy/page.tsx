@@ -33,7 +33,7 @@ export default function PrivacyPage() {
             <h2 className="text-2xl font-bold">2. Information you provide</h2>
             <p className="leading-7 text-zinc-700">
               Depending on the features you use, BrandMind may process account information, brand information,
-              content and media you upload, publishing and scheduling information, and information you provide
+              content and media you upload, support requests and reply email information, publishing and scheduling information, and information you provide
               when configuring your workspace.
             </p>
           </section>
@@ -120,6 +120,7 @@ export default function PrivacyPage() {
         <footer className="mt-16 border-t border-zinc-100 pt-6 text-sm text-zinc-500">
           <div className="flex flex-wrap gap-5">
             <Link href="/" className="hover:text-zinc-900">BrandMind</Link>
+            <Link href="/support" className="hover:text-zinc-900">Support</Link>
             <Link href="/terms" className="hover:text-zinc-900">Terms of Service</Link>
           </div>
         </footer>
