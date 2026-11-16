@@ -27,9 +27,12 @@ describe("BrandMind premium studio design system",()=>{
   // pages preserve their established BrandMind design system.
   expect(src("src/app/page.tsx")).toContain("<SiteShell");
   expect(src("src/components/marketing/site-shell.tsx")).toContain("bm-site");
+  // BrandMind now has its own identity; auth screens no longer inherit Photex.
   for(const route of ["src/app/login/page.tsx","src/app/signup/page.tsx"]){
-    expect(src(route)).toContain("bm-photex-public");
+    expect(src(route)).toContain("bm-auth-experience");
+    expect(src(route)).not.toContain("bm-photex-public");
   }
+  expect(src("src/app/layout.tsx")).toContain('brandmind-cinematic.css');
   expect(src("src/app/login/page.tsx")).toContain("bm-auth-card");
   expect(src("src/app/signup/page.tsx")).toContain("bm-auth-card");
   expect(css).toContain("max-width:420px!important");

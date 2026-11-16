@@ -4,6 +4,25 @@ import {readFileSync} from "node:fs";
 const read=(path:string)=>readFileSync(new URL("../../../"+path,import.meta.url),"utf8");
 
 describe("BrandMind public marketing entry point",()=>{
+  it("builds a reduced-motion-safe cinematic layer without Photex dependencies",()=>{
+    const home=read("src/app/page.tsx");
+    const canvas=read("src/components/marketing/fluid-cursor-canvas.tsx");
+    const css=read("src/app/brandmind-cinematic.css");
+    expect(home).toContain("<FluidCursorCanvas");
+    expect(home).toContain("bm-site-hero-gridlines");
+    expect(canvas).toContain("pointer: fine");
+    expect(canvas).toContain("prefers-reduced-motion: reduce");
+    expect(canvas).toContain("ResizeObserver");
+    expect(css).toContain(".bm-cinematic-canvas");
+    expect(css).toContain(".bm-auth-experience");
+    for(const route of ["src/app/login/page.tsx","src/app/signup/page.tsx"]){
+      expect(read(route)).toContain("bm-auth-experience");
+      expect(read(route)).not.toContain("bm-photex-public");
+    }
+    const shell=read("src/components/marketing/site-shell.tsx");
+    expect(shell).toContain("<PublicMotion");
+  });
+
   it("opens a public website, not an authenticated dashboard",()=>{
     const home=read("src/app/page.tsx");
     expect(home).toContain("<SiteShell");
