@@ -74,6 +74,12 @@ export function getProviderConfig(provider: SocialPlatform) {
       authorizationUrl: "https://accounts.google.com/o/oauth2/v2/auth",
       tokenUrl: "https://oauth2.googleapis.com/token",
     },
+    pinterest: {
+      clientId: process.env.PINTEREST_APP_ID,
+      clientSecret: process.env.PINTEREST_APP_SECRET,
+      authorizationUrl: "https://www.pinterest.com/oauth/",
+      tokenUrl: "https://api.pinterest.com/v5/oauth/token",
+    },
     tiktok: {
       clientId: process.env.TIKTOK_CLIENT_KEY,
       clientSecret: process.env.TIKTOK_CLIENT_SECRET,

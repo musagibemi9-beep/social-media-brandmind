@@ -1,4 +1,4 @@
-export const SOCIAL_PLATFORMS = ["facebook", "instagram", "linkedin", "x", "bluesky", "tiktok", "threads", "youtube"] as const;
+export const SOCIAL_PLATFORMS = ["facebook", "instagram", "linkedin", "x", "bluesky", "tiktok", "threads", "youtube", "pinterest"] as const;
 export type SocialPlatform = (typeof SOCIAL_PLATFORMS)[number];
 export type SocialAccountStatus = "connected" | "expired" | "revoked" | "error" | "disconnected";
 export type SocialAnalyticsStatus = "ready" | "permission_required" | "error" | "unsupported" | "unchecked";

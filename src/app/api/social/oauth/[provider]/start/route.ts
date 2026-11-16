@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createOAuthState, createPKCEChallenge, createPKCEVerifier, getOAuthRedirectBaseUrl, requireInstagramDirectProvider, requireProviderClient } from "@/lib/social/social-oauth";
 import type { SocialPlatform } from "@/lib/social/social-account-types";
+import { PINTEREST_SCOPES } from "@/lib/social/pinterest";
 import {requireVerifiedStepUp} from "@/lib/auth/require-step-up";
 
 const LINKEDIN_BASE_SCOPES = ["openid", "profile", "email", "w_member_social"];
@@ -17,7 +18,7 @@ export async function GET(request: Request, context: { params: Promise<{ provide
   try {
     const { provider } = await context.params;
     const platform = provider as SocialPlatform;
-    if (!["facebook", "instagram", "linkedin", "x", "threads", "youtube"].includes(platform)) return NextResponse.json({ error: "Unsupported OAuth provider." }, { status: 400 });
+    if (!["facebook", "instagram", "linkedin", "x", "threads", "youtube", "pinterest"].includes(platform)) return NextResponse.json({ error: "Unsupported OAuth provider." }, { status: 400 });
 
     const requestUrl = new URL(request.url);
     const brandId = requestUrl.searchParams.get("brandId");
@@ -69,6 +70,8 @@ export async function GET(request: Request, context: { params: Promise<{ provide
       url.searchParams.set("prompt", "consent");
     } else if (platform === "threads") {
       url.searchParams.set("scope", THREADS_SCOPES.join(","));
+    } else if (platform === "pinterest") {
+      url.searchParams.set("scope", PINTEREST_SCOPES.join(","));
     } else if (platform === "youtube") {
       url.searchParams.set("scope", YOUTUBE_SCOPES.join(" "));
       url.searchParams.set("access_type", "offline");
