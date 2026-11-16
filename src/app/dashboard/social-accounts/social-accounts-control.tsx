@@ -25,7 +25,7 @@ const networks = [
   { id: "linkedin", name: "LinkedIn", mark: "in", category: "Professional", live: true },
   { id: "tiktok", name: "TikTok", mark: "♪", category: "Video", live: true },
   { id: "x", name: "X", mark: "𝕏", category: "Conversation", live: true },
-  { id: "pinterest", name: "Pinterest", mark: "P", category: "Discovery", live: false },
+  { id: "pinterest", name: "Pinterest", mark: "P", category: "Discovery", live: true },
   { id: "bluesky", name: "Bluesky", mark: "✦", category: "Conversation", live: true },
   { id: "threads", name: "Threads", mark: "@", category: "Conversation", live: true },
   { id: "youtube", name: "YouTube", mark: "▶", category: "Video", live: true },
@@ -89,12 +89,50 @@ export default function SocialAccountsControl({
   const [blueskyHandle, setBlueskyHandle] = useState("");
   const [integrationNotice,setIntegrationNotice]=useState("");
   const [requestingPlatform,setRequestingPlatform]=useState<string|null>(null);
+  const [pinterestSetup,setPinterestSetup]=useState<{
+    configured:boolean; publishingEnabled:boolean; callbackUrl:string;
+  }|null>(null);
+  const [pinterestSetupLoading,setPinterestSetupLoading]=useState(false);
+  const [pinterestSetupError,setPinterestSetupError]=useState("");
   const [youtubeSetup,setYoutubeSetup]=useState<{
     configured:boolean; publishingEnabled:boolean; callbackUrl:string;
   }|null>(null);
   const [youtubeSetupLoading,setYoutubeSetupLoading]=useState(false);
   const [youtubeSetupError,setYoutubeSetupError]=useState("");
   const [copiedCallback,setCopiedCallback]=useState(false);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("setup") !== "pinterest") return;
+    setSelectedPlatform("pinterest");
+    setSelectedBrand(params.get("brandId") || activeBrandId);
+    params.delete("setup");
+    window.history.replaceState({}, "", window.location.pathname + "?" + params.toString());
+  }, [activeBrandId]);
+
+  useEffect(() => {
+    if (selectedPlatform !== "pinterest") return;
+    let cancelled = false;
+    setPinterestSetupLoading(true);
+    setPinterestSetupError("");
+    fetch("/api/social/pinterest/setup", {cache:"no-store"})
+      .then(async response => {
+        const result = await response.json();
+        if (!response.ok || typeof result.configured !== "boolean" ||
+            typeof result.callbackUrl !== "string") throw new Error(result.error || "Setup unavailable.");
+        if (!cancelled) setPinterestSetup({
+          configured: result.configured,
+          publishingEnabled: Boolean(result.publishingEnabled),
+          callbackUrl: result.callbackUrl,
+        });
+      })
+      .catch(error => { if (!cancelled) {
+        setPinterestSetup(null);
+        setPinterestSetupError(error instanceof Error ? error.message : "Setup unavailable.");
+      }})
+      .finally(() => { if (!cancelled) setPinterestSetupLoading(false); });
+    return () => {cancelled = true;};
+  }, [selectedPlatform]);
 
   async function refreshYouTubeSetup() {
     setYoutubeSetupLoading(true);
@@ -144,7 +182,7 @@ export default function SocialAccountsControl({
   const visibleAccountCards = accounts.filter((account) =>
     accountFilter === "all" || (accountFilter === "connected" ? account.status === "connected" : account.status !== "connected"),
   );
-  const quickConnectNetworks = networks.filter((network) => network.live).slice(0, 8);
+  const quickConnectNetworks = networks.filter((network) => network.live).slice(0, 9);
   const filtered = networks.filter((network) =>
     [network.name, network.category].some((value) => value.toLowerCase().includes(query.toLowerCase().trim())),
   );
@@ -175,6 +213,7 @@ export default function SocialAccountsControl({
   function continueConnect() {
     if (!selectedPlatform || !selectedBrand) return;
     if (selectedPlatform === "youtube" && !youtubeSetup?.configured) return;
+    if (selectedPlatform === "pinterest" && !pinterestSetup?.configured) return;
     if (selectedPlatform === "bluesky") {
       const handle = blueskyHandle.trim().replace(/^@+/, "");
       if (!handle) return;
@@ -330,6 +369,27 @@ export default function SocialAccountsControl({
                 ) : null}
               </div>
             ) : null}
+            {selectedPlatform === "pinterest" && (
+              <section className="mt-4 space-y-3 rounded-xl border border-white/10 bg-white/[0.03] p-4 text-xs leading-5 text-white/75">
+                <h4 className="font-semibold text-white">Pinterest · Connection setup</h4>
+                <p>Register a Pinterest developer app and request the required API permissions. Do not paste your App Secret into this chat.</p>
+                <a href="https://developers.pinterest.com/" target="_blank" rel="noopener noreferrer" className="font-semibold text-sky-200 underline">Open Pinterest Developers</a>
+                <p>Set private server environment variables <code>PINTEREST_APP_ID</code> and <code>PINTEREST_APP_SECRET</code> in Vercel, then deploy.</p>
+                <label htmlFor="pinterest-callback-url" className="block font-semibold text-white/80">Authorized callback URL</label>
+                <input id="pinterest-callback-url" readOnly
+                  onFocus={event => event.currentTarget.select()}
+                  value={pinterestSetup?.callbackUrl || "https://social-media-brandmind.vercel.app/api/social/oauth/pinterest/callback"}
+                  className="w-full rounded-lg border border-white/15 bg-black/30 px-3 py-2 text-xs text-white" />
+                <p role="status" className="font-semibold text-amber-100">
+                  {pinterestSetupLoading ? "Checking Pinterest setup…" :
+                    pinterestSetup?.configured ? "OAuth credentials configured" : "Pinterest API credentials required"}
+                </p>
+                {pinterestSetupError ? <p role="alert" className="text-rose-200">{pinterestSetupError}</p> : null}
+                <p>After authorization, select a board under the brand's social accounts. Publishing is
+                  {pinterestSetup?.publishingEnabled ? " enabled for controlled provider testing." : " disabled until provider approval and a supervised acceptance test."}
+                </p>
+              </section>
+            )}
             {selectedPlatform === "youtube" && (
               <section className="bm-youtube-setup mt-4" aria-label="Set up YouTube channel connection">
                 <div className="bm-youtube-setup-heading">
@@ -383,7 +443,7 @@ export default function SocialAccountsControl({
             </> : null}
             <div className="mt-6 flex justify-end gap-2">
               <button type="button" onClick={() => setSelectedPlatform(null)} className="rounded-xl border border-white/10 px-4 py-2.5 text-sm font-semibold text-white/55 hover:text-white">Cancel</button>
-              <button type="button" disabled={!selectedBrand || (selectedPlatform === "bluesky" && !blueskyHandle.trim()) || (selectedPlatform === "youtube" && !youtubeSetup?.configured)} onClick={continueConnect} className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 disabled:opacity-40">{selectedPlatform === "youtube" && !youtubeSetup?.configured ? "Set up Google OAuth first" : selectedPlatform === "threads" ? (connectedThreads.length ? "Add another" : "Continue") : `Continue to ${label(selectedPlatform)}`}</button>
+              <button type="button" disabled={!selectedBrand || (selectedPlatform === "bluesky" && !blueskyHandle.trim()) || (selectedPlatform === "youtube" && !youtubeSetup?.configured) || (selectedPlatform === "pinterest" && !pinterestSetup?.configured)} onClick={continueConnect} className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 disabled:opacity-40">{selectedPlatform === "pinterest" && !pinterestSetup?.configured ? "Configure Pinterest OAuth first" : selectedPlatform === "youtube" && !youtubeSetup?.configured ? "Set up Google OAuth first" : selectedPlatform === "threads" ? (connectedThreads.length ? "Add another" : "Continue") : `Continue to ${label(selectedPlatform)}`}</button>
             </div>
           </div>
         </div>

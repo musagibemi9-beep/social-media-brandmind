@@ -2,11 +2,13 @@
 
 import { use, useEffect, useState } from "react";
 import type { SocialAccountSummary, SocialPlatform } from "@/lib/social/social-account-types";
+import PinterestBoardPicker from "./pinterest-board-picker";
 
 const platforms: Array<{ id: SocialPlatform; name: string; description: string }> = [
   { id: "linkedin", name: "LinkedIn", description: "Connect a LinkedIn account for publishing." },
   { id: "x", name: "X", description: "Connect X for publishing." },
   { id: "tiktok", name: "TikTok", description: "Connect TikTok for video publishing (developer approval required)." },
+  { id: "pinterest", name: "Pinterest", description: "Connect an account, then choose the board where your image Pins belong." },
   { id: "threads", name: "Threads", description: "Connect Threads for text publishing (separate Meta Threads app required)." },
   { id: "bluesky", name: "Bluesky", description: "Connect Bluesky securely with OAuth." },
 ];
@@ -108,6 +110,10 @@ export default function SocialAccountsPage({ params }: { params: Promise<{ brand
   }
 
   function connect(platform: SocialPlatform) {
+    if (platform === "pinterest") {
+      window.location.href = "/dashboard/social-accounts?brandId=" + encodeURIComponent(brandId) + "&setup=pinterest";
+      return;
+    }
     if (platform === "bluesky") {
       setBlueskyOpen(true);
       return;
@@ -270,6 +276,9 @@ export default function SocialAccountsPage({ params }: { params: Promise<{ brand
                         <button disabled={busy === account.id} onClick={() => disconnect(account.id)} className="rounded-lg border border-white/[0.09] bg-white/[0.03] px-3 py-1.5 text-xs text-white/50 transition hover:bg-white/[0.08] hover:text-white disabled:opacity-50">{busy === account.id ? "Disconnecting…" : "Disconnect"}</button>
                       </div>
                     </div>
+                    {account.platform === "pinterest" && account.status === "connected" ? (
+                      <PinterestBoardPicker brandId={brandId} accountId={account.id} />
+                    ) : null}
                   </div>
                 ))}
               </div>
