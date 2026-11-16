@@ -7,6 +7,13 @@
 - Standalone Instagram account remains separate/not supported by the current Meta connection flow.
 - Do not break the working Meta integration while addressing standalone Instagram later.
 
+### Pinterest
+- OAuth account connection, token refresh and per-brand board selection are implemented.
+- Image Pin adapter supports one JPEG/PNG from the public BrandMind Media Library.
+- PINTEREST_PUBLISHING_ENABLED defaults to disabled; API credentials, Pinterest permissions and a controlled first-post acceptance test are needed.
+- Board selection is explicit and verified with Pinterest before it is stored.
+- Do not claim live Pinterest publication or general approval until a provider response has been observed.
+
 ### X
 - OAuth connection implemented.
 - Text publishing path implemented.
