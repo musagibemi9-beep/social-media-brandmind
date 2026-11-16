@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createAuthorizationCode } from "@/lib/oauth/server";
 import { requestedScopesAreAllowed } from "@/lib/oauth/permissions";
+import { requireVerifiedStepUp } from "@/lib/auth/require-step-up";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -107,6 +108,18 @@ export async function POST(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "login_required" }, { status: 401 });
   const p = candidate.params;
+  // A new OAuth grant that can publish must satisfy the same MFA step-up
+  // requirement as direct browser publishing when the account has enrolled MFA.
+  const publishPermissionRequested = p.scope.split(/\s+/).some(scope =>
+    scope === "brandmind:publish" || scope === "brandmind:write"
+  );
+  if (form.get("decision") === "approve" && publishPermissionRequested &&
+      !(await requireVerifiedStepUp())) {
+    return NextResponse.json({
+      error: "mfa_verification_required",
+      error_description: "Complete two-factor verification in BrandMind, then reconnect to approve publishing access.",
+    }, { status: 403, headers: { "Cache-Control": "no-store" } });
+  }
   const deny = form.get("decision") !== "approve";
   const response = deny
     ? errorRedirect(p.redirectUri, "access_denied", "BrandMind connection not approved.", p.state, url.origin)

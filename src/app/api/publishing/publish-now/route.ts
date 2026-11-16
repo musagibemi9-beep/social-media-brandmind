@@ -9,12 +9,31 @@ import { reconcileContentPublishingState } from "@/lib/publishing/reconcile-cont
 import { isUncertainPublishFailure, UNCONFIRMED_PUBLISHING_MESSAGE } from "@/lib/publishing/uncertain-publish";
 import { requireVerifiedStepUp } from "@/lib/auth/require-step-up";
 import { allowLocalMcpDevelopmentToken } from "@/lib/oauth/dev-token-policy";
+import { verifyAccessToken } from "@/lib/oauth/server";
+import { isAuthorizedToPublish, readOAuthBearer } from "@/lib/oauth/publishing-delegation";
 
 export const maxDuration = 60;
 
 export async function POST(request: Request) {
   try {
     const supabase = await createClient();
+    const authorization = request.headers.get("authorization");
+    const bearerToken = readOAuthBearer(authorization);
+    const delegated = bearerToken
+      ? verifyAccessToken(bearerToken, new URL(request.url).origin)
+      : null;
+    // A request attempting bearer authentication must never fall back to
+    // browser cookies or local-development impersonation on invalid credentials.
+    if (authorization && !delegated) {
+      return NextResponse.json({ error: "Invalid or expired BrandMind OAuth token.", code: "OAUTH_INVALID_TOKEN" }, {
+        status: 401, headers: { "WWW-Authenticate": 'Bearer error="invalid_token"' },
+      });
+    }
+    if (delegated && !isAuthorizedToPublish(delegated.scopes)) {
+      return NextResponse.json({ error: "Reconnect BrandMind with publishing permission.", code: "OAUTH_PUBLISH_SCOPE_REQUIRED" }, {
+        status: 403, headers: { "WWW-Authenticate": 'Bearer error="insufficient_scope", scope="brandmind:publish"' },
+      });
+    }
     const mcpUserId = request.headers.get("x-brandmind-mcp-user-id");
     const mcpToken = request.headers.get("x-brandmind-mcp-internal-token");
     const isMcpRequest =
@@ -27,7 +46,11 @@ export async function POST(request: Request) {
     let userId: string | null = null;
     let db = supabase;
 
-    if (isMcpRequest) {
+    if (delegated) {
+      userId = delegated.userId;
+      db = createAdminClient();
+    } else if (isMcpRequest) {
+      // Existing local-only testing path. Never enabled on Vercel production.
       userId = mcpUserId;
       db = createAdminClient();
     } else {

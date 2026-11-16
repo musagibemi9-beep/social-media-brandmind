@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { verifyAccessToken } from "@/lib/oauth/server";
 import { allowLocalMcpDevelopmentToken } from "@/lib/oauth/dev-token-policy";
 import { requiredToolScope, toolIsAuthorized } from "@/lib/oauth/permissions";
+import { internalPublishingUrl } from "@/lib/oauth/publishing-delegation";
 import { addMcpPlanIdeas, createMcpCampaignPlan, getMcpBrandContext, getMcpPlan, loadMcpWorkspaceScope } from "@/lib/mcp/ai-actions";
 import { cancelMcpSchedule, connectMcpConnectionCandidates, deleteMcpContent, dismissMcpFailedPublishing, disconnectMcpSocialAccount, getMcpAnalyticsHealth, getMcpAttentionItems, getMcpCalendar, getMcpContent, getMcpOperationalAnalytics, getMcpPublishingStatus, getMcpSystemHealth, getMcpSocialConnectionLink, listMcpConnectionCandidates, rescheduleMcpTarget, retryMcpPublishing, scheduleMcpContent, syncMcpSocialPerformance, updateMcpContent } from "@/lib/mcp/product-actions";
 import { addMcpBrandKnowledge, listMcpBrandAssets, listMcpBrandKnowledge, listMcpWorkspaceMembers, reviewMcpBrandKnowledge, updateMcpBrandIdentity, updateMcpBrandProfile } from "@/lib/mcp/brand-actions";
@@ -699,12 +700,12 @@ function authenticate(request: Request) {
   const origin = new URL(request.url).origin;
 
   const oauth = token ? verifyAccessToken(token, origin) : null;
-  if (oauth) return oauth;
+  if (oauth) return { ...oauth, delegatedAccessToken: token };
 
   const configured = process.env.BRANDMIND_MCP_DEV_TOKEN;
   if (allowLocalMcpDevelopmentToken(process.env) && configured && token === configured) {
     const userId = process.env.BRANDMIND_MCP_USER_ID;
-    if (userId) return { userId, scopes: new Set(["brandmind:read", "brandmind:write"]) };
+    if (userId) return { userId, scopes: new Set(["brandmind:read", "brandmind:write"]), delegatedAccessToken: null };
   }
 
   return null;
@@ -714,7 +715,7 @@ async function workspaceSnapshot(userId: string) {
   return loadMcpWorkspaceScope(userId);
 }
 
-async function handleTool(name: string, args: Record<string, unknown>, userId: string) {
+async function handleTool(name: string, args: Record<string, unknown>, userId: string, delegated?: { accessToken: string; resourceOrigin: string }) {
   const admin = createAdminClient();
 
   if (name === "brandmind_profile") {
@@ -1171,8 +1172,13 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
     if (accountsError) throw new Error(accountsError.message);
     if (!accounts || accounts.length !== socialAccountIds.length) throw new Error("One or more selected social accounts are unavailable or disconnected.");
 
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL;
-    if (!baseUrl) throw new Error("NEXT_PUBLIC_APP_URL is not configured.");
+    if (!delegated?.accessToken || !delegated.resourceOrigin) {
+      throw new Error("Publishing requires a signed BrandMind OAuth connection. Reconnect BrandMind and grant publishing permission.");
+    }
+    const publishUrl = internalPublishingUrl(delegated.resourceOrigin, process.env.NEXT_PUBLIC_APP_URL ?? "");
+    if (!publishUrl) {
+      throw new Error("BrandMind publishing URL must match the authorized OAuth server origin. Check NEXT_PUBLIC_APP_URL.");
+    }
     let mediaUrls = Array.isArray(args.mediaUrls) ? args.mediaUrls.filter((v): v is string => typeof v === "string") : [];
     const mediaBase64 = typeof args.mediaBase64 === "string" ? args.mediaBase64.trim() : "";
     if (mediaBase64) {
@@ -1192,12 +1198,13 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
     if (!savedContentId && !idempotencyKey) {
       throw new Error("Publishing a new post requires a stable idempotencyKey UUID or a saved contentId. Create the draft first or keep the same request key through retries.");
     }
-    const response = await fetch(new URL("/api/publishing/publish-now", baseUrl), {
+    // Carry the actual user-authorized OAuth access token across the same-origin
+    // server-to-server call. Never use a development impersonation header in production.
+    const response = await fetch(publishUrl, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "x-brandmind-mcp-user-id": userId,
-        "x-brandmind-mcp-internal-token": process.env.BRANDMIND_MCP_DEV_TOKEN ?? "",
+        "Authorization": `Bearer ${delegated.accessToken}`,
       },
       body: JSON.stringify({
         brandId,
@@ -1282,7 +1289,12 @@ export async function POST(request: Request) {
     }
 
     try {
-      const result = await handleTool(name, args, auth.userId);
+      const result = await handleTool(
+        name, args, auth.userId,
+        auth.delegatedAccessToken
+          ? { accessToken: auth.delegatedAccessToken, resourceOrigin: new URL(request.url).origin }
+          : undefined,
+      );
       return jsonRpc(id, {
         content: [{ type: "text", text: JSON.stringify(result) }],
         structuredContent: result,
