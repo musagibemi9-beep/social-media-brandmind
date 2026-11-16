@@ -30,17 +30,22 @@ export const integrationResponseHeaders = {
   "X-Content-Type-Options": "nosniff",
 };
 
-export async function requireIntegrationRead(request: Request) {
+export async function requireIntegrationScope(request: Request, requiredScope: "brandmind:read" | "brandmind:drafts") {
   const bearer = parseBearerAuthorization(request.headers.get("authorization"));
   if (!bearer) throw new IntegrationAuthError(401, "Bearer access token is required.");
   // Verify the existing BrandMind per-user OAuth token; never authorize a development token here.
   const verified = verifyAccessToken(bearer, new URL(request.url).origin);
   if (!verified) throw new IntegrationAuthError(401, "Access token is invalid or expired.");
-  if (!verified.scopes.has("brandmind:read")) {
-    throw new IntegrationAuthError(403, "The brandmind:read OAuth scope is required.");
+  if (!verified.scopes.has(requiredScope) &&
+      !(requiredScope !== "brandmind:read" && verified.scopes.has("brandmind:write"))) {
+    throw new IntegrationAuthError(403, requiredScope + " OAuth permission is required.");
   }
   const workspaces = await loadMcpWorkspaceScope(verified.userId);
   return { userId: verified.userId, workspaces };
+}
+
+export function requireIntegrationRead(request: Request) {
+  return requireIntegrationScope(request, "brandmind:read");
 }
 
 export function integrationFailure(error: unknown) {

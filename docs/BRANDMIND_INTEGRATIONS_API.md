@@ -8,16 +8,18 @@ This is the API-first surface for future non-MCP integrations (AI platforms, aut
 - `GET /api/integrations/v1/profile` — authenticated accessible workspaces and brands only
 - `GET /api/integrations/v1/content?brandId=&status=&limit=` — authenticated tenant-scoped content summary
 - `GET /api/integrations/v1/calendar?brandId=&start=&end=&limit=` — authenticated tenant-scoped calendar
+- `GET /api/integrations/v1/accounts?brandId=` — safe, token-free connected account summaries
+- `POST /api/integrations/v1/drafts` — create draft only with `brandmind:drafts` scope
 
 ## Authentication
 
-Use BrandMind OAuth 2 authorization code + PKCE and request `brandmind:read`. The same per-user access tokens used by existing OAuth clients are accepted by the read-only API, scoped to the BrandMind deployment origin as token audience. Never send a social-platform token as a BrandMind token. Production developer-token shortcuts are not accepted. Send `Authorization: Bearer <user-access-token>`.
+Use BrandMind OAuth 2 authorization code + PKCE and request `brandmind:read` for reading, and `brandmind:drafts` for draft creation. Explicit consent is required before issuing authorization codes. The same per-user access tokens used by existing OAuth clients are accepted by the read-only API, scoped to the BrandMind deployment origin as token audience. Never send a social-platform token as a BrandMind token. Production developer-token shortcuts are not accepted. Send `Authorization: Bearer <user-access-token>`.
 
 All endpoints restrict data to workspace membership and the accessible brands using `loadMcpWorkspaceScope`. They return `no-store` responses. No service-role credentials or provider tokens appear in responses.
 
 ## Current scope / limitations
 
-This release exposes **read-only** endpoints. It cannot save, schedule, publish or manage connected social accounts through the REST API; those actions currently remain in the existing BrandMind application/connected app with separate user confirmation and permissions.
+This release exposes authenticated **read and draft-only** REST endpoints. `POST /drafts` saves a draft; it cannot schedule or publish. Scheduling, publication and connected-account changes still require the authorized BrandMind app integration and explicit confirmation.
 
 Before public API availability:
 1. Implement OAuth client/app registration UX suitable for third-party developers, token revocation, rate limits, request audit logs and fine-grained scopes.
