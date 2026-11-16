@@ -232,7 +232,7 @@
 .bm-auth-experience .bm-auth-ring-one{width:310px;height:310px;right:-115px;top:31%}
 .bm-auth-experience .bm-auth-ring-two{width:185px;height:185px;right:-38px;top:40%}
 .bm-auth-experience .bm-auth-brand>div>div:first-child{background:linear-gradient(145deg,#1F4B87,#0A254A)!important;border:1px solid #80CAFF5A}
-.bm-auth-experience .bm-auth-story .bm-auth-brand p.text-xl{color:#F5FAFF!important}
+.bm-auth-experience .bm-auth-story .bm-auth-brand p:last-child{color:#ADCCEA!important}
 .bm-auth-experience .bm-auth-story .bm-auth-brand p.text-xl span{color:#91DBFF!important}
 .bm-auth-experience .bm-auth-story .bm-auth-brand p.text-\\[10px\\]{color:#ADCCEA!important}
 .bm-auth-experience .bm-auth-story h1{color:#F3F9FF!important}
