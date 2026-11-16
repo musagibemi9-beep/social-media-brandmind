@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { verifyAccessToken } from "@/lib/oauth/server";
 import { allowLocalMcpDevelopmentToken } from "@/lib/oauth/dev-token-policy";
 import { requiredToolScope, toolIsAuthorized } from "@/lib/oauth/permissions";
+import { publicationAnnotations } from "@/lib/mcp/tool-annotations";
 import { internalPublishingUrl } from "@/lib/oauth/publishing-delegation";
 import { addMcpPlanIdeas, createMcpCampaignPlan, getMcpBrandContext, getMcpPlan, loadMcpWorkspaceScope } from "@/lib/mcp/ai-actions";
 import { cancelMcpSchedule, connectMcpConnectionCandidates, deleteMcpContent, dismissMcpFailedPublishing, disconnectMcpSocialAccount, getMcpAnalyticsHealth, getMcpAttentionItems, getMcpCalendar, getMcpContent, getMcpOperationalAnalytics, getMcpPublishingStatus, getMcpSystemHealth, getMcpSocialConnectionLink, listMcpConnectionCandidates, rescheduleMcpTarget, retryMcpPublishing, scheduleMcpContent, syncMcpSocialPerformance, updateMcpContent } from "@/lib/mcp/product-actions";
@@ -1255,6 +1256,7 @@ export async function POST(request: Request) {
   if (method === "tools/list") return jsonRpc(id, { tools: tools.map(tool => ({
     ...tool,
     securitySchemes: [{ type: "oauth2", scopes: [requiredToolScope(tool.name)] }],
+    annotations: publicationAnnotations(tool.name),
   })) });
 
   if (method === "tools/call") {
