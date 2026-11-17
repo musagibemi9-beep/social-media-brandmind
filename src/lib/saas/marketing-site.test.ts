@@ -4,6 +4,23 @@ import {readFileSync} from "node:fs";
 const read=(path:string)=>readFileSync(new URL("../../../"+path,import.meta.url),"utf8");
 
 describe("BrandMind public marketing entry point",()=>{
+  it("explains the actual problems with posting, approval, scheduling and multiple brands",()=>{
+    const home=read("src/app/page.tsx");
+    const demo=read("src/components/marketing/social-story.tsx");
+    const css=read("src/app/brandmind-social-story.css");
+    expect(home).toContain("All your social media.");
+    expect(home).toContain("Start creating");
+    expect(home).toContain("Public ChatGPT plugin approval is pending");
+    expect(home).toContain("AGENCIES");
+    expect(home).toContain("year-long");
+    expect(demo).toContain("SocialPlatformIcon");
+    expect(demo).toContain("nothing is published");
+    expect(demo).toContain("aria-pressed");
+    expect(css).toContain("animation-play-state:paused");
+    expect(css).toContain("pointer-events:none");
+    expect(read("src/app/signup/page.tsx")).toContain("<PostingDemo/>");
+    expect(read("src/app/login/page.tsx")).toContain("<SchedulingDemo/>");
+  });
   it("builds a reduced-motion-safe cinematic layer without Photex dependencies",()=>{
     const home=read("src/app/page.tsx");
     const canvas=read("src/components/marketing/fluid-cursor-canvas.tsx");

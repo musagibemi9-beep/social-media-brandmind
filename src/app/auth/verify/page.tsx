@@ -9,7 +9,7 @@ export default async function VerifyMfaPage({searchParams}:{searchParams:Promise
  if(!claims?.claims?.sub)redirect("/login?next="+encodeURIComponent(next));
  const {data:level}=await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
  if(level?.currentLevel==="aal2"||level?.nextLevel!=="aal2")redirect(next);
- return <main className="bm-photex-public bm-auth-status flex min-h-screen items-center justify-center bg-[#F3F6FA] px-5 text-[#1B3764]">
+ return <main className="bm-auth-experience bm-auth-status flex min-h-screen items-center justify-center bg-[#F3F6FA] px-5 text-[#1B3764]">
   <section className="relative z-10 w-full max-w-md rounded-[24px] border border-[#D5E2ED] bg-white p-9 shadow-xl">
    <p className="text-xs font-bold uppercase tracking-[.18em] text-[#BD752F]">BrandMind · Secure sign-in</p>
    <h1 className="mt-2 text-3xl font-extrabold">One more security step</h1>

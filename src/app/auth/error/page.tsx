@@ -2,7 +2,7 @@ import Link from 'next/link'
 
 export default function AuthErrorPage() {
   return (
-    <main className="bm-auth-status bm-photex-public flex min-h-screen items-center justify-center p-6">
+    <main className="bm-auth-status bm-auth-experience flex min-h-screen items-center justify-center p-6">
       <section className="w-full max-w-md rounded-2xl border p-8 shadow-sm">
         <p className="mb-2 text-sm font-semibold uppercase tracking-wider text-gray-500">
           BrandMind
