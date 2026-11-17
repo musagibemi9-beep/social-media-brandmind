@@ -1,0 +1,46 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net blob:; connect-src https://cdnjs.cloudflare.com https://cdn.jsdelivr.net blob:; worker-src blob: https://cdnjs.cloudflare.com; img-src data: blob:; font-src data: blob:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>Local PDF import</title></head><body>
+<script type="module">
+const urls="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/6.5.438/";
+let running=false;
+window.addEventListener("message",async e=>{
+ if(e.source!==parent||running||e.data?.type!=="bm:pdf"||!(e.data.bytes instanceof ArrayBuffer)||e.data.bytes.byteLength>20_000_000)return;
+ const id=e.data.id;if(typeof id!=="string")return;
+ running=true;const send=(type,value)=>parent.postMessage({type,id,...value},"*");
+ let task;
+ try{
+  const lib=await import(urls+"pdf.min.mjs");lib.GlobalWorkerOptions.workerSrc=urls+"pdf.worker.min.mjs";
+  const assets="https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/";
+  task=lib.getDocument({data:new Uint8Array(e.data.bytes),isEvalSupported:false,enableXfa:false,useSystemFonts:false,disableFontFace:true,wasmUrl:assets+"wasm/",standardFontDataUrl:assets+"standard_fonts/",cMapUrl:assets+"cmaps/",cMapPacked:true,maxImageSize:12000000,stopAtErrors:true});
+  task.onPassword=()=>{send("error",{message:"Password-protected PDFs are not supported in this import tool."});void task.destroy()};
+  const pdf=await task.promise;const end=Math.min(pdf.numPages,12),pages=[];
+  let total=0;
+  for(let n=1;n<=end;n++){
+   send("progress",{message:"Importing PDF page "+n+" of "+end});
+   const page=await pdf.getPage(n),original=page.getViewport({scale:1});
+   const scale=Math.min(2,1600/Math.max(original.width,original.height));
+   const v=page.getViewport({scale});const width=Math.max(64,Math.round(v.width)),height=Math.max(64,Math.round(v.height));
+   const out={width,height,items:[],src:""};
+   if(e.data.mode==="text"){
+    const content=await page.getTextContent();
+    for(const item of content.items){
+     if(typeof item.str!=="string"||!item.str.trim()||!Array.isArray(item.transform)||out.items.length>=150)continue;
+     const t=lib.Util.transform(v.transform,item.transform);
+     const fs=Math.max(4,Math.min(512,Math.hypot(t[2],t[3])));const x=t[4],y=t[5]-fs;
+     out.items.push({text:item.str.slice(0,1000),x,y,w:Math.max(fs,Math.abs(item.width*scale)),h:fs*1.45,fontSize:fs,rotation:-Math.atan2(t[1],t[0])*180/Math.PI});
+    }
+   }else{
+    const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;const ctx=canvas.getContext("2d",{alpha:false});
+    if(!ctx)throw Error("Canvas rendering unavailable.");
+    await page.render({canvas,canvasContext:ctx,viewport:v,annotationMode:0,background:"#ffffff"}).promise;
+    out.src=canvas.toDataURL("image/jpeg",.89);canvas.width=1;canvas.height=1;
+   }
+   total+=JSON.stringify(out).length;if(total>23_000_000)throw Error("Imported pages exceed the project size limit. Split the PDF into smaller files.");
+   pages.push(out);page.cleanup();
+  }
+  send("result",{pages,totalPages:pdf.numPages});
+ }catch(err){send("error",{message:err instanceof Error?err.message:"Could not parse PDF."})}
+ finally{if(task)try{await task.destroy()}catch{}running=false}
+});
+parent.postMessage({type:"bm:pdf-ready"},"*");
+</script></body></html>

@@ -34,3 +34,14 @@ describe("Design Studio v3: paths, groups, briefs and safe SVG",()=>{
  it("parses simple SVG lines and cubic paths into editable point data",()=>{expect(simplePath("M0 0 H100 V100 Z")).toMatchObject({points:[[0,0],[100,0],[100,100]],closed:true});expect(simplePath("M 0 0 C 20 0 80 100 100 100")).toMatchObject({handles:[[0,0,20,0],[-20,0,0,0]]})});
  it("rejects unsupported, malformed and multi-subpath SVG path syntax",()=>{for(const s of ["M0 0 A10 10 0 0 1 20 20","M0 0 L","M0 0 L10 10 M20 20 L30 30","M0 0 l1 1","M0 0<script>"])expect(()=>simplePath(s)).toThrow()});
 });
+
+import {makeProject,validateProject,clonePage,replacePage,fontAsset,fontCSS} from "./project";
+import {pdfPages} from "./pdf-import";
+describe("Design Studio multi-page projects",()=>{
+ it("upgrades a legacy single page without losing the original artwork",()=>{const d=blank();d.layers=[layer("text",{text:"Legacy artwork"})];const p=validateProject(d);expect(p.version).toBe(2);expect(p.pages[0].id).toBe(d.id);expect(p.pages[0].layers[0].text).toBe("Legacy artwork")});
+ it("duplicates pages and remaps layer and group IDs",()=>{const d=blank();d.layers=[layer("rect",{groupId:"shared"}),layer("text",{groupId:"shared"})];const copy=clonePage(d);expect(copy.id).not.toBe(d.id);expect(copy.layers[0].id).not.toBe(d.layers[0].id);expect(copy.layers[0].groupId).toBe(copy.layers[1].groupId);expect(copy.layers[0].groupId).not.toBe("shared")});
+ it("keeps untouched pages when updating the selected page",()=>{const p=makeProject();const b=blank();const changed={...p.pages[0],name:"Edited"};expect(replacePage([p.pages[0],b],0,changed)).toEqual([changed,b])});
+ it("rejects excessive pages and unsafe font data",()=>{const p=makeProject();expect(()=>validateProject({...p,pages:Array.from({length:13},()=>blank())})).toThrow();expect(()=>fontAsset({family:"BMFont-0123456789ab",label:"Bad",data:"https://example.com/f.woff"})).toThrow()});
+ it("retains an approved custom font in the project and creates safe CSS",()=>{const p=makeProject();const f=fontAsset({family:"BMFont-0123456789ab",label:"Example",data:"data:font/woff;base64,d09GRgAAAAA="});p.fonts=[f];p.pages[0].layers=[layer("text",{font:f.family})];const valid=validateProject(p);expect(valid.pages[0].layers[0].font).toBe(f.family);expect(fontCSS(valid.fonts)).toContain("@font-face")});
+ it("converts PDF text into editable layers and validates page sizes",()=>{const p=pdfPages([{width:400,height:600,items:[{text:"Editable PDF words",x:40,y:50,w:180,h:30,fontSize:18}]}],"text");expect(p[0].layers[0]).toMatchObject({kind:"text",text:"Editable PDF words",fontSize:18});expect(()=>pdfPages([{width:0,height:600}],"text")).toThrow()});
+});

@@ -1,8 +1,9 @@
-import {validateDesign,type Design} from "./model";
-type Saved={key:string;scope:string;name:string;updated:number;design:Design};
+import {validateProject,type Project} from "./project";
+import type {Design} from "./model";
+type Saved={key:string;scope:string;name:string;updated:number;design?:Design;project?:Project};
 function open():Promise<IDBDatabase>{return new Promise((resolve,reject)=>{const req=indexedDB.open("brandmind-design-studio",1);req.onupgradeneeded=()=>{const store=req.result.createObjectStore("designs",{keyPath:"key"});store.createIndex("scope","scope")};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
 async function run<T>(mode:IDBTransactionMode,fn:(s:IDBObjectStore)=>IDBRequest<T>):Promise<T>{const db=await open();return new Promise((resolve,reject)=>{const tx=db.transaction("designs",mode);let result:T;const req=fn(tx.objectStore("designs"));req.onsuccess=()=>{result=req.result};tx.oncomplete=()=>{db.close();resolve(result)};tx.onerror=tx.onabort=()=>{db.close();reject(tx.error??req.error??Error("Could not access local designs."))}})}
-export async function saveDesign(scope:string,d:Design){await run("readwrite",s=>s.put({key:scope+":"+d.id,scope,name:d.name,updated:Date.now(),design:d} satisfies Saved))}
+export async function saveDesign(scope:string,d:Project){await run("readwrite",s=>s.put({key:scope+":"+d.id,scope,name:d.name,updated:Date.now(),project:d} satisfies Saved))}
 export async function listDesigns(scope:string){const rows=await run<Saved[]>("readonly",s=>s.index("scope").getAll(scope));return rows.sort((a,b)=>b.updated-a.updated).map(({key,name,updated})=>({key,name,updated}))}
-export async function openDesign(scope:string,key:string){if(!key.startsWith(scope+":"))throw Error("Design belongs to another local workspace.");const row=await run<Saved|undefined>("readonly",s=>s.get(key));if(!row||row.scope!==scope)throw Error("Design not found.");const d=validateDesign(row.design);d.id=row.design.id;return d}
+export async function openDesign(scope:string,key:string){if(!key.startsWith(scope+":"))throw Error("Design belongs to another local workspace.");const row=await run<Saved|undefined>("readonly",s=>s.get(key));if(!row||row.scope!==scope)throw Error("Design not found.");return validateProject(row.project??row.design)}
 export async function removeDesign(scope:string,key:string){if(!key.startsWith(scope+":"))throw Error("Invalid local design.");await run("readwrite",s=>s.delete(key))}

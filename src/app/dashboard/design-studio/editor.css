@@ -82,3 +82,15 @@
 .bm-design-studio .ds-ai-preview>span{font-size:10px;line-height:1.3}
 .bm-design-studio .ds-ai-preview>b{font-size:9px;border:1px solid;padding:4px 6px;align-self:flex-start;border-radius:3px}
 .bm-design-studio .ds-layer-hint{font-size:9px;margin:0 8px 5px;line-height:1.3}
+
+/* Multi-page navigation: kept below the artboard, not over artwork. */
+.bm-design-studio .ds-page-strip{display:flex;align-items:center;gap:5px;flex:none;min-width:0;max-width:100%;overflow-x:auto;padding:5px 8px;background:#f9fbfe;border-top:1px solid #dce5f1;color:#465b78;font-size:10px;scrollbar-width:thin}
+.bm-design-studio .ds-page-strip>span{font-weight:700;white-space:nowrap}
+.bm-design-studio .ds-page-strip button{display:flex;align-items:center;gap:5px;flex:none;max-width:135px;border-radius:6px;padding:4px 7px;border:1px solid #dce5f1;background:white;font-size:10px;color:#284561;white-space:nowrap}
+.bm-design-studio .ds-page-strip button small{color:#667a95;font-size:9px;overflow:hidden;text-overflow:ellipsis;max-width:88px}
+.bm-design-studio .ds-page-strip button[aria-pressed=true]{background:#eaf1ff;border-color:#7da5ff;color:#2459d1}
+.bm-design-studio .ds-page-strip button:disabled{opacity:.45}
+.bm-design-studio .ds-header{gap:7px;flex-wrap:wrap}
+.bm-design-studio .ds-header-actions{margin-left:auto}
+.bm-design-studio .ds-header .ds-field{min-width:80px;max-width:155px}
+@media(max-width:700px){.bm-design-studio .ds-header .ds-field{max-width:120px}.bm-design-studio .ds-header-actions{margin-left:0;overflow-x:auto;max-width:100%}.bm-design-studio .ds-page-strip button{min-height:30px}}
