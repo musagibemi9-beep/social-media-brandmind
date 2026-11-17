@@ -29,6 +29,7 @@ type DashboardShellProps = {
 const mainNavigation = [
   { label: "Home", href: "/dashboard", icon: "⌂" },
   { label: "Create", href: "/dashboard/content-studio", icon: "✦" },
+  { label: "Design Studio", href: "/dashboard/design-studio", icon: "◇" },
   { label: "Calendar", href: "/dashboard/calendar", icon: "◷" },
   { label: "Accounts", href: "/dashboard/social-accounts", icon: "◎" },
   { label: "Analytics", href: "/dashboard/analytics", icon: "◒" },
@@ -66,6 +67,7 @@ function navigationCategory(href: string): string {
   if (href.startsWith("/dashboard/analytics")) return "analytics";
   if (href.startsWith("/dashboard/calendar")) return "calendar";
   if (href.includes("social-accounts")) return "accounts";
+  if (href.includes("design-studio")) return "design";
   if (href.includes("content-studio")) return "create";
   if (href.includes("publishing")) return "publishing";
   if (href.includes("plans")) return "plans";
@@ -455,6 +457,7 @@ function NavSymbol({ name }: { name: string }) {
     Search: <><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></>,
     Alerts: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></>,
     Home: <><path d="m3 10 9-7 9 7v10H3z" /><path d="M9 20v-7h6v7" /></>,
+    "Design Studio": <><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M6 18 11 8l4 7 3-4 3 5M7 6h.01"/></>,
     Create: <><path d="M12 20h9" /><path d="m16 4 4 4-12 12-5 1 1-5z" /></>,
     Calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M7 3v4M17 3v4M3 10h18" /></>,
     Accounts: <><circle cx="9" cy="8" r="3" /><path d="M3 20v-2a6 6 0 0 1 12 0v2M17 6h4M19 4v4" /></>,
