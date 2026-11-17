@@ -33,6 +33,8 @@ import "./brandmind-marketing-site.css";
 // Last public/auth design layer: BrandMind cinema, not Photex.
 import "./brandmind-cinematic.css";
 import "./brandmind-social-story.css";
+import FluidCursorCanvas from "@/components/marketing/fluid-cursor-canvas";
+import PublicMotion from "@/components/marketing/public-motion";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -47,7 +49,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL("https://social-media-brandmind.vercel.app"),
   title: {
-    default: "BrandMind — Social Intelligence & Publishing",
+    default: "BrandMind — All your social media in one place",
     template: "%s",
   },
   description: "Plan, create and publish social content in a connected BrandMind workspace, with brand intelligence, scheduling and publishing visibility.",
@@ -66,7 +68,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">{children}<FluidCursorCanvas/><PublicMotion/></body>
     </html>
   );
 }

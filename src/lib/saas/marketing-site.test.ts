@@ -8,11 +8,12 @@ describe("BrandMind public marketing entry point",()=>{
     const home=read("src/app/page.tsx");
     const canvas=read("src/components/marketing/fluid-cursor-canvas.tsx");
     const css=read("src/app/brandmind-cinematic.css");
-    expect(home).toContain("<FluidCursorCanvas");
+    expect(read("src/app/layout.tsx")).toContain("<FluidCursorCanvas");
     expect(home).toContain("bm-site-hero-gridlines");
     expect(canvas).toContain("pointer: fine");
     expect(canvas).toContain("prefers-reduced-motion: reduce");
-    expect(canvas).toContain("ResizeObserver");
+    expect(canvas).toContain("window.addEventListener");
+    expect(canvas).toContain("bm-global-ocean");
     expect(css).toContain(".bm-cinematic-canvas");
     expect(css).toContain(".bm-auth-experience");
     for(const route of ["src/app/login/page.tsx","src/app/signup/page.tsx"]){
@@ -20,7 +21,8 @@ describe("BrandMind public marketing entry point",()=>{
       expect(read(route)).not.toContain("bm-photex-public");
     }
     const shell=read("src/components/marketing/site-shell.tsx");
-    expect(shell).toContain("<PublicMotion");
+    expect(read("src/app/layout.tsx")).toContain("<PublicMotion");
+    expect(shell).toContain("Start creating");
   });
 
   it("opens a public website, not an authenticated dashboard",()=>{

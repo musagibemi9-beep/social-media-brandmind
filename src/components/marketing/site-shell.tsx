@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import PublicMotion from "@/components/marketing/public-motion";
+
 
 export type PublicSection = "home" | "features" | "workflows" | "integrations";
 
@@ -13,7 +13,7 @@ function BrandMark() {
           <path d="M8 29l8-8 6 6-7 7c-3 2-6 0-7-2z" fill="#F39530" />
         </svg>
       </span>
-      <span className="bm-site-brand-name">Brand<span>Mind</span><small>Social publishing workspace</small></span>
+      <span className="bm-site-brand-name">Brand<span>Mind</span><small>All your social media</small></span>
     </span>
   );
 }
@@ -29,7 +29,7 @@ export default function SiteShell({
 }: {children:ReactNode;current?:PublicSection}) {
   return (
     <div className="bm-site">
-      <PublicMotion/>
+
       <a className="bm-site-skip" href="#main-content">Skip to content</a>
       <header className="bm-site-header">
         <div className="bm-site-container bm-site-header-inner">
@@ -44,7 +44,7 @@ export default function SiteShell({
           </nav>
           <div className="bm-site-header-cta">
             <Link href="/login" className="bm-site-header-login">Sign in</Link>
-            <Link href="/signup" className="bm-site-button bm-site-button-small">Get started <span aria-hidden="true">↗</span></Link>
+            <Link href="/signup" className="bm-site-button bm-site-button-small">Start creating <span aria-hidden="true">↗</span></Link>
           </div>
           <details className="bm-site-mobile-nav">
             <summary aria-label="Toggle navigation"><span aria-hidden="true">☰</span><span>Menu</span></summary>
@@ -53,7 +53,7 @@ export default function SiteShell({
               {nav.map(link => <Link key={link.id} href={link.href}>{link.label}</Link>)}
               <Link href="/support">Support</Link>
               <Link href="/login">Sign in</Link>
-              <Link href="/signup">Get started</Link>
+              <Link href="/signup">Start creating</Link>
             </nav>
           </details>
         </div>
@@ -64,7 +64,7 @@ export default function SiteShell({
           <div className="bm-site-footer-grid">
             <div className="bm-site-footer-about">
               <Link href="/" className="bm-site-logo-link"><BrandMark /></Link>
-              <p>Plan with purpose. Publish with clarity. Keep each brand in one organized workspace.</p>
+              <p>Create once. Publish across connected channels. Manage your brands in one place.</p>
             </div>
             <div className="bm-site-footer-column">
               <h2>Explore</h2>
@@ -107,7 +107,7 @@ export function BottomCTA({title="Give every brand a clearer publishing workflow
       <div className="bm-site-final">
         <div><p className="bm-site-final-kicker">YOUR NEXT STEP</p><h2>{title}</h2><p>{description}</p></div>
         <div className="bm-site-final-actions">
-          <Link href="/signup" className="bm-site-button bm-site-button-light">Create your workspace <span aria-hidden="true">↗</span></Link>
+          <Link href="/signup" className="bm-site-button bm-site-button-light">Start creating <span aria-hidden="true">↗</span></Link>
           <Link href="/features" className="bm-site-inline-link bm-site-inline-light">Explore features <span aria-hidden="true">→</span></Link>
         </div>
       </div>

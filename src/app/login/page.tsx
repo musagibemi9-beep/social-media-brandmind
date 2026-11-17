@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import {SchedulingDemo} from '@/components/marketing/social-story'
 import { login,loginWithGoogle,sendEmailSignInLink,sendPhoneCode } from './actions'
 
 type LoginPageProps = {
@@ -25,38 +26,26 @@ function BrandMark() {
 export default async function LoginPage({ searchParams }: LoginPageProps) {
   const params = await searchParams
   return (
-    <main className="bm-auth-experience bm-auth-page min-h-screen text-slate-900 lg:grid lg:grid-cols-[1.05fr_.95fr]">
+    <main className="bm-login-story bm-auth-experience bm-auth-page min-h-screen text-slate-900 lg:grid lg:grid-cols-[1.05fr_.95fr]">
       <section className="bm-auth-story relative hidden min-h-screen overflow-hidden bg-[#1B3764] px-12 py-10 text-white lg:flex lg:flex-col lg:justify-between xl:px-20">
         <div className="bm-auth-depth" aria-hidden="true" />
         <div className="bm-auth-ring bm-auth-ring-one" aria-hidden="true" />
         <div className="bm-auth-ring bm-auth-ring-two" aria-hidden="true" />
         <div className="relative z-10 bm-auth-brand"><BrandMark /></div>
-        <div className="relative z-10 max-w-xl py-16">
-          
-          <h1 className="text-5xl font-bold leading-[1.08] tracking-tight xl:text-6xl">Think bigger. <span>Publish smarter.</span></h1>
-          
-          <div className="mt-10 grid max-w-lg grid-cols-3 gap-3">
-            {[
-              ['01', 'Create', ''],
-              ['02', 'Schedule', ''],
-              ['03', 'Analyze', ''],
-            ].map(([number, title, description]) => <div key={number} className="rounded-2xl border border-white/10 bg-white/[0.07] p-4 backdrop-blur"><p className="text-xs font-bold text-[#F39530]">{number}</p><p className="mt-3 text-sm font-bold">{title}</p>{description ? <p className="mt-1 text-xs leading-5 text-white/55">{description}</p> : null}</div>)}
-          </div>
-        </div>
-        
+        <div className="relative z-10 bm-auth-demo-story"><p className="bm-auth-story-kicker">PLAN AHEAD</p><h1>Schedule now. <span>Save time later.</span></h1><p>Keep your approved content and publishing dates in one place.</p><SchedulingDemo/></div><p className="relative z-10 text-xs text-white/60">Your content. Your approval. Your schedule.</p>
       </section>
       <section className="bm-auth-entry flex min-h-screen items-center justify-center px-5 py-10 sm:px-8">
         <div className="w-full max-w-md">
           <div className="mb-10 lg:hidden"><BrandMark /></div>
           <div className="bm-auth-card rounded-[28px] border border-slate-200/80 bg-white p-7 shadow-[0_24px_80px_rgba(28,55,120,.10)] sm:p-10">
-            <div className="mb-8"><p className="bm-auth-form-eyebrow">WELCOME BACK</p><h2 className="text-3xl font-bold tracking-tight text-slate-950">Sign in to BrandMind</h2><p className="bm-auth-form-description">Pick up where your ideas left off.</p></div>
+            <div className="mb-8"><p className="bm-auth-form-eyebrow">WELCOME BACK</p><h2 className="text-3xl font-bold tracking-tight text-slate-950">Sign in to BrandMind</h2><p className="bm-auth-form-description">Open your calendar and keep your content moving.</p></div>
             {params.message === 'check-email' && <div role="status" className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Account created. Confirm your email, then sign in.</div>}
             {params.error && <div role="alert" className="mb-5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{params.error}</div>}
             <form action={login} className="space-y-5">
               <input type="hidden" name="next" value={params.next ?? ''} />
               <div><label htmlFor="email" className="mb-2 block text-sm font-semibold text-slate-700">Email address</label><input id="email" name="email" type="email" required autoComplete="email" placeholder="you@company.com" className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1B3764] focus:bg-white focus:ring-4 focus:ring-[#1B3764]/10" /></div>
               <div><label htmlFor="password" className="mb-2 block text-sm font-semibold text-slate-700">Password</label><input id="password" name="password" type="password" required autoComplete="current-password" placeholder="Enter your password" className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1B3764] focus:bg-white focus:ring-4 focus:ring-[#1B3764]/10" /></div>
-              <button type="submit" className="group flex w-full items-center justify-center gap-2 rounded-xl bg-[#1B3764] px-4 py-3.5 text-sm font-bold text-white shadow-lg shadow-[0_10px_30px_rgba(27,55,100,0.20)] transition hover:-translate-y-0.5 hover:shadow-xl focus:outline-none focus:ring-4 focus:ring-[#F39530]/20">Sign in <span aria-hidden="true" className="transition group-hover:translate-x-1">→</span></button>
+              <button data-save-time type="submit" className="group flex w-full items-center justify-center gap-2 rounded-xl bg-[#1B3764] px-4 py-3.5 text-sm font-bold text-white shadow-lg shadow-[0_10px_30px_rgba(27,55,100,0.20)] transition hover:-translate-y-0.5 hover:shadow-xl focus:outline-none focus:ring-4 focus:ring-[#F39530]/20">Sign in <span aria-hidden="true" className="transition group-hover:translate-x-1">→</span></button>
             </form>
             <div className="mt-5">
               <form action={loginWithGoogle}>
