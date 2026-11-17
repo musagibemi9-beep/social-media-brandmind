@@ -70,3 +70,15 @@
 @media(max-width:620px){.bm-design-studio .ds-workspace{display:flex;flex-direction:column;overflow:auto}.bm-design-studio .ds-left{flex-direction:column;max-height:180px}.bm-design-studio .ds-tools{width:100%;min-height:43px;flex-direction:row}.bm-design-studio .ds-tools button{height:39px;min-width:44px}.bm-design-studio .ds-library{max-height:132px}.bm-design-studio .ds-canvas-container{height:400px;min-height:300px;flex:none}.bm-design-studio .ds-header-actions button{font-size:10px}.bm-design-studio .ds-canvas-scroll{padding:14px}}
 
 .bm-design-studio .ds-pan-mode,.bm-design-studio .ds-pan-mode *{cursor:grab!important}.bm-design-studio .ds-pan-mode:active,.bm-design-studio .ds-pan-mode:active *{cursor:grabbing!important}.bm-design-studio .ds-pan-mode{touch-action:none}
+
+/* v3 — slim AI brief inspector and editable layer groups. */
+.bm-design-studio .ds-ai-result{padding-top:10px;border-top:1px solid #dce5f1;display:grid;gap:5px}
+.bm-design-studio .ds-ai-result>strong{font-size:11px;color:#2450a0;margin-bottom:4px}
+.bm-design-studio .ds-ai-colors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.bm-design-studio .ds-ai-colors .ds-field{font-size:8px;overflow:hidden}
+.bm-design-studio .ds-ai-preview{display:flex;flex-direction:column;justify-content:center;gap:8px;min-height:106px;border-left:4px solid;border-radius:6px;padding:10px;overflow-wrap:anywhere;margin-bottom:7px}
+.bm-design-studio .ds-ai-preview small{font-size:8px;text-transform:uppercase;letter-spacing:.12em;opacity:.75}
+.bm-design-studio .ds-ai-preview strong{font-size:17px;line-height:1.1}
+.bm-design-studio .ds-ai-preview>span{font-size:10px;line-height:1.3}
+.bm-design-studio .ds-ai-preview>b{font-size:9px;border:1px solid;padding:4px 6px;align-self:flex-start;border-radius:3px}
+.bm-design-studio .ds-layer-hint{font-size:9px;margin:0 8px 5px;line-height:1.3}

@@ -255,7 +255,7 @@ function parseBrandAnalysis(output) {
 
 self.onmessage = async (event) => {
   const message = event.data || {};
-  const task = ["generate_content", "analyze_brand", "innovation_coach"].includes(message.task) ? message.task : "assess_goal";
+  const task = ["generate_content", "analyze_brand", "innovation_coach", "design_direction"].includes(message.task) ? message.task : "assess_goal";
   const goal = message.goal;
   const input = message.input && typeof message.input === "object" ? message.input : {};
   const knownContext = message.knownContext && typeof message.knownContext === "object" ? message.knownContext : {};
@@ -277,6 +277,7 @@ self.onmessage = async (event) => {
     return;
   }
 
+  if (task === "design_direction" && (typeof input.brief !== "string" || !input.brief.trim())) { self.postMessage({type:"error",message:"Enter a design brief."}); return; }
   try {
     const model = await getGenerator((progress) => self.postMessage(progress));
     const generate = async (prompt) => {
@@ -289,6 +290,14 @@ self.onmessage = async (event) => {
       return Array.isArray(output) ? output[0]?.generated_text : output?.generated_text;
     };
 
+    if (task === "design_direction") {
+      self.postMessage({type:"progress",message:"Developing the design direction locally…"});
+      const system = "You are a graphic design assistant. Return one valid JSON object with headline (max 65 chars), supporting (max 100 chars), cta (max 26 chars), layout (one of editorial, bold, minimal), background (6 digit hex color), accent (6 digit hex color), ink (6 digit hex color). Use the brief, do not invent prices, statistics or facts. Choose strong contrast. Do not include URLs, HTML, or markdown.";
+      const prompt = "<|im_start|>system\n"+system+"<|im_end|>\n<|im_start|>user\n"+JSON.stringify({brief:input.brief.slice(0,1600),brand:String(input.brand||"").slice(0,100),palette:Array.isArray(input.colors)?input.colors.slice(0,12):[]})+"<|im_end|>\n<|im_start|>assistant\n";
+      const raw=await generate(prompt); const start=String(raw||"").indexOf("{"), end=String(raw||"").lastIndexOf("}");
+      if(start<0||end<=start)throw Error("The local model did not return a design brief. Try a shorter prompt or use manual layout.");
+      self.postMessage({type:"design_result",result:JSON.parse(String(raw).slice(start,end+1))}); return;
+    }
     if (task === "generate_content") {
       self.postMessage({ type: "progress", message: "Creating a brand-aware draft with the local language model…" });
       const prompt = contentPrompt(input, knownContext);

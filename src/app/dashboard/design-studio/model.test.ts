@@ -21,3 +21,16 @@ describe("Solid backdrop tool",()=>{
  it("removes connected uniform background without erasing isolated matching pixels",()=>{const w=5,h=5;const arr=new Uint8ClampedArray(w*h*4);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const border=x===0||y===0||x===w-1||y===h-1,center=x===2&&y===2;const v=border||center?255:12;arr.set([v,v,v,255],(y*w+x)*4)}expect(removeSolidBackdrop(arr,w,h,20)).toBe(16);expect(arr[(2*w+2)*4+3]).toBe(255);expect(arr[3]).toBe(0);});
  it("rejects mismatched dimensions",()=>{expect(()=>removeSolidBackdrop(new Uint8ClampedArray(4),2,2,20)).toThrow()});
 });
+
+import {selectedGroupIds,setLayerGroup} from "./model";
+import {readBrief,composeDesign} from "./layout-generator";
+import {simplePath} from "./svg-import";
+describe("Design Studio v3: paths, groups, briefs and safe SVG",()=>{
+ it("uses cubic control handles for vector paths",()=>{expect(penPath([[0,0],[1,1]],100,100,false,false,[[0,0,.2,0],[-.2,0,0,0]])).toBe("M0 0 C20 0 80 100 100 100")});
+ it("retains editable cubic handles through project validation",()=>{const d=blank();d.layers=[layer("pen",{bezier:true,handles:[[0,0,.2,0],[-.2,0,0,0]],points:[[0,0],[1,1]]})];expect(validateDesign(d).layers[0]).toMatchObject({bezier:true,handles:[[0,0,.2,0],[-.2,0,0,0]]})});
+ it("groups unlocked layers without moving locked or hidden members",()=>{const a=layer("rect"),b=layer("ellipse"),c=layer("text",{locked:true,groupId:"g"}),e=layer("rect",{hidden:true,groupId:"g"});const set=setLayerGroup([a,b,c,e],[a.id,b.id],"g");expect(selectedGroupIds(set,a.id)).toEqual([a.id,b.id]);expect(set[2].locked).toBe(true);expect(a.groupId).toBe("")});
+ it("builds an editable validated design rather than a flattened image",()=>{const d=composeDesign({headline:"Launch day",supporting:"Discover the collection",cta:"Explore",layout:"bold",background:"#112244",ink:"#ffffff",accent:"#4477ff"},1080,1350);expect(d.height).toBe(1350);expect(d.layers.filter(l=>l.kind==="text").map(l=>l.text)).toContain("Launch day");expect(d.layers.some(l=>l.kind==="rect")).toBe(true);expect(d.layers.every(l=>l.kind!=="image")).toBe(true)});
+ it("validates generated briefs and limits untrusted color values",()=>{expect(()=>readBrief({headline:""})).toThrow();expect(readBrief({headline:"Test",accent:"url(https://example.com/a)",layout:"html"})).toMatchObject({accent:"#497ce8",layout:"minimal"})});
+ it("parses simple SVG lines and cubic paths into editable point data",()=>{expect(simplePath("M0 0 H100 V100 Z")).toMatchObject({points:[[0,0],[100,0],[100,100]],closed:true});expect(simplePath("M 0 0 C 20 0 80 100 100 100")).toMatchObject({handles:[[0,0,20,0],[-20,0,0,0]]})});
+ it("rejects unsupported, malformed and multi-subpath SVG path syntax",()=>{for(const s of ["M0 0 A10 10 0 0 1 20 20","M0 0 L","M0 0 L10 10 M20 20 L30 30","M0 0 l1 1","M0 0<script>"])expect(()=>simplePath(s)).toThrow()});
+});
