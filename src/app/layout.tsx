@@ -32,6 +32,7 @@ import "./brandmind-youtube-onboarding.css";
 import "./brandmind-marketing-site.css";
 // Last public/auth design layer: BrandMind cinema, not Photex.
 import "./brandmind-cinematic.css";
+import "./brandmind-social-story.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
