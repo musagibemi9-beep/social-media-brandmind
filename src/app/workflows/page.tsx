@@ -9,15 +9,15 @@ export const metadata:Metadata={
 };
 const steps=[
  {n:"01",label:"THE FOUNDATION",title:"Create a workspace for your brand.",description:"Set up a brand and its identity before preparing content. Keep work for different brands separate.",tag:"Brand profile"},
- {n:"02",label:"THE IDEAS",title:"Turn the plan into editable content.",description:"Collect ideas, write captions and prepare appropriate media. Save drafts to develop later.",tag:"Content library"},
+ {n:"02",label:"THE IDEAS",title:"Let AI prepare your drafts.",description:"Use a supported connected AI assistant or create content yourself. Review and approve each draft.",tag:"Content library"},
  {n:"03",label:"THE DESTINATIONS",title:"Connect the accounts you are authorized to use.",description:"Connect supported social profiles through their approved workflows. Provider permissions and setup determine which actions are available.",tag:"Social accounts"},
- {n:"04",label:"THE CALENDAR",title:"Decide what goes out and when.",description:"Select the intended brand, destinations and schedule. Review required media and provider constraints before publishing.",tag:"Calendar"},
+ {n:"04",label:"THE CALENDAR",title:"Schedule approved posts ahead of time.",description:"Select the intended brand, destinations and schedule. Review required media and provider constraints before publishing.",tag:"Calendar"},
  {n:"05",label:"THE RESULT",title:"Verify the result, then improve.",description:"Check publishing status and available insights. When a provider response is uncertain, verify before retrying to avoid duplicate posts.",tag:"Publishing visibility"},
 ];
 export default function WorkflowsPage(){
   return <SiteShell current="workflows">
     <section className="bm-site-subhero"><div className="bm-site-container">
-      <Eyebrow>A SIMPLE SYSTEM</Eyebrow><h1>One workflow. <span>Every post with purpose.</span></h1>
+      <Eyebrow>A SIMPLE SYSTEM</Eyebrow><h1>Create once. <span>Publish smarter.</span></h1>
       <p>Clear steps for taking a piece of content from initial thinking to an authorized social post.</p>
       <div className="bm-site-actions"><Link href="/signup" className="bm-site-button">Create a workspace <span aria-hidden="true">↗</span></Link><Link href="/features" className="bm-site-button bm-site-button-outline">Explore features</Link></div>
     </div></section>

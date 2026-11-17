@@ -1,5 +1,6 @@
 import type {Metadata} from "next";
 import Link from "next/link";
+import {ChannelMark} from "@/components/marketing/social-story";
 import SiteShell,{BottomCTA,Eyebrow} from "@/components/marketing/site-shell";
 
 export const metadata:Metadata={
@@ -25,7 +26,7 @@ const restricted=[
 export default function IntegrationsPage(){
   return <SiteShell current="integrations">
     <section className="bm-site-subhero"><div className="bm-site-container">
-      <Eyebrow>INTEGRATIONS</Eyebrow><h1>Bring your channels <span>into one workflow.</span></h1>
+      <Eyebrow>INTEGRATIONS</Eyebrow><h1>Connect your channels. <span>Post from one place.</span></h1>
       <p>Connect the networks that matter to your brand, with clear visibility into what is supported and which permissions are still needed.</p>
       <div className="bm-site-actions"><Link href="/signup" className="bm-site-button">Start connecting <span aria-hidden="true">↗</span></Link><Link href="/support" className="bm-site-button bm-site-button-outline">Connection help</Link></div>
     </div></section>
@@ -33,14 +34,14 @@ export default function IntegrationsPage(){
       <div className="bm-site-section-header"><Eyebrow>CORE CHANNELS</Eyebrow><h2>Start with established workflows.</h2><p>These publishing pathways are implemented in BrandMind; actual availability still depends on each connected account and its permissions.</p></div>
       <div className="bm-site-integrations-grid">
         {connected.map(item=><article className="bm-site-integration-card" key={item.platform}>
-          <div className="bm-site-integration-head"><span className="bm-site-integration-icon">{item.icon}</span><span className="bm-site-integration-state">Publishing pathway</span></div>
+          <div className="bm-site-integration-head"><ChannelMark id={item.platform.toLowerCase()} name={item.platform}/><span className="bm-site-integration-state">Publishing pathway</span></div>
           <h3>{item.platform}</h3><p className="bm-site-integration-type">{item.category}</p><p>{item.detail}</p>
         </article>)}
       </div>
       <div className="bm-site-section-header bm-site-integration-secondary"><Eyebrow>MORE OPTIONS</Eyebrow><h2>Additional platform integrations.</h2><p>Some providers have extra API, authentication or review requirements. BrandMind does not advertise these as universally available.</p></div>
       <div className="bm-site-integrations-grid">
         {restricted.map(item=><article className="bm-site-integration-card" key={item.platform}>
-          <div className="bm-site-integration-head"><span className="bm-site-integration-icon">{item.icon}</span><span className="bm-site-integration-state is-pilot">Setup or approval</span></div>
+          <div className="bm-site-integration-head"><ChannelMark id={item.platform.toLowerCase()} name={item.platform}/><span className="bm-site-integration-state is-pilot">Setup or approval</span></div>
           <h3>{item.platform}</h3><p className="bm-site-integration-type">{item.type}</p><p>{item.detail}</p>
         </article>)}
       </div>
