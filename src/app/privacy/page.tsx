@@ -1,4 +1,5 @@
 import Link from "next/link";
+import SiteShell from "@/components/marketing/site-shell";
 
 export const metadata = {
   title: "Privacy Policy | BrandMind",
@@ -7,7 +8,7 @@ export const metadata = {
 
 export default function PrivacyPage() {
   return (
-    <main className="bm-legal-page min-h-screen bg-white text-zinc-950">
+    <SiteShell><div className="bm-legal-page min-h-screen bg-white text-zinc-950">
       <div className="mx-auto max-w-4xl px-6 py-12 lg:px-8">
         <Link href="/" className="text-2xl font-bold tracking-tight">
           BrandMind<span className="text-blue-600">.</span>
@@ -125,6 +126,6 @@ export default function PrivacyPage() {
           </div>
         </footer>
       </div>
-    </main>
+    </div></SiteShell>
   );
 }

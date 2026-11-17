@@ -1,4 +1,5 @@
 import Link from "next/link";
+import SiteShell from "@/components/marketing/site-shell";
 import { createClient } from "@/lib/supabase/server";
 import SupportRequestForm from "./request-form";
 
@@ -18,12 +19,9 @@ const topics = [
 export default async function SupportPage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  return <main className="min-h-screen bg-[#F7F9FC] px-5 py-10 text-slate-900 sm:px-8">
+  return <SiteShell><div className="bm-public-support min-h-screen bg-[#F7F9FC] px-5 py-10 text-slate-900 sm:px-8">
     <div className="mx-auto max-w-4xl">
-      <header className="flex items-center justify-between gap-4">
-        <Link href="/" className="text-xl font-extrabold tracking-tight text-[#1B3764]">BrandMind<span className="text-[#F39530]">.</span></Link>
-        <Link href="/login" className="text-sm font-medium text-[#1B3764] hover:underline">Sign in</Link>
-      </header>
+      
       <section className="mt-14">
         <p className="text-sm font-bold uppercase tracking-widest text-[#1B3764]">Support centre</p>
         <h1 className="mt-3 text-4xl font-bold tracking-tight">How can we help?</h1>
@@ -49,5 +47,5 @@ export default async function SupportPage() {
         <Link href="/terms" className="hover:text-slate-900">Terms of Service</Link>
       </footer>
     </div>
-  </main>;
+  </div></SiteShell>;
 }
