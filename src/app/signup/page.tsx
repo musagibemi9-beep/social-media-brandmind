@@ -18,7 +18,7 @@ export default async function SignupPage({ searchParams }: SignupPageProps) {
         <div className="relative z-10 bm-auth-demo-story"><p className="bm-auth-story-kicker">GET YOUR TIME BACK</p><h1>Post once. <span>Do more.</span></h1><p>Move from repeated uploads to one connected workflow.</p><PostingDemo/></div><p className="relative z-10 text-xs text-white/60">Try the sample or focus Create account to see the difference.</p>
       </section>
       <section className="bm-auth-entry flex min-h-screen items-center justify-center px-5 py-10 sm:px-8"><div className="w-full max-w-md"><div className="mb-10 lg:hidden"><BrandMark/></div>
-        <div className="bm-auth-card rounded-[28px] border border-slate-200/80 bg-white p-7 shadow-[0_24px_80px_rgba(28,55,120,.10)] sm:p-10">
+        <Link href="/" className="bm-auth-home-link" aria-label="Return to BrandMind home"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m3 10 9-7 9 7v10h-6v-7H9v7H3z" strokeLinejoin="round"/></svg> Home</Link><div className="bm-auth-card rounded-[28px] border border-slate-200/80 bg-white p-7 shadow-[0_24px_80px_rgba(28,55,120,.10)] sm:p-10">
           <div className="mb-8"><p className="bm-auth-form-eyebrow">GET STARTED</p><h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-950">Create your account</h2><p className="mt-3 text-sm leading-6 text-slate-500">Start creating, scheduling and managing your connected social media.</p></div>
           {params.error && <div role="alert" className="mb-5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{params.error}</div>}
           <form action={signup} className="space-y-5">
