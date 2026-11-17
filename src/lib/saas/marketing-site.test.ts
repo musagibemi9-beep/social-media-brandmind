@@ -4,6 +4,16 @@ import {readFileSync} from "node:fs";
 const read=(path:string)=>readFileSync(new URL("../../../"+path,import.meta.url),"utf8");
 
 describe("BrandMind public marketing entry point",()=>{
+  it("animates the creator and connects the guide to real homepage sections",()=>{
+    const home=read("src/app/page.tsx"), shell=read("src/components/marketing/site-shell.tsx");
+    const guide=read("src/components/marketing/journey-guide.tsx"), css=read("src/app/brandmind-social-story.css");
+    const demo=read("src/components/marketing/social-story.tsx");
+    for(const id of ["bm-post-once","bm-create-ai","bm-plan-ahead","bm-many-brands"]){expect(home).toContain(`id="${id}"`);expect(guide).toContain(id);}
+    expect(shell).toContain("<JourneyGuide/>");expect(shell).toContain('label:"Home"');
+    expect(guide).toContain('addEventListener("scroll"');expect(guide).toContain("aria-expanded");
+    expect(css).toContain("bmTypingLeft");expect(css).toContain("bmUpload");expect(css).toContain("bmGuidePoint");
+    expect(demo).toContain("bm-worker-point");expect(demo).toContain("bm-demo-unified");
+  });
   it("explains the actual problems with posting, approval, scheduling and multiple brands",()=>{
     const home=read("src/app/page.tsx");
     const demo=read("src/components/marketing/social-story.tsx");

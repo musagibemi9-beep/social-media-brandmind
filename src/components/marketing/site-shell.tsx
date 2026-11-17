@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import JourneyGuide from "@/components/marketing/journey-guide";
 
 
 export type PublicSection = "home" | "features" | "workflows" | "integrations";
@@ -19,6 +20,7 @@ function BrandMark() {
 }
 
 const nav: {href:string;label:string;id:PublicSection}[] = [
+  { href:"/", label:"Home", id:"home" },
   { href:"/features", label:"Features", id:"features" },
   { href:"/workflows", label:"How it works", id:"workflows" },
   { href:"/integrations", label:"Integrations", id:"integrations" },
@@ -44,12 +46,11 @@ export default function SiteShell({
           </nav>
           <div className="bm-site-header-cta">
             <Link href="/login" className="bm-site-header-login">Sign in</Link>
-            <Link href="/signup" className="bm-site-button bm-site-button-small">Start creating <span aria-hidden="true">↗</span></Link>
+            <Link href="/signup" data-save-time className="bm-site-button bm-site-button-small">Start creating <span aria-hidden="true">↗</span></Link>
           </div>
           <details className="bm-site-mobile-nav">
             <summary aria-label="Toggle navigation"><span aria-hidden="true">☰</span><span>Menu</span></summary>
             <nav aria-label="Mobile navigation">
-              <Link href="/">Home</Link>
               {nav.map(link => <Link key={link.id} href={link.href}>{link.label}</Link>)}
               <Link href="/support">Support</Link>
               <Link href="/login">Sign in</Link>
@@ -68,6 +69,7 @@ export default function SiteShell({
             </div>
             <div className="bm-site-footer-column">
               <h2>Explore</h2>
+              <Link href="/">Home</Link>
               <Link href="/features">Features</Link>
               <Link href="/workflows">How it works</Link>
               <Link href="/integrations">Integrations</Link>
@@ -91,6 +93,7 @@ export default function SiteShell({
           </div>
         </div>
       </footer>
+      <JourneyGuide/>
     </div>
   );
 }
@@ -99,10 +102,10 @@ export function Eyebrow({children}: {children:ReactNode}) {
   return <p className="bm-site-eyebrow"><span className="bm-site-eyebrow-dot" />{children}</p>;
 }
 
-export function BottomCTA({title="Give every brand a clearer publishing workflow",description="Build your workspace and move from scattered ideas to a focused content process."}: {
+export function BottomCTA({title="All your social media. One place.",description="Start creating, scheduling and publishing from one workspace."}: {
   title?:string; description?:string;
 }) {
-  return <section className="bm-site-final-outer bm-cinematic-reveal">
+  return <section id="bm-start" className="bm-site-final-outer bm-cinematic-reveal">
     <div className="bm-site-container">
       <div className="bm-site-final">
         <div><p className="bm-site-final-kicker">YOUR NEXT STEP</p><h2>{title}</h2><p>{description}</p></div>
