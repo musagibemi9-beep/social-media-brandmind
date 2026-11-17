@@ -338,6 +338,9 @@ export default function DashboardShell({
                 <span className="ml-auto rounded-md border border-white/10 px-1.5 py-0.5 text-[9px] text-white/25">Ctrl K</span>
               </button>
               <div className="bm-topbar-actions ml-auto flex items-center gap-2.5">
+                <Link href="/" title="BrandMind website" aria-label="BrandMind website home" className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-current/15 px-2.5 py-2 text-xs font-semibold text-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m3 10 9-7 9 7v10h-6v-7H9v7H3z" strokeLinejoin="round"/></svg><span className="hidden md:inline">Website</span>
+                </Link>
                 <div className="bm-theme-control bm-appearance-menu">
                   <button
                     type="button"
