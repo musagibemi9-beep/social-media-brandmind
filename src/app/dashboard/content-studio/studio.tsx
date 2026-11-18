@@ -3,11 +3,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import SocialPlatformIcon from "@/components/social-platform-icon";
+import { generateLocalStudioContent } from "./local-content";
 import { BLUESKY_MAX_GRAPHEMES, inspectBlueskyText } from "@/lib/social/bluesky-text";
 
 type Brand = { id: string; name: string; websiteUrl: string | null };
 type Account = { id: string; brand_id: string; platform: string; account_name: string | null; username: string | null; status: string; provider_account_id: string };
-type Generated = { title: string; caption: string; hashtags: string[]; rationale: string; ideas?: string[]; creativeDirections?: string[]; suggestedPlatforms?: string[] };
 type Media = { url: string; previewUrl?: string; name: string; size: number; kind?: "image" | "video"; status: "uploading" | "uploaded" | "failed"; error?: string };
 
 function isVideoMedia(item: Media) {
@@ -91,6 +91,8 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
   const [status, setStatus] = useState("");
   const [publishingResults, setPublishingResults] = useState<Array<{ platform: string; accountName: string; status: string; error?: string }> | null>(null);
   const [loading, setLoading] = useState(false);
+  const localGeneration = useRef<AbortController|null>(null);
+  useEffect(()=>()=>localGeneration.current?.abort(),[]);
   const [draftId, setDraftId] = useState<string | null>(null);
   // Keep one stable idempotency key through network retries of this Publish Now action.
   const publishRequestKey = useRef<string | null>(null);
@@ -340,54 +342,28 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
   }
 
   async function generate() {
-    if (!sourceContent.trim() && !(aiTask === "rewrite" && caption.trim())) {
-      setStatus("Describe the topic or idea you want GPT to work on.");
-      return;
-    }
-    if (!brandId) {
-      setStatus("Create or select a brand before generating content.");
-      return;
-    }
-    setLoading(true);
-    setStatus("GPT is using your approved Brand Brain context…");
-    setAiIdeas([]);
+    if (loading || localGeneration.current) return;
+    if (!sourceContent.trim() && !(aiTask === "rewrite" && caption.trim())) {setStatus("Describe the topic or idea to generate.");return;}
+    if (!brandId) {setStatus("Create or select a brand before generating content.");return;}
+    if (isScheduled) {setStatus("This post is already scheduled. Create a separate draft for AI revisions so its scheduled content is not changed.");return;}
+    if (!window.confirm("Run browser-local AI? First use downloads public model files and can use significant data, memory and CPU. No hosted inference API is called.")) return;
+    const controller=new AbortController();
+    localGeneration.current=controller;
+    setLoading(true);setStatus("Loading approved brand context for local AI…");setAiIdeas([]);
     try {
-      const response = await fetch("/api/ai/decision", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          brandId,
-          mode: "generate",
-          task: aiTask,
-          prompt: sourceContent.trim(),
-          existingDraft: caption,
-          platform: aiPlatform,
-          format: "social-post",
-          objective,
-          count: 5,
-        }),
-      });
-      const payload = await response.json() as { generated?: Generated; error?: string; detail?: string; providerStatus?: number; providerCode?: string };
-      if (!response.ok || !payload.generated) {
-        const diagnostic = [payload.providerStatus ? `HTTP ${payload.providerStatus}` : "", payload.providerCode || "", payload.detail || ""].filter(Boolean).join(" · ");
-        throw new Error([payload.error || "GPT content generation failed.", diagnostic].filter(Boolean).join(" — "));
-      }
-      const result = payload.generated;
-      setAiIdeas(Array.isArray(result.ideas) ? result.ideas : []);
-      if (aiTask !== "ideas") {
-        if (result.title) setTitle(result.title);
-        if (result.caption) setCaption(result.caption);
-        setRationale(result.rationale || "");
-        setHashtags(Array.isArray(result.hashtags) ? result.hashtags.join(" ") : "");
-        setDraftFeedback(null);
-        setFeedbackStatus("");
-      }
-      setStatus(aiTask === "ideas"
-        ? "Content ideas generated. Select one and use it as your next brief."
-        : "GPT draft ready. Review and edit it before saving, scheduling, or publishing.");
-    } catch (error) {
-      setStatus(error instanceof Error ? error.message : "GPT content generation failed.");
-    } finally {
+      const result=await generateLocalStudioContent({brandId,task:aiTask,prompt:sourceContent.trim(),existingDraft:caption,platform:aiPlatform,objective,sourceUrl},message=>{if(!controller.signal.aborted)setStatus(message)},controller.signal);
+      if(controller.signal.aborted)return;
+      setAiIdeas(result.ideas.length?result.ideas:result.creativeDirections);
+      if(aiTask==="ideas"||aiTask==="campaign"){setStatus("Local AI concepts ready. Select a concept to make a draft.");return;}
+      if(!window.confirm("Apply this AI-generated draft to the editor? Review its facts and wording before publishing. Your normal draft autosave remains active.")){setStatus("AI draft not applied. Existing text retained.");return;}
+      if(result.title)setTitle(result.title);
+      setCaption(result.caption);setRationale(result.rationale||"");setHashtags(result.hashtags.join(" "));
+      setDraftFeedback(null);setFeedbackStatus("");
+      setStatus("Local AI draft ready. Review and edit before publishing.");
+    } catch(error) {
+      setStatus(controller.signal.aborted?"Local generation cancelled.":error instanceof Error?error.message:"Local AI failed.");
+    } finally{
+      if(localGeneration.current===controller)localGeneration.current=null;
       setLoading(false);
     }
   }
@@ -684,8 +660,8 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
                     <input value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} placeholder="https://…" className="mt-1 block w-full rounded-xl border border-white/[0.08] bg-black/10 px-3 py-3 text-xs text-white outline-none placeholder:text-white/20" />
                   </label>
                 </div>
-                <button type="button" onClick={generate} disabled={loading || (!sourceContent.trim() && !(aiTask === "rewrite" && caption.trim()))} className="bm-action-primary mt-3 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-zinc-950 disabled:opacity-40">{loading ? "GPT is working…" : aiTask === "ideas" ? "Generate ideas" : aiTask === "campaign" ? "Plan content series" : aiTask === "rewrite" ? "Improve draft" : "Generate a post"}</button>
-                <details className="mt-2 text-[11px] text-white/55"><summary className="cursor-pointer">AI details</summary><p className="mt-1">AI uses your approved brand context. Edit before publishing.</p></details>
+                <button type="button" onClick={generate} disabled={loading || (!sourceContent.trim() && !(aiTask === "rewrite" && caption.trim()))} className="bm-action-primary mt-3 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-zinc-950 disabled:opacity-40">{loading ? "Local AI is working…" : aiTask === "ideas" ? "Generate ideas" : aiTask === "campaign" ? "Plan content series" : aiTask === "rewrite" ? "Improve draft" : "Generate a post"}</button>
+                {loading&&localGeneration.current&&<button type="button" onClick={()=>localGeneration.current?.abort()} className="ml-2 rounded-xl border border-white/15 px-3 py-2 text-xs text-white/70">Stop AI</button>}<details className="mt-2 text-[11px] text-white/55"><summary className="cursor-pointer">AI details · on-device</summary><p className="mt-1">The local model uses approved brand context. First use requires a model download. No hosted inference or paid API fallback. Review every output.</p></details>
                 {aiIdeas.length > 0 && <div className="mt-3 space-y-2"><p className="text-[10px] font-bold uppercase tracking-wider text-violet-100/60">Suggested concepts</p>{aiIdeas.map((idea, index) => <button key={index} type="button" onClick={() => { setSourceContent(idea); setAiTask("draft"); }} className="block w-full rounded-xl border border-white/[0.08] bg-black/10 p-3 text-left text-xs leading-5 text-white/75 hover:border-violet-300/30">{idea}<span className="mt-1 block text-[10px] text-violet-200/50">Use this idea →</span></button>)}</div>}
                 {rationale && <p className="mt-3 rounded-xl border border-violet-300/10 bg-violet-300/[0.04] p-3 text-xs leading-5 text-violet-100/60"><span className="font-semibold text-violet-100/80">Why this draft:</span> {rationale}</p>}
                 {caption.trim() && <div className="mt-3 flex flex-wrap items-center gap-2">

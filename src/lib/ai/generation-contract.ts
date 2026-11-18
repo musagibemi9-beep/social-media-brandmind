@@ -75,7 +75,7 @@ export function classifyAiProviderFailure(status: number): {
   };
   if (status === 400) return {
     status: 502, code: "AI_PROVIDER_REQUEST",
-    error: "The AI provider rejected the content-generation request. Please try a shorter or simpler brief.",
+    error: "The hosted AI provider rejected the request. The exact reason is not verified; the administrator should check the configured model and request parameters. Use the local Content Studio writer instead.",
   };
   return {
     status: 502, code: "AI_PROVIDER_ERROR",
