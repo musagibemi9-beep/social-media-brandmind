@@ -92,6 +92,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
   const [publishingResults, setPublishingResults] = useState<Array<{ platform: string; accountName: string; status: string; error?: string }> | null>(null);
   const [loading, setLoading] = useState(false);
   const localGeneration = useRef<AbortController|null>(null);
+  const [writer,setWriter]=useState<"cloud"|"local">("cloud");
   useEffect(()=>()=>localGeneration.current?.abort(),[]);
   const [draftId, setDraftId] = useState<string | null>(null);
   // Keep one stable idempotency key through network retries of this Publish Now action.
@@ -346,12 +347,13 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
     if (!sourceContent.trim() && !(aiTask === "rewrite" && caption.trim())) {setStatus("Describe the topic or idea to generate.");return;}
     if (!brandId) {setStatus("Create or select a brand before generating content.");return;}
     if (isScheduled) {setStatus("This post is already scheduled. Create a separate draft for AI revisions so its scheduled content is not changed.");return;}
-    if (!window.confirm("Run browser-local AI? First use downloads public model files and can use significant data, memory and CPU. No hosted inference API is called.")) return;
+    if (!window.confirm(writer==="cloud"?"Send this brief and approved brand context to Cloudflare AI for a draft?":"Run browser-local AI? First use downloads model files and can use significant data, memory and CPU.")) return;
     const controller=new AbortController();
     localGeneration.current=controller;
-    setLoading(true);setStatus("Loading approved brand context for local AI…");setAiIdeas([]);
+    setLoading(true);setStatus(writer==="cloud"?"Requesting Cloudflare AI…":"Loading approved brand context for local AI…");setAiIdeas([]);
     try {
-      const result=await generateLocalStudioContent({brandId,task:aiTask,prompt:sourceContent.trim(),existingDraft:caption,platform:aiPlatform,objective,sourceUrl},message=>{if(!controller.signal.aborted)setStatus(message)},controller.signal);
+      const input={brandId,task:aiTask,prompt:sourceContent.trim(),existingDraft:caption,platform:aiPlatform,objective,sourceUrl};
+      const result=writer==="local"?await generateLocalStudioContent(input,message=>{if(!controller.signal.aborted)setStatus(message)},controller.signal):await (async()=>{const response=await fetch("/api/ai/cloudflare",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...input,kind:"content"}),signal:controller.signal});const data=await response.json();if(!response.ok||!data.generated)throw Error(data.error||"Cloud AI unavailable.");return data.generated as Awaited<ReturnType<typeof generateLocalStudioContent>>})();
       if(controller.signal.aborted)return;
       setAiIdeas(result.ideas.length?result.ideas:result.creativeDirections);
       if(aiTask==="ideas"||aiTask==="campaign"){setStatus("Local AI concepts ready. Select a concept to make a draft.");return;}
@@ -359,7 +361,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
       if(result.title)setTitle(result.title);
       setCaption(result.caption);setRationale(result.rationale||"");setHashtags(result.hashtags.join(" "));
       setDraftFeedback(null);setFeedbackStatus("");
-      setStatus("Local AI draft ready. Review and edit before publishing.");
+      setStatus("AI draft ready. Review and edit before publishing.");
     } catch(error) {
       setStatus(controller.signal.aborted?"Local generation cancelled.":error instanceof Error?error.message:"Local AI failed.");
     } finally{
@@ -660,8 +662,8 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
                     <input value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} placeholder="https://…" className="mt-1 block w-full rounded-xl border border-white/[0.08] bg-black/10 px-3 py-3 text-xs text-white outline-none placeholder:text-white/20" />
                   </label>
                 </div>
-                <button type="button" onClick={generate} disabled={loading || (!sourceContent.trim() && !(aiTask === "rewrite" && caption.trim()))} className="bm-action-primary mt-3 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-zinc-950 disabled:opacity-40">{loading ? "Local AI is working…" : aiTask === "ideas" ? "Generate ideas" : aiTask === "campaign" ? "Plan content series" : aiTask === "rewrite" ? "Improve draft" : "Generate a post"}</button>
-                {loading&&localGeneration.current&&<button type="button" onClick={()=>localGeneration.current?.abort()} className="ml-2 rounded-xl border border-white/15 px-3 py-2 text-xs text-white/70">Stop AI</button>}<details className="mt-2 text-[11px] text-white/55"><summary className="cursor-pointer">AI details · on-device</summary><p className="mt-1">The local model uses approved brand context. First use requires a model download. No hosted inference or paid API fallback. Review every output.</p></details>
+                <label className="mt-3 block text-xs">AI engine<select disabled={loading} value={writer} onChange={e=>setWriter(e.target.value as "cloud"|"local")} className="mt-1 block w-full rounded-xl border px-3 py-2"><option value="cloud">Cloudflare AI (administrator-approved pilot)</option><option value="local">Browser-local AI</option></select></label><button type="button" onClick={generate} disabled={loading || (!sourceContent.trim() && !(aiTask === "rewrite" && caption.trim()))} className="bm-action-primary mt-3 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-zinc-950 disabled:opacity-40">{loading ? "AI is working…" : aiTask === "ideas" ? "Generate ideas" : aiTask === "campaign" ? "Plan content series" : aiTask === "rewrite" ? "Improve draft" : "Generate a post"}</button>
+                {loading&&localGeneration.current&&<button type="button" onClick={()=>localGeneration.current?.abort()} className="ml-2 rounded-xl border border-white/15 px-3 py-2 text-xs text-white/70">Stop AI</button>}<details className="mt-2 text-[11px] text-white/55"><summary className="cursor-pointer">AI details</summary><p className="mt-1">Cloudflare mode requires approved pilot access; local mode uses a model download. No automatic paid or local fallback. Review every output.</p></details>
                 {aiIdeas.length > 0 && <div className="mt-3 space-y-2"><p className="text-[10px] font-bold uppercase tracking-wider text-violet-100/60">Suggested concepts</p>{aiIdeas.map((idea, index) => <button key={index} type="button" onClick={() => { setSourceContent(idea); setAiTask("draft"); }} className="block w-full rounded-xl border border-white/[0.08] bg-black/10 p-3 text-left text-xs leading-5 text-white/75 hover:border-violet-300/30">{idea}<span className="mt-1 block text-[10px] text-violet-200/50">Use this idea →</span></button>)}</div>}
                 {rationale && <p className="mt-3 rounded-xl border border-violet-300/10 bg-violet-300/[0.04] p-3 text-xs leading-5 text-violet-100/60"><span className="font-semibold text-violet-100/80">Why this draft:</span> {rationale}</p>}
                 {caption.trim() && <div className="mt-3 flex flex-wrap items-center gap-2">
