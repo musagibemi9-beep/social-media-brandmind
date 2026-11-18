@@ -17,7 +17,7 @@ export function composeDesign(raw:unknown,w:number,h:number,font="Arial"):Design
  const box=(x:number,y:number,width:number,height:number,fill:string)=>layer("rect",{x,y,w:width,h:height,fill});
  const left=w*.08,right=w*.84;
  if(b.layout==="editorial"){
- d.layers.push(box(left,h*.08,right,h*.33,b.accent),layer("rect",{name:"Photo placeholder — replace with image",x:w*.12,y:h*.12,w:w*.76,h:h*.25,fill:b.background,radius:u*.018}),txt("ADD AN IMAGE",w*.17,h*.20,w*.66,h*.08,.032*u,true,ink),txt(b.headline,left,h*.47,right,h*.2,.062*u,true));
+ d.layers.push(box(left,h*.08,right,h*.33,b.accent),layer("rect",{name:"Photo placeholder — replace with image",x:w*.12,y:h*.12,w:w*.76,h:h*.25,fill:b.background,radius:u*.018}),{...txt("ADD AN IMAGE",w*.17,h*.20,w*.66,h*.08,.032*u,true,ink),name:"Editorial image hint"},txt(b.headline,left,h*.47,right,h*.2,.062*u,true));
  }else if(b.layout==="bold"){
  d.layers.push(layer("ellipse",{x:w*.67,y:-h*.05,w:w*.42,h:h*.35,fill:b.accent,opacity:.72}),box(left,h*.13,w*.15,h*.012,b.accent),txt(b.headline,left,h*.28,right,h*.32,.081*u,true));
  }else{
