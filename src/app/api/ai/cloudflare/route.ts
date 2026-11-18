@@ -5,15 +5,16 @@ import {createAdminClient} from "@/lib/supabase/admin";
 import {boundedText, CONTENT_TASKS, validateGeneratedBrandContent, type ContentTask} from "@/lib/ai/generation-contract";
 import {readBrief} from "@/app/dashboard/design-studio/layout-generator";
 import {buildPhotoBrief,readFluxPhoto} from "@/app/dashboard/design-studio/photo-composition";
-import {runWorkersAI,parseModelJSON,cloudReady,CloudFailure} from "@/lib/ai/cloudflare";
+import {runWorkersAI,parseModelJSON,CloudFailure} from "@/lib/ai/cloudflare";
+import {cloudGate,cloudGateMessages} from "@/lib/ai/cloud-gate";
 export const runtime="nodejs";
 export const maxDuration=60;
-const fail=(error:string,status:number)=>NextResponse.json({error},{status,headers:{"Cache-Control":"no-store"}});
+const fail=(error:string,status:number,code?:string)=>NextResponse.json({error,...(code?{code}:{})},{status,headers:{"Cache-Control":"no-store"}});
 export async function POST(request:Request){
  try{
   const auth=await createClient();const {data,error}=await auth.auth.getClaims();
   const userId=data?.claims?.sub;if(error||!userId)return fail("Sign in first.",401);
-  if(!cloudReady()||!String(process.env.BRANDMIND_CLOUD_APPROVED_OPERATORS||"").split(",").map(s=>s.trim()).includes(userId))return fail("Cloud AI is not enabled for this account. An authorized administrator must review and activate the pilot.",503);
+  const gate=cloudGate(process.env,userId);if(gate!=="CLOUD_READY")return fail(cloudGateMessages[gate],gate==="CLOUD_OPERATOR_NOT_APPROVED"?403:503,gate);
   if(!request.headers.get("content-type")?.includes("application/json"))return fail("JSON required.",415);
   const text=await request.text();if(text.length>16000)return fail("Brief exceeds request limit.",413);
   const body=JSON.parse(text);if(!body||typeof body!=="object"||Array.isArray(body))return fail("Invalid request.",400);
@@ -26,7 +27,7 @@ export async function POST(request:Request){
   const admin=createAdminClient();
   const reserve=async()=>{
    const {data,error}=await admin.rpc("reserve_brandmind_cloud_ai",{p_user:userId,p_kind:kind});
-   if(error)throw new CloudFailure("Usage safeguards are not configured. No cloud request was sent.",503);
+   if(error){console.error("Cloud AI quota reservation unavailable",{code:error.code});throw new CloudFailure("Database quota safeguards are unavailable. No cloud request was sent. Contact the administrator.",503);}
    if(data!==true)throw new CloudFailure("Pilot daily usage limit reached. No cloud request was sent.",429);
   };
   if(kind==="image"){
