@@ -1,35 +1,41 @@
 import Link from 'next/link'
-import {PostingDemo} from '@/components/marketing/social-story'
-import { signup,loginWithGoogle } from '@/app/login/actions'
+import { signup, loginWithGoogle } from '@/app/login/actions'
 
 type SignupPageProps = { searchParams: Promise<{ error?: string }> }
 
-function BrandMark() {
-  return <div className="flex items-center gap-3"><div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#1B3764] shadow-lg shadow-[0_10px_30px_rgba(27,55,100,0.25)]"><svg viewBox="0 0 40 40" aria-hidden="true" className="h-8 w-8"><path d="M9 6h13c9 0 14 5 14 12 0 5-3 9-8 11l6 5H22l-7-7V17h8c3 0 5-1 5-4s-2-4-5-4h-6v22H9z" fill="white"/><path d="M8 29l8-8 6 6-7 7c-3 2-6 0-7-2z" fill="#F39530"/></svg></div><div><p className="text-xl font-extrabold tracking-tight text-slate-950">Brand<span className="text-[#1B3764]">Mind</span></p><p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-slate-400">Social growth, simplified</p></div></div>
-}
+const fieldClass = "w-full rounded-md border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
 
 export default async function SignupPage({ searchParams }: SignupPageProps) {
   const params = await searchParams
   return (
-    <main className="bm-signup-story bm-auth-experience bm-auth-page min-h-screen text-slate-900 lg:grid lg:grid-cols-[1.05fr_.95fr]">
-      <section className="bm-auth-story relative hidden min-h-screen overflow-hidden bg-[#1B3764] px-12 py-10 text-white lg:flex lg:flex-col lg:justify-between xl:px-20">
-        <div className="bm-auth-depth" aria-hidden="true"/>
-        <div className="relative z-10 bm-auth-brand"><BrandMark/></div>
-        <div className="relative z-10 bm-auth-demo-story"><p className="bm-auth-story-kicker">GET YOUR TIME BACK</p><h1>Post once. <span>Do more.</span></h1><p>Move from repeated uploads to one connected workflow.</p><PostingDemo/></div><p className="relative z-10 text-xs text-white/60">Try the sample or focus Create account to see the difference.</p>
+    <main className="min-h-screen bg-white text-slate-900">
+      <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
+        <Link href="/" className="inline-flex items-center gap-2 text-lg font-bold tracking-tight text-[#1B3764]" aria-label="BrandMind home">
+          <span className="grid h-9 w-9 place-items-center rounded-md bg-[#1B3764]">
+            <svg viewBox="0 0 40 40" className="h-7 w-7" aria-hidden="true"><path d="M9 6h13c9 0 14 5 14 12 0 5-3 9-8 11l6 5H22l-7-7V17h8c3 0 5-1 5-4s-2-4-5-4h-6v22H9z" fill="white"/><path d="M8 29l8-8 6 6-7 7c-3 2-6 0-7-2z" fill="#F39530"/></svg>
+          </span>BrandMind
+        </Link>
+        <Link href="/" className="text-sm text-slate-600 hover:text-blue-700">Home</Link>
+      </header>
+      <section className="mx-auto w-full max-w-[420px] px-6 pb-12 pt-8 sm:pt-14">
+        <h1 className="mb-7 text-2xl font-semibold tracking-tight text-slate-900">Create your account</h1>
+        {params.error && <div role="alert" className="mb-5 rounded-md border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{params.error}</div>}
+        <form action={signup} className="space-y-4">
+          <div><label htmlFor="email" className="mb-1.5 block text-sm font-medium">Email</label><input id="email" name="email" type="email" required autoComplete="email" placeholder="you@example.com" className={fieldClass}/></div>
+          <div><label htmlFor="password" className="mb-1.5 block text-sm font-medium">Password</label><input id="password" name="password" type="password" required minLength={6} autoComplete="new-password" placeholder="At least 6 characters" className={fieldClass}/></div>
+          <div><label htmlFor="confirmation" className="mb-1.5 block text-sm font-medium">Confirm password</label><input id="confirmation" name="confirmation" type="password" required minLength={6} autoComplete="new-password" placeholder="Enter your password again" className={fieldClass}/></div>
+          <button type="submit" className="w-full rounded-md bg-[#3157D5] px-4 py-3 text-sm font-semibold text-white hover:bg-[#2446B4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">Create account</button>
+        </form>
+        <div className="my-5 flex items-center gap-3 text-xs text-slate-500"><span className="h-px flex-1 bg-slate-200"/>or<span className="h-px flex-1 bg-slate-200"/></div>
+        <form action={loginWithGoogle}>
+          <button type="submit" className="flex w-full items-center justify-center gap-3 rounded-md border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
+            <svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.9-.4-4.3H24v8.2h11a9.4 9.4 0 0 1-4.1 6.2l6.6 5.1c3.9-3.6 6.1-8.9 6.1-15.2z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.3l-6.6-5.1c-1.8 1.2-4.1 1.9-6.9 1.9-5.3 0-9.8-3.6-11.4-8.4L5.8 33.4A20 20 0 0 0 24 44z"/><path fill="#FBBC05" d="M12.6 28.1a12 12 0 0 1 0-8.2L5.8 14.6a20 20 0 0 0 0 18.8z"/><path fill="#EA4335" d="M24 11.5c3 0 5.6 1 7.7 3l5.8-5.8A19.3 19.3 0 0 0 24 4 20 20 0 0 0 5.8 14.6l6.8 5.3c1.6-4.8 6.1-8.4 11.4-8.4z"/></svg>
+            Sign up with Google
+          </button>
+        </form>
+        <p className="mt-6 text-center text-sm text-slate-600">Already have an account? <Link href="/login" className="font-semibold text-blue-700 hover:underline">Sign in</Link></p>
+        <nav aria-label="Legal" className="mt-8 flex justify-center gap-4 text-xs text-slate-500"><Link href="/privacy" className="hover:underline">Privacy</Link><Link href="/terms" className="hover:underline">Terms</Link></nav>
       </section>
-      <section className="bm-auth-entry flex min-h-screen items-center justify-center px-5 py-10 sm:px-8"><div className="w-full max-w-md"><div className="mb-10 lg:hidden"><BrandMark/></div>
-        <Link href="/" className="bm-auth-home-link" aria-label="Return to BrandMind home"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m3 10 9-7 9 7v10h-6v-7H9v7H3z" strokeLinejoin="round"/></svg> Home</Link><div className="bm-auth-card rounded-[28px] border border-slate-200/80 bg-white p-7 shadow-[0_24px_80px_rgba(28,55,120,.10)] sm:p-10">
-          <div className="mb-8"><p className="bm-auth-form-eyebrow">GET STARTED</p><h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-950">Create your account</h2><p className="mt-3 text-sm leading-6 text-slate-500">Start creating, scheduling and managing your connected social media.</p></div>
-          {params.error && <div role="alert" className="mb-5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{params.error}</div>}
-          <form action={signup} className="space-y-5">
-            <div><label htmlFor="email" className="mb-2 block text-sm font-semibold text-slate-700">Work email</label><input id="email" name="email" type="email" required autoComplete="email" placeholder="you@company.com" className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1B3764] focus:bg-white focus:ring-4 focus:ring-[#1B3764]/10"/></div>
-            <div><label htmlFor="password" className="mb-2 block text-sm font-semibold text-slate-700">Password</label><input id="password" name="password" type="password" required minLength={6} autoComplete="new-password" placeholder="At least 6 characters" className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1B3764] focus:bg-white focus:ring-4 focus:ring-[#1B3764]/10"/></div>
-            <div><label htmlFor="confirmation" className="mb-2 block text-sm font-semibold text-slate-700">Confirm password</label><input id="confirmation" name="confirmation" type="password" required minLength={6} autoComplete="new-password" placeholder="Enter your password again" className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1B3764] focus:bg-white focus:ring-4 focus:ring-[#1B3764]/10"/></div>
-            <button data-save-time type="submit" className="group flex w-full items-center justify-center gap-2 rounded-xl bg-[#1B3764] px-4 py-3.5 text-sm font-bold text-white shadow-lg shadow-[0_10px_30px_rgba(27,55,100,0.20)] transition hover:-translate-y-0.5 hover:shadow-xl focus:outline-none focus:ring-4 focus:ring-[#F39530]/20">Create account <span aria-hidden="true" className="transition group-hover:translate-x-1">→</span></button>
-          </form><form action={loginWithGoogle} className="mt-4"><button type="submit" className="w-full rounded-xl border border-[#1B3764] px-4 py-3 text-sm font-bold text-[#1B3764]">Sign up with Google</button></form>
-          <p className="mt-7 text-center text-sm text-slate-500">Already have an account? <Link href="/login" className="font-bold text-[#1B3764] hover:text-[#1B3764]">Sign in</Link></p>
-        </div><p className="mt-6 text-center text-xs text-slate-400">Built for clear workflows and secure collaboration.</p><p className="bm-auth-back"><Link href="/">← Back to BrandMind website</Link></p>
-      </div></section>
     </main>
   )
 }
