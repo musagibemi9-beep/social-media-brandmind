@@ -29,14 +29,14 @@ type DashboardShellProps = {
 const mainNavigation = [
   { label: "Home", href: "/dashboard", icon: "⌂" },
   { label: "Create", href: "/dashboard/content-studio", icon: "✦" },
-  { label: "Design Studio", href: "/dashboard/design-studio", icon: "◇" },
+  { label: "Library", href: "/dashboard/content", icon: "▣" },
   { label: "Calendar", href: "/dashboard/calendar", icon: "◷" },
   { label: "Accounts", href: "/dashboard/social-accounts", icon: "◎" },
   { label: "Analytics", href: "/dashboard/analytics", icon: "◒" },
 ];
 const advancedNavigation = [
   { label: "Ideation Studio", href: "/ideation-studio", icon: "✳", newTab: true },
-  { label: "Library", href: "/dashboard/content", icon: "▣" },
+  { label: "Design Studio", href: "/dashboard/design-studio", icon: "◇" },
   { label: "AI Agents", href: "/dashboard/agents", icon: "✧" },
   { label: "Brands", href: "/dashboard/brands", icon: "◇" },
   { label: "Plans", href: "/dashboard/plans", icon: "◈" },
@@ -219,16 +219,7 @@ export default function DashboardShell({
   ).slice(0, 18);
 
   return (
-    <div className="bm-app min-h-screen" data-theme={theme} data-design-system="royal-studio">
-      <div className="bm-scroll-progress" aria-hidden="true"><span /></div>
-      <div className="bm-social-atmosphere" aria-hidden="true">
-        <span className="bm-social-float bm-social-float--instagram">◎</span>
-        <span className="bm-social-float bm-social-float--linkedin">in</span>
-        <span className="bm-social-float bm-social-float--tiktok">♪</span>
-        <span className="bm-social-float bm-social-float--facebook">f</span>
-        <span className="bm-social-float bm-social-float--x">𝕏</span>
-        <span className="bm-social-float bm-social-float--pinterest">P</span>
-      </div>
+    <div className="bm-app min-h-screen" data-theme={theme} data-design-system="publishing-workspace">
       <div className="flex min-h-screen">
         <aside aria-label="BrandMind primary navigation" className="bm-sidebar bm-control-dock hidden w-[222px] shrink-0 border-r border-white/[0.07] bg-[#0a0b0f]/95 lg:flex lg:flex-col">
           <div className="bm-dock-brand px-5 pb-6 pt-6">
@@ -236,7 +227,7 @@ export default function DashboardShell({
               <span className="bm-brandmark flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[14px] border border-white/10 bg-white p-1 shadow-[0_0_35px_rgba(167,139,250,.18)]"><Image src="/brandmind-logo.webp" alt="BrandMind logo" width={36} height={36} priority className="h-full w-full object-contain" /></span>
               <span>
                 <p className="bm-brand-wordmark text-[17px] font-bold tracking-[-0.03em]">BrandMind</p>
-                <p className="bm-dock-attribution mt-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-white/35">POWERED BY PHOTEX</p><p className="bm-dock-purpose">Social media OS</p>
+                <p className="bm-dock-attribution mt-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-white/35">POWERED BY PHOTEX</p>
               </span>
             </Link>
           </div>
@@ -336,7 +327,7 @@ export default function DashboardShell({
               </div>
               <button type="button" onClick={() => setSearchOpen(true)} aria-label="Search BrandMind (Ctrl or Command K)" className="bm-top-search mx-auto hidden w-full max-w-[560px] items-center rounded-2xl border border-white/[0.09] bg-white/[0.035] px-4 py-2.5 text-left text-sm text-white/35 shadow-[inset_0_1px_0_rgba(255,255,255,.03)] transition hover:border-white/[0.14] hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 lg:flex">
                 <span className="mr-3 text-white/45">⌕</span>
-                Search posts, brands, channels…
+                Search pages, brands, channels…
                 <span className="ml-auto rounded-md border border-white/10 px-1.5 py-0.5 text-[9px] text-white/25">Ctrl K</span>
               </button>
               <div className="bm-topbar-actions ml-auto flex items-center gap-2.5">
@@ -378,7 +369,7 @@ export default function DashboardShell({
                   {notificationsOpen && <div role="dialog" aria-label="Workspace status" className="absolute right-0 top-[calc(100%+10px)] z-[80] w-[min(88vw,320px)] rounded-2xl border border-white/10 bg-[#101219] p-4 shadow-[0_24px_70px_rgba(0,0,0,.45)]"><div className="flex items-center justify-between"><p className="text-sm font-semibold text-white">Workspace status</p><button type="button" onClick={() => setNotificationsOpen(false)} className="rounded-md px-2 py-1 text-white/40 hover:bg-white/5" aria-label="Close notifications">×</button></div><div className="mt-3 flex gap-3 rounded-xl border border-white/[0.07] bg-white/[0.025] p-3"><span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-cyan-300" /><div><p className="text-xs font-semibold text-white/80">{visibleAccounts.length} connected channel{visibleAccounts.length===1?"":"s"}</p><p className="mt-1 text-[11px] leading-5 text-white/40">{visibleAccounts.length ? "Review account health and publishing permissions before scheduling." : "Connect a social account to unlock publishing and channel-level status."}</p><Link href={accountsUrl} onClick={() => setNotificationsOpen(false)} className="mt-2 inline-flex text-[11px] font-semibold text-cyan-200 hover:text-white">Review accounts →</Link></div></div><p className="mt-3 text-[10px] leading-4 text-white/25">This panel shows account setup status only; it does not claim to monitor live provider incidents.</p></div>}
                 </div>
                 <Link href="/dashboard/content-studio" className="bm-action-primary bm-top-create bm-primary-button rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 shadow-[0_8px_30px_rgba(255,255,255,.08)] transition hover:-translate-y-0.5 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#08090c]">
-                  + Create
+                  + New post
                 </Link>
               </div>
             </div>
