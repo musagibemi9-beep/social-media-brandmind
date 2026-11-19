@@ -133,28 +133,15 @@ export default async function AnalyticsPage() {
   const compactNumber = (value: number) => new Intl.NumberFormat("en", { notation: value >= 10000 ? "compact" : "standard", maximumFractionDigits: 1 }).format(value);
 
   return (
-    <main className="bm-analytics min-h-[calc(100vh-4.25rem)] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-      <div className="bm-analytics-inner mx-auto max-w-[1480px]">
+    <main className="bm-analytics bm-report-workspace min-h-[calc(100vh-4.25rem)] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+      <div className="bm-analytics-inner mx-auto max-w-[1700px]">
         <nav className="bm-analytics-breadcrumb" aria-label="Breadcrumb">
           <Link href="/dashboard">Dashboard</Link><span aria-hidden="true">/</span><span aria-current="page">Analytics</span>
           <Link href="/dashboard/calendar" className="bm-analytics-breadcrumb-calendar">Calendar</Link>
         </nav>
-        <header className="bm-analytics-hero">
-          <div className="bm-analytics-hero-copy">
-            <span className="bm-analytics-eyebrow"><span className="bm-live-dot" /> PERFORMANCE STUDIO / OVERVIEW</span>
-            <h1>See what <span>works.</span></h1>
-            <p>Performance and publishing across your connected brands.</p>
-            <div className="bm-analytics-actions">
-              <Link href="/dashboard/content-studio" className="bm-analytics-primary">＋ Create <span>↗</span></Link>
-              <Link href="/dashboard/social-accounts" className="bm-analytics-secondary">Accounts →</Link>
-              <AnalyticsSyncButton disabledReason={providerBackendConfigured ? undefined : "Provider syncing is not configured for this preview."} />
-            </div>
-          </div>
-          <div className="bm-hero-orbit" aria-hidden="true">
-            <div className="bm-orbit-ring bm-orbit-ring-one" /><div className="bm-orbit-ring bm-orbit-ring-two" />
-            <span className="bm-orbit-node node-a">◎</span><span className="bm-orbit-node node-b">in</span><span className="bm-orbit-node node-c">♪</span>
-            <div className="bm-orbit-core"><span>BM</span><small>IN MOTION</small></div>
-          </div>
+        <header className="bm-report-heading">
+          <div><h1>Analytics</h1><p>{activeWorkspace?.name ?? "Workspace"} · Social performance and publishing</p></div>
+          <div className="bm-report-actions"><Link href="/dashboard/social-accounts" className="bm-analytics-secondary">Accounts</Link><AnalyticsSyncButton disabledReason={providerBackendConfigured ? undefined : "Provider syncing is not configured."}/></div>
         </header>
 
         {providerAnalyticsUnavailable && (
@@ -168,7 +155,7 @@ export default async function AnalyticsPage() {
         <>
           <section className="bm-analytics-metrics" aria-label="Content overview">
             <MetricCard label="Posts" value={all.length} detail="Across this workspace" tone="violet" icon="✳" />
-            <MetricCard label="Drafts" value={count("draft")} detail="Ready for your next move" tone="orange" icon="✎" />
+            <MetricCard label="Drafts" value={count("draft")} detail="Unpublished drafts" tone="orange" icon="✎" />
             <MetricCard label="Scheduled" value={count("scheduled")} detail="Waiting in the queue" tone="cyan" icon="◷" />
             <MetricCard label="Published" value={count("published")} detail={`${publishedThisMonth} published this month`} tone="green" icon="↗" />
           </section>
@@ -258,7 +245,7 @@ export default async function AnalyticsPage() {
             <div className="bm-panel-heading">
               <div>
                 <span className="bm-analytics-eyebrow">PERFORMANCE INTELLIGENCE</span>
-                <h2>What content is working</h2>
+                <h2>Top content performance</h2>
                 <p>Ranked from real synced provider engagement—not guesses or placeholder scores.</p>
               </div>
               <span className="bm-count-pill">{performanceIntelligence.measuredPosts} measured</span>
@@ -313,7 +300,7 @@ export default async function AnalyticsPage() {
               <div className="bm-panel-heading"><div><span className="bm-analytics-eyebrow">YOUR RHYTHM</span><h2>Publishing activity</h2><p>Last seven days</p></div><span className="bm-panel-icon violet">⌁</span></div>
               <div className="bm-activity-legend"><span><i className="legend-created" /> Content created</span><span><i className="legend-published" /> Destinations published</span></div>
               <div className="bm-bar-chart" role="img" aria-label="Bar chart showing daily content created and destinations published over the last seven days">
-                {weeklyActivity.map((day) => <div className="bm-bar-day" key={day.label}><div className="bm-bars"><span className="bm-bar bm-bar-created" style={{ height: `${Math.max(day.created ? 8 : 3, day.created / maxActivity * 100)}%` }} title={`${day.created} created`} /><span className="bm-bar bm-bar-published" style={{ height: `${Math.max(day.sent ? 8 : 3, day.sent / maxActivity * 100)}%` }} title={`${day.sent} published`} /></div><span className="bm-bar-label">{day.label}</span></div>)}
+                {weeklyActivity.map((day) => <div className="bm-bar-day" key={day.label}><div className="bm-bars"><span className="bm-bar bm-bar-created" style={{ height: `${day.created / maxActivity * 100}%` }} title={`${day.created} created`} /><span className="bm-bar bm-bar-published" style={{ height: `${day.sent / maxActivity * 100}%` }} title={`${day.sent} published`} /></div><span className="bm-bar-label">{day.label}</span></div>)}
               </div>
               <div className="bm-chart-footnote"><span className="bm-live-dot" /> Live from your workspace records <span className="bm-footnote-period">LAST 7 DAYS</span></div>
             </article>
@@ -330,7 +317,7 @@ export default async function AnalyticsPage() {
 
           <section className="bm-analytics-bottom-grid">
             <article className="bm-analytics-panel bm-channels-panel">
-              <div className="bm-panel-heading"><div><span className="bm-analytics-eyebrow">DISTRIBUTION</span><h2>Your channels</h2><p>Results by platform</p></div><span className="bm-count-pill">{platforms.length} channels</span></div>
+              <div className="bm-panel-heading"><div><span className="bm-analytics-eyebrow">DISTRIBUTION</span><h2>Channel performance</h2><p>Results by platform</p></div><span className="bm-count-pill">{platforms.length} channels</span></div>
               {platforms.length ? <div className="bm-channel-list">{platforms.map((platform, index) => {
                 const platformAccounts = accounts.filter((account) => account.platform === platform);
                 const platformTargets = targets.filter((target) => platformAccounts.some((account) => account.id === target.social_account_id));
@@ -409,7 +396,7 @@ export default async function AnalyticsPage() {
             )}
           </section>
 
-          <section className="bm-data-boundary"><div><span className="bm-analytics-eyebrow">TRANSPARENT BY DESIGN</span><h2>What BrandMind knows today</h2><p>Workflow data and synced post performance are stored in your workspace. Provider coverage expands as permissions are added.</p></div><div className="bm-boundary-chips"><span><i className="state-available" /> Content workflow</span><span><i className="state-available" /> Social performance</span><span className="bm-workspace-chip">{activeWorkspace?.name ?? "No workspace"}</span></div></section>
+          <section className="bm-data-boundary"><div><span className="bm-analytics-eyebrow">TRANSPARENT BY DESIGN</span><h2>Data coverage</h2><p>Workflow data and synced post performance are stored in your workspace. Provider coverage expands as permissions are added.</p></div><div className="bm-boundary-chips"><span><i className="state-available" /> Content workflow</span><span><i className="state-available" /> Social performance</span><span className="bm-workspace-chip">{activeWorkspace?.name ?? "No workspace"}</span></div></section>
         </>
       </div>
     </main>
@@ -417,7 +404,7 @@ export default async function AnalyticsPage() {
 }
 
 function MetricCard({ label, value, detail, tone, icon }: { label: string; value: number | string; detail: string; tone: string; icon: string }) {
-  return <article className={`bm-metric-card tone-${tone}`}><div className="bm-metric-top"><span>{label}</span><i>{icon}</i></div><strong>{value}</strong><p>{detail}</p><div className="bm-metric-spark" aria-hidden="true"><span /><span /><span /><span /><span /><span /><span /></div></article>;
+  return <article className={`bm-metric-card tone-${tone}`}><div className="bm-metric-top"><span>{label}</span><i>{icon}</i></div><strong>{value}</strong><p>{detail}</p></article>;
 }
 function EmptyState({ title, detail }: { title: string; detail: string }) {
   return <div className="bm-empty-state"><span>✦</span><strong>{title}</strong><p>{detail}</p></div>;
