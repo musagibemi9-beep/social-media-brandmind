@@ -18,6 +18,9 @@ export default function PublicMotion(){
   const main=root.querySelector<HTMLElement>("main");
   const hero=main?.querySelector<HTMLElement>(".bm-public-hero,.bm-site-subhero");
   if(!enabled||!hero)return;
+  if(hero.classList.contains("bm-social-hero")){
+   let raf=0;const draw=()=>{raf=0;const rect=hero.getBoundingClientRect();const p=Math.max(0,Math.min(1,-rect.top/Math.max(1,rect.height*.65)));hero.style.setProperty("--bm-social-travel",String(p));};const schedule=()=>{if(!raf)raf=requestAnimationFrame(draw)};window.addEventListener("scroll",schedule,{passive:true});window.addEventListener("resize",schedule,{passive:true});schedule();return()=>{cancelAnimationFrame(raf);window.removeEventListener("scroll",schedule);window.removeEventListener("resize",schedule);hero.style.removeProperty("--bm-social-travel");delete root.dataset.cinema};
+  }
   const canvas=document.createElement("canvas"); canvas.className="bm-depth-canvas";canvas.setAttribute("aria-hidden","true");
   const context=canvas.getContext("2d");if(!context)return;const ctx=context;
   hero.prepend(canvas);hero.classList.add("bm-depth-ready");
