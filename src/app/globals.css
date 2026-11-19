@@ -3569,3 +3569,27 @@ body {
 .bm-app .bm-operational-home a:hover{transform:none!important}
 @media(max-width:900px){.bm-app .bm-operational-home{padding:18px 14px 28px}.bm-app .bm-operational-home .bm-oh-grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:560px){.bm-app .bm-operational-home .bm-oh-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.bm-app .bm-operational-home .bm-oh-metrics>a:nth-child(2){border-right:0}.bm-app .bm-operational-home .bm-oh-metrics>a:nth-child(-n+2){border-bottom:1px solid #e9ecf1}.bm-app .bm-operational-home .bm-oh-thumb{height:40px;width:40px}.bm-app .bm-operational-home .bm-oh-post{gap:8px;padding:10px}.bm-app .bm-operational-home .bm-oh-heading{gap:8px}.bm-app .bm-operational-home .bm-oh-alert{align-items:flex-start;flex-direction:column}}
+
+
+/* Publishing composer — compact two-column editor */
+.bm-app .bm-publishing-composer .bm-studio-phase2-frame{max-width:1360px!important;width:100%}
+.bm-app .bm-publishing-composer .bm-studio-phase2-header{padding-bottom:12px!important;flex-wrap:wrap;gap:10px}
+.bm-app .bm-publishing-composer .bm-studio-phase2-header h1{font-size:22px!important;font-weight:650;color:#202938!important;line-height:1.25}
+.bm-app .bm-publishing-composer .bm-studio-flow{margin-top:16px!important}
+.bm-app .bm-publishing-composer .bm-compose-grid{display:grid!important;grid-template-columns:minmax(0,1.45fr) minmax(290px,1fr)!important;gap:16px!important;align-items:start}
+.bm-app .bm-publishing-composer .bm-compose-editor,.bm-app .bm-publishing-composer .bm-compose-preview,.bm-app .bm-publishing-composer .bm-compose-account-step,.bm-app .bm-publishing-composer .bm-studio-flow>section,.bm-app .bm-publishing-composer .bm-studio-flow>details{border:1px solid #e0e4eb!important;border-radius:7px!important;background:#fff!important;box-shadow:none!important;padding:16px!important;min-width:0;animation:none!important}
+.bm-app .bm-publishing-composer .bm-compose-editor h2,.bm-app .bm-publishing-composer .bm-compose-account-step h2{font-size:17px!important;color:#202938!important;font-weight:650}
+.bm-app .bm-publishing-composer .bm-compose-connected-channels{margin:12px 0 0!important;padding:8px 0!important;border:0!important;background:transparent!important}
+.bm-app .bm-publishing-composer .bm-composer-caption{min-height:230px!important;padding:12px!important;font-size:14px!important;line-height:1.65!important;border-radius:5px!important}
+.bm-app .bm-publishing-composer .bm-compose-preview>summary{font-size:14px!important;color:#202938!important;font-weight:600}
+.bm-app .bm-publishing-composer .bm-compose-preview>section{padding:0!important;border:0!important;box-shadow:none!important;margin-top:8px!important}
+.bm-app .bm-publishing-composer .bm-composer-preview-body{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:12px!important}
+.bm-app .bm-publishing-composer .bm-social-feed-mockup{max-width:400px!important;border-radius:6px!important;background:#fff!important;box-shadow:none!important;border:1px solid #e0e4eb!important}
+.bm-app .bm-publishing-composer .bm-composer-preview-body>div:last-child{border-radius:5px!important;padding:10px!important;box-shadow:none!important}
+.bm-app .bm-publishing-composer .bm-compose-destination{border-radius:5px!important;box-shadow:none!important;padding:10px!important}
+.bm-app .bm-publishing-composer .bm-compose-destination[data-selected="true"]{border-color:#3157d5!important;background:#edf2ff!important}
+.bm-app .bm-publishing-composer .bm-composer-actions{gap:8px!important;padding-top:12px!important}
+.bm-app .bm-publishing-composer button,.bm-app .bm-publishing-composer input:not([type="checkbox"]),.bm-app .bm-publishing-composer select{border-radius:5px!important}
+.bm-app .bm-publishing-composer button:hover:not(:disabled),.bm-app .bm-publishing-composer a:hover{transform:none!important}
+@media(max-width:1100px){.bm-app .bm-publishing-composer .bm-compose-grid{grid-template-columns:minmax(0,1fr)!important}}
+@media(max-width:600px){.bm-app .bm-publishing-composer .bm-compose-editor,.bm-app .bm-publishing-composer .bm-compose-preview,.bm-app .bm-publishing-composer .bm-compose-account-step{padding:12px!important}.bm-app .bm-publishing-composer .bm-composer-caption{min-height:180px!important}}
