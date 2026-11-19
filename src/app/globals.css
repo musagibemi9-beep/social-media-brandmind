@@ -3486,3 +3486,35 @@ body {
   .bm-app aside.hidden { display:none !important; }
   .bm-app header.sticky > div { padding-left:16px !important; padding-right:16px !important; }
 }
+
+
+/* Publishing workspace — compact application chrome */
+.bm-app[data-design-system="publishing-workspace"] {
+  --bm-radius: 8px;
+  --bm-radius-sm: 6px;
+}
+.bm-app[data-design-system="publishing-workspace"] .bm-sidebar.bm-control-dock {
+  width: 216px !important;
+  flex: 0 0 216px !important;
+}
+.bm-app[data-design-system="publishing-workspace"] .bm-dock-brand {padding:16px 16px 14px !important;}
+.bm-app[data-design-system="publishing-workspace"] .bm-brandmark {width:32px;height:32px;border-radius:6px !important;box-shadow:none !important;}
+.bm-app[data-design-system="publishing-workspace"] .bm-dock-attribution {letter-spacing:.06em;font-size:9px;}
+.bm-app[data-design-system="publishing-workspace"] .bm-workspace-area {padding:0 12px 10px !important;}
+.bm-app[data-design-system="publishing-workspace"] .bm-workspace-switcher {padding:10px !important;border-radius:6px !important;box-shadow:none !important;}
+.bm-app[data-design-system="publishing-workspace"] .bm-dock-navigation {padding:0 8px 12px !important;}
+.bm-app[data-design-system="publishing-workspace"] .bm-nav-link {min-height:36px !important;padding:7px 10px !important;border-radius:5px !important;font-weight:500 !important;gap:10px;}
+.bm-app[data-design-system="publishing-workspace"] .bm-dock-navigation .bm-nav-link[aria-current="page"] {background:#eaf0ff !important;border-color:transparent !important;box-shadow:inset 3px 0 #3157d5 !important;}
+.bm-app[data-design-system="publishing-workspace"] .bm-nav-link[aria-current="page"] > span:last-child.rounded-full {display:none;}
+.bm-app[data-design-system="publishing-workspace"] .bm-dock-section-label {font-size:10px;letter-spacing:.035em;font-weight:600;}
+.bm-app[data-design-system="publishing-workspace"] .bm-dock-channels {margin-top:20px !important;}
+.bm-app[data-design-system="publishing-workspace"] .bm-connected-account {padding:5px 8px !important;min-height:36px !important;border-radius:5px !important;}
+.bm-app[data-design-system="publishing-workspace"] .bm-dock-profile-card {border:0 !important;border-radius:0 !important;box-shadow:none !important;padding:3px !important;}
+.bm-app[data-design-system="publishing-workspace"] .bm-topbar.sticky {height:56px !important;backdrop-filter:none !important;background:#fff !important;}
+.bm-app[data-design-system="publishing-workspace"] .bm-topbar .bm-topbar-inner {height:56px !important;padding-inline:20px !important;}
+.bm-app[data-design-system="publishing-workspace"] .bm-top-search {max-width:340px;border-radius:6px !important;padding:7px 12px !important;box-shadow:none !important;}
+.bm-app[data-design-system="publishing-workspace"] .bm-topbar .bm-action-primary {border-radius:5px !important;padding:8px 14px !important;font-size:13px !important;}
+.bm-app[data-design-system="publishing-workspace"] .bm-topbar button {border-radius:5px !important;}
+.bm-app[data-design-system="publishing-workspace"] .bm-nav-link:hover,.bm-app[data-design-system="publishing-workspace"] .bm-topbar a:hover,.bm-app[data-design-system="publishing-workspace"] .bm-topbar button:hover {transform:none !important;}
+.bm-app[data-design-system="publishing-workspace"] main {min-height:calc(100vh - 56px);}
+@media(max-width:1023px){.bm-app[data-design-system="publishing-workspace"] .bm-sidebar.bm-control-dock {display:none !important;}.bm-app[data-design-system="publishing-workspace"] .bm-topbar .bm-topbar-inner {padding-inline:12px !important;}}
