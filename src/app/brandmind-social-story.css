@@ -208,3 +208,44 @@
 .bm-site .bm-journey-guide{display:none!important}
 @media(max-width:950px){.bm-site .bm-public-hero-inner{grid-template-columns:1fr;gap:28px}.bm-site .bm-public-sample{max-width:620px}.bm-site .bm-public-feature-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.bm-site .bm-public-hero{padding:45px 0}.bm-site .bm-public-section{padding:38px 0}.bm-site .bm-public-split,.bm-site .bm-public-audiences{grid-template-columns:1fr;gap:18px}.bm-site .bm-public-sample-body{grid-template-columns:64px minmax(0,1fr)}.bm-site .bm-public-sample-body>div{padding:6px}.bm-site .bm-public-sample-grid>div{height:45px;padding:2px}}
+
+
+/* Photex-inspired cinematic entrance and scroll perspective */
+.bm-site.bm-cinema-site{--site-navy:#1b3764;--site-accent:#f39530;--site-ink:#152a43;--site-copy:#52647a;background:#f8f8f5}
+.bm-cinema-site .bm-site-header{border-bottom:1px solid #d9dfe6!important;background:#fcfcfa!important}
+.bm-cinema-site .bm-site-header-inner{min-height:78px}
+.bm-cinema-site .bm-site-nav a{position:relative}
+.bm-cinema-site .bm-site-nav a::after{content:"";position:absolute;bottom:-7px;left:0;right:0;height:2px;background:#f39530;transform:scaleX(0);transform-origin:left;transition:transform .28s ease}
+.bm-cinema-site .bm-site-nav a:hover::after,.bm-cinema-site .bm-site-nav a[aria-current="page"]::after{transform:scaleX(1)}
+.bm-cinema-site .bm-public-hero,.bm-cinema-site .bm-site-subhero{position:relative;isolation:isolate;overflow:clip;background:#0a2037!important;background-image:radial-gradient(ellipse at 75% 48%,#29496c,#102943 45%,#061323 88%)!important;color:#fff!important;border:0!important;padding:0!important}
+.bm-cinema-site .bm-depth-canvas{position:absolute;left:0;top:0;z-index:-1;pointer-events:none;display:block}
+.bm-cinema-site .bm-public-hero::after,.bm-cinema-site .bm-site-subhero::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#071526e8,#07152699 49%,#0715260a 90%);pointer-events:none}
+.bm-cinema-site .bm-public-hero-inner,.bm-cinema-site .bm-site-subhero>.bm-site-container{position:relative;min-height:calc(92svh - 78px);padding-block:clamp(55px,9vw,118px);align-content:center}
+.bm-cinema-site .bm-public-hero-inner{grid-template-columns:minmax(0,1fr) minmax(0,.85fr);gap:clamp(30px,5vw,90px)}
+.bm-cinema-site .bm-public-hero h1,.bm-cinema-site .bm-site-subhero h1{font-size:clamp(42px,6.4vw,98px)!important;line-height:.99!important;letter-spacing:-.065em!important;font-weight:800!important;color:#fff!important;margin:20px 0!important;max-width:950px;text-shadow:0 12px 60px #0004}
+.bm-cinema-site .bm-site-subhero h1 span{color:#f39530!important}
+.bm-cinema-site .bm-public-kicker,.bm-cinema-site .bm-site-subhero .bm-site-eyebrow{color:#ffc888!important;letter-spacing:.17em!important;font-size:11px!important}
+.bm-cinema-site .bm-public-lead,.bm-cinema-site .bm-site-subhero>.bm-site-container>p:not(.bm-site-eyebrow){color:#e5edf5!important;line-height:1.8!important;max-width:580px}
+.bm-cinema-site .bm-public-primary,.bm-cinema-site .bm-site-subhero .bm-site-button:not(.bm-site-button-outline){background:#f39530!important;border-color:#f39530!important;color:#10213b!important;border-radius:2px!important}
+.bm-cinema-site .bm-public-secondary,.bm-cinema-site .bm-site-subhero .bm-site-button-outline{border-color:#ffffff66!important;color:#fff!important;background:transparent!important;border-radius:2px!important}
+.bm-cinema-site .bm-public-hero .bm-social-strip>p,.bm-cinema-site .bm-public-hero .bm-social-strip-link{color:#c5d6e8!important}
+.bm-cinema-site .bm-public-sample{box-shadow:0 32px 80px #0005;border-radius:4px!important;transform:perspective(1150px) rotateY(-5deg);transform-origin:left center}
+.bm-cinema-site .bm-public-section,.bm-cinema-site .bm-site-section{background:#f8f8f5!important;padding-block:clamp(55px,7vw,100px)}
+.bm-cinema-site .bm-public-muted,.bm-cinema-site .bm-site-section:nth-of-type(even){background:#eaf0f4!important}
+.bm-cinema-site .bm-public-section h2,.bm-cinema-site .bm-site-section-header h2{font-size:clamp(32px,4vw,62px)!important;letter-spacing:-.055em!important;font-weight:800!important;color:#1b3764!important}
+.bm-cinema-site .bm-public-feature-grid>a{border-top:2px solid #f39530;padding-top:20px}
+.bm-cinema-site .bm-public-feature-grid>a>span{color:#1b3764}
+.bm-cinema-site .bm-site-final{background:#10213b!important;border-radius:2px!important}
+.bm-cinema-site .bm-site-footer{background:#08172b!important}
+.bm-cinema-toggle{position:fixed;bottom:16px;left:16px;z-index:80;font-size:11px;font-weight:600;padding:8px 12px;background:#10213b;color:#fff;border:1px solid #b5c7da;border-radius:4px;cursor:pointer}
+.bm-cinema-toggle:focus-visible{outline:3px solid #f39530;outline-offset:3px}
+body:has(.bm-cinema-site) .bm-global-ocean{display:none!important}
+@keyframes bmCinemaEnter{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+@keyframes bmCinemaSection{from{opacity:.65;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:no-preference){
+ .bm-cinema-site[data-cinema=on] .bm-public-hero-inner>div:first-child,.bm-cinema-site[data-cinema=on] .bm-site-subhero>.bm-site-container{animation:bmCinemaEnter .7s cubic-bezier(.22,1,.36,1) both}
+ .bm-cinema-site[data-cinema=on] .bm-cinema-visible{animation:bmCinemaSection .6s ease-out both}
+ @media(min-width:1000px){.bm-cinema-site .bm-public-hero.bm-depth-ready{min-height:150svh}.bm-cinema-site .bm-public-hero.bm-depth-ready .bm-public-hero-inner{position:sticky;top:78px;min-height:calc(100svh - 78px)}.bm-cinema-site .bm-site-subhero.bm-depth-ready{min-height:120svh}.bm-cinema-site .bm-site-subhero.bm-depth-ready>.bm-site-container{position:sticky;top:78px}}
+}
+@media(max-width:999px){.bm-cinema-site .bm-public-hero-inner{grid-template-columns:1fr;gap:32px}.bm-cinema-site .bm-public-sample{transform:none}.bm-cinema-site .bm-public-hero-inner,.bm-cinema-site .bm-site-subhero>.bm-site-container{min-height:0;padding-block:60px}.bm-cinema-site .bm-public-hero h1,.bm-cinema-site .bm-site-subhero h1{font-size:clamp(40px,8vw,65px)!important}}
+@media(prefers-reduced-motion:reduce){.bm-cinema-site *,.bm-cinema-site *::before,.bm-cinema-site *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}.bm-cinema-site .bm-public-sample{transform:none}.bm-cinema-toggle{display:none}}
