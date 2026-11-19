@@ -19,10 +19,10 @@ export default function Social3D(){
  const r=host!.getBoundingClientRect();if(r.bottom<0||r.top>innerHeight)return;
  const motion=!reduce.matches&&host!.closest(".bm-site")?.getAttribute("data-cinema")!=="off";
  const progress=motion?Math.max(0,Math.min(1,(innerHeight*.32-r.top)/Math.max(220,r.height*.95))):0;
- const f=Math.min(w*.84,h*.92),camera=4.7-progress*.64,cx=w*.5,cy=h*.49;
+ const f=Math.min(w*1.0,h*1.15),camera=4.7-progress*.64,cx=w*.5,cy=h*.49;
  const project=([x,y,z]:V):P=>[cx+x*f/(camera-z),cy-y*f/(camera-z)];
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
- const glow=ctx.createRadialGradient(cx,cy,0,cx,cy,Math.max(w,h)*.52);glow.addColorStop(0,"#487eb425");glow.addColorStop(1,"#487eb400");ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);
+ const glow=ctx.createRadialGradient(cx,cy,0,cx,cy,Math.max(w,h)*.52);glow.addColorStop(0,"#9bbce52b");glow.addColorStop(1,"#487eb400");ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);
  const ordered=marks.map((m,i)=>({...m,i})).sort((a,b)=>a.z-b.z);
  for(const m of ordered){
  const ay=(m.i%2?-1:1)*.30+progress*.55+(motion?px*.14:0),ax=.22+progress*.16+(motion?py*.12:0),az=(m.i%2?1:-1)*.08;
@@ -32,14 +32,14 @@ export default function Social3D(){
  for(let k=0;k<4;k++){const a=k*Math.PI/2;const ox=(k===0||k===3?1:-1)*(radius-corner),oy=(k<2?1:-1)*(radius-corner);for(let j=0;j<=7;j++){const t=a+j*Math.PI/14;ring.push([ox+Math.cos(t)*corner,oy+Math.sin(t)*corner])}}
  const front=ring.map(([x,y])=>point(x,y,depth/2)),back=ring.map(([x,y])=>point(x,y,-depth/2));
  const poly=(p:P[],fill:string|CanvasGradient)=>{ctx.beginPath();p.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fillStyle=fill;ctx.fill()};
- ctx.save();ctx.shadowColor="#0008";ctx.shadowBlur=18;ctx.shadowOffsetY=11;poly(back,m.edge);ctx.restore();
+ ctx.save();ctx.shadowColor="#1b37642e";ctx.shadowBlur=18;ctx.shadowOffsetY=11;poly(back,m.edge);ctx.restore();
  for(let i=0;i<ring.length;i++){const j=(i+1)%ring.length;poly([back[i],back[j],front[j],front[i]],m.edge)}
  const top=point(-radius,radius,depth/2),bottom=point(radius,-radius,depth/2);
  const fill=ctx.createLinearGradient(top[0],top[1],bottom[0],bottom[1]);if(m.id==="instagram"){fill.addColorStop(0,"#7661db");fill.addColorStop(.52,"#d62976");fill.addColorStop(1,"#f7a33c")}else{fill.addColorStop(0,m.color);fill.addColorStop(1,m.color)}
  poly(front,fill);ctx.strokeStyle="#ffffff50";ctx.lineWidth=1;ctx.stroke();
  const center=point(0,0,depth/2),right=point(1,0,depth/2),down=point(0,-1,depth/2);
  const img=images[m.i];if(img?.complete&&img.naturalWidth){ctx.save();ctx.transform(right[0]-center[0],right[1]-center[1],down[0]-center[0],down[1]-center[1],center[0],center[1]);ctx.drawImage(img,-.51,-.51,1.02,1.02);ctx.restore()}
- const label=point(0,-1.02,0);ctx.font="500 12px system-ui";ctx.fillStyle="#dce8f5";ctx.textAlign="center";ctx.fillText(m.name,label[0],label[1]);
+ const label=point(0,-1.02,0);ctx.font="500 12px system-ui";ctx.fillStyle="#334155";ctx.textAlign="center";ctx.fillText(m.name,label[0],label[1]);
  }
  setReady(images.every(img=>img.complete&&img.naturalWidth>0));
  }
@@ -50,5 +50,5 @@ export default function Social3D(){
  host.addEventListener("pointermove",pointer,{passive:true});window.addEventListener("scroll",schedule,{passive:true});reduce.addEventListener("change",schedule);resize();
  return()=>{dead=true;cancelAnimationFrame(raf);ro.disconnect();mo.disconnect();host.removeEventListener("pointermove",pointer);window.removeEventListener("scroll",schedule);reduce.removeEventListener("change",schedule)};
  },[]);
- return <div ref={wrap} className="bm-real-social-scene" role="img" aria-label="Three-dimensional Facebook, Instagram, LinkedIn and Bluesky logos" style={{position:"relative",height:"clamp(320px,43vw,530px)",width:"100%",minWidth:0}}><div className="bm-3d-source" aria-hidden="true" style={{position:"absolute",inset:0,display:"grid",gridTemplateColumns:"1fr 1fr",placeItems:"center",opacity:ready?0:1}}>{marks.map(m=><div key={m.id} style={{background:m.color,color:"white",borderRadius:22,padding:20}}><SocialPlatformIcon platform={m.id} size={64}/></div>)}</div><canvas ref={canvas} aria-hidden="true" style={{position:"absolute",inset:0,width:"100%",height:"100%",opacity:ready?1:0,pointerEvents:"none"}}/></div>
+ return <div ref={wrap} className="bm-real-social-scene" role="img" aria-label="Three-dimensional Facebook, Instagram, LinkedIn and Bluesky logos" style={{position:"relative",height:"clamp(290px,35vw,470px)",width:"100%",minWidth:0}}><div className="bm-3d-source" aria-hidden="true" style={{position:"absolute",inset:0,display:"grid",gridTemplateColumns:"1fr 1fr",placeItems:"center",opacity:ready?0:1}}>{marks.map(m=><div key={m.id} style={{background:m.color,color:"white",borderRadius:22,padding:20}}><SocialPlatformIcon platform={m.id} size={64}/></div>)}</div><canvas ref={canvas} aria-hidden="true" style={{position:"absolute",inset:0,width:"100%",height:"100%",opacity:ready?1:0,pointerEvents:"none"}}/></div>
 }
