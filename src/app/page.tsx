@@ -1,33 +1,24 @@
 import type {Metadata} from "next";
 import Link from "next/link";
-import SiteShell,{BottomCTA,Eyebrow} from "@/components/marketing/site-shell";
-import {SocialStrip,PostingDemo,SchedulingDemo} from "@/components/marketing/social-story";
-export const metadata:Metadata={title:"BrandMind — All your social media in one place",description:"Create once, publish across connected channels, manage multiple brands and schedule ahead.",alternates:{canonical:"/"}};
-const benefits=[
-["publishing","01","PUBLISH","Post once. Reach more.","Choose connected destinations and publish supported content without repeating every upload."],
-["content","02","CREATE WITH AI","Let AI draft. You approve.","Use a connected AI assistant to prepare brand-aware posts. Review and authorize the next step."],
-["calendar","03","SCHEDULE","Plan ahead. Save time.","Prepare a month of content or a year-long plan. Schedule approved posts for supported dates and destinations."],
-["brand","04","MANAGE BRANDS","More brands. One place.","Keep each brand's social accounts, voice, content and calendar together, but separate from other brands."]
+import SiteShell,{BottomCTA} from "@/components/marketing/site-shell";
+import {SocialStrip} from "@/components/marketing/social-story";
+import SocialPlatformIcon from "@/components/social-platform-icon";
+export const metadata:Metadata={title:"BrandMind — Social media management",description:"Plan, create and publish content across your connected social channels.",alternates:{canonical:"/"}};
+const features=[
+["publishing","Publish across channels","Write a post, choose your destinations and publish supported content from one place."],
+["calendar","Plan your content","Organize campaigns and schedule posts with a shared publishing calendar."],
+["content","Create with AI","Draft captions and ideas using your brand context. Review before publishing."],
+["brand","Manage multiple brands","Keep each brand's accounts, content and identity separate."]
 ];
 export default function Home(){return <SiteShell current="home">
-<section id="bm-post-once" className="bm-site-hero bm-sales-hero">
-<div className="bm-site-hero-glow bm-site-hero-glow-one" aria-hidden="true"/><div className="bm-site-hero-glow bm-site-hero-glow-two" aria-hidden="true"/><div className="bm-site-hero-gridlines" aria-hidden="true"/>
-<div className="bm-site-container bm-site-hero-grid"><div className="bm-site-hero-copy">
-<Eyebrow>ALL-IN-ONE SOCIAL MEDIA MANAGEMENT</Eyebrow><h1>All your social media. <span>One place.</span></h1>
-<p className="bm-site-hero-lead">Stop uploading the same post over and over. Create once, publish across connected channels, and get your time back.</p>
-<div className="bm-site-actions"><Link href="/signup" data-save-time className="bm-site-button">Start creating <span aria-hidden="true">↗</span></Link><Link href="/workflows" className="bm-site-button bm-site-button-outline">See how it works <span aria-hidden="true">→</span></Link></div>
-<div className="bm-site-benefit-line"><span>✓ Create with AI</span><span>✓ Schedule ahead</span><span>✓ Manage multiple brands</span></div><SocialStrip/>
-</div><div className="bm-cinematic-product"><PostingDemo/></div></div>
-<div className="bm-site-container bm-sales-caption"><span>Less switching. More creating.</span><Link href="/integrations">Explore supported channels ↗</Link></div></section>
-<section className="bm-site-section bm-site-advantages bm-cinematic-reveal"><div className="bm-site-container">
-<div className="bm-site-section-header bm-site-section-header-split"><div><Eyebrow>STOP DOING THE SAME WORK TWICE</Eyebrow><h2>Spend less time posting. Do more with your day.</h2></div><p>One connected workflow for content creation, approval, publishing and scheduling.</p></div>
-<div className="bm-site-value-grid">{benefits.map(([id,n,tag,title,body])=><Link href={"/features#"+id} key={id} className="bm-site-value-card"><span className="bm-site-card-top">{tag}<span>↗</span></span><span className="bm-site-value-index">{n}</span><h3>{title}</h3><p>{body}</p></Link>)}</div>
-<Link href="/signup" className="bm-site-button bm-sales-section-cta">Start saving time →</Link></div></section>
-<section id="bm-create-ai" className="bm-site-section bm-cinematic-reveal"><div className="bm-site-container bm-site-connect-layout">
-<div className="bm-sales-ai-visual"><div className="bm-demo-top"><i/><strong>AI-assisted content</strong><small>Example</small></div><div className="bm-sales-chat"><small>YOU</small><p>Prepare next month&apos;s content for my brand.</p></div><div className="bm-sales-chat assistant"><small>AI ASSISTANT</small><p>Draft captions and a content plan for your review.</p><div className="bm-sales-lines"><i/><i/><i/></div></div><div className="bm-sales-approval">✓ <span><strong>Review &amp; approve</strong><small>You decide what goes out.</small></span></div><div className="bm-sales-flow">Draft → Approve → Schedule → Publish</div></div>
-<div className="bm-site-connect-content"><Eyebrow>CREATE WITH CHATGPT</Eyebrow><h2>Let AI do the drafting. Keep the final say.</h2><p>Ask a connected AI assistant to prepare captions and campaign ideas using your brand context. Review your drafts and authorize supported scheduling and publishing actions.</p><p className="bm-sales-note">AI access depends on your integration, permissions and plan. Public ChatGPT plugin approval is pending.</p><Link href="/signup" className="bm-site-button">Start creating ↗</Link></div></div></section>
-<section id="bm-plan-ahead" className="bm-site-section bm-site-method-section bm-cinematic-reveal"><div className="bm-site-container bm-site-method-layout"><div className="bm-site-method-intro"><Eyebrow>YOUR TIME BACK</Eyebrow><h2>Plan a month. Schedule ahead.</h2><p>Build monthly campaigns or a year-long content plan. Set dates for approved posts instead of visiting every app every day.</p><Link href="/workflows" className="bm-site-inline-link">See how scheduling works ↗</Link></div><SchedulingDemo/></div></section>
-<section id="bm-many-brands" className="bm-site-section bm-cinematic-reveal"><div className="bm-site-container"><div className="bm-site-section-header"><Eyebrow>MADE FOR YOUR WORK</Eyebrow><h2>One creator. A team. Or many clients.</h2><p>Manage every brand you are authorized to work with, each with its own accounts and content.</p></div><div className="bm-sales-audiences">
-{[["CREATORS","Create more. Post less manually.","Organize your personal brand and keep your channels active.","Start creating"],["BUSINESSES","Keep your brand consistent.","Prepare campaigns and manage your channels in one workspace.","Manage your brand"],["AGENCIES","Manage more brands, not more tabs.","Separate each client's social accounts, brand knowledge, drafts and schedules.","Set up your workspace"]].map(([tag,title,body,cta])=><article key={tag}><small>{tag}</small><h3>{title}</h3><p>{body}</p><Link href="/signup">{cta} ↗</Link></article>)}</div></div></section>
-<BottomCTA title="Your time is worth more than repeated uploads." description="Create your BrandMind account and bring your connected social media into one place."/>
-</SiteShell>}
+<div className="bm-public-editorial">
+<section id="bm-post-once" className="bm-public-hero"><div className="bm-site-container bm-public-hero-inner">
+<div><p className="bm-public-kicker">SOCIAL MEDIA MANAGEMENT</p><h1>Manage social media.<br/>Make time for better content.</h1><p className="bm-public-lead">Plan, create, schedule and publish across connected channels. Manage all your brands without switching between apps.</p><div className="bm-public-actions"><Link href="/signup" className="bm-public-primary">Get started</Link><Link href="/workflows" className="bm-public-secondary">See how it works</Link></div><SocialStrip/></div>
+<div className="bm-public-sample" aria-label="Illustrative BrandMind publishing workspace"><div className="bm-public-sample-title"><strong>BrandMind</strong><small>Product illustration</small></div><div className="bm-public-sample-body"><aside><b>Home</b><span>Posts</span><span>Calendar</span><span>Accounts</span><span>Analytics</span></aside><div><div className="bm-public-sample-heading"><strong>Publishing calendar</strong><span>+ New post</span></div><div className="bm-public-sample-days">{["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d=><span key={d}>{d}</span>)}</div><div className="bm-public-sample-grid">{Array.from({length:21},(_,i)=><div key={i}><small>{i+1}</small>{[0,2,4,7,9,11,14,16,18].includes(i)&&<span><SocialPlatformIcon platform={["facebook","instagram","linkedin"][i%3]} size={12}/> {["Campaign","Brand story","Update"][i%3]}</span>}</div>)}</div><p>Sample schedule · no real publishing activity</p></div></div></div>
+</div></section>
+<section className="bm-public-section"><div className="bm-site-container"><h2>Everything you need to manage your channels</h2><div className="bm-public-feature-grid">{features.map(([id,title,body])=><Link href={"/features#"+id} key={id}><h3>{title}</h3><p>{body}</p><span>Learn more →</span></Link>)}</div></div></section>
+<section id="bm-create-ai" className="bm-public-section bm-public-muted"><div className="bm-site-container bm-public-split"><div><h2>AI assistance, with you in control</h2><p>Prepare captions and campaign ideas using a connected AI assistant. Review and authorize supported publishing actions.</p><small>AI availability depends on your integration, permissions and plan. Public ChatGPT plugin approval is pending.</small></div><div className="bm-public-steps"><span>1. Draft content</span><span>2. Review and approve</span><span>3. Schedule or publish</span></div></div></section>
+<section id="bm-plan-ahead" className="bm-public-section"><div className="bm-site-container bm-public-split"><div><h2>Plan ahead and stay consistent</h2><p>Organize a month of posts or a longer campaign in one calendar.</p></div><Link href="/workflows" className="bm-public-secondary">Explore publishing workflows →</Link></div></section>
+<section id="bm-many-brands" className="bm-public-section bm-public-muted"><div className="bm-site-container"><h2>Built for creators, businesses and agencies</h2><div className="bm-public-audiences">{[["Creators","Organize your personal brand."],["Businesses","Keep your marketing consistent."],["Agencies","Manage each client in a separate brand space."]].map(([title,body])=><div key={title}><h3>{title}</h3><p>{body}</p></div>)}</div></div></section>
+<BottomCTA title="Bring your social media together." description="Set up a BrandMind account and connect your social channels."/>
+</div></SiteShell>}
