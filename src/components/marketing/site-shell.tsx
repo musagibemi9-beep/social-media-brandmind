@@ -19,12 +19,7 @@ function BrandMark() {
   );
 }
 
-const nav: {href:string;label:string;id:PublicSection}[] = [
-  { href:"/", label:"Home", id:"home" },
-  { href:"/features", label:"Features", id:"features" },
-  { href:"/workflows", label:"How it works", id:"workflows" },
-  { href:"/integrations", label:"Integrations", id:"integrations" },
-];
+const nav: {href:string;label:string;id:PublicSection}[] = [{href:"/",label:"Home",id:"home"}];
 
 export default function SiteShell({
   children,current="home",
@@ -42,19 +37,17 @@ export default function SiteShell({
                 {link.label}
               </Link>
             ))}
-            <Link href="/support">Support</Link>
           </nav>
           <div className="bm-site-header-cta">
             <Link href="/login" className="bm-site-header-login">Sign in</Link>
-            <Link href="/signup" data-save-time className="bm-site-button bm-site-button-small">Start creating <span aria-hidden="true">↗</span></Link>
+            <Link href="/signup" data-save-time className="bm-site-button bm-site-button-small">Get started</Link>
           </div>
           <details className="bm-site-mobile-nav">
             <summary aria-label="Toggle navigation"><span aria-hidden="true">☰</span><span>Menu</span></summary>
             <nav aria-label="Mobile navigation">
               {nav.map(link => <Link key={link.id} href={link.href}>{link.label}</Link>)}
-              <Link href="/support">Support</Link>
               <Link href="/login">Sign in</Link>
-              <Link href="/signup">Start creating</Link>
+              <Link href="/signup">Get started</Link>
             </nav>
           </details>
         </div>
@@ -62,35 +55,8 @@ export default function SiteShell({
       <main id="main-content">{children}</main>
       <footer className="bm-site-footer">
         <div className="bm-site-container">
-          <div className="bm-site-footer-grid">
-            <div className="bm-site-footer-about">
-              <Link href="/" className="bm-site-logo-link"><BrandMark /></Link>
-              <p>Create once. Publish across connected channels. Manage your brands in one place.</p>
-            </div>
-            <div className="bm-site-footer-column">
-              <h2>Explore</h2>
-              <Link href="/">Home</Link>
-              <Link href="/features">Features</Link>
-              <Link href="/workflows">How it works</Link>
-              <Link href="/integrations">Integrations</Link>
-            </div>
-            <div className="bm-site-footer-column">
-              <h2>Account</h2>
-              <Link href="/signup">Create an account</Link>
-              <Link href="/login">Sign in</Link>
-              <Link href="/dashboard">Open app</Link>
-            </div>
-            <div className="bm-site-footer-column">
-              <h2>Information</h2>
-              <Link href="/support">Support</Link>
-              <Link href="/privacy">Privacy policy</Link>
-              <Link href="/terms">Terms of service</Link>
-            </div>
-          </div>
-          <div className="bm-site-footer-bottom">
-            <p>© {new Date().getFullYear()} BrandMind. Built for deliberate social growth.</p>
-            <p>Social platforms and permissions may vary by account.</p>
-          </div>
+          <div className="bm-simple-footer"><Link href="/" className="bm-site-logo-link"><BrandMark /></Link><p>© {new Date().getFullYear()} BrandMind</p><nav aria-label="Footer"><Link href="/support">Support</Link><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link></nav></div>
+          <p className="bm-simple-disclaimer">Platform availability depends on account permissions.</p>
         </div>
       </footer>
 
