@@ -594,12 +594,12 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
   }
 
   return (
-    <main className={`bm-content-studio bm-create-modal bm-studio-phase2 min-w-0 overflow-x-hidden overflow-y-auto px-3 py-4 sm:px-6 sm:py-6 lg:px-8 ${onClose ? "fixed inset-0 z-[100] max-h-[100dvh] bg-slate-950/65 backdrop-blur-md" : "relative z-0 min-h-[calc(100dvh-6rem)] w-full bg-[#f3f5fb]"}`}> 
-      <div className="bm-studio-phase2-frame mx-auto max-w-4xl">
+    <main className={`bm-content-studio bm-create-modal bm-studio-phase2 bm-publishing-composer min-w-0 overflow-x-hidden overflow-y-auto px-3 py-4 sm:px-6 sm:py-6 lg:px-8 ${onClose ? "fixed inset-0 z-[100] max-h-[100dvh] bg-slate-950/65 backdrop-blur-md" : "relative z-0 min-h-[calc(100dvh-6rem)] w-full bg-[#f3f5fb]"}`}> 
+      <div className="bm-studio-phase2-frame mx-auto max-w-[1360px]">
         <header className="bm-studio-phase2-header flex items-center justify-between gap-4 border-b border-white/[0.07] pb-5">
           <div>
             {onClose ? <button type="button" onClick={onClose} className="inline-flex items-center gap-1 rounded-lg border border-violet-100 px-2.5 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-50">× Close</button> : <Link href={returnTo} className="inline-flex items-center gap-1 rounded-lg border border-violet-100 px-2.5 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-50">× Close</Link>}
-            <h1 className="mt-2 text-2xl font-semibold tracking-tight text-[#25213f]">Create post</h1>
+            <h1 className="mt-2 text-2xl font-semibold tracking-tight text-[#25213f]">{draftId ? "Edit post" : "New post"}</h1>
             <p className="bm-studio-brand-note">For <strong>{brands.find((brand) => brand.id === brandId)?.name ?? "your brand"}</strong> · {brandAccounts.length} connected account{brandAccounts.length === 1 ? "" : "s"}</p>
             
           </div>
@@ -619,18 +619,18 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
           <section className="bm-compose-editor rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-5 shadow-[0_18px_55px_rgba(0,0,0,.14)] sm:p-7">
             <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-violet-200/50">1 · Create</p>
-                <h2 className="mt-1.5 text-xl font-semibold">Your post</h2>
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-violet-200/50">Compose</p>
+                <h2 className="mt-1.5 text-xl font-semibold">Post content</h2>
                 
               </div>
               <div className="flex items-center gap-3">
                 <span className="text-[10px] text-white/25">{autoSaveState === "saving" ? "Saving…" : autoSaveState === "saved" ? "Saved" : ""}</span>
-                <button type="button" onClick={() => setAiOpen((open) => !open)} aria-expanded={aiOpen} className="rounded-xl border border-violet-300/20 bg-violet-300/[0.07] px-3 py-2 text-xs font-semibold text-violet-100/80 hover:bg-violet-300/[0.12]">{aiOpen ? "Close AI helper" : "✨ Write with AI"}</button>
+                <button type="button" onClick={() => setAiOpen((open) => !open)} aria-expanded={aiOpen} className="rounded-xl border border-violet-300/20 bg-violet-300/[0.07] px-3 py-2 text-xs font-semibold text-violet-100/80 hover:bg-violet-300/[0.12]">{aiOpen ? "Close AI helper" : "Write with AI"}</button>
               </div>
             </div>
             <div className="bm-compose-connected-channels" aria-label="Networks connected to this brand">
               {brandAccounts.length ? <>
-                <span className="bm-channel-heading">AVAILABLE FOR THIS BRAND</span>
+                <span className="bm-channel-heading">Connected channels</span>
                 <div className="bm-compose-channel-icons">
                   {[...new Set(brandAccounts.map((account) => account.platform))].map((platform) => (
                     <span key={platform} title={platformLabel[platform] || platform} className="bm-compose-channel-icon" data-platform={platform}>
@@ -682,8 +682,8 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
                   : e.target.value;
                 setCaption(value);
               }}
-              placeholder="Write your message here…"
-              className="mt-5 min-h-[190px] w-full resize-y rounded-2xl border border-white/[0.08] bg-black/10 p-5 text-[15px] leading-7 text-white outline-none placeholder:text-white/20 focus:border-violet-300/40 focus:ring-2 focus:ring-violet-300/10"
+              aria-label="Post caption" placeholder="Write your post…"
+              className="bm-composer-caption mt-3 min-h-[190px] w-full resize-y rounded-2xl border border-white/[0.08] bg-black/10 p-5 text-[15px] leading-7 text-white outline-none placeholder:text-white/20 focus:border-violet-300/40 focus:ring-2 focus:ring-violet-300/10"
             />
             <div className="mt-3">
               <label className="mb-1.5 block text-[11px] font-semibold text-white/45">Hashtags</label>
@@ -725,7 +725,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
                   ))}                </div>
               )}
             </div>
-            <div className="mt-4 flex flex-wrap gap-2 border-t border-violet-100 pt-4">
+            <div className="bm-composer-actions mt-4 flex flex-wrap gap-2 border-t border-violet-100 pt-4">
               <button type="button" onClick={() => setFlowStep("accounts")} className="bm-action-primary rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-zinc-950">Publish now →</button>
               <button type="button" onClick={() => setFlowStep("schedule")} className="rounded-xl border border-violet-200 bg-violet-50 px-4 py-2.5 text-xs font-bold text-violet-800">Schedule ◷</button>
               <button type="button" onClick={saveDraft} disabled={loading} className="rounded-xl border border-violet-100 bg-white px-4 py-2.5 text-xs font-semibold text-[#6f6d86] disabled:opacity-50">Save draft</button>
@@ -733,12 +733,12 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
           </section>
 
           <details open className="bm-compose-preview rounded-2xl border border-violet-100 bg-white px-4 py-3">
-            <summary className="cursor-pointer text-sm font-semibold text-violet-800">Live preview <span className="ml-2 text-xs font-normal text-[#85849c]">↗</span></summary>
+            <summary className="cursor-pointer text-sm font-semibold text-violet-800">Post preview</summary>
           <section className="mt-3 rounded-[20px] border border-white/[0.08] bg-white/[0.025] p-4 shadow-[0_8px_24px_rgba(0,0,0,.06)] sm:p-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 
-                <h2 className="mt-1.5 text-xl font-semibold">Preview</h2>
+                
                 
               </div>
               <label className="text-xs text-white/40">Preview channel
@@ -747,7 +747,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
                 </select>
               </label>
             </div>
-            <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_220px] lg:items-start">
+            <div className="bm-composer-preview-body mt-3 grid gap-3">
               <div className="bm-social-feed-mockup mx-auto w-full max-w-[420px] overflow-hidden rounded-[22px] border border-white/[0.10] bg-[#101219] shadow-[0_20px_60px_rgba(0,0,0,.22)]">
                 <div className="flex items-center gap-3 border-b border-white/[0.07] px-4 py-3">
                   <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-violet-100 to-cyan-100 text-violet-700"><SocialPlatformIcon platform={previewPlatform} size={19} /></span>
@@ -793,8 +793,8 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
           <section className="bm-compose-account-step rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-5 shadow-[0_18px_55px_rgba(0,0,0,.12)] sm:p-7">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-cyan-200/50">2 · Select</p>
-                <h2 className="mt-1.5 text-xl font-semibold">Post to</h2>
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-cyan-200/50">Destinations</p>
+                <h2 className="mt-1.5 text-xl font-semibold">Select accounts</h2>
                 
               </div>
               {availableAccounts.length > 0 && (
@@ -845,7 +845,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
           {flowStep === "schedule" && (
           <section className="rounded-[24px] border border-cyan-200 bg-cyan-50 p-5 sm:p-6">
             <div className="flex items-center justify-between gap-3"><div><h2 className="text-base font-semibold text-[#25213f]">Schedule post</h2></div><button type="button" onClick={() => setFlowStep("compose")} className="rounded-lg border border-cyan-200 bg-white px-3 py-2 text-xs font-semibold text-cyan-800">Back</button></div>
-            <label className="mt-4 block text-xs font-semibold text-[#6f6d86]">Date and time</label>
+            <label className="mt-4 block text-xs font-semibold text-[#6f6d86]">Date and time (local)</label>
             <input type="datetime-local" min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)} value={scheduleAt} onChange={(e) => setScheduleAt(e.target.value)} className="mt-2 w-full rounded-xl border border-violet-100 bg-white px-3 py-3 text-sm text-[#292644]" />
             
             <button onClick={async () => { setLoading(true); setStatus("Scheduling…"); try { await scheduleContent(); } catch (error) { setStatus(error instanceof Error ? error.message : "Scheduling failed."); } finally { setLoading(false); } }} disabled={loading || !selectedAccounts.length || !scheduleAt || blueskyCaptionTooLong} className="bm-action-primary mt-4 w-full rounded-xl bg-white px-5 py-3 text-sm font-bold text-zinc-950 disabled:opacity-40">{loading ? "Scheduling…" : "Confirm schedule"}</button>
