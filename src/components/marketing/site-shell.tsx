@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import JourneyGuide from "@/components/marketing/journey-guide";
+
 
 
 export type PublicSection = "home" | "features" | "workflows" | "integrations";
@@ -30,7 +30,7 @@ export default function SiteShell({
   children,current="home",
 }: {children:ReactNode;current?:PublicSection}) {
   return (
-    <div className="bm-site">
+    <div className="bm-site bm-cinema-site">
 
       <a className="bm-site-skip" href="#main-content">Skip to content</a>
       <header className="bm-site-header">
@@ -93,7 +93,7 @@ export default function SiteShell({
           </div>
         </div>
       </footer>
-      <JourneyGuide/>
+
     </div>
   );
 }
