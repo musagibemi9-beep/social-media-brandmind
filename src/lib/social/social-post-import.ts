@@ -54,9 +54,9 @@ async function bluesky(account:Account,cursor:string|null):Promise<{posts:Extern
  const url=new URL("https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed");url.searchParams.set("actor",actor);url.searchParams.set("limit","25");url.searchParams.set("filter","posts_no_replies");if(cursor)url.searchParams.set("cursor",cursor);
  const response=await fetch(url,{cache:"no-store",signal:AbortSignal.timeout(18000)});
  if(!response.ok)throw new Error("Could not read the Bluesky public feed.");
- const payload=await response.json() as {cursor?:string;feed?:Array<{post?:{uri?:string;cid?:string;record?:{text?:string;createdAt?:string};likeCount?:number;replyCount?:number;repostCount?:number;embed?:{images?:Array<{thumb?:string}>}}}>};
+ const payload=await response.json() as {cursor?:string;feed?:Array<{post?:{uri?:string;cid?:string;author?:{did?:string};record?:{text?:string;createdAt?:string};likeCount?:number;replyCount?:number;repostCount?:number;embed?:{images?:Array<{thumb?:string}>}}}>};
  return {posts:(payload.feed||[]).flatMap(({post})=>{
-  if(!post?.uri)return[];
+  if(!post?.uri || post.author?.did !== actor)return[];
   const rkey=post.uri.split("/").pop();
   const handle=typeof account.metadata?.handle==="string"?account.metadata.handle:account.provider_account_id;
   return [{provider_post_id:post.uri,caption:post.record?.text||"",permalink:rkey?`https://bsky.app/profile/${encodeURIComponent(handle)}/post/${encodeURIComponent(rkey)}`:null,
@@ -84,7 +84,8 @@ export async function importRecentExternalPosts(accountId:string,brandId:string)
  if(a.platform==="bluesky")result=await bluesky(a,cursor);
  else{const token=await getValidSocialAccessToken(a);result=a.platform==="facebook"?await facebook(a,token,cursor):await instagram(a,token,cursor);}
  const {posts,nextCursor}=result;
- const rows=posts.filter(p=>p.published_at&&!Number.isNaN(Date.parse(p.published_at))).map(p=>({
+ const uniquePosts=[...new Map(posts.filter(p=>p.provider_post_id).map(p=>[p.provider_post_id,p])).values()];
+ const rows=uniquePosts.filter(p=>p.published_at&&!Number.isNaN(Date.parse(p.published_at))).map(p=>({
    brand_id:brandId,social_account_id:a.id,platform:a.platform,provider_post_id:p.provider_post_id,
    caption:p.caption.slice(0,10000),permalink:p.permalink,media_url:p.media_url,published_at:p.published_at,metrics:p.metrics,synced_at:new Date().toISOString()
  }));
