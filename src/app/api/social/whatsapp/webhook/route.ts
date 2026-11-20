@@ -1,5 +1,6 @@
 import {NextResponse} from "next/server";
 import {validateWhatsAppChallenge,verifyWhatsAppSignature} from "@/lib/social/whatsapp-webhook";
+import {persistVerifiedWhatsAppEvents} from "@/lib/social/whatsapp-inbound-storage";
 
 export const runtime="nodejs";
 export async function GET(request:Request){
@@ -23,7 +24,16 @@ export async function POST(request:Request){
   if(!verifyWhatsAppSignature(bytes,request.headers.get("x-hub-signature-256"),process.env.META_WHATSAPP_APP_SECRET)){
     return NextResponse.json({error:"Invalid signature."},{status:403});
   }
-  // Deliberately no event acknowledgement until verified tenant routing and
-  // durable, idempotent event storage are implemented. Meta may retry later.
-  return NextResponse.json({error:"WhatsApp event processing is not provisioned."},{status:503});
+  // ACK only after the signed batch has been durably staged for verified tenants.
+  // The receiver stays disabled until the processor and customer inbox are ready.
+  try{
+    const result=await persistVerifiedWhatsAppEvents(JSON.parse(bytes.toString("utf8")) as unknown);
+    if(!result.ok){
+      const status=result.reason==="invalid"?400:503;
+      return NextResponse.json({error:"WhatsApp event was not accepted for an authorized business."},{status});
+    }
+    return NextResponse.json({accepted:true},{status:200});
+  }catch{
+    return NextResponse.json({error:"WhatsApp event could not be stored."},{status:503});
+  }
 }

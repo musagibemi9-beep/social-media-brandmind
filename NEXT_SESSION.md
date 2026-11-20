@@ -8,7 +8,7 @@ Complete the **commercial multi-tenant WhatsApp Business module** in `feature/wh
 ## First actions
 1. Read `MASTER_DEVELOPMENT_PLAN.md`, `FEATURE_PROGRESS.md`, `ARCHITECTURE.md`, this file and `docs/WHATSAPP_BUSINESS_CONNECTOR_PLAN.md`.
 2. Inspect branch tip and diff against main. Ensure development branch has not triggered unintended production deployments.
-3. Continue implementing Meta Embedded Signup with signed state and per-brand access, durable tenant-to-phone mapping, token encryption, revocation, webhook queue, private inbox, consent/opt-out, template sending and CRM.
+3. Continue implementing Meta Embedded Signup with signed state and per-brand access, durable tenant-to-phone onboarding, token encryption, revocation, webhook queue consumer, private inbox, consent/opt-out, template sending and CRM.
 4. Validate migration **in non-production** first and run integration tests for replay, unknown WABA, mixed tenants, event signatures and RLS. No production SQL apply before review.
 5. Maintain the existing visual design. Test focus/readability specifically in Add Channel and WhatsApp screens.
 6. Prepare **one consolidated release** with exact Git SHA, build/test evidence and a rollback plan. Update deployment ledger after live verification.

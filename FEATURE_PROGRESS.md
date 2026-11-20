@@ -11,7 +11,7 @@ Statuses: **built** = code exists; **tested** = checks verified; **deployed** = 
 | CRM | Lead table and screen built; migration applied previously | Create/update and cross-tenant permissions need comprehensive verification |
 | WhatsApp Business catalog | Request option and setup screen built | Not customer-authorized; do not label as connected |
 | WhatsApp webhook | Challenge/signature verification built on main | Deliberately returns 503 until durable tenant routing is reviewed |
-| WhatsApp business data foundation | Draft migration + parser on `feature/whatsapp-business-multitenant-20261120` | Not applied in production; further development and testing required |
+| WhatsApp business data foundation | Draft migration + inbound parser, tenant mapping and idempotent event staging on `feature/whatsapp-business-multitenant-20261120` | Not applied in production; further development and testing required |
 | WhatsApp Embedded Signup | **Not built** | Meta app setup, consent, callback, per-business mapping and encrypted tokens |
 | WhatsApp inbox, delivery and templates | **Not built** | Complete before enabling receiver or outbound |
 | Analytics | Missing values relabeled N/A in main | Test against real synced metrics; confirmed zero remains 0 |
