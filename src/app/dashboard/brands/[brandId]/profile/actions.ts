@@ -6,6 +6,7 @@ import { updateBrandProfile } from "@/lib/brand/brand-profile-service";
 export async function saveBrandProfileAction(brandId: string, formData: FormData): Promise<void> {
   try {
     await updateBrandProfile(brandId, {
+      websiteUrl: String(formData.get("websiteUrl") ?? ""),
       mission: String(formData.get("mission") ?? ""),
       vision: String(formData.get("vision") ?? ""),
       audience: String(formData.get("audience") ?? ""),
