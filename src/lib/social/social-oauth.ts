@@ -74,6 +74,12 @@ export function getProviderConfig(provider: SocialPlatform) {
       authorizationUrl: "https://accounts.google.com/o/oauth2/v2/auth",
       tokenUrl: "https://oauth2.googleapis.com/token",
     },
+    google_business: {
+      clientId: process.env.GOOGLE_BUSINESS_CLIENT_ID,
+      clientSecret: process.env.GOOGLE_BUSINESS_CLIENT_SECRET,
+      authorizationUrl: "https://accounts.google.com/o/oauth2/v2/auth",
+      tokenUrl: "https://oauth2.googleapis.com/token",
+    },
     pinterest: {
       clientId: process.env.PINTEREST_APP_ID,
       clientSecret: process.env.PINTEREST_APP_SECRET,
