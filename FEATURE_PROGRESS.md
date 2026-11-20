@@ -33,3 +33,10 @@ Statuses: **built** = code exists; **tested** = checks verified; **deployed** = 
 - Meta SDK authorization UI with origin-checked business/phone finish response. Backend code exchange verifies the WABA ID and phone ID with Meta before storing an encrypted token.
 - A phone ID cannot be silently reassigned to another tenant. No customer messaging is enabled by this flow.
 - **Unverified:** Meta credentials/configuration, real customer app permissions, live signup, Graph API compatibility, database migrations, build, integration tests and production deployment. Remain on feature branch.
+
+### 2026-11-20 webhook-only processor checkpoint
+- Draft service-role-only PostgreSQL RPC processes one verified, mapped webhook event in a transaction, replays safely and deduplicates provider message IDs.
+- Draft disabled-by-default worker API can drain pending queue events using a separate processor secret. It does **not send** replies or messages.
+- The receiver and processor switches remain OFF. No migrations have been applied and no live message has been accepted through the new flow.
+- GitHub Actions run `44811709461` failed; detailed job logs unavailable through the connector. Treat tests/build as **not passed**, investigate and correct before merge.
+- Production Meta webhook verification can remain configured independently of inbound processing.

@@ -31,3 +31,6 @@ New gated Meta Embedded Signup session, SDK button and completion endpoint commi
 - No Meta WhatsApp-specific app ID or Embedded Signup configuration is installed in Vercel production. The existing Facebook/Instagram Meta keys are not proof of WhatsApp authorization.
 - Meta Cloud API signup must be tested against a real eligible Meta business app in a non-production environment. Never share app secrets or access tokens in chat. Keep `WHATSAPP_EMBEDDED_SIGNUP_ENABLED` off until the complete module is verified.
 - Token exchange adjusted to POST form data to avoid placing app secrets in URL query logs.
+
+### Next gate: webhook-only test environment
+Inspect migration syntax, run database/RLS tests and GitHub Actions, verify successful Meta test number delivery, and audit message retention/privacy before enabling the webhook event receiver or inbox processor. Do not alter the user's production WhatsApp number or webhook verify token. GitHub CI failed with logs inaccessible; do not assert tests passed.
