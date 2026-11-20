@@ -173,8 +173,9 @@ export default function DashboardShell({
       if (!response.ok) throw new Error("Could not switch workspace. Try again.");
       setMobileOpen(false);
       setSearchOpen(false);
-      router.push("/dashboard");
-      router.refresh();
+      // A full navigation is required after changing the workspace cookie.
+      // It prevents stale client state and cached posts from the previous brand.
+      window.location.assign("/dashboard");
     } catch (error) {
       setSwitchError(error instanceof Error ? error.message : "Could not switch workspace.");
     } finally {
