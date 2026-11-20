@@ -1,0 +1,21 @@
+# BrandMind feature progress
+
+Updated: 2026-11-20.
+Statuses: **built** = code exists; **tested** = checks verified; **deployed** = production deployment confirmed; **verified** = end-to-end behavior proven. Neither build nor deployment implies provider approval.
+
+| Area | Actual state | Evidence / next gate |
+|---|---|---|
+| Existing BrandMind social accounts | Existing OAuth and account UI, provider-specific status varies | Re-test per provider after release; never assume a universal connection |
+| Video adapters (Facebook, Instagram, Threads, LinkedIn, TikTok, YouTube) | Built or pilot; several disabled behind certification flags | Provider permissions, native receipts and actual publishing tests outstanding |
+| YouTube | OAuth and analytics foundation; upload pilot gated | `YOUTUBE_PUBLISHING_ENABLED=false` previously observed in production; supervised private-upload test pending |
+| CRM | Lead table and screen built; migration applied previously | Create/update and cross-tenant permissions need comprehensive verification |
+| WhatsApp Business catalog | Request option and setup screen built | Not customer-authorized; do not label as connected |
+| WhatsApp webhook | Challenge/signature verification built on main | Deliberately returns 503 until durable tenant routing is reviewed |
+| WhatsApp business data foundation | Draft migration + parser on `feature/whatsapp-business-multitenant-20261120` | Not applied in production; further development and testing required |
+| WhatsApp Embedded Signup | **Not built** | Meta app setup, consent, callback, per-business mapping and encrypted tokens |
+| WhatsApp inbox, delivery and templates | **Not built** | Complete before enabling receiver or outbound |
+| Analytics | Missing values relabeled N/A in main | Test against real synced metrics; confirmed zero remains 0 |
+| Connect Channel visual contrast | Targeted solid-surface correction deployed previously | Visual acceptance pending from signed-in user |
+
+### Current blocker
+**WhatsApp Business is NOT ready for public use.** Complete the multi-tenant integration and pass Meta tests before merging this feature branch. Record all further testing evidence here; never silently promote “built” to “verified”.
