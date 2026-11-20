@@ -190,10 +190,10 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
           </section>
 
           <section className="bm-analytics-metrics" aria-label="Real social performance">
-            <MetricCard label="Reach" value={performance.postsWithMetrics ? compactNumber(performance.totals.reach) : "—"} detail={performance.postsWithMetrics ? `${performance.postsWithMetrics} posts measured` : "No supported synced data"} tone="cyan" icon="◎" />
-            <MetricCard label="Impressions" value={performance.postsWithMetrics ? compactNumber(performance.totals.impressions) : "—"} detail={performance.lastSyncedAt ? `Updated ${new Date(performance.lastSyncedAt).toLocaleDateString("en-UG")}` : "Unavailable until provider sync"} tone="violet" icon="◉" />
-            <MetricCard label="Engagements" value={performance.postsWithMetrics ? compactNumber(performanceEngagements) : "—"} detail={performance.engagementRate !== null ? `${performance.engagementRate}% engagement rate` : "Awaiting supported metrics"} tone="orange" icon="↗" />
-            <MetricCard label="Video views" value={performance.postsWithMetrics ? compactNumber(performance.totals.videoViews) : "—"} detail="Supported published media only" tone="green" icon="▶" />
+            <MetricCard label="Reach" value={performance.postsWithMetrics ? compactNumber(performance.totals.reach) : "N/A"} detail={performance.postsWithMetrics ? `${performance.postsWithMetrics} posts measured` : "No supported synced data"} tone="cyan" icon="◎" />
+            <MetricCard label="Impressions" value={performance.postsWithMetrics ? compactNumber(performance.totals.impressions) : "N/A"} detail={performance.lastSyncedAt ? `Updated ${new Date(performance.lastSyncedAt).toLocaleDateString("en-UG")}` : "Unavailable until provider sync"} tone="violet" icon="◉" />
+            <MetricCard label="Engagements" value={performance.postsWithMetrics ? compactNumber(performanceEngagements) : "N/A"} detail={performance.engagementRate !== null ? `${performance.engagementRate}% engagement rate` : "Awaiting supported metrics"} tone="orange" icon="↗" />
+            <MetricCard label="Video views" value={performance.postsWithMetrics ? compactNumber(performance.totals.videoViews) : "N/A"} detail="Supported published media only" tone="green" icon="▶" />
           </section>
 
           <section className="bm-analytics-panel mt-5" aria-label="Imported social performance">
@@ -206,7 +206,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
             <div className="mt-4 overflow-x-auto"><table className="w-full text-left text-sm text-slate-700">
               <thead><tr className="border-b border-slate-200 text-xs text-slate-500"><th className="py-2 pr-4">Network</th><th className="py-2 pr-4">Posts</th><th className="py-2 pr-4">Likes</th><th className="py-2 pr-4">Comments</th><th className="py-2 pr-4">Shares</th><th className="py-2">Views</th></tr></thead>
               <tbody>{archivedByPlatform.map(row=>{
-                const number=(metric:{total:number;available:number})=>metric.available?metric.total.toLocaleString("en-UG"):"—";
+                const number=(metric:{total:number;available:number})=>metric.available?metric.total.toLocaleString("en-UG"):"N/A";
                 return <tr key={row.platform} className="border-b border-slate-100 last:border-0">
                   <td className="py-3 pr-4 capitalize font-medium">{row.platform.replaceAll("_"," ")}</td><td className="py-3 pr-4">{row.posts}</td>
                   <td className="py-3 pr-4">{number(row.likes)}</td><td className="py-3 pr-4">{number(row.comments)}</td>
@@ -214,7 +214,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
                 </tr>;
               })}</tbody>
             </table></div>}
-            <p className="mt-3 text-xs text-slate-500">Only available API metrics are shown. — means unavailable. Covers up to 1,000 latest imported posts for this brand, separate from BrandMind-published statistics.</p>
+            <p className="mt-3 text-xs text-slate-500">N/A means the provider did not supply that metric; 0 means it reported zero. Covers up to 1,000 latest imported posts for this brand, separate from BrandMind-published statistics.</p>
           </section>
 
           <section className="bm-analytics-panel mt-5" aria-label="Publishing reliability">
@@ -268,7 +268,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
                     <SocialPlatformIcon platform="bluesky" size={18} />
                     {profile.username || "Bluesky profile"}
                   </div>
-                  <strong className="text-2xl text-slate-900">{profile.followers === null ? "—" : compactNumber(profile.followers)}</strong>
+                  <strong className="text-2xl text-slate-900">{profile.followers === null ? "N/A" : compactNumber(profile.followers)}</strong>
                   <p className="mt-1 text-xs text-slate-500">Current followers (last verified snapshot)</p>
                   <p className="mt-2 text-sm text-slate-700">
                     {profile.followerChange === null ? "Baseline started; growth comparison pending" :
