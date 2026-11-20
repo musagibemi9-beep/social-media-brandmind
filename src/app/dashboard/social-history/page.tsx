@@ -4,8 +4,8 @@ import {getActiveWorkspace,listMyWorkspacesAndBrands} from "@/lib/workspaces/wor
 import ImportHistoryButton from "./import-button";
 
 export const metadata={title:"Imported social posts | BrandMind"};
-type ArchivedPost={id:string;caption:string;permalink:string|null;media_url:string|null;platform:string;published_at:string|null;metrics:Record<string,number>;social_account_id:string};
-function metric(value:number|undefined){return typeof value==="number"?value.toLocaleString("en-UG"):"—"}
+type ArchivedPost={id:string;caption:string;permalink:string|null;media_url:string|null;platform:string;published_at:string|null;metrics:Record<string,number|null>;social_account_id:string};
+function metric(value:number|null|undefined){return typeof value==="number"?value.toLocaleString("en-UG"):"—"}
 export default async function SocialHistoryPage({searchParams}:{searchParams:Promise<{brand?:string;page?:string}>}){
  const params=await searchParams,supabase=await createClient();
  const {data:claims}=await supabase.auth.getClaims();
