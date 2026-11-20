@@ -38,6 +38,7 @@ export default function WhatsAppEmbeddedSignupButton({brandId}:{brandId:string})
    if(!window.FB)throw new Error("Meta Business Login SDK is unavailable. Allow necessary browser scripts.");
    window.FB.init({appId:cfg.appId,autoLogAppEvents:false,xfbml:false,version:"v24.0"});
    window.FB.login(async result=>{
+    try{
     const code=result.authResponse?.code;
     if(!code){setMessage("Meta authorization was cancelled or incomplete.");setWorking(false);return}
     loginCode.current=code;
@@ -53,6 +54,7 @@ export default function WhatsAppEmbeddedSignupButton({brandId}:{brandId:string})
       ?"Business authorization saved. Customer messaging remains disabled until the inbox is certified."
       :outcome.error||"WhatsApp authorization could not be completed.");
     setWorking(false);
+    }catch(error){setMessage(error instanceof Error?error.message:"Meta authorization could not be completed.");setWorking(false)}
    },{config_id:cfg.configId,response_type:"code",override_default_response_type:true,
       extras:{setup:{},sessionInfoVersion:"3"}});
   }catch(e){setMessage(e instanceof Error?e.message:"WhatsApp signup failed.");setWorking(false)}
