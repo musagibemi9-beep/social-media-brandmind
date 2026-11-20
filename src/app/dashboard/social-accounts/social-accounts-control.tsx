@@ -343,7 +343,7 @@ export default function SocialAccountsControl({
       {pickerOpen && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
           <button aria-label="Close add social account dialog" className="absolute inset-0 bg-slate-950/35 backdrop-blur-md" onClick={() => setPickerOpen(false)} />
-          <div role="dialog" aria-modal="true" aria-labelledby="add-social-title" className="relative max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-[26px] border border-violet-100 bg-white p-5 text-[#272541] shadow-[0_30px_100px_rgba(20,16,60,.24)] sm:p-6">
+          <div role="dialog" aria-modal="true" aria-labelledby="add-social-title" className="bm-connect-network-picker relative max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-[26px] border border-violet-100 bg-white p-5 text-[#272541] shadow-[0_30px_100px_rgba(20,16,60,.24)] sm:p-6">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-violet-600">Connect destination</p>
@@ -480,8 +480,8 @@ export default function SocialAccountsControl({
               <input value={blueskyHandle} onChange={(event) => setBlueskyHandle(event.target.value)} placeholder="yourname.bsky.social" className="mt-2 w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-3 text-sm text-white outline-none placeholder:text-white/20 focus:border-violet-300/40" />
             </> : null}
             <div className="mt-6 flex justify-end gap-2">
-              <button type="button" onClick={() => setSelectedPlatform(null)} className="rounded-xl border border-white/10 px-4 py-2.5 text-sm font-semibold text-white/55 hover:text-white">Cancel</button>
-              <button type="button" disabled={!selectedBrand || (selectedPlatform === "bluesky" && !blueskyHandle.trim()) || (selectedPlatform === "youtube" && !youtubeSetup?.configured) || (selectedPlatform === "google_business" && !googleBusinessSetup?.configured) || (selectedPlatform === "pinterest" && !pinterestSetup?.configured)} onClick={continueConnect} className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 disabled:opacity-40">{selectedPlatform === "pinterest" && !pinterestSetup?.configured ? "Configure Pinterest OAuth first" : selectedPlatform === "youtube" && !youtubeSetup?.configured ? "Set up YouTube OAuth first" : selectedPlatform === "google_business" && !googleBusinessSetup?.configured ? "Set up Google Business OAuth first" : selectedPlatform === "threads" ? (connectedThreads.length ? "Add another" : "Continue") : `Continue to ${label(selectedPlatform)}`}</button>
+              <button type="button" onClick={() => setSelectedPlatform(null)} className="bm-connect-cancel rounded-xl border border-white/10 px-4 py-2.5 text-sm font-semibold text-white/55 hover:text-white">Cancel</button>
+              <button type="button" disabled={!selectedBrand || (selectedPlatform === "bluesky" && !blueskyHandle.trim()) || (selectedPlatform === "youtube" && !youtubeSetup?.configured) || (selectedPlatform === "google_business" && !googleBusinessSetup?.configured) || (selectedPlatform === "pinterest" && !pinterestSetup?.configured)} onClick={continueConnect} className="bm-connect-confirm rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 disabled:opacity-40">{selectedPlatform === "pinterest" && !pinterestSetup?.configured ? "Configure Pinterest OAuth first" : selectedPlatform === "youtube" && !youtubeSetup?.configured ? "Set up YouTube OAuth first" : selectedPlatform === "google_business" && !googleBusinessSetup?.configured ? "Set up Google Business OAuth first" : selectedPlatform === "threads" ? (connectedThreads.length ? "Add another" : "Continue") : `Continue to ${label(selectedPlatform)}`}</button>
             </div>
           </div>
         </div>

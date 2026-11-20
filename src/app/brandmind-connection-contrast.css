@@ -1,0 +1,88 @@
+/* BrandMind connection accessibility patch.
+   Preserve all existing geometry and product features. No global theme reset. */
+.bm-app .bm-accounts-page {
+  background-color: #f5f6f8 !important;
+  background-image: none !important;
+}
+.bm-app .bm-accounts-page > div > section:first-child {
+  background: #1b3764 !important;
+  background-image: none !important;
+  border-color: #294d7c !important;
+  color: #fff !important;
+}
+.bm-app .bm-accounts-page > div > section:first-child :is(h1,h2,h3,p,strong) {
+  color: #fff !important;
+}
+.bm-app .bm-accounts-page > div > section:first-child .bm-account-hero-description,
+.bm-app .bm-accounts-page > div > section:first-child .bm-account-hero-platform-caption {
+  color: #e8eef8 !important;
+}
+/* Full-screen dialog layer: neutral surfaces and readable text for both themes. */
+.bm-app .bm-accounts-page .bm-connect-network-picker,
+.bm-app .bm-accounts-page .bm-connect-context-dialog {
+  background: #fff !important;
+  background-image: none !important;
+  color: #202938 !important;
+  border: 1px solid #cbd5e1 !important;
+  box-shadow: 0 24px 65px #14243a33 !important;
+}
+.bm-app .bm-accounts-page .bm-connect-network-picker :is(h2,h3,h4,p,label,li,summary,strong,small,span),
+.bm-app .bm-accounts-page .bm-connect-context-dialog :is(h2,h3,h4,p,label,li,summary,strong,small,span) {
+  color: #24354e !important;
+}
+.bm-app .bm-accounts-page .bm-connect-network-picker :is(a,button:not(.bm-connect-confirm)),
+.bm-app .bm-accounts-page .bm-connect-context-dialog a {
+  color: #1b3764 !important;
+}
+.bm-app .bm-accounts-page .bm-connect-network-picker button,
+.bm-app .bm-accounts-page .bm-connect-context-dialog button {
+  background-image: none !important;
+}
+.bm-app .bm-accounts-page .bm-connect-context-dialog :is(section,details,[class*="bg-sky-300"],[class*="bg-emerald-300"]) {
+  background: #f8fafc !important;
+  background-image: none !important;
+  border-color: #cbd5e1 !important;
+  color: #24354e !important;
+}
+.bm-app .bm-accounts-page .bm-connect-context-dialog :is(input,select,textarea),
+.bm-app .bm-accounts-page .bm-connect-network-picker input {
+  background: #fff !important;
+  background-image: none !important;
+  color: #172b45 !important;
+  border-color: #94a3b8 !important;
+}
+.bm-app .bm-accounts-page .bm-connect-context-dialog select option {
+  background: #fff !important;
+  color: #172b45 !important;
+}
+.bm-app .bm-accounts-page .bm-connect-context-dialog input::placeholder,
+.bm-app .bm-accounts-page .bm-connect-network-picker input::placeholder {
+  color: #64748b !important;
+}
+.bm-app .bm-accounts-page .bm-connect-context-dialog .bm-connect-confirm {
+  background: #1b3764 !important;
+  background-image: none !important;
+  color: #fff !important;
+  border-color: #1b3764 !important;
+}
+.bm-app .bm-accounts-page .bm-connect-context-dialog .bm-connect-confirm:disabled {
+  background: #d4dbe5 !important;
+  color: #45556e !important;
+  border-color: #aebccd !important;
+  opacity: 1 !important;
+  cursor: not-allowed;
+}
+.bm-app .bm-accounts-page .bm-connect-context-dialog .bm-connect-cancel {
+  background: #fff !important;
+  color: #1b3764 !important;
+  border: 1px solid #9aabc0 !important;
+}
+.bm-app .bm-accounts-page .bm-connect-network-picker button:hover,
+.bm-app .bm-accounts-page .bm-connect-context-dialog button:not(:disabled):hover {
+  border-color: #1b3764 !important;
+}
+.bm-app .bm-accounts-page .bm-connect-network-picker :is(button,a,input):focus-visible,
+.bm-app .bm-accounts-page .bm-connect-context-dialog :is(button,a,input,select,summary):focus-visible {
+  outline: 3px solid #f39530 !important;
+  outline-offset: 2px !important;
+}

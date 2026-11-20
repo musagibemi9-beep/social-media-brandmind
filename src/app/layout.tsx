@@ -34,6 +34,8 @@ import "./brandmind-marketing-site.css";
 import "./brandmind-cinematic.css";
 import "./brandmind-social-story.css";
 import "./brandmind-workspace-cleanup.css";
+// Correct contrast in Connect Channel and its network picker, without modifying other page layouts.
+import "./brandmind-connection-contrast.css";
 import PublicMotion from "@/components/marketing/public-motion";
 
 const geistSans = Geist({
