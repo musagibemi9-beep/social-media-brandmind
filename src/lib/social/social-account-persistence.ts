@@ -1,4 +1,6 @@
 import "server-only";
+import { after } from "next/server";
+import { importRecentExternalPosts } from "./social-post-import";
 
 import { createClient } from "@/lib/supabase/server";
 import type { SocialAccountSummary, SocialPlatform } from "./social-account-types";
@@ -84,6 +86,17 @@ export async function saveSocialAccount(input: {
     scopes: normalizeSocialScopes(input.scopes ?? []), metadata: input.metadata ?? {}, last_error: null,
   }, { onConflict: "brand_id,platform,provider_account_id" }).select("id, platform, provider_account_id, account_name, username, profile_url, status, token_expires_at, scopes, metadata, last_error, created_at, updated_at").single();
   if (error || !data) throw new Error("Unable to save social account.");
+  // Import after the OAuth/connection response so it cannot delay or break sign-in.
+  // A separate scheduled worker also catches missed imports and older pages.
+  if (["facebook", "instagram", "bluesky"].includes(input.platform)) {
+    after(async () => {
+      try {
+        await importRecentExternalPosts(String(data.id), input.brandId);
+      } catch (error) {
+        console.warn("Background social history import pending retry:", error instanceof Error ? error.message : "Provider unavailable");
+      }
+    });
+  }
   return mapAccount(data);
 }
 
