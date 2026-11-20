@@ -229,7 +229,7 @@ export default function DashboardShell({
               <span className="bm-brandmark flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[14px] border border-white/10 bg-white p-1 shadow-[0_0_35px_rgba(167,139,250,.18)]"><Image src="/brandmind-logo.webp" alt="BrandMind logo" width={36} height={36} priority className="h-full w-full object-contain" /></span>
               <span>
                 <p className="bm-brand-wordmark text-[17px] font-bold tracking-[-0.03em]">BrandMind</p>
-                <p className="bm-dock-attribution mt-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-white/35">POWERED BY PHOTEX</p>
+                
               </span>
             </Link>
           </div>
@@ -271,7 +271,7 @@ export default function DashboardShell({
 
             <div className="bm-dock-channels mt-8">
               <div className="flex items-center justify-between px-2">
-                <SectionLabel>Connected channels</SectionLabel>
+                <SectionLabel>Social accounts</SectionLabel>
                 <Link href={accountsUrl} className="bm-dock-manage text-[10px] font-semibold text-white/35 hover:text-white/70">Manage</Link>
               </div>
               <div className="mt-2 space-y-1">
@@ -282,7 +282,7 @@ export default function DashboardShell({
                       <span className="bm-connected-name block truncate text-xs font-medium">{account.account_name || account.username || platformLabel(account.platform)}</span>
                       <span className="bm-connected-platform block truncate text-[10px] text-white/30">{platformLabel(account.platform)}</span>
                     </span>
-                    <span className="bm-linked-dot ml-auto" aria-label="Linked to this workspace" />
+                    <span className="bm-linked-dot ml-auto" aria-label="Connected" />
                   </Link>
                 )) : (
                   <div className="bm-no-channels rounded-xl border border-dashed border-white/10 px-3 py-3 text-xs leading-5 text-white/35">No channels linked yet.</div>
@@ -345,7 +345,7 @@ export default function DashboardShell({
                     className="rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2 text-sm text-white/60 hover:border-white/15 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80"
                     title="Change appearance"
                   >
-                    ◐ <span className="ml-1 hidden md:inline">{theme === "pearl" ? "Pearl" : "Midnight"}</span>
+                    ◐ <span className="ml-1 hidden md:inline">{theme === "pearl" ? "Light" : "Dark"}</span>
                   </button>
                   {themeOpen && (
                     <div className="bm-theme-menu" role="menu" aria-label="Appearance">
@@ -359,7 +359,7 @@ export default function DashboardShell({
                           className="bm-theme-option"
                         >
                           <span className="bm-theme-dot" />
-                          {option === "pearl" ? "Royal Pearl" : "Midnight Studio"}
+                          {option === "pearl" ? "Light" : "Dark"}
                           {theme === option && <span className="ml-auto">✓</span>}
                         </button>
                       ))}
