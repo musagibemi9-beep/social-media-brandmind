@@ -12,7 +12,7 @@ export async function syncAutomaticSocialHistory(limit = 3) {
    .from("social_accounts")
    .select("id,brand_id,platform,status,metadata")
    .eq("status","connected")
-   .in("platform",["facebook","instagram","bluesky"]).limit(100);
+   .in("platform",["facebook","instagram","bluesky","youtube"]).limit(100);
  if(error)throw new Error("Could not list connected social accounts for history sync.");
  const available=(accounts??[]).filter(a=>!((a.metadata??{}) as Record<string,unknown>).brandmindArchived);
  if(!available.length)return {checked:0,imported:0,failed:0};
