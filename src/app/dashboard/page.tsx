@@ -53,7 +53,7 @@ export default async function DashboardPage() {
       </div>
       {!brands.length ? <section className="bm-oh-panel"><h2>Get started</h2><p>Create a brand to connect your social channels.</p><Link href="/dashboard/brands">Create a brand →</Link></section> : <>
         <div className="bm-oh-summary">
-          <div className="bm-oh-section-title"><h2>Publishing overview</h2><span>Recent activity</span></div>
+          <div className="bm-oh-section-title"><h2>Publishing overview</h2><span>Last 30 posts</span></div>
           <div className="bm-oh-metrics">{metrics.map(m=><Link href={m.href} key={m.label}><span>{m.label}</span><strong className={m.label==="Failed"&&m.value?"bm-oh-error":undefined}>{m.value}</strong></Link>)}</div>
         </div>
         {failed>0&&<div className="bm-oh-alert"><span>{failed} post{failed===1?" needs":"s need"} attention.</span><Link href="/dashboard/content?status=failed">Review failures →</Link></div>}
