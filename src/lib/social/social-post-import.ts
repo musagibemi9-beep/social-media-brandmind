@@ -22,7 +22,7 @@ async function graphPage(url:URL,token:string){
  if(!response.ok)throw new Error(errorMessage(payload,"Social platform rejected this import. Reconnect the account or check read permissions."));
  const paging=payload.paging&&typeof payload.paging==="object"?payload.paging as Record<string,unknown>:{};
  const cursors=paging.cursors&&typeof paging.cursors==="object"?paging.cursors as Record<string,unknown>:{};
- return {rows:Array.isArray(payload.data)?payload.data as Record<string,unknown>[]):[],nextCursor:plain(cursors.after)||null};
+ return {rows:Array.isArray(payload.data)?payload.data as Record<string,unknown>[]:[],nextCursor:plain(cursors.after)||null};
 }
 async function facebook(account:Account,token:string,cursor:string|null):Promise<{posts:ExternalPost[];nextCursor:string|null}>{
  const url=new URL(`https://graph.facebook.com/${META_VERSION}/${encodeURIComponent(account.provider_account_id)}/posts`);
