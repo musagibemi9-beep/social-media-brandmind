@@ -121,7 +121,7 @@ export default async function YouTubeAnalyticsPage({
         </section>
         <section className="rounded-md border border-slate-200 bg-white p-5">
           <h2 className="font-semibold">Channel performance · 28 days</h2>
-          {!hasPermission?<p className="mt-3 text-sm text-amber-800">This connection does not include the YouTube Analytics permission. Reconnect the channel and approve <code>yt-analytics.readonly</code> to display watch time and subscriber trends.</p>:
+          {!hasPermission?<p className="mt-3 text-sm text-amber-800">This connection does not include the YouTube Analytics permission. To show watch time and subscriber trends, authorize additional Google access.<br/><Link className="mt-3 inline-block rounded-md bg-blue-700 px-3 py-2 text-xs font-semibold text-white" href={"/api/social/oauth/youtube/start?brandId="+encodeURIComponent(chosenBrand.id)+"&analytics=1"}>Enable advanced analytics</Link></p>:
           report&&!report.ok?<p className="mt-3 text-sm text-amber-800">{report.message}</p>:
           report?.ok?<><p className="mt-1 text-xs text-slate-500">{report.startDate} to {report.endDate} · Data returned by Google</p>
             <div className="mt-4 grid gap-3 sm:grid-cols-4">
