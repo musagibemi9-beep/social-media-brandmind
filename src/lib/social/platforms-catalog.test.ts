@@ -2,7 +2,7 @@ import {describe,it,expect} from "vitest";
 import {isRequestableSocialConnector,connectorDisclosure,ACTIVE_SOCIAL_CONNECTORS} from "./platforms-catalog";
 describe("Social integration readiness",()=>{
  it("distinguishes implemented adapters from planned ones",()=>{
-  expect(ACTIVE_SOCIAL_CONNECTORS).toHaveLength(9);
+  expect(ACTIVE_SOCIAL_CONNECTORS).toHaveLength(10);
   expect(isRequestableSocialConnector("youtube")).toBe(false);
   expect(isRequestableSocialConnector("pinterest")).toBe(false);
   expect(isRequestableSocialConnector("telegram")).toBe(true);
