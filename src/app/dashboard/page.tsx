@@ -41,9 +41,9 @@ export default async function DashboardPage() {
   const platformNames: Record<string,string> = {facebook:"Facebook",instagram:"Instagram",linkedin:"LinkedIn",x:"X",bluesky:"Bluesky",threads:"Threads",tiktok:"TikTok",youtube:"YouTube"};
   const metrics = [
     {label:"Drafts",value:drafts,href:"/dashboard/content?status=draft"},
-    {label:"Scheduled destinations",value:scheduled,href:"/dashboard/calendar"},
-    {label:"Published destinations",value:published,href:"/dashboard/content?status=published"},
-    {label:"Failed destinations",value:failed,href:"/dashboard/content?status=failed"}
+    {label:"Scheduled",value:scheduled,href:"/dashboard/calendar"},
+    {label:"Published",value:published,href:"/dashboard/content?status=published"},
+    {label:"Failed",value:failed,href:"/dashboard/content?status=failed"}
   ];
   return (
     <div className="bm-operational-home">
@@ -53,10 +53,10 @@ export default async function DashboardPage() {
       </div>
       {!brands.length ? <section className="bm-oh-panel"><h2>Get started</h2><p>Create a brand to connect your social channels.</p><Link href="/dashboard/brands">Create a brand →</Link></section> : <>
         <div className="bm-oh-summary">
-          <div className="bm-oh-section-title"><h2>Publishing overview</h2><span>Latest 30 posts</span></div>
-          <div className="bm-oh-metrics">{metrics.map(m=><Link href={m.href} key={m.label}><span>{m.label}</span><strong className={m.label==="Failed destinations"&&m.value?"bm-oh-error":undefined}>{m.value}</strong></Link>)}</div>
+          <div className="bm-oh-section-title"><h2>Publishing overview</h2><span>Recent activity</span></div>
+          <div className="bm-oh-metrics">{metrics.map(m=><Link href={m.href} key={m.label}><span>{m.label}</span><strong className={m.label==="Failed"&&m.value?"bm-oh-error":undefined}>{m.value}</strong></Link>)}</div>
         </div>
-        {failed>0&&<div className="bm-oh-alert"><span>{failed} publishing destination{failed===1?" needs":"s need"} attention.</span><Link href="/dashboard/content?status=failed">Review failures →</Link></div>}
+        {failed>0&&<div className="bm-oh-alert"><span>{failed} post{failed===1?" needs":"s need"} attention.</span><Link href="/dashboard/content?status=failed">Review failures →</Link></div>}
         <div className="bm-oh-grid">
           <section className="bm-oh-panel">
             <div className="bm-oh-section-title"><h2>Recent posts</h2><Link href="/dashboard/content">All posts →</Link></div>
