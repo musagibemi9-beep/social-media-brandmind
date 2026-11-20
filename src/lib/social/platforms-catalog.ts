@@ -1,6 +1,6 @@
-export const ACTIVE_SOCIAL_CONNECTORS = ["facebook","instagram","linkedin","x","bluesky","tiktok","threads","youtube","pinterest"] as const;
+export const ACTIVE_SOCIAL_CONNECTORS = ["facebook","instagram","linkedin","x","bluesky","tiktok","threads","youtube","pinterest","google_business"] as const;
 export const REQUESTABLE_SOCIAL_CONNECTORS = [
- "reddit","snapchat","mastodon","telegram","google_business"
+ "reddit","snapchat","mastodon","telegram"
 ] as const;
 export type RequestableSocialConnector = typeof REQUESTABLE_SOCIAL_CONNECTORS[number];
 export function isRequestableSocialConnector(value:unknown):value is RequestableSocialConnector {
