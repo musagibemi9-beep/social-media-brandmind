@@ -308,7 +308,7 @@ export default async function ContentLibraryPage({
               {workspaceBrands.map((brand) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}
             </select>
           </label>
-          <label>Publishing destination
+          <label>Network
             <select name="platform" defaultValue={allowedPlatformFilter} aria-label="Filter posts by network">
               <option value="">All networks</option>
               {allowedPlatforms.map((platform) => <option key={platform} value={platform}>{platform === "x" ? "X" : platformLabel(platform)}</option>)}
@@ -392,7 +392,7 @@ export default async function ContentLibraryPage({
                       <div className="bm-library-row-actions mt-3 flex flex-wrap gap-2">
                         <Link href={`/dashboard/content-studio?contentId=${item.id}`} className="rounded-xl border border-white/[0.09] bg-white/[0.025] px-3.5 py-2.5 text-xs font-semibold text-white/65 hover:bg-white/[0.06]">Edit</Link>
                         {item.status === "draft" && <Link href={`/dashboard/content-studio?contentId=${item.id}&action=publish`} className="rounded-xl bg-white px-3.5 py-2.5 text-xs font-bold text-zinc-950">Publish now</Link>}
-                        <Link href={`/dashboard/content-studio?duplicateFrom=${encodeURIComponent(item.id)}`} className="bm-library-reuse rounded-xl border border-white/[0.09] bg-white/[0.025] px-3.5 py-2.5 text-xs font-semibold text-white/65 hover:bg-white/[0.06]" title="Make a new draft for this brand without reusing scheduled times or publishing destinations">Reuse as draft</Link>
+                        <Link href={`/dashboard/content-studio?duplicateFrom=${encodeURIComponent(item.id)}`} className="bm-library-reuse rounded-xl border border-white/[0.09] bg-white/[0.025] px-3.5 py-2.5 text-xs font-semibold text-white/65 hover:bg-white/[0.06]" title="Make a new draft for this brand without reusing scheduled times or channels">Reuse as draft</Link>
                         <ContentLibraryActions contentId={item.id} />
                       </div>
                     </div>
