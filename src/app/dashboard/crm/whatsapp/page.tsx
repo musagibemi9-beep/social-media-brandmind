@@ -2,6 +2,7 @@ import Link from "next/link";
 import {createClient} from "@/lib/supabase/server";
 import {getActiveWorkspace,listMyWorkspacesAndBrands} from "@/lib/workspaces/workspace-service";
 import {describeWhatsAppSetup} from "@/lib/social/whatsapp-webhook";
+import WhatsAppEmbeddedSignupButton from "@/components/whatsapp/embedded-signup-button";
 export const dynamic="force-dynamic";
 export default async function WhatsAppSetupPage({searchParams}:{searchParams:Promise<{brand?:string}>}){
  const supabase=await createClient();
@@ -45,7 +46,9 @@ export default async function WhatsAppSetupPage({searchParams}:{searchParams:Pro
        <p className="mt-2 text-xs text-slate-600">For Meta developers: configure private environment variables <code>WHATSAPP_WEBHOOK_VERIFY_TOKEN</code> and <code>META_WHATSAPP_APP_SECRET</code>. Do not share their values in chat. Leave the inbound receiver disabled until tenant mapping and an inbox are completed.</p>
       </section>
       <section className="rounded-md border border-slate-200 bg-white p-5">
-       <h2 className="font-semibold">Remaining work before connecting a number</h2>
+       <h2 className="font-semibold">Business authorization</h2>
+       <div className="mt-3"><WhatsAppEmbeddedSignupButton brandId={brand.id}/></div>
+       <h2 className="mt-5 font-semibold">Remaining work before connecting a number</h2>
        <p className="mt-2 text-sm text-slate-700">Complete Meta business onboarding; securely link a WhatsApp Business Account and phone number to this brand; add verified, idempotent message storage; then test inbound delivery, consent and outbound templates.</p>
       </section>
     </>}

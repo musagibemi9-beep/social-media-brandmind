@@ -22,3 +22,6 @@ GitHub main was `c356ec047d7ea7fcec991853718273a9de5a090f` when this branch was 
 
 ## Latest development checkpoint
 Commit this branch's draft WhatsApp inbox schema, normalization tests and read-only inbox. **Nothing is applied or enabled in production**. Next build the verified Embedded Signup state/callback and server-controlled connection lifecycle, then the idempotent inbox processor and consent-aware outbound messaging. Complete integration testing in a non-production environment before applying either migration.
+
+### Current latest batch
+New gated Meta Embedded Signup session, SDK button and completion endpoint committed. Before any release, confirm Meta code exchange, SDK event timing/response, database uniqueness/replay, token vault lifecycle and business authorization with a sandbox business. The receiver/outbound switches stay disabled.

@@ -27,3 +27,9 @@ Statuses: **built** = code exists; **tested** = checks verified; **deployed** = 
 - Added read-only brand-isolated inbox route and a link from WhatsApp setup. This route requires the **unapplied** inbox tables and is not live; no automatic customer messaging exists yet.
 - **Not executed:** no database migration, Meta onboarding, actual send/receive, integration tests, end-to-end build or release deployment. User interface is preserved using existing solid light surfaces.
 - **Blocking dependencies:** actual Meta provider authorization, verified token storage, inbox event processor, policy-compliant outbound templates, customer consent and security tests.
+
+### WhatsApp Embedded Signup development checkpoint
+- Server-only one-use session model with verified workspace admin authorization, account-security step-up and 10-minute expiry.
+- Meta SDK authorization UI with origin-checked business/phone finish response. Backend code exchange verifies the WABA ID and phone ID with Meta before storing an encrypted token.
+- A phone ID cannot be silently reassigned to another tenant. No customer messaging is enabled by this flow.
+- **Unverified:** Meta credentials/configuration, real customer app permissions, live signup, Graph API compatibility, database migrations, build, integration tests and production deployment. Remain on feature branch.
