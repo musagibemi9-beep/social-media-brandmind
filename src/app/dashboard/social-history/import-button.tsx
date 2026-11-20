@@ -18,5 +18,5 @@ export default function ImportHistoryButton({brandId,accountId,platform}:{brandI
   }catch(error){setNotice(error instanceof Error?error.message:"Import failed.")}
   finally{setWorking(false)}
  }
- return <div className="flex flex-col items-start gap-1"><button type="button" disabled={working} onClick={()=>void importPosts()} className="rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-800 hover:bg-blue-100 disabled:opacity-60">{working?"Importing…":more?"Continue importing older posts":"Import posts"}</button>{notice&&<p className="max-w-xs text-xs text-slate-600" role="status">{notice}</p>}</div>;
+ return <div className="flex flex-col items-start gap-1"><button type="button" disabled={working} onClick={()=>void importPosts()} className="rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-800 hover:bg-blue-100 disabled:opacity-60">{working?"Importing…":more?"Load older posts":"Sync now"}</button>{notice&&<p className="max-w-xs text-xs text-slate-600" role="status">{notice}</p>}</div>;
 }
