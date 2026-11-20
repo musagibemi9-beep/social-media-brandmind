@@ -38,6 +38,7 @@ const mainNavigation = [
 const advancedNavigation = [
   { label: "Ideation Studio", href: "/ideation-studio", icon: "✳", newTab: true },
   { label: "Design Studio", href: "/dashboard/design-studio", icon: "◇" },
+  { label: "CRM", href: "/dashboard/crm", icon: "▤" },
   { label: "AI Agents", href: "/dashboard/agents", icon: "✧" },
   { label: "Brands", href: "/dashboard/brands", icon: "◇" },
   { label: "Plans", href: "/dashboard/plans", icon: "◈" },
@@ -74,6 +75,7 @@ function navigationCategory(href: string): string {
   if (href.includes("publishing")) return "publishing";
   if (href.includes("plans")) return "plans";
   if (href.includes("settings")) return "settings";
+  if (href.includes("/crm")) return "crm";
   if (href.includes("agents")) return "agents";
   if (href.includes("brands")) return "brands";
   if (href.includes("ideation")) return "ideation";
