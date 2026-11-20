@@ -25,3 +25,9 @@ Commit this branch's draft WhatsApp inbox schema, normalization tests and read-o
 
 ### Current latest batch
 New gated Meta Embedded Signup session, SDK button and completion endpoint committed. Before any release, confirm Meta code exchange, SDK event timing/response, database uniqueness/replay, token vault lifecycle and business authorization with a sandbox business. The receiver/outbound switches stay disabled.
+
+### Verification gate found on 2026-11-20
+- GitHub Actions did not run on this development branch. Added the branch to the existing checks workflow; inspect actual results before claiming tests pass.
+- No Meta WhatsApp-specific app ID or Embedded Signup configuration is installed in Vercel production. The existing Facebook/Instagram Meta keys are not proof of WhatsApp authorization.
+- Meta Cloud API signup must be tested against a real eligible Meta business app in a non-production environment. Never share app secrets or access tokens in chat. Keep `WHATSAPP_EMBEDDED_SIGNUP_ENABLED` off until the complete module is verified.
+- Token exchange adjusted to POST form data to avoid placing app secrets in URL query logs.

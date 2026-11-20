@@ -9,6 +9,7 @@ on:
       - feature/brandmind-intelligence-core
       - feature/brandmind-media-reliability-20261113
       - feature/brandmind-saas-foundation-20261113
+      - feature/whatsapp-business-multitenant-20261120
 
 permissions:
   contents: read

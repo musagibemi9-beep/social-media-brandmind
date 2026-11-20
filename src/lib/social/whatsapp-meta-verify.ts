@@ -11,9 +11,12 @@ async function getMeta(path:string,token:string){
 export async function exchangeWhatsAppSignupCode(code:string):Promise<string>{
  const app=process.env.META_WHATSAPP_APP_ID,secret=process.env.META_WHATSAPP_APP_SECRET;
  if(!app||!secret)throw new Error("WhatsApp Meta app credentials missing.");
- const query=new URLSearchParams({client_id:app,client_secret:secret,code});
- // Meta code exchange uses a server-side app identity; secrets never reach browsers.
- const response=await fetch(base+"/oauth/access_token?"+query.toString(),{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000)});
+ const params=new URLSearchParams({client_id:app,client_secret:secret,code});
+ // Never put the app secret in a URL where it may appear in request logs.
+ const response=await fetch(base+"/oauth/access_token",{
+  method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:params,
+  cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000),
+ });
  if(!response.ok)throw new Error("Meta did not authorize this business account.");
  const body:unknown=await response.json();const token=(body as {access_token?:unknown}|null)?.access_token;
  if(typeof token!=="string"||token.length<20)throw new Error("Meta did not return an authorization token.");
