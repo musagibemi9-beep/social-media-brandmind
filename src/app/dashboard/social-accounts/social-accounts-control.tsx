@@ -33,7 +33,7 @@ const networks = [
   { id: "snapchat", name: "Snapchat", mark: "⌁", category: "Video", live: false },
   { id: "mastodon", name: "Mastodon", mark: "M", category: "Conversation", live: false },
   { id: "telegram", name: "Telegram Channels", mark: "T", category: "Messaging", live: false },
-  { id: "google_business", name: "Google Business Profile", mark: "G", category: "Business", live: false },
+  { id: "google_business", name: "Google Business Profile", mark: "G", category: "Business", live: true },
 ] as const;
 
 function label(platform: string) {
@@ -99,6 +99,9 @@ export default function SocialAccountsControl({
   }|null>(null);
   const [youtubeSetupLoading,setYoutubeSetupLoading]=useState(false);
   const [youtubeSetupError,setYoutubeSetupError]=useState("");
+  const [googleBusinessSetup,setGoogleBusinessSetup]=useState<{configured:boolean;callbackUrl:string}|null>(null);
+  const [googleBusinessSetupLoading,setGoogleBusinessSetupLoading]=useState(false);
+  const [googleBusinessSetupError,setGoogleBusinessSetupError]=useState("");
   const [copiedCallback,setCopiedCallback]=useState(false);
 
   useEffect(() => {
@@ -160,6 +163,22 @@ export default function SocialAccountsControl({
     void refreshYouTubeSetup();
   }, [selectedPlatform]);
 
+  useEffect(() => {
+    if(selectedPlatform!=="google_business")return;
+    let cancelled=false;
+    setGoogleBusinessSetupLoading(true);
+    setGoogleBusinessSetupError("");
+    fetch("/api/social/google-business/setup",{cache:"no-store"})
+      .then(async response=>{
+        const data=await response.json();
+        if(!response.ok||typeof data.configured!=="boolean"||typeof data.callbackUrl!=="string")throw new Error("Google Business setup could not be checked.");
+        if(!cancelled)setGoogleBusinessSetup({configured:data.configured,callbackUrl:data.callbackUrl});
+      })
+      .catch(error=>{if(!cancelled){setGoogleBusinessSetup(null);setGoogleBusinessSetupError(error instanceof Error?error.message:"Setup unavailable.");}})
+      .finally(()=>{if(!cancelled)setGoogleBusinessSetupLoading(false);});
+    return ()=>{cancelled=true;};
+  },[selectedPlatform]);
+
   async function copyYouTubeCallback() {
     if (!youtubeSetup?.callbackUrl) return;
     try {
@@ -213,6 +232,7 @@ export default function SocialAccountsControl({
   function continueConnect() {
     if (!selectedPlatform || !selectedBrand) return;
     if (selectedPlatform === "youtube" && !youtubeSetup?.configured) return;
+    if (selectedPlatform === "google_business" && !googleBusinessSetup?.configured) return;
     if (selectedPlatform === "pinterest" && !pinterestSetup?.configured) return;
     if (selectedPlatform === "bluesky") {
       const handle = blueskyHandle.trim().replace(/^@+/, "");
@@ -390,6 +410,23 @@ export default function SocialAccountsControl({
                 </p>
               </section>
             )}
+            {selectedPlatform === "google_business" && (
+              <section className="mt-4 space-y-3 rounded-md border border-white/15 bg-white/[0.035] p-4 text-xs leading-5 text-white/80">
+                <h4 className="font-semibold text-white">Google Business Profile</h4>
+                <p>Connect a business location you manage. Locations stay assigned to their selected BrandMind brand.</p>
+                <ol className="list-inside list-decimal space-y-1.5">
+                  <li><a className="text-sky-200 underline" target="_blank" rel="noopener noreferrer" href="https://developers.google.com/my-business/content/basic-setup">Request Google Business Profile API access</a> for your Google Cloud project.</li>
+                  <li>Enable the Business Profile Account Management and Business Information APIs once approved.</li>
+                  <li>Set up the <a className="text-sky-200 underline" href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noopener noreferrer">Google OAuth consent screen</a> and a Web application OAuth client.</li>
+                  <li>In Vercel, securely configure <code>GOOGLE_BUSINESS_CLIENT_ID</code> and <code>GOOGLE_BUSINESS_CLIENT_SECRET</code>, then redeploy.</li>
+                </ol>
+                <label className="block font-semibold">OAuth redirect URI</label>
+                <input readOnly onFocus={event=>event.currentTarget.select()} className="w-full rounded border border-white/20 bg-black/30 px-2 py-2 text-xs" value={googleBusinessSetup?.callbackUrl||"https://social-media-brandmind.vercel.app/api/social/oauth/google_business/callback"} />
+                <p role="status">{googleBusinessSetupLoading?"Checking setup…":googleBusinessSetup?.configured?"OAuth credentials configured. API approval is still required.":"Google Business OAuth credentials are not configured yet."}</p>
+                {googleBusinessSetupError&&<p role="alert" className="text-red-200">{googleBusinessSetupError}</p>}
+                <p>After Google authorization, choose the correct business locations from the account selection screen. Publishing is not yet enabled.</p>
+              </section>
+            )}
             {selectedPlatform === "youtube" && (
               <section className="bm-youtube-setup mt-4" aria-label="Set up YouTube channel connection">
                 <div className="bm-youtube-setup-heading">
@@ -443,7 +480,7 @@ export default function SocialAccountsControl({
             </> : null}
             <div className="mt-6 flex justify-end gap-2">
               <button type="button" onClick={() => setSelectedPlatform(null)} className="rounded-xl border border-white/10 px-4 py-2.5 text-sm font-semibold text-white/55 hover:text-white">Cancel</button>
-              <button type="button" disabled={!selectedBrand || (selectedPlatform === "bluesky" && !blueskyHandle.trim()) || (selectedPlatform === "youtube" && !youtubeSetup?.configured) || (selectedPlatform === "pinterest" && !pinterestSetup?.configured)} onClick={continueConnect} className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 disabled:opacity-40">{selectedPlatform === "pinterest" && !pinterestSetup?.configured ? "Configure Pinterest OAuth first" : selectedPlatform === "youtube" && !youtubeSetup?.configured ? "Set up Google OAuth first" : selectedPlatform === "threads" ? (connectedThreads.length ? "Add another" : "Continue") : `Continue to ${label(selectedPlatform)}`}</button>
+              <button type="button" disabled={!selectedBrand || (selectedPlatform === "bluesky" && !blueskyHandle.trim()) || (selectedPlatform === "youtube" && !youtubeSetup?.configured) || (selectedPlatform === "google_business" && !googleBusinessSetup?.configured) || (selectedPlatform === "pinterest" && !pinterestSetup?.configured)} onClick={continueConnect} className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 disabled:opacity-40">{selectedPlatform === "pinterest" && !pinterestSetup?.configured ? "Configure Pinterest OAuth first" : selectedPlatform === "youtube" && !youtubeSetup?.configured ? "Set up YouTube OAuth first" : selectedPlatform === "google_business" && !googleBusinessSetup?.configured ? "Set up Google Business OAuth first" : selectedPlatform === "threads" ? (connectedThreads.length ? "Add another" : "Continue") : `Continue to ${label(selectedPlatform)}`}</button>
             </div>
           </div>
         </div>
