@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 
 export interface BrandProfileInput {
+  websiteUrl?: string;
   mission: string;
   vision: string;
   audience: string;
@@ -75,9 +76,16 @@ export async function getBrandProfile(brandId: string) {
 export async function updateBrandProfile(brandId: string, input: BrandProfileInput) {
   const supabase = await requireUser();
   const validated = validateBrandProfileInput(input);
+  const websiteUrl = input.websiteUrl?.trim();
+  if (websiteUrl) {
+    const parsed = new URL(websiteUrl);
+    if (parsed.protocol !== "https:" || !parsed.hostname.includes(".") || parsed.username || parsed.password || parsed.port) throw new Error("Enter a public HTTPS website URL.");
+    if (/(^|\\.)(localhost|local|internal|test)$/.test(parsed.hostname) || /^([0-9.]+|\\[.*\\])$/.test(parsed.hostname)) throw new Error("Use a public website, not an internal address.");
+  }
   const { data, error } = await supabase
     .from("brands")
     .update({
+      ...(input.websiteUrl !== undefined ? { website_url: websiteUrl || null } : {}),
       mission: validated.mission,
       vision: validated.vision,
       audience: validated.audience,
