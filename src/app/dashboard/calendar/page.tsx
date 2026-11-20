@@ -60,7 +60,8 @@ export default async function CalendarPage() {
     const typedTarget = target as CalendarTarget;
     const content = one(typedTarget.content_items);
     const brand = content ? one(content.brands) : null;
-    return !!brand && brandIds.includes(brand.id);
+    const account = one(typedTarget.social_accounts);
+    return !!brand && !!account && brandIds.includes(brand.id) && (socialAccounts ?? []).some((linked) => linked.id === account.id && linked.brand_id === brand.id);
   });
 
   const items: CalendarItem[] = activeTargets.map((rawTarget) => {
@@ -106,10 +107,10 @@ export default async function CalendarPage() {
             <Link href="/dashboard/content-studio" className="bm-calendar-create rounded-xl px-4 py-2.5 text-sm font-bold text-white transition">+ New post</Link>
           </div>
         </div>
-        <div aria-label="Publishing destination totals across the workspace" className="bm-calendar-stats bm-calendar-summary mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <div className="bm-calendar-stat"><span>Scheduled destinations</span><strong>{items.filter((item) => item.status === "queued").length}</strong></div>
-          <div className="bm-calendar-stat"><span>Published destinations</span><strong>{items.filter((item) => item.status === "published").length}</strong></div>
-          <div className="bm-calendar-stat"><span>Failed destinations</span><strong>{items.filter((item) => item.status === "failed").length}</strong></div>
+        <div aria-label="Publishing overview for this brand" className="bm-calendar-stats bm-calendar-summary mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="bm-calendar-stat"><span>Scheduled</span><strong>{new Set(items.filter((item) => item.status === "queued").map((item) => item.content_id)).size}</strong></div>
+          <div className="bm-calendar-stat"><span>Published</span><strong>{new Set(items.filter((item) => item.status === "published").map((item) => item.content_id)).size}</strong></div>
+          <div className="bm-calendar-stat"><span>Failed</span><strong>{new Set(items.filter((item) => item.status === "failed").map((item) => item.content_id)).size}</strong></div>
           <div className="bm-calendar-stat"><span>Scheduled days</span><strong>{new Set(items.filter((item) => item.scheduled_at && item.status === "queued").map((item) => new Date(item.scheduled_at!).toLocaleDateString("en-CA"))).size}</strong></div>
         </div>
         {error ? (
