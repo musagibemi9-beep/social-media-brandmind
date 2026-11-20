@@ -34,3 +34,8 @@ New gated Meta Embedded Signup session, SDK button and completion endpoint commi
 
 ### Next gate: webhook-only test environment
 Inspect migration syntax, run database/RLS tests and GitHub Actions, verify successful Meta test number delivery, and audit message retention/privacy before enabling the webhook event receiver or inbox processor. Do not alter the user's production WhatsApp number or webhook verify token. GitHub CI failed with logs inaccessible; do not assert tests passed.
+
+### 2026-11-20 verification checkpoint — do not claim production ready
+Latest feature commit: `9616597e249e61b65d3b73619a4ae0fc5e6d329f`.
+GitHub Actions `44825004246` failed around three seconds after start; zero job steps were available and fetching its logs failed. This may reflect CI infrastructure or a workflow problem; **cause unknown**. Inspect the GitHub Actions run page/check annotations, fix the cause, and run tests before release. No active separate BrandMind test Supabase project was available; do NOT apply draft migrations to the live `fidploilfrrrqidqrlod` database. Production branch and Meta settings are unchanged.
+Next: obtain a usable CI run; validate migrations on an isolated test database; complete inbound processor privacy/RLS and provider webhook tests; resolve Embedded Signup and user-authorized tenant ownership; release only with verified evidence.

@@ -40,3 +40,10 @@ Statuses: **built** = code exists; **tested** = checks verified; **deployed** = 
 - The receiver and processor switches remain OFF. No migrations have been applied and no live message has been accepted through the new flow.
 - GitHub Actions run `44811709461` failed; detailed job logs unavailable through the connector. Treat tests/build as **not passed**, investigate and correct before merge.
 - Production Meta webhook verification can remain configured independently of inbound processing.
+
+### 2026-11-20 latest verification checkpoint
+- Last feature commit `9616597`: verified tenant routing guard plus isolated cross-business tests. Source is committed; **tests are not proven to pass**.
+- GitHub Actions `44825004246` failed within approximately 3 seconds, with no populated job steps and no downloadable logs available from the connected GitHub API. Do **not** conclude that application tests ran, or diagnose a specific cause without a GitHub check annotation/account confirmation.
+- Live production `main` stayed at `c356ec0`. No WhatsApp database migrations applied, no outbound messaging sent, no production number changed.
+- Verified Meta callback setup is separate from the inbound receiver. The inbound receiver and inbox processor remain disabled: the required Meta app secret, tenant-to-phone mapping, database migration, and successful verification are outstanding.
+- Current acceptance blockers: CI runner diagnosis, staging Postgres migration and RLS tests, webhook signature/tenant/replay integration checks, provider business authorization, privacy retention and review. The user requested no more Meta configuration until explicitly necessary.
