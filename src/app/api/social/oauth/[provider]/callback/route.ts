@@ -144,6 +144,32 @@ async function fetchXProfile(accessToken: string) {
   return { id: data.data.id, name: typeof data.data.name === "string" ? data.data.name : null, username: typeof data.data.username === "string" ? data.data.username : null, profileUrl: typeof data.data.username === "string" ? "https://x.com/" + data.data.username : null };
 }
 
+async function fetchGoogleBusinessLocations(accessToken: string) {
+  // Google requires a separately approved Business Profile API project.
+  const headers={Authorization:"Bearer "+accessToken};
+  const accountsResponse=await fetch("https://mybusinessaccountmanagement.googleapis.com/v1/accounts?pageSize=50",{headers,cache:"no-store",signal:AbortSignal.timeout(15000)});
+  const accountsPayload=await accountsResponse.json().catch(()=>({})) as {accounts?:Array<{name?:string;accountName?:string}>;error?:{message?:string}};
+  if(!accountsResponse.ok)throw new Error("Google Business Profile access is unavailable. Check API approval and permissions: "+String(accountsPayload.error?.message||accountsResponse.status).slice(0,140));
+  const accounts=(accountsPayload.accounts||[]).filter(a=>typeof a.name==="string"&&/^accounts\\/[^/]+$/.test(a.name)).slice(0,30);
+  const locations:Array<{name:string;title:string;accountName:string}>=[];
+  for(const account of accounts){
+    if(locations.length>=100)break;
+    const url=new URL("https://mybusinessbusinessinformation.googleapis.com/v1/"+account.name+"/locations");
+    url.searchParams.set("readMask","name,title,storeCode");
+    url.searchParams.set("pageSize","100");
+    const response=await fetch(url,{headers,cache:"no-store",signal:AbortSignal.timeout(15000)});
+    const payload=await response.json().catch(()=>({})) as {locations?:Array<{name?:string;title?:string}>;error?:{message?:string}};
+    if(!response.ok)throw new Error("Google Business locations could not be listed: "+String(payload.error?.message||response.status).slice(0,140));
+    for(const location of payload.locations||[]){
+      if(typeof location.name==="string"&&/^locations\\/[^/]+$/.test(location.name)){
+        locations.push({name:location.name,title:location.title||"Business location",accountName:account.accountName||account.name!});
+      }
+      if(locations.length>=100)break;
+    }
+  }
+  return locations;
+}
+
 async function fetchLinkedInProfile(accessToken: string) {
   const response = await fetch("https://api.linkedin.com/v2/userinfo", { headers: { Authorization: "Bearer " + accessToken }, cache: "no-store" });
   const data = await response.json() as Record<string, unknown>;
@@ -189,7 +215,7 @@ async function fetchMetaInstagramAccounts(page: Record<string, unknown>, pageAcc
 export async function GET(request: Request, context: { params: Promise<{ provider: string }> }) {
   const { provider } = await context.params;
   const platform = provider as SocialPlatform;
-  if (!["facebook", "instagram", "linkedin", "x", "threads", "youtube", "pinterest"].includes(platform)) return NextResponse.json({ error: "Unsupported OAuth provider." }, { status: 400 });
+  if (!["facebook", "instagram", "linkedin", "x", "threads", "youtube", "pinterest", "google_business"].includes(platform)) return NextResponse.json({ error: "Unsupported OAuth provider." }, { status: 400 });
 
   const url = new URL(request.url);
   const state = url.searchParams.get("state");
@@ -281,6 +307,26 @@ export async function GET(request: Request, context: { params: Promise<{ provide
           connectedAt: new Date().toISOString(),
         },
       });
+    } else if (platform === "google_business") {
+      if (!refreshToken) throw new Error("Google did not grant offline Business Profile access. Reconnect and approve the requested permissions.");
+      const actualScopes=typeof token.scope==="string"?token.scope.split(/\\s+/).filter(Boolean):[];
+      if (!actualScopes.includes("https://www.googleapis.com/auth/business.manage")) throw new Error("Google Business Profile management permission was not granted.");
+      const locations=await fetchGoogleBusinessLocations(accessToken);
+      if(!locations.length) throw new Error("This Google account has no accessible Business Profile locations, or the API is not approved.");
+      const encryptedAccess=await encryptSocialToken(accessToken);
+      const encryptedRefresh=await encryptSocialToken(refreshToken);
+      const expiresAt=new Date(Date.now()+15*60*1000).toISOString();
+      for(const location of locations){
+        const {error:candidateError}=await supabase.from("social_connection_candidates").insert({
+          brand_id:oauthState.brand_id,user_id:oauthState.user_id,platform:"google_business",
+          provider_account_id:location.name,account_name:location.title,
+          access_token_encrypted:encryptedAccess,refresh_token_encrypted:encryptedRefresh,
+          token_expires_at:tokenExpiresAt,scopes:actualScopes,
+          metadata:{provider:"google_business",accountName:location.accountName,connectionMethod:"google_oauth"},
+          expires_at:expiresAt
+        });
+        if(candidateError)throw new Error("Unable to save Business Profile location choices.");
+      }
     } else if (platform === "youtube") {
       if (!refreshToken) {
         throw new Error("Google did not grant offline YouTube access. Reconnect and approve the requested permissions.");
@@ -397,7 +443,7 @@ export async function GET(request: Request, context: { params: Promise<{ provide
       if (!saved) throw new Error(platform === "instagram" ? "No Instagram business account was found on the connected Pages." : "No Facebook Page could be connected.");
     }
     await resolveOperationalEvent("oauth:" + oauthState.brand_id + ":" + platform);
-    if (platform === "facebook" || platform === "instagram") return redirectToAccounts(request, oauthState.brand_id, { select: platform });
+    if (platform === "facebook" || platform === "instagram" || platform === "google_business") return redirectToAccounts(request, oauthState.brand_id, { select: platform });
     return redirectToAccounts(request, oauthState.brand_id, { connected: platform });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Social account connection failed.";
