@@ -1,4 +1,5 @@
 import { inspectBlueskyText } from "./bluesky-text";
+import { validateInstagramReelSelection, isInstagramReelUrl } from "./instagram-reels";
 import { getPublishingAdapterCapability, unsupportedKnownImageExtensions } from "./publishing-capabilities";
 
 export const SUPPORTED_PUBLISHING_PLATFORMS = [
@@ -57,8 +58,14 @@ export function validatePublishingPreflight(input: PreflightInput): PublishingPr
     if (media.length > 4) return failure("BLUESKY_MEDIA_LIMIT", "Bluesky posts can contain at most four images.");
   }
   if (platform === "instagram") {
-    if (media.length === 0) return failure("INSTAGRAM_MEDIA_REQUIRED", "Instagram requires at least one image.");
-    if (media.length > 10) return failure("INSTAGRAM_MEDIA_LIMIT", "Instagram carousels support at most ten images in BrandMind.");
+    const videoSelected=media.some(url=>mediaKind(url)==="video");
+    if (videoSelected) {
+      const reel=validateInstagramReelSelection(media, process.env.INSTAGRAM_REELS_PUBLISHING_ENABLED==="true");
+      if (!reel.valid) return failure(reel.code,reel.message);
+    } else {
+      if (media.length === 0) return failure("INSTAGRAM_MEDIA_REQUIRED", "Instagram requires at least one image or one Reel video.");
+      if (media.length > 10) return failure("INSTAGRAM_MEDIA_LIMIT", "Instagram carousels support at most ten images in BrandMind.");
+    }
   }
   if (platform === "x" && media.length > 4) {
     return failure("X_MEDIA_LIMIT", "BrandMind's X image publisher supports at most four images per post.");
@@ -114,7 +121,7 @@ export function validatePublishingPreflight(input: PreflightInput): PublishingPr
 
   // These BrandMind adapters currently publish images only. Reject known
   // video URLs before scheduling, rather than silently sending to image APIs.
-  if (platform !== "tiktok" && platform !== "youtube" && media.some((url) => mediaKind(url) === "video")) {
+  if (platform !== "tiktok" && platform !== "youtube" && platform !== "instagram" && media.some((url) => mediaKind(url) === "video")) {
     return failure("VIDEO_NOT_IMPLEMENTED", `Video publishing on ${platform} is not supported in BrandMind yet.`);
   }
   const unsupported = unsupportedKnownImageExtensions(platform, media);
