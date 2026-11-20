@@ -30,6 +30,7 @@ const mainNavigation = [
   { label: "Home", href: "/dashboard", icon: "⌂" },
   { label: "Create", href: "/dashboard/content-studio", icon: "✦" },
   { label: "Library", href: "/dashboard/content", icon: "▣" },
+  { label: "Social history", href: "/dashboard/social-history", icon: "▤" },
   { label: "Calendar", href: "/dashboard/calendar", icon: "◷" },
   { label: "Accounts", href: "/dashboard/social-accounts", icon: "◎" },
   { label: "Analytics", href: "/dashboard/analytics", icon: "◒" },
@@ -65,6 +66,7 @@ function platformMark(platform: string) {
 function navigationCategory(href: string): string {
   if (href === "/dashboard") return "home";
   if (href.startsWith("/dashboard/analytics")) return "analytics";
+  if (href.startsWith("/dashboard/social-history")) return "library";
   if (href.startsWith("/dashboard/calendar")) return "calendar";
   if (href.includes("social-accounts")) return "accounts";
   if (href.includes("design-studio")) return "design";
