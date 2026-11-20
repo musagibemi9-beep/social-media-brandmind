@@ -47,7 +47,7 @@ export async function POST(request: Request) {
       const token = await decryptSocialToken(candidate.access_token_encrypted);
 
       if (candidate.platform === "google_business") {
-        if(!/^locations\\/[^/]+$/.test(candidate.provider_account_id))throw new Error("Invalid Google Business location identifier.");
+        if(!(candidate.provider_account_id.startsWith("locations/") && candidate.provider_account_id.split("/").length===2))throw new Error("Invalid Google Business location identifier.");
         const url=new URL("https://mybusinessbusinessinformation.googleapis.com/v1/"+candidate.provider_account_id);
         url.searchParams.set("readMask","name,title");
         const verify=await fetch(url,{headers:{Authorization:"Bearer "+token},cache:"no-store",signal:AbortSignal.timeout(12000)});
