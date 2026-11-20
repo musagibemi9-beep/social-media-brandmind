@@ -4,6 +4,7 @@ import { getValidSocialAccessToken, markSocialAccountError } from "./social-toke
 import { getBlueskyOAuthClient } from "./bluesky-oauth";
 import { inspectBlueskyText } from "./bluesky-text";
 import { validatePublishingPreflight } from "./publishing-preflight";
+import { enabledVideoPilot,isMp4Video,PILOT_VIDEO_MAX,facebookVideoParams,threadsVideoParams,linkedInVideoPost } from "./video-publishing-pilots";
 import { isInstagramReelUrl, buildInstagramReelParams } from "./instagram-reels";
 import { buildPinterestImagePin, isPinterestBoardId } from "./pinterest";
 import { inspectMediaForPlatform, isTrustedMediaStorageUrl } from "@/lib/media/media-readiness";
@@ -224,7 +225,87 @@ async function publishPinterest(token: string, account: SocialAccount, content: 
     link: "https://www.pinterest.com/pin/" + result.id + "/" } };
 }
 
+
+async function pilotVideoBytes(url:string){
+ const origin=process.env.NEXT_PUBLIC_SUPABASE_URL??process.env.SUPABASE_URL;
+ if(!isMp4Video(url)||!isTrustedMediaStorageUrl(url,origin))throw new SocialPublishError("Use a saved MP4 video from BrandMind Media Library.",400,{code:"VIDEO_STORAGE_REQUIRED"});
+ const response=await fetch(url,{cache:"no-store",redirect:"manual",signal:AbortSignal.timeout(25000)});
+ if(!response.ok)throw new SocialPublishError("Saved video is unavailable.",400,{code:"VIDEO_NOT_READABLE"});
+ const size=Number(response.headers.get("content-length"));
+ if(!Number.isSafeInteger(size)||size<=0||size>PILOT_VIDEO_MAX)throw new SocialPublishError("Video must have a known size below 64 MB.",400,{code:"VIDEO_TOO_LARGE"});
+ if((response.headers.get("content-type")??"").split(";")[0]!=="video/mp4")throw new SocialPublishError("Only verified MP4 is allowed.",400,{code:"VIDEO_MIME"});
+ const bytes=new Uint8Array(await response.arrayBuffer());
+ if(bytes.byteLength!==size||bytes.byteLength<12||String.fromCharCode(...bytes.subarray(4,8))!=="ftyp")
+  throw new SocialPublishError("MP4 file does not match its declared size or format.",400,{code:"VIDEO_BYTES_INVALID"});
+ return bytes;
+}
+async function facebookVideo(token:string,account:SocialAccount,content:Content,url:string){
+ if(!enabledVideoPilot("facebook"))throw new SocialPublishError("Facebook video pilot is disabled.",403,{code:"FACEBOOK_VIDEO_NOT_CERTIFIED"});
+ const origin=process.env.NEXT_PUBLIC_SUPABASE_URL??process.env.SUPABASE_URL;
+ if(!isTrustedMediaStorageUrl(url,origin))throw new SocialPublishError("Save the MP4 in BrandMind first.",400,{code:"FACEBOOK_VIDEO_STORAGE"});
+ const response=await fetch(`https://graph-video.facebook.com/${META_VERSION}/${encodeURIComponent(account.provider_account_id)}/videos`,{
+  method:"POST",body:facebookVideoParams(token,url,content.caption,content.title||"Video"),cache:"no-store",signal:AbortSignal.timeout(30000),
+ });
+ const data=await response.json().catch(()=>({})) as {id?:unknown};
+ if(!response.ok||typeof data.id!=="string")throw new SocialPublishError(providerErrorMessage("Facebook","Page video",response.status,data),response.status,data);
+ return{providerPostId:data.id,response:{id:data.id,kind:"video",publicVisibilityVerified:false}};
+}
+async function linkedInVideo(token:string,account:SocialAccount,content:Content,url:string){
+ if(!enabledVideoPilot("linkedin"))throw new SocialPublishError("LinkedIn video pilot is disabled.",403,{code:"LINKEDIN_VIDEO_NOT_CERTIFIED"});
+ const author=typeof account.metadata?.authorUrn==="string"?account.metadata.authorUrn:`urn:li:person:${account.provider_account_id}`;
+ const bytes=await pilotVideoBytes(url);
+ const headers={Authorization:"Bearer "+token,"Content-Type":"application/json",...LINKEDIN_HEADERS};
+ const init=await fetch("https://api.linkedin.com/rest/videos?action=initializeUpload",{method:"POST",headers,
+  body:JSON.stringify({initializeUploadRequest:{owner:author,fileSizeBytes:bytes.byteLength,uploadCaptions:false,uploadThumbnail:false}}),
+  cache:"no-store",signal:AbortSignal.timeout(15000)});
+ const result=await init.json().catch(()=>({})) as {value?:{video?:string;uploadToken?:string;uploadInstructions?:Array<{uploadUrl?:string;firstByte?:number;lastByte?:number}>}};
+ const val=result.value;
+ if(!init.ok||!val?.video?.startsWith("urn:li:video:")||!val.uploadInstructions?.length)throw new SocialPublishError("LinkedIn rejected video initialization.",init.status,{code:"LINKEDIN_VIDEO_INIT"});
+ const parts:string[]=[];let offset=0;
+ for(const part of val.uploadInstructions){
+  const a=part.firstByte,b=part.lastByte,u=part.uploadUrl;
+  if(typeof a!=="number"||typeof b!=="number"||a!==offset||b<a||b>=bytes.byteLength||!u)
+    throw new SocialPublishError("LinkedIn returned an invalid video byte range.",502,{code:"LINKEDIN_VIDEO_RANGE"});
+  const target=new URL(u);
+  if(target.protocol!=="https:"||target.hostname!=="www.linkedin.com"||target.username||target.password)
+    throw new SocialPublishError("LinkedIn returned an untrusted video host.",502,{code:"LINKEDIN_VIDEO_HOST"});
+  const response=await fetch(target.toString(),{method:"PUT",body:bytes.subarray(a,b+1),
+    headers:{"Content-Type":"application/octet-stream"},redirect:"manual",cache:"no-store",signal:AbortSignal.timeout(35000)});
+  const etag=response.headers.get("etag");
+  if(!response.ok||!etag)throw new SocialPublishError("LinkedIn video part not confirmed.",response.status,{code:"LINKEDIN_VIDEO_PART"});
+  parts.push(etag.replace(/^"|"$/g,""));offset=b+1;
+ }
+ if(offset!==bytes.byteLength)throw new SocialPublishError("LinkedIn video is incomplete.",409,{code:"LINKEDIN_VIDEO_INCOMPLETE"});
+ const finalize=await fetch("https://api.linkedin.com/rest/videos?action=finalizeUpload",{method:"POST",headers,
+  body:JSON.stringify({finalizeUploadRequest:{video:val.video,uploadToken:val.uploadToken??"",uploadedPartIds:parts}}),cache:"no-store",signal:AbortSignal.timeout(15000)});
+ if(!finalize.ok)throw new SocialPublishError("LinkedIn video finalize failed.",finalize.status,{code:"LINKEDIN_VIDEO_FINALIZE"});
+ for(let i=0;i<10;i++){
+  const check=await fetch("https://api.linkedin.com/rest/videos/"+encodeURIComponent(val.video),{
+   headers:{Authorization:"Bearer "+token,...LINKEDIN_HEADERS},cache:"no-store",signal:AbortSignal.timeout(10000)});
+  const state=await check.json().catch(()=>({})) as {status?:string};
+  if(!check.ok)throw new SocialPublishError("LinkedIn processing status unavailable.",check.status,{code:"LINKEDIN_VIDEO_STATUS"});
+  if(state.status==="AVAILABLE")break;
+  if(state.status==="PROCESSING_FAILED")throw new SocialPublishError("LinkedIn rejected video processing.",422,{code:"LINKEDIN_VIDEO_REJECTED"});
+  if(i===9)throw new SocialPublishError("LinkedIn video is still processing; no post was created.",409,{code:"LINKEDIN_VIDEO_PENDING"});
+  await new Promise(resolve=>setTimeout(resolve,1500));
+ }
+ const sent=await fetch("https://api.linkedin.com/rest/posts",{method:"POST",headers,
+  body:JSON.stringify(linkedInVideoPost(author,content.caption,val.video,content.title||"Video")),
+  cache:"no-store",signal:AbortSignal.timeout(15000)});
+ const id=sent.headers.get("x-restli-id");
+ if(!sent.ok||!id)throw new SocialPublishError("LinkedIn did not confirm video publication.",sent.status,{code:"LINKEDIN_VIDEO_UNCONFIRMED"});
+ return{providerPostId:id,response:{postId:id,videoUrn:val.video}};
+}
+
 async function publishThreads(token: string, content: Content, media: string[]) {
+  if(media.length===1&&isMp4Video(media[0])){
+    if(!enabledVideoPilot("threads"))throw new SocialPublishError("Threads video pilot is disabled.",403,{code:"THREADS_VIDEO_NOT_CERTIFIED"});
+    const origin=process.env.NEXT_PUBLIC_SUPABASE_URL??process.env.SUPABASE_URL;
+    if(!isTrustedMediaStorageUrl(media[0],origin))throw new SocialPublishError("Save video in BrandMind Media Library first.",400,{code:"THREADS_VIDEO_STORAGE"});
+    const container=await createThreadsContainer(token,threadsVideoParams(media[0],content.caption,content.title||"Video"),"video container");
+    await waitForThreadsContainer(token,container.id,"video");
+    return publishThreadsContainer(token,container.id);
+  }
   if (!media.length) {
     const textPost = await createThreadsContainer(
       token,
@@ -279,6 +360,7 @@ async function publishLinkedIn(
       ? account.metadata.authorUrn
       : `urn:li:person:${account.provider_account_id}`;
 
+  if(media.length===1&&isMp4Video(media[0]))return linkedInVideo(token,account,content,media[0]);
   const imageUrns = await Promise.all(media.map(url => uploadLinkedInImage(token, author, url)));
   const body = buildLinkedInPostPayload({
     author, caption: content.caption, imageUrns, altText: content.title || "Image",
@@ -410,7 +492,11 @@ async function publishBluesky(account: SocialAccount, content: Content, media: s
 
 
 async function fetchTikTokVideo(mediaUrl: string) {
-  const response = await fetch(mediaUrl, { cache: "no-store" });
+  const origin=process.env.NEXT_PUBLIC_SUPABASE_URL??process.env.SUPABASE_URL;
+  if(!isTrustedMediaStorageUrl(mediaUrl,origin))throw new SocialPublishError("TikTok videos must be saved in BrandMind Media Library.",400,{code:"TIKTOK_VIDEO_STORAGE"});
+  const response = await fetch(mediaUrl, { cache: "no-store",redirect:"manual",signal:AbortSignal.timeout(30000) });
+  const expected=Number(response.headers.get("content-length"));
+  if(!Number.isSafeInteger(expected)||expected<=0||expected>PILOT_VIDEO_MAX)throw new SocialPublishError("TikTok pilot accepts at most 64 MB per video.",400,{code:"TIKTOK_VIDEO_LIMIT"});
   if (!response.ok) throw new SocialPublishError(`Unable to fetch video for TikTok (${response.status}).`, response.status, null);
   const contentType = response.headers.get("content-type")?.split(";")[0] || "video/mp4";
   if (!["video/mp4", "video/quicktime", "video/webm"].includes(contentType)) {
@@ -418,7 +504,7 @@ async function fetchTikTokVideo(mediaUrl: string) {
   }
   const bytes = Buffer.from(await response.arrayBuffer());
   if (bytes.byteLength === 0) throw new SocialPublishError("TikTok video is empty.", 400, null);
-  if (bytes.byteLength > 4 * 1024 * 1024 * 1024) throw new SocialPublishError("TikTok videos must be 4 GB or smaller.", 400, null);
+  if (bytes.byteLength!==expected) throw new SocialPublishError("TikTok video size does not match its declared size.",400,{code:"TIKTOK_SIZE_MISMATCH"});
   return { bytes, contentType };
 }
 
@@ -559,6 +645,7 @@ async function publishYouTubeShort(token: string, account: SocialAccount, conten
 }
 
 async function publishTikTok(token: string, content: Content) {
+  if(!enabledVideoPilot("tiktok"))throw new SocialPublishError("TikTok verification is pending.",403,{code:"TIKTOK_VIDEO_NOT_CERTIFIED"});
   const mediaUrl = content.media_urls.find(Boolean);
   if (!mediaUrl) throw new SocialPublishError("TikTok publishing requires a video.", 400, null);
 
@@ -594,8 +681,9 @@ async function publishTikTok(token: string, content: Content) {
   if (!privacyLevel) throw new SocialPublishError("TikTok returned no available privacy level.", 400, creatorPayload);
 
   const { bytes, contentType } = await fetchTikTokVideo(mediaUrl);
-  const chunkSize = bytes.byteLength < 5 * 1024 * 1024 ? bytes.byteLength : 10 * 1024 * 1024;
-  const totalChunkCount = Math.floor(bytes.byteLength / chunkSize);
+  // One <=64 MB chunk: declared chunk count matches transmitted chunks.
+  const chunkSize = bytes.byteLength;
+  const totalChunkCount = 1;
 
   const initResponse = await fetch("https://open.tiktokapis.com/v2/post/publish/video/init/", {
     method: "POST",
@@ -694,10 +782,7 @@ async function publishTikTok(token: string, content: Content) {
     await new Promise((resolve) => setTimeout(resolve, 2000));
   }
 
-  return {
-    providerPostId: publishId,
-    response: { publish_id: publishId, status: "PROCESSING" },
-  };
+  throw new SocialPublishError("TikTok video is still processing. Check the native publish status before retrying.",409,{code:"TIKTOK_PUBLISH_UNCONFIRMED",publishId});
 }
 
 async function publishFacebook(
@@ -709,6 +794,7 @@ async function publishFacebook(
   const base = `https://graph.facebook.com/${META_VERSION}`;
   const pageId = encodeURIComponent(account.provider_account_id);
 
+  if(media.length===1&&isMp4Video(media[0]))return facebookVideo(token,account,content,media[0]);
   if (media.length === 0) {
     const response = await fetch(`${base}/${pageId}/feed`, {
       method: "POST",

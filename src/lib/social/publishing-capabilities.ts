@@ -17,8 +17,8 @@ export const PUBLISHING_ADAPTER_CAPABILITIES: readonly PublishingAdapterCapabili
   {
     platform: "facebook", displayName: "Facebook Pages", textOnly: true,
     minImages: 0, maxImages: 20, imageExtensions: ["jpg","jpeg","png","gif"],
-    videoSupported: false, maxVideos: 0,
-    notes: "Page feed text, single photo or multi-photo feed. No videos in the current adapter.",
+    videoSupported: true, maxVideos: 1,
+    notes: "Page text and photo feeds. Single MP4 video pilot is gated pending Meta approval and live tests.",
   },
   {
     platform: "instagram", displayName: "Instagram Professional", textOnly: false,
@@ -29,8 +29,8 @@ export const PUBLISHING_ADAPTER_CAPABILITIES: readonly PublishingAdapterCapabili
   {
     platform: "linkedin", displayName: "LinkedIn", textOnly: true,
     minImages: 0, maxImages: 20, imageExtensions: ["jpg","jpeg","png","gif"],
-    videoSupported: false, maxVideos: 0,
-    notes: "Text, one image or 2–20 image organic multiImage post. Document/video APIs not implemented.",
+    videoSupported: true, maxVideos: 1,
+    notes: "Text/images and gated MP4 Videos API pilot. LinkedIn access and live upload certification pending.",
   },
   {
     platform: "x", displayName: "X", textOnly: true,
@@ -47,8 +47,8 @@ export const PUBLISHING_ADAPTER_CAPABILITIES: readonly PublishingAdapterCapabili
   {
     platform: "threads", displayName: "Threads", textOnly: true,
     minImages: 0, maxImages: 10, imageExtensions: ["jpg","jpeg","png"],
-    videoSupported: false, maxVideos: 0,
-    notes: "Text posts, single images and 2–10-image carousels from publicly accessible URLs. Video not implemented.",
+    videoSupported: true, maxVideos: 1,
+    notes: "Text, image carousels and a gated single-MP4 video pilot. Provider testing pending.",
   },
   {
     platform: "pinterest", displayName: "Pinterest image Pins (pilot)",
@@ -66,7 +66,7 @@ export const PUBLISHING_ADAPTER_CAPABILITIES: readonly PublishingAdapterCapabili
     platform: "tiktok", displayName: "TikTok", textOnly: false,
     minImages: 0, maxImages: 0, imageExtensions: [],
     videoSupported: true, maxVideos: 1,
-    notes: "Single video only. Provider approval and per-account setup are required.",
+    notes: "Gated MP4 direct-post pilot. TikTok developer verification and live upload testing pending.",
   },
 ] as const;
 

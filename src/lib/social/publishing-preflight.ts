@@ -1,5 +1,6 @@
 import { inspectBlueskyText } from "./bluesky-text";
 import { validateInstagramReelSelection } from "./instagram-reels";
+import { validateVideoPilot } from "./video-publishing-pilots";
 import { getPublishingAdapterCapability, unsupportedKnownImageExtensions } from "./publishing-capabilities";
 
 export const SUPPORTED_PUBLISHING_PLATFORMS = [
@@ -67,6 +68,10 @@ export function validatePublishingPreflight(input: PreflightInput): PublishingPr
       if (media.length > 10) return failure("INSTAGRAM_MEDIA_LIMIT", "Instagram carousels support at most ten images in BrandMind.");
     }
   }
+  if (["facebook","threads","linkedin"].includes(platform)&&media.some(url=>mediaKind(url)==="video")) {
+    const check=validateVideoPilot(platform as "facebook"|"threads"|"linkedin",media);
+    if(!check.valid)return failure(check.code,check.message);
+  }
   if (platform === "x" && media.length > 4) {
     return failure("X_MEDIA_LIMIT", "BrandMind's X image publisher supports at most four images per post.");
   }
@@ -80,7 +85,7 @@ export function validatePublishingPreflight(input: PreflightInput): PublishingPr
     if (!input.caption.trim()) return failure("THREADS_TEXT_REQUIRED", "A Threads post requires text.");
     if (Array.from(input.caption).length > 500) return failure("THREADS_TEXT_TOO_LONG", "Threads supports up to 500 characters in this adapter.");
     if (media.length > 10) return failure("THREADS_MEDIA_LIMIT", "Threads supports at most ten images in one carousel.");
-    if (media.some((url) => mediaKind(url) === "video")) return failure("THREADS_VIDEO_NOT_IMPLEMENTED", "Threads video publishing is not enabled yet.");
+    // Threads MP4 is gated before these text and image checks.
     if (media.some((url) => mediaKind(url) === "unknown")) return failure("THREADS_IMAGE_FORMAT", "Threads requires image URLs ending in .jpg, .jpeg or .png.");
   }
   if (platform === "pinterest") {
@@ -111,17 +116,13 @@ export function validatePublishingPreflight(input: PreflightInput): PublishingPr
     }
   }
   if (platform === "tiktok") {
-    if (media.length !== 1) {
-      return failure("TIKTOK_VIDEO_REQUIRED", "TikTok publishing currently requires exactly one video.");
-    }
-    if (mediaKind(media[0]) === "image") {
-      return failure("TIKTOK_VIDEO_REQUIRED", "TikTok publishing currently requires a video, not an image.");
-    }
+    const check=validateVideoPilot("tiktok",media);
+    if(!check.valid)return failure(check.code,check.message);
   }
 
   // These BrandMind adapters currently publish images only. Reject known
   // video URLs before scheduling, rather than silently sending to image APIs.
-  if (platform !== "tiktok" && platform !== "youtube" && platform !== "instagram" && media.some((url) => mediaKind(url) === "video")) {
+  if (!["tiktok","youtube","instagram","facebook","threads","linkedin"].includes(platform) && media.some((url) => mediaKind(url) === "video")) {
     return failure("VIDEO_NOT_IMPLEMENTED", `Video publishing on ${platform} is not supported in BrandMind yet.`);
   }
   const unsupported = unsupportedKnownImageExtensions(platform, media);

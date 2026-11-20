@@ -70,6 +70,7 @@ function platformMaxBytes(platform: string, isVideo=false): number {
   if (platform === "youtube") return 64 * 1024 * 1024;
   if (platform === "pinterest") return 10 * 1024 * 1024;
   if (platform === "instagram") return (isVideo ? 64 : 8) * 1024 * 1024;
+  if(isVideo&&["facebook","linkedin","threads","tiktok"].includes(platform))return 64*1024*1024;
   if (platform === "linkedin") return 20 * 1024 * 1024;
   if (platform === "facebook") return 30 * 1024 * 1024;
   return 512 * 1024 * 1024;

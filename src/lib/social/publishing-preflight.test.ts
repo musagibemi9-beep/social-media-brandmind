@@ -59,21 +59,27 @@ describe("platform publishing preflight", () => {
     expect(check("threads", "Hello", [jpg, jpg])).toEqual({ valid: true });
     expect(check("threads", "Hello", Array(11).fill(jpg))).toMatchObject({ valid: false, code: "THREADS_MEDIA_LIMIT" });
     expect(check("threads", "Hello", ["https://cdn.example.com/photo.webp"])).toMatchObject({ valid: false, code: "THREADS_MEDIA_FORMAT" });
-    expect(check("threads", "Hello", [mp4])).toMatchObject({ valid: false, code: "THREADS_VIDEO_NOT_IMPLEMENTED" });
+    expect(check("threads", "Hello", [mp4])).toMatchObject({ valid: false, code: "THREADS_VIDEO_NOT_CERTIFIED" });
   });
   it("requires one video for TikTok", () => {
-    expect(check("tiktok")).toMatchObject({ valid: false, code: "TIKTOK_VIDEO_REQUIRED" });
-    expect(check("tiktok", "Hi", [jpg])).toMatchObject({ valid: false, code: "TIKTOK_VIDEO_REQUIRED" });
-    expect(check("tiktok", "Hi", [mp4])).toMatchObject({ valid: true });
+    expect(check("tiktok")).toMatchObject({ valid: false, code: "TIKTOK_SINGLE_MP4_REQUIRED" });
+    expect(check("tiktok", "Hi", [jpg])).toMatchObject({ valid: false, code: "TIKTOK_SINGLE_MP4_REQUIRED" });
+    expect(check("tiktok", "Hi", [mp4])).toMatchObject({ valid: false, code: "TIKTOK_VIDEO_NOT_CERTIFIED" });
     expect(check("tiktok", "Hi", [mp4, mp4])).toMatchObject({ valid: false });
   });
   it("does not silently truncate image batches on X or LinkedIn", () => {
     expect(check("x", "Hi", Array(5).fill(jpg))).toMatchObject({ valid: false, code: "X_MEDIA_LIMIT" });
     expect(check("linkedin", "Hi", Array(21).fill(jpg))).toMatchObject({ valid: false, code: "LINKEDIN_MEDIA_LIMIT" });
   });
-  it("blocks known video files on image-only adapters", () => {
-    for (const provider of ["facebook", "instagram", "x", "bluesky", "linkedin"]) {
-      expect(check(provider, "Hi", [mp4])).toMatchObject({ valid: false, code: "VIDEO_NOT_IMPLEMENTED" });
+  it("gates new video publishing but preserves images",()=>{
+    for(const platform of ["facebook","linkedin","threads","tiktok"]){
+      expect(check(platform,"Hi",[mp4])).toMatchObject({valid:false,code:platform.toUpperCase()+"_VIDEO_NOT_CERTIFIED"});
+    }
+    for(const platform of ["facebook","linkedin","threads"]){
+      expect(check(platform,"Hi",[jpg])).toEqual({valid:true});
+    }
+    for(const platform of ["x","bluesky"]){
+      expect(check(platform,"Hi",[mp4])).toMatchObject({valid:false,code:"VIDEO_NOT_IMPLEMENTED"});
     }
   });
   it("rejects unusable media URLs", () => {
