@@ -18,3 +18,7 @@ Meta developer app/business authorization, eligible verified account, WhatsApp B
 
 ## Last known production
 GitHub main was `c356ec047d7ea7fcec991853718273a9de5a090f` when this branch was created. Vercel was QUEUED for that commit at the last check. Re-query before describing production as current.
+
+
+## Latest development checkpoint
+Commit this branch's draft WhatsApp inbox schema, normalization tests and read-only inbox. **Nothing is applied or enabled in production**. Next build the verified Embedded Signup state/callback and server-controlled connection lifecycle, then the idempotent inbox processor and consent-aware outbound messaging. Complete integration testing in a non-production environment before applying either migration.

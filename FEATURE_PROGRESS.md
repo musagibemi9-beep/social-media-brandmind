@@ -19,3 +19,11 @@ Statuses: **built** = code exists; **tested** = checks verified; **deployed** = 
 
 ### Current blocker
 **WhatsApp Business is NOT ready for public use.** Complete the multi-tenant integration and pass Meta tests before merging this feature branch. Record all further testing evidence here; never silently promote “built” to “verified”.
+
+
+### 2026-11-20 development batch (not production)
+- Created the draft conversation/message/CRM-link migration with separate brand and connection composite foreign keys, limited member read access, server-only writes and provider-message uniqueness.
+- Added pure WhatsApp Cloud API inbound message/status normalization and source-level tests.
+- Added read-only brand-isolated inbox route and a link from WhatsApp setup. This route requires the **unapplied** inbox tables and is not live; no automatic customer messaging exists yet.
+- **Not executed:** no database migration, Meta onboarding, actual send/receive, integration tests, end-to-end build or release deployment. User interface is preserved using existing solid light surfaces.
+- **Blocking dependencies:** actual Meta provider authorization, verified token storage, inbox event processor, policy-compliant outbound templates, customer consent and security tests.

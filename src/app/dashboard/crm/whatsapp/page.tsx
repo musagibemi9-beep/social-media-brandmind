@@ -23,6 +23,10 @@ export default async function WhatsAppSetupPage({searchParams}:{searchParams:Pro
       <section className="rounded-md border border-slate-200 bg-white p-5">
        <h2 className="font-semibold">Selected brand: {brand.name}</h2>
        <p className="mt-2 text-sm text-slate-700">WhatsApp is not connected. Meta Business verification, account authorization and a registered phone number are still needed.</p>
+       <Link href={"/dashboard/crm/whatsapp/inbox?brand="+encodeURIComponent(brand.id)}
+        className="mt-3 inline-block rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-blue-800">
+         View inbox readiness
+       </Link>
        {brands.length>1&&<nav aria-label="Choose brand" className="mt-3 flex flex-wrap gap-2">{brands.map(item=>
         <Link key={item.id} href={"/dashboard/crm/whatsapp?brand="+encodeURIComponent(item.id)}
           className={"rounded-md border px-3 py-2 text-xs "+(brand.id===item.id?"bg-blue-50 border-blue-300":"bg-white border-slate-300")}>{item.name}</Link>)}</nav>}
