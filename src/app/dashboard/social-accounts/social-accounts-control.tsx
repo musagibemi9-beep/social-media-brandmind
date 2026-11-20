@@ -37,7 +37,7 @@ const networks = [
 ] as const;
 
 function label(platform: string) {
-  return platform === "x" ? "X" : platform.charAt(0).toUpperCase() + platform.slice(1);
+  return platform === "x" ? "X" : platform === "google_business" ? "Google Business Profile" : platform.charAt(0).toUpperCase() + platform.slice(1);
 }
 
 function tone(platform: string) {
