@@ -242,7 +242,8 @@ export default async function ContentLibraryPage({
   if (status === "failed" || status === "partial") {
     const { data: failedTargets } = await supabase
       .from("content_targets")
-      .select("id,content_id,status,updated_at,last_error,social_accounts(id,platform,account_name,username,status,last_error,token_expires_at,refresh_token_encrypted,refresh_token_expires_at)")
+      .select("id,content_id,status,updated_at,last_error,social_accounts!inner(id,brand_id,platform,account_name,username,status,last_error,token_expires_at,refresh_token_encrypted,refresh_token_expires_at)")
+      .in("social_accounts.brand_id", allowedBrandFilter ? [allowedBrandFilter] : activeBrandIds)
       .eq("status", "failed");
     failedTargetsForDisplay = (failedTargets ?? []) as FailedTarget[];
     const failedContentIds = Array.from(new Set(failedTargetsForDisplay.map((target) => target.content_id)));
