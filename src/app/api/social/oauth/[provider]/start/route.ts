@@ -14,6 +14,7 @@ const X_SCOPES = ["tweet.read", "tweet.write", "users.read", "offline.access", "
 const THREADS_SCOPES = ["threads_basic", "threads_content_publish"];
 const GOOGLE_BUSINESS_SCOPES = ["https://www.googleapis.com/auth/business.manage"];
 const YOUTUBE_SCOPES = ["https://www.googleapis.com/auth/youtube.readonly", "https://www.googleapis.com/auth/youtube.upload"];
+const YOUTUBE_ANALYTICS_SCOPE = "https://www.googleapis.com/auth/yt-analytics.readonly";
 
 export async function GET(request: Request, context: { params: Promise<{ provider: string }> }) {
   try {
@@ -78,7 +79,9 @@ export async function GET(request: Request, context: { params: Promise<{ provide
       url.searchParams.set("access_type", "offline");
       url.searchParams.set("prompt", "consent");
     } else if (platform === "youtube") {
-      url.searchParams.set("scope", YOUTUBE_SCOPES.join(" "));
+      const youtubeScopes=requestUrl.searchParams.get("analytics")==="1"
+        ? [...YOUTUBE_SCOPES,YOUTUBE_ANALYTICS_SCOPE] : YOUTUBE_SCOPES;
+      url.searchParams.set("scope", youtubeScopes.join(" "));
       url.searchParams.set("access_type", "offline");
       url.searchParams.set("prompt", "consent");
       url.searchParams.set("include_granted_scopes", "true");
