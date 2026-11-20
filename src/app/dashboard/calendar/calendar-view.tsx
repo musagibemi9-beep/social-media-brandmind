@@ -99,7 +99,7 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
 
   async function removePost(item: CalendarItem) {
     if (item.status === "published" || item.status === "publishing") return;
-    if (!window.confirm("Remove this scheduled destination? The post will remain in your library.")) return;
+    if (!window.confirm("Remove this scheduled post from this channel? The original post remains in your library.")) return;
     setBusyId(item.id); setFeedback("");
     try {
       const response = await fetch(`/api/content-targets?targetId=${encodeURIComponent(item.id)}`, { method: "DELETE" });
