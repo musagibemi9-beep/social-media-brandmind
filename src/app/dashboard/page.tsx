@@ -31,9 +31,9 @@ export default async function DashboardPage() {
   const items = contentItems ?? [];
   const targetRows = targets ?? [];
   const drafts = items.filter((item) => item.status === "draft").length;
-  const scheduled = targetRows.filter((target) => target.status === "queued" && target.scheduled_at).length;
-  const published = targetRows.filter((target) => target.status === "published").length;
-  const failed = targetRows.filter((target) => target.status === "failed").length;
+  const scheduled = new Set(targetRows.filter((target) => target.status === "queued" && target.scheduled_at).map(target => target.content_id)).size;
+  const published = new Set(targetRows.filter((target) => target.status === "published").map(target => target.content_id)).size;
+  const failed = new Set(targetRows.filter((target) => target.status === "failed").map(target => target.content_id)).size;
   const upcoming = targetRows.filter((target) => target.status === "queued" && target.scheduled_at && new Date(target.scheduled_at) >= new Date()).slice(0, 5);
   const contentById = new Map(items.map((item) => [item.id, item]));
   const accountById = new Map(allAccounts.map((account) => [account.id, account]));
