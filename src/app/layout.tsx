@@ -33,7 +33,6 @@ import "./brandmind-marketing-site.css";
 // Last public/auth design layer: BrandMind cinema, not Photex.
 import "./brandmind-cinematic.css";
 import "./brandmind-social-story.css";
-import FluidCursorCanvas from "@/components/marketing/fluid-cursor-canvas";
 import PublicMotion from "@/components/marketing/public-motion";
 
 const geistSans = Geist({
@@ -68,7 +67,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}<FluidCursorCanvas/><PublicMotion/></body>
+      <body className="min-h-full flex flex-col">{children}<PublicMotion/></body>
     </html>
   );
 }
