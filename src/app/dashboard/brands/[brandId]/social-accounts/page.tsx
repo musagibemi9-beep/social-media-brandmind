@@ -8,6 +8,8 @@ const platforms: Array<{ id: SocialPlatform; name: string; description: string }
   { id: "linkedin", name: "LinkedIn", description: "Connect a LinkedIn account for publishing." },
   { id: "x", name: "X", description: "Connect X for publishing." },
   { id: "tiktok", name: "TikTok", description: "Connect TikTok for video publishing (developer approval required)." },
+  { id: "google_business", name: "Google Business Profile", description: "Connect and manage an authorized Google Business location." },
+  { id: "youtube", name: "YouTube", description: "Connect a YouTube channel with Google authorization." },
   { id: "pinterest", name: "Pinterest", description: "Connect an account, then choose the board where your image Pins belong." },
   { id: "threads", name: "Threads", description: "Connect Threads for text publishing (separate Meta Threads app required)." },
   { id: "bluesky", name: "Bluesky", description: "Connect Bluesky securely with OAuth." },
@@ -203,7 +205,7 @@ export default function SocialAccountsPage({ params }: { params: Promise<{ brand
                 <input type="checkbox" checked={selectedCandidates.includes(candidate.id)} onChange={() => setSelectedCandidates((current) => current.includes(candidate.id) ? current.filter((id) => id !== candidate.id) : [...current, candidate.id])} />
                 <div>
                   <p className="text-sm font-semibold text-white/80">{candidate.account_name ?? candidate.username ?? candidate.provider_account_id}</p>
-                  <p className="text-xs text-white/30">{candidate.platform === "facebook" ? "Facebook Page" : "Instagram professional account"}</p>
+                  <p className="text-xs text-white/30">{candidate.platform === "facebook" ? "Facebook Page" : candidate.platform === "google_business" ? "Google Business location" : "Instagram professional account"}</p>
                 </div>
               </label>
             ))}
