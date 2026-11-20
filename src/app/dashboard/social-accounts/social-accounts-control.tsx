@@ -29,6 +29,7 @@ const networks = [
   { id: "bluesky", name: "Bluesky", mark: "✦", category: "Conversation", live: true },
   { id: "threads", name: "Threads", mark: "@", category: "Conversation", live: true },
   { id: "youtube", name: "YouTube", mark: "▶", category: "Video", live: true },
+  { id: "whatsapp_business", name: "WhatsApp Business", mark: "WA", category: "Messaging & CRM", live: false },
   { id: "reddit", name: "Reddit", mark: "r/", category: "Community", live: false },
   { id: "snapchat", name: "Snapchat", mark: "⌁", category: "Video", live: false },
   { id: "mastodon", name: "Mastodon", mark: "M", category: "Conversation", live: false },
@@ -37,7 +38,7 @@ const networks = [
 ] as const;
 
 function label(platform: string) {
-  return platform === "x" ? "X" : platform === "google_business" ? "Google Business Profile" : platform.charAt(0).toUpperCase() + platform.slice(1);
+  return platform === "x" ? "X" : platform === "whatsapp_business" ? "WhatsApp Business" : platform === "google_business" ? "Google Business Profile" : platform.charAt(0).toUpperCase() + platform.slice(1);
 }
 
 function tone(platform: string) {
@@ -224,7 +225,7 @@ export default function SocialAccountsControl({
       });
       const result=await response.json().catch(()=>({}));
       if(!response.ok)throw new Error(result.error||"Unable to record integration request.");
-      setIntegrationNotice(platform+" requested. Not yet available.");
+      setIntegrationNotice((platform==="whatsapp_business"?"WhatsApp Business":platform)+" added to the integration requests. This does not connect an account yet.");
     }catch(error){setIntegrationNotice(error instanceof Error?error.message:"Request failed.")}
     finally{setRequestingPlatform(null);}
   }

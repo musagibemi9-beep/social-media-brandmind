@@ -44,7 +44,7 @@ export default async function SocialAccountsPage({ searchParams }: { searchParam
               <h1 className="text-3xl font-semibold tracking-[-0.045em] sm:text-4xl">Every channel. One place.</h1>
               <p className="bm-account-hero-description">Connect accounts and manage them by brand, without mixing destinations.</p>
               <div className="bm-account-hero-platforms" aria-label="Supported or planned integrations">
-                {["facebook", "instagram", "linkedin", "threads", "bluesky", "tiktok", "x", "youtube", "pinterest"].map((platform) => (
+                {["facebook", "instagram", "linkedin", "threads", "bluesky", "tiktok", "x", "youtube", "pinterest", "google_business", "whatsapp_business"].map((platform) => (
                   <span key={platform} className="bm-account-hero-platform" data-platform={platform} title={platform === "youtube" ? "YouTube (planned)" : platform}>
                     <SocialPlatformIcon platform={platform} size={19} />
                   </span>

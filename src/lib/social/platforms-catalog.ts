@@ -1,6 +1,6 @@
 export const ACTIVE_SOCIAL_CONNECTORS = ["facebook","instagram","linkedin","x","bluesky","tiktok","threads","youtube","pinterest","google_business"] as const;
 export const REQUESTABLE_SOCIAL_CONNECTORS = [
- "reddit","snapchat","mastodon","telegram"
+ "whatsapp_business","reddit","snapchat","mastodon","telegram"
 ] as const;
 export type RequestableSocialConnector = typeof REQUESTABLE_SOCIAL_CONNECTORS[number];
 export function isRequestableSocialConnector(value:unknown):value is RequestableSocialConnector {
@@ -8,6 +8,7 @@ export function isRequestableSocialConnector(value:unknown):value is Requestable
 }
 export function connectorDisclosure(platform:string):string {
  switch(platform){
+  case "whatsapp_business":return "WhatsApp Business Platform requires a Meta Business portfolio, WhatsApp Business Account, verified phone number, approved permissions, a webhook and messaging templates. This is a customer messaging and CRM integration, not a social feed-publishing account.";
   case "tiktok":return "TikTok developer review and video.publish permissions may limit accounts and public posts.";
   case "x":return "X API access or developer billing may be required before publishing works.";
   case "instagram":return "Instagram Professional account and Meta app permissions are required.";
