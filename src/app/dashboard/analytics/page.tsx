@@ -16,19 +16,39 @@ type LearningEvent = { event_type: string; feedback_text: string | null; metadat
 const platformMark = (platform: string) => ({ instagram: "◎", facebook: "f", linkedin: "in", tiktok: "♪", x: "𝕏", bluesky: "✦", pinterest: "P" }[platform] ?? "•");
 const palette = ["#8b5cf6", "#06b6d4", "#f97316", "#ec4899", "#84cc16", "#f59e0b", "#3b82f6"];
 
-export default async function AnalyticsPage() {
+export default async function AnalyticsPage({ searchParams }: { searchParams: Promise<{ brand?: string }> }) {
+  const params = await searchParams;
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   if (!claims?.claims?.sub) return <main className="p-8">Authentication required.</main>;
 
   const workspaces = await listMyWorkspacesAndBrands();
   const activeWorkspace = await getActiveWorkspace(workspaces);
-  const brandIds = (activeWorkspace?.brands ?? []).map((brand) => brand.id);
+  const availableBrands = activeWorkspace?.brands ?? [];
+  const selectedBrand = availableBrands.find((brand) => brand.id === params.brand) ?? availableBrands[0] ?? null;
+  const brandIds = selectedBrand ? [selectedBrand.id] : [];
   const [{ data: items, error }, { data: rawAccounts }, { data: learningRows }] = await Promise.all([
     brandIds.length ? supabase.from("content_items").select("id,status,platform,created_at,published_at").in("brand_id", brandIds) : Promise.resolve({ data: [], error: null }),
     brandIds.length ? supabase.from("social_accounts").select("id,platform,account_name,username,status,metadata").in("brand_id", brandIds) : Promise.resolve({ data: [] }),
     brandIds.length ? supabase.from("brandmind_learning_events").select("event_type,feedback_text,metadata,created_at").in("brand_id", brandIds).order("created_at", { ascending: false }).limit(100) : Promise.resolve({ data: [] }),
   ]);
+  // Historical posts are kept separate from BrandMind publishing jobs.
+  // Only show available metrics; an absent provider metric is not zero.
+  type Archived = {platform:string;brand_id:string;published_at:string|null;synced_at:string|null;metrics:Record<string,unknown>|null};
+  const {data:archivedRows, error:archiveError} = brandIds.length
+    ? await supabase.from("social_post_archive")
+        .select("platform,brand_id,published_at,synced_at,metrics")
+        .in("brand_id",brandIds).order("published_at",{ascending:false}).limit(1000)
+    : {data:[],error:null};
+  const archived = (archivedRows ?? []) as Archived[];
+  const measurable = (value:unknown):number|null => typeof value==="number"&&Number.isFinite(value)&&value>=0?value:null;
+  const archivedByPlatform = [...new Set(archived.map((row)=>row.platform))].sort().map(platform=>{
+    const rows=archived.filter(row=>row.platform===platform);
+    const sum=(field:string)=>rows.reduce((acc,row)=>{
+      const value=measurable(row.metrics?.[field]);if(value!==null){acc.total+=value;acc.available+=1}return acc;
+    },{total:0,available:0});
+    return {platform,posts:rows.length,likes:sum("likes"),comments:sum("comments"),shares:sum("shares"),views:sum("views")};
+  });
   const all = (items ?? []) as ContentItem[];
   const accounts = ((rawAccounts ?? []) as SocialAccount[]).filter((account) =>
     !(account.metadata?.brandmindArchived === true)
@@ -140,9 +160,18 @@ export default async function AnalyticsPage() {
           <Link href="/dashboard/calendar" className="bm-analytics-breadcrumb-calendar">Calendar</Link>
         </nav>
         <header className="bm-report-heading">
-          <div><h1>Analytics</h1><p>{activeWorkspace?.name ?? "Workspace"} · Social performance and publishing</p></div>
+          <div><h1>Analytics</h1><p>{selectedBrand?.name ?? "Choose a brand"} · Social performance and publishing</p></div>
           <div className="bm-report-actions"><Link href="/dashboard/social-accounts" className="bm-analytics-secondary">Accounts</Link><AnalyticsSyncButton disabledReason={providerBackendConfigured ? undefined : "Provider syncing is not configured."}/></div>
         </header>
+        {availableBrands.length>1 && (
+          <nav className="mt-3 flex flex-wrap items-center gap-2" aria-label="Select analytics brand">
+            {availableBrands.map(brand=>(
+              <Link key={brand.id} href={"/dashboard/analytics?brand="+encodeURIComponent(brand.id)}
+                aria-current={brand.id===selectedBrand?.id?"page":undefined}
+                className={`rounded-md border px-3 py-1.5 text-xs font-medium ${brand.id===selectedBrand?.id?"border-blue-300 bg-blue-50 text-blue-900":"border-slate-200 bg-white text-slate-600 hover:border-slate-300"}`}>{brand.name}</Link>
+            ))}
+          </nav>
+        )}
 
         {providerAnalyticsUnavailable && (
           <div className="bm-analytics-service-status" role="status">
@@ -165,6 +194,27 @@ export default async function AnalyticsPage() {
             <MetricCard label="Impressions" value={performance.postsWithMetrics ? compactNumber(performance.totals.impressions) : "—"} detail={performance.lastSyncedAt ? `Updated ${new Date(performance.lastSyncedAt).toLocaleDateString("en-UG")}` : "Unavailable until provider sync"} tone="violet" icon="◉" />
             <MetricCard label="Engagements" value={performance.postsWithMetrics ? compactNumber(performanceEngagements) : "—"} detail={performance.engagementRate !== null ? `${performance.engagementRate}% engagement rate` : "Awaiting supported metrics"} tone="orange" icon="↗" />
             <MetricCard label="Video views" value={performance.postsWithMetrics ? compactNumber(performance.totals.videoViews) : "—"} detail="Supported published media only" tone="green" icon="▶" />
+          </section>
+
+          <section className="bm-analytics-panel mt-5" aria-label="Imported social performance">
+            <div className="bm-panel-heading">
+              <div><h2>Existing social posts</h2><p>Imported directly from connected accounts · {selectedBrand?.name ?? "No brand selected"}</p></div>
+              <Link href="/dashboard/social-history" className="bm-analytics-secondary">See posts</Link>
+            </div>
+            {archiveError ? <p className="mt-3 text-sm text-slate-600">Imported performance could not be loaded.</p> :
+            !archivedByPlatform.length ? <p className="mt-3 text-sm text-slate-600">No imported posts for this brand yet.</p> :
+            <div className="mt-4 overflow-x-auto"><table className="w-full text-left text-sm text-slate-700">
+              <thead><tr className="border-b border-slate-200 text-xs text-slate-500"><th className="py-2 pr-4">Network</th><th className="py-2 pr-4">Posts</th><th className="py-2 pr-4">Likes</th><th className="py-2 pr-4">Comments</th><th className="py-2 pr-4">Shares</th><th className="py-2">Views</th></tr></thead>
+              <tbody>{archivedByPlatform.map(row=>{
+                const number=(metric:{total:number;available:number})=>metric.available?metric.total.toLocaleString("en-UG"):"—";
+                return <tr key={row.platform} className="border-b border-slate-100 last:border-0">
+                  <td className="py-3 pr-4 capitalize font-medium">{row.platform.replaceAll("_"," ")}</td><td className="py-3 pr-4">{row.posts}</td>
+                  <td className="py-3 pr-4">{number(row.likes)}</td><td className="py-3 pr-4">{number(row.comments)}</td>
+                  <td className="py-3 pr-4">{number(row.shares)}</td><td className="py-3">{number(row.views)}</td>
+                </tr>;
+              })}</tbody>
+            </table></div>}
+            <p className="mt-3 text-xs text-slate-500">Only available API metrics are shown. — means unavailable. Covers up to 1,000 latest imported posts for this brand, separate from BrandMind-published statistics.</p>
           </section>
 
           <section className="bm-analytics-panel mt-5" aria-label="Publishing reliability">
