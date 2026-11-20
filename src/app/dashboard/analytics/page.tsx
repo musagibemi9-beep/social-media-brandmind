@@ -299,7 +299,7 @@ export default async function AnalyticsPage() {
             <article className="bm-analytics-panel bm-activity-panel">
               <div className="bm-panel-heading"><div><span className="bm-analytics-eyebrow">YOUR RHYTHM</span><h2>Publishing activity</h2><p>Last seven days</p></div><span className="bm-panel-icon violet">⌁</span></div>
               <div className="bm-activity-legend"><span><i className="legend-created" /> Content created</span><span><i className="legend-published" /> Destinations published</span></div>
-              <div className="bm-bar-chart" role="img" aria-label="Bar chart showing daily content created and destinations published over the last seven days">
+              <div className="bm-bar-chart" role="img" aria-label="Bar chart showing daily posts created and published over the last seven days">
                 {weeklyActivity.map((day) => <div className="bm-bar-day" key={day.label}><div className="bm-bars"><span className="bm-bar bm-bar-created" style={{ height: `${day.created / maxActivity * 100}%` }} title={`${day.created} created`} /><span className="bm-bar bm-bar-published" style={{ height: `${day.sent / maxActivity * 100}%` }} title={`${day.sent} published`} /></div><span className="bm-bar-label">{day.label}</span></div>)}
               </div>
               <div className="bm-chart-footnote"><span className="bm-live-dot" /> Live from your workspace records <span className="bm-footnote-period">LAST 7 DAYS</span></div>
@@ -311,7 +311,7 @@ export default async function AnalyticsPage() {
                 <div className="bm-donut" style={{ background: totalTargetStates ? `conic-gradient(${donutStops})` : "conic-gradient(#e2e8f0 0% 100%)" }} role="img" aria-label={`Destination status: ${publishedTargets} published, ${queuedTargets} queued, ${failedTargets} failed`}><div className="bm-donut-hole"><strong>{totalTargetStates}</strong><span>DESTINATIONS</span></div></div>
                 <div className="bm-donut-legend">{statusParts.map((part) => <div className="bm-donut-row" key={part.label}><span className="bm-donut-label"><i style={{ background: part.color }} />{part.label}</span><strong>{part.value}</strong></div>)}</div>
               </div>
-              {failedTargets > 0 ? <div className="bm-insight-note warning"><span>!</span><div><strong>{failedTargets} failed {failedTargets === 1 ? "destination needs" : "destinations need"} attention</strong><p>Review the publishing error before retrying.</p></div></div> : <div className="bm-insight-note positive"><span>✓</span><div><strong>No failed destinations recorded</strong><p>Keep your publishing queue moving.</p></div></div>}
+              {failedTargets > 0 ? <div className="bm-insight-note warning"><span>!</span><div><strong>{failedTargets} failed {failedTargets === 1 ? "post needs" : "posts need"} attention</strong><p>Review the publishing error before retrying.</p></div></div> : <div className="bm-insight-note positive"><span>✓</span><div><strong>No failed posts recorded</strong><p>Keep your publishing queue moving.</p></div></div>}
             </article>
           </section>
 
