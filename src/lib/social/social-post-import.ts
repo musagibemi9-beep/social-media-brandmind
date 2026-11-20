@@ -65,6 +65,51 @@ async function bluesky(account:Account,cursor:string|null):Promise<{posts:Extern
  }),nextCursor:plain(payload.cursor)||null};
 }
 
+async function youtube(account:Account,token:string,cursor:string|null):Promise<{posts:ExternalPost[];nextCursor:string|null}>{
+ const headers={Authorization:"Bearer "+token};
+ const channelUrl=new URL("https://www.googleapis.com/youtube/v3/channels");
+ channelUrl.searchParams.set("part","contentDetails");channelUrl.searchParams.set("id",account.provider_account_id);
+ const channelResponse=await fetch(channelUrl,{headers,cache:"no-store",signal:AbortSignal.timeout(15000)});
+ const channelPayload=await channelResponse.json().catch(()=>({})) as {items?:Array<{contentDetails?:{relatedPlaylists?:{uploads?:string}}}>};
+ if(!channelResponse.ok)throw new Error("YouTube channel reading is unavailable. Reconnect and approve read access.");
+ const uploads=channelPayload.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
+ if(!uploads)throw new Error("YouTube did not return an uploads playlist.");
+ const listUrl=new URL("https://www.googleapis.com/youtube/v3/playlistItems");
+ listUrl.searchParams.set("part","snippet,contentDetails");
+ listUrl.searchParams.set("playlistId",uploads);
+ listUrl.searchParams.set("maxResults","25");
+ if(cursor)listUrl.searchParams.set("pageToken",cursor);
+ const listResponse=await fetch(listUrl,{headers,cache:"no-store",signal:AbortSignal.timeout(15000)});
+ const listPayload=await listResponse.json().catch(()=>({})) as {
+  nextPageToken?:string;items?:Array<{contentDetails?:{videoId?:string;videoPublishedAt?:string};snippet?:{title?:string;description?:string;publishedAt?:string;thumbnails?:{medium?:{url?:string}}}}>
+ };
+ if(!listResponse.ok)throw new Error("YouTube upload history could not be retrieved.");
+ const videos=listPayload.items??[];
+ const videoIds=videos.map(v=>v.contentDetails?.videoId).filter((id):id is string=>!!id);
+ const counts=new Map<string,{viewCount?:string;likeCount?:string;commentCount?:string}>();
+ if(videoIds.length){
+   const statsUrl=new URL("https://www.googleapis.com/youtube/v3/videos");
+   statsUrl.searchParams.set("part","statistics");statsUrl.searchParams.set("id",videoIds.join(","));
+   const statsResponse=await fetch(statsUrl,{headers,cache:"no-store",signal:AbortSignal.timeout(15000)});
+   if(statsResponse.ok){
+     const body=await statsResponse.json() as {items?:Array<{id:string;statistics?:{viewCount?:string;likeCount?:string;commentCount?:string}}>} ;
+     for(const video of body.items||[])counts.set(video.id,video.statistics||{});
+   }
+ }
+ const numberOrNull=(s:unknown)=>typeof s==="string"&&/^\\d+$/.test(s)?Number(s):null;
+ return {posts:videos.flatMap(video=>{
+   const id=video.contentDetails?.videoId;if(!id)return[];
+   const stats=counts.get(id);
+   return [{
+     provider_post_id:id,caption:video.snippet?.description||video.snippet?.title||"",
+     permalink:"https://www.youtube.com/watch?v="+encodeURIComponent(id),
+     media_url:goodHttps(video.snippet?.thumbnails?.medium?.url),
+     published_at:video.contentDetails?.videoPublishedAt||video.snippet?.publishedAt||null,
+     metrics:{views:numberOrNull(stats?.viewCount),likes:numberOrNull(stats?.likeCount),comments:numberOrNull(stats?.commentCount)}
+   }];
+ }),nextCursor:plain(listPayload.nextPageToken)||null};
+}
+
 /** Imports only the most recent provider page per invocation. No publishing jobs are created. */
 export async function importRecentExternalPosts(accountId:string,brandId:string){
  const admin=createAdminClient();
@@ -73,16 +118,17 @@ export async function importRecentExternalPosts(accountId:string,brandId:string)
  const a=account as Account;
  if(a.status!=="connected")throw new Error("Reconnect this account before importing posts.");
  if((a.metadata as Record<string,unknown>|null)?.brandmindArchived)throw new Error("This account is archived.");
- if(!["facebook","instagram","bluesky"].includes(a.platform))throw new Error("Historical import for this network is not yet available.");
+ if(!["facebook","instagram","bluesky","youtube"].includes(a.platform))throw new Error("Historical import for this network is not yet available.");
  const scopes=Array.isArray(a.scopes)?a.scopes:[];
  if(a.platform==="facebook"&&!scopes.includes("pages_read_engagement")&&!scopes.includes("pages_read_user_content"))throw new Error("Facebook post reading permission is missing. Reconnect your Page with read access.");
+ if(a.platform==="youtube"&&!scopes.includes("https://www.googleapis.com/auth/youtube.readonly"))throw new Error("YouTube read permission is missing. Reconnect your channel.");
  if(a.platform==="instagram"&&!scopes.some(s=>["instagram_basic","instagram_business_basic"].includes(s)))throw new Error("Instagram media reading permission is missing. Reconnect with media access.");
  const {data:state,error:stateError}=await admin.from("social_post_import_state").select("next_cursor,history_complete,imported_count").eq("social_account_id",a.id).maybeSingle();
  if(stateError)throw new Error("Import state is unavailable.");
  const cursor=state&&!state.history_complete?state.next_cursor:null;
  let result:{posts:ExternalPost[];nextCursor:string|null};
  if(a.platform==="bluesky")result=await bluesky(a,cursor);
- else{const token=await getValidSocialAccessToken(a);result=a.platform==="facebook"?await facebook(a,token,cursor):await instagram(a,token,cursor);}
+ else{const token=await getValidSocialAccessToken(a);result=a.platform==="facebook"?await facebook(a,token,cursor):a.platform==="instagram"?await instagram(a,token,cursor):await youtube(a,token,cursor);}
  const {posts,nextCursor}=result;
  const uniquePosts=[...new Map(posts.filter(p=>p.provider_post_id).map(p=>[p.provider_post_id,p])).values()];
  const rows=uniquePosts.filter(p=>p.published_at&&!Number.isNaN(Date.parse(p.published_at))).map(p=>({
