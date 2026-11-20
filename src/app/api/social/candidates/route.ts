@@ -46,6 +46,15 @@ export async function POST(request: Request) {
     for (const candidate of selected) {
       const token = await decryptSocialToken(candidate.access_token_encrypted);
 
+      if (candidate.platform === "google_business") {
+        if(!/^locations\\/[^/]+$/.test(candidate.provider_account_id))throw new Error("Invalid Google Business location identifier.");
+        const url=new URL("https://mybusinessbusinessinformation.googleapis.com/v1/"+candidate.provider_account_id);
+        url.searchParams.set("readMask","name,title");
+        const verify=await fetch(url,{headers:{Authorization:"Bearer "+token},cache:"no-store",signal:AbortSignal.timeout(12000)});
+        const payload=await verify.json().catch(()=>({})) as {name?:string};
+        if(!verify.ok||payload.name!==candidate.provider_account_id)throw new Error("This Google Business location is no longer accessible. Reconnect and select it again.");
+        if(!candidate.refresh_token_encrypted)throw new Error("Google refresh authorization missing. Reconnect.");
+      }
       if (candidate.platform === "facebook") {
         const verifyResponse = await fetch(
           `https://graph.facebook.com/v24.0/${encodeURIComponent(candidate.provider_account_id)}?fields=id,name&access_token=${encodeURIComponent(token)}`,
@@ -63,12 +72,13 @@ export async function POST(request: Request) {
 
       await saveSocialAccount({
         brandId,
-        platform: candidate.platform as "facebook" | "instagram",
+        platform: candidate.platform as "facebook" | "instagram" | "google_business",
         providerAccountId: candidate.provider_account_id,
         accountName: candidate.account_name,
         username: candidate.username,
         profileUrl: candidate.profile_url,
         accessToken: token,
+        refreshToken:candidate.platform==="google_business"&&candidate.refresh_token_encrypted?await decryptSocialToken(candidate.refresh_token_encrypted):null,
         tokenExpiresAt: candidate.token_expires_at,
         scopes: candidate.scopes,
         metadata: candidate.metadata ?? {},
