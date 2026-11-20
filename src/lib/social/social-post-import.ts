@@ -9,7 +9,7 @@ type Account = {
  token_expires_at:string|null;refresh_token_expires_at:string|null;
  status:string;scopes:string[]|null;metadata:Record<string,unknown>|null;
 };
-type ExternalPost={provider_post_id:string;caption:string;permalink:string|null;media_url:string|null;published_at:string|null;metrics:Record<string,number>};
+type ExternalPost={provider_post_id:string;caption:string;permalink:string|null;media_url:string|null;published_at:string|null;metrics:Record<string,number|null>};
 
 function plain(value:unknown):string{return typeof value==="string"?value:""}
 function goodHttps(value:unknown):string|null{if(typeof value!=="string")return null;try{const url=new URL(value);return url.protocol==="https:"?url.href:null}catch{return null}}
@@ -32,7 +32,7 @@ async function facebook(account:Account,token:string,cursor:string|null):Promise
  return {posts:rows.filter(r=>plain(r.id)).map(r=>({
   provider_post_id:plain(r.id),caption:plain(r.message),permalink:goodHttps(r.permalink_url),media_url:goodHttps(r.full_picture),
   published_at:plain(r.created_time)||null,
-  metrics:{likes:positive((r.likes as any)?.summary?.total_count)??0,comments:positive((r.comments as any)?.summary?.total_count)??0,shares:positive((r.shares as any)?.count)??0},
+  metrics:{likes:positive((r.likes as any)?.summary?.total_count)??null,comments:positive((r.comments as any)?.summary?.total_count)??null,shares:positive((r.shares as any)?.count)??null},
  })),nextCursor};
 }
 async function instagram(account:Account,token:string,cursor:string|null):Promise<{posts:ExternalPost[];nextCursor:string|null}>{
@@ -45,7 +45,7 @@ async function instagram(account:Account,token:string,cursor:string|null):Promis
  return {posts:rows.filter(r=>plain(r.id)).map(r=>({
   provider_post_id:plain(r.id),caption:plain(r.caption),permalink:goodHttps(r.permalink),
   media_url:goodHttps(r.thumbnail_url)||goodHttps(r.media_url),published_at:plain(r.timestamp)||null,
-  metrics:{likes:positive(r.like_count)??0,comments:positive(r.comments_count)??0}
+  metrics:{likes:positive(r.like_count)??null,comments:positive(r.comments_count)??null}
  })),nextCursor};
 }
 async function bluesky(account:Account,cursor:string|null):Promise<{posts:ExternalPost[];nextCursor:string|null}>{
