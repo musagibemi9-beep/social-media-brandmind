@@ -63,13 +63,13 @@ export function isTrustedMediaStorageUrl(rawUrl: string, storageOrigin: string |
   } catch { return false; }
 }
 
-function platformMaxBytes(platform: string): number {
+function platformMaxBytes(platform: string, isVideo=false): number {
   // Conservative BrandMind adapter guard, not a claim about every provider tier.
   if (platform === "bluesky") return 2 * 1024 * 1024;
   if (platform === "x") return 5 * 1024 * 1024;
   if (platform === "youtube") return 64 * 1024 * 1024;
   if (platform === "pinterest") return 10 * 1024 * 1024;
-  if (platform === "instagram") return 8 * 1024 * 1024;
+  if (platform === "instagram") return (isVideo ? 64 : 8) * 1024 * 1024;
   if (platform === "linkedin") return 20 * 1024 * 1024;
   if (platform === "facebook") return 30 * 1024 * 1024;
   return 512 * 1024 * 1024;
@@ -180,7 +180,7 @@ export async function inspectMediaForPlatform(input: {
           width:imageDimensions.width,height:imageDimensions.height,
         };
       }
-      if (size !== null && size > platformMaxBytes(platform)) {
+      if (size !== null && size > platformMaxBytes(platform, isVideo)) {
         return result(index,"blocked","MEDIA_TOO_LARGE",
           "The media exceeds BrandMind's safe "+platform+" adapter size limit.",signature,size);
       }
