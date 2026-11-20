@@ -161,7 +161,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         </nav>
         <header className="bm-report-heading">
           <div><h1>Analytics</h1><p>{selectedBrand?.name ?? "Choose a brand"} · Social performance and publishing</p></div>
-          <div className="bm-report-actions"><Link href="/dashboard/social-accounts" className="bm-analytics-secondary">Accounts</Link><AnalyticsSyncButton disabledReason={providerBackendConfigured ? undefined : "Provider syncing is not configured."}/></div>
+          <div className="bm-report-actions"><Link href={"/dashboard/analytics/youtube"+(selectedBrand?"?brand="+encodeURIComponent(selectedBrand.id):"")} className="bm-analytics-secondary">YouTube reports</Link><Link href="/dashboard/social-accounts" className="bm-analytics-secondary">Accounts</Link><AnalyticsSyncButton disabledReason={providerBackendConfigured ? undefined : "Provider syncing is not configured."}/></div>
         </header>
         {availableBrands.length>1 && (
           <nav className="mt-3 flex flex-wrap items-center gap-2" aria-label="Select analytics brand">
