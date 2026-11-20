@@ -88,7 +88,7 @@ export async function saveSocialAccount(input: {
   if (error || !data) throw new Error("Unable to save social account.");
   // Import after the OAuth/connection response so it cannot delay or break sign-in.
   // A separate scheduled worker also catches missed imports and older pages.
-  if (["facebook", "instagram", "bluesky"].includes(input.platform)) {
+  if (["facebook", "instagram", "bluesky", "youtube"].includes(input.platform)) {
     after(async () => {
       try {
         await importRecentExternalPosts(String(data.id), input.brandId);
