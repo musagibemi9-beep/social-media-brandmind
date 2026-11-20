@@ -150,7 +150,7 @@ async function fetchGoogleBusinessLocations(accessToken: string) {
   const accountsResponse=await fetch("https://mybusinessaccountmanagement.googleapis.com/v1/accounts?pageSize=50",{headers,cache:"no-store",signal:AbortSignal.timeout(15000)});
   const accountsPayload=await accountsResponse.json().catch(()=>({})) as {accounts?:Array<{name?:string;accountName?:string}>;error?:{message?:string}};
   if(!accountsResponse.ok)throw new Error("Google Business Profile access is unavailable. Check API approval and permissions: "+String(accountsPayload.error?.message||accountsResponse.status).slice(0,140));
-  const accounts=(accountsPayload.accounts||[]).filter(a=>typeof a.name==="string"&&/^accounts\\/[^/]+$/.test(a.name)).slice(0,30);
+  const accounts=(accountsPayload.accounts||[]).filter(a=>typeof a.name==="string" && a.name.startsWith("accounts/") && a.name.split("/").length===2).slice(0,30);
   const locations:Array<{name:string;title:string;accountName:string}>=[];
   for(const account of accounts){
     if(locations.length>=100)break;
@@ -161,7 +161,7 @@ async function fetchGoogleBusinessLocations(accessToken: string) {
     const payload=await response.json().catch(()=>({})) as {locations?:Array<{name?:string;title?:string}>;error?:{message?:string}};
     if(!response.ok)throw new Error("Google Business locations could not be listed: "+String(payload.error?.message||response.status).slice(0,140));
     for(const location of payload.locations||[]){
-      if(typeof location.name==="string"&&/^locations\\/[^/]+$/.test(location.name)){
+      if(typeof location.name==="string" && location.name.startsWith("locations/") && location.name.split("/").length===2){
         locations.push({name:location.name,title:location.title||"Business location",accountName:account.accountName||account.name!});
       }
       if(locations.length>=100)break;
