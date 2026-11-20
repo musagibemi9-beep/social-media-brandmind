@@ -40,6 +40,7 @@ export default async function BrandProfilePage({
         </div>
         {query.error === "save" && <div className="mt-5 rounded-xl border border-red-300/15 bg-red-400/[0.07] p-4 text-sm text-red-200">The profile could not be saved. Check the fields and try again.</div>}
         <form action={saveBrandProfileAction.bind(null, brandId)} className="mt-6 grid gap-5 lg:grid-cols-2">
+          <section className="rounded-md border border-slate-200 bg-white p-5 lg:col-span-2"><h2 className="text-base font-semibold text-slate-900">Website</h2><p className="mt-1 text-xs text-slate-600">Add your website to keep brand research connected. This does not give BrandMind control of the site.</p><label className="mt-3 grid gap-1 text-sm font-medium text-slate-700">Website URL<input type="url" name="websiteUrl" placeholder="https://example.com" defaultValue={brand.website_url ?? ""} className="rounded-md border border-slate-300 bg-white p-2.5 text-sm text-slate-900" /></label></section>
           <section className="rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-6 shadow-[0_20px_60px_rgba(0,0,0,.13)] lg:col-span-2">
             <h2 className="text-lg font-semibold text-white/90">Strategy</h2>
             <div className="mt-5 grid gap-5 lg:grid-cols-2">
