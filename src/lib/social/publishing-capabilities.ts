@@ -23,8 +23,8 @@ export const PUBLISHING_ADAPTER_CAPABILITIES: readonly PublishingAdapterCapabili
   {
     platform: "instagram", displayName: "Instagram Professional", textOnly: false,
     minImages: 1, maxImages: 10, imageExtensions: ["jpg","jpeg"],
-    videoSupported: false, maxVideos: 0,
-    notes: "Public JPEG image URLs required. Single-image and 2–10-image carousels; no reels or stories in the current adapter.",
+    videoSupported: true, maxVideos: 1,
+    notes: "Single JPEG and 2–10 JPEG carousels. MP4 Reels have a pilot adapter, disabled until live certification; stories are not supported.",
   },
   {
     platform: "linkedin", displayName: "LinkedIn", textOnly: true,
