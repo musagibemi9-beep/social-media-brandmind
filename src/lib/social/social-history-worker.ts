@@ -27,7 +27,8 @@ export async function syncAutomaticSocialHistory(limit = 3) {
    if(!state)return true;
    const last=state.last_imported_at?new Date(state.last_imported_at).getTime():0;
    // Resume older history, or refresh the newest page each day.
-   return now-last>(state.history_complete?24:6)*60*60*1000;
+   const waitMinutes=state.last_error?60:state.history_complete?1440:14;
+   return now-last>waitMinutes*60*1000;
  });
  // Import never-seen accounts first, then the least recently refreshed.
  eligible.sort((a,b)=>{
