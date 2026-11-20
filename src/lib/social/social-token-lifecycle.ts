@@ -164,6 +164,28 @@ export async function getValidSocialAccessToken(account: {
     return data.access_token;
   }
 
+  if (account.platform === "google_business") {
+    if (!account.refresh_token_encrypted) throw new Error("Google Business refresh permission missing. Reconnect the location.");
+    const config = getProviderConfig("google_business");
+    if (!config.clientId || !config.clientSecret || !config.tokenUrl) throw new Error("Google Business OAuth is not configured.");
+    const refreshToken = await decryptSocialToken(account.refresh_token_encrypted);
+    const response = await fetch(config.tokenUrl, {
+      method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({client_id:config.clientId,client_secret:config.clientSecret,grant_type:"refresh_token",refresh_token:refreshToken}),
+      cache:"no-store",signal:AbortSignal.timeout(15000)
+    });
+    const data=await response.json().catch(()=>({})) as Record<string,unknown>;
+    if(!response.ok||typeof data.access_token!=="string")throw new Error("Google Business authorization expired. Reconnect the business location.");
+    const admin=createAdminClient();
+    const {error}=await admin.from("social_accounts").update({
+      access_token_encrypted:await encryptSocialToken(data.access_token),
+      token_expires_at:typeof data.expires_in==="number"?new Date(Date.now()+data.expires_in*1000).toISOString():null,
+      status:"connected",last_error:null,updated_at:new Date().toISOString()
+    }).eq("id",account.id);
+    if(error)throw new Error("Unable to save refreshed Google Business authorization.");
+    return data.access_token;
+  }
+
   if (account.platform === "youtube") {
     if (!account.refresh_token_encrypted) throw new Error("YouTube refresh permission is missing. Reconnect the channel.");
     const config = getProviderConfig("youtube");
