@@ -1,6 +1,7 @@
 import "server-only";
 import {createAdminClient} from "@/lib/supabase/admin";
 import {extractWhatsAppInboundChanges} from "./whatsapp-inbound";
+import {resolveVerifiedWhatsAppTenant} from "./whatsapp-tenant-routing";
 
 /** Transaction-safe enough for duplicate deliveries: unique key + upsert ignoreDuplicates.
  * A partial database write is not acknowledged; Meta retries, and existing rows dedupe.
@@ -18,8 +19,9 @@ export async function persistVerifiedWhatsAppEvents(payload:unknown):Promise<{ok
       .eq("waba_id",item.wabaId).eq("phone_number_id",item.phoneNumberId)
       .eq("status","connected").not("verified_at","is",null).limit(2);
     if(error)return {ok:false,reason:"storage"};
-    if(!data||data.length!==1)return {ok:false,reason:"unmapped"};
-    rows.push({connection_id:data[0].id,brand_id:data[0].brand_id,event_key:item.eventKey,
+    const tenant=resolveVerifiedWhatsAppTenant(data,item);
+    if(!tenant)return {ok:false,reason:"unmapped"};
+    rows.push({connection_id:tenant.id,brand_id:tenant.brand_id,event_key:item.eventKey,
       event_type:item.field,payload:item.payload});
   }
   const {error}=await db.from("brandmind_whatsapp_inbound_events").upsert(rows,{
