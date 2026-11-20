@@ -4,6 +4,7 @@ import { recordOperationalEvent, resolveOperationalEvent } from "@/lib/operation
 import { markWorkerFailed, markWorkerStarted, markWorkerSucceeded } from "@/lib/operations/worker-heartbeats";
 import { syncSocialPostPerformance } from "@/lib/analytics/social-performance";
 import { syncBlueskyProfileSnapshots } from "@/lib/analytics/profile-stats";
+import { syncAutomaticSocialHistory } from "@/lib/social/social-history-worker";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -39,17 +40,20 @@ async function processAnalytics(request: Request) {
   try {
     const result = await syncSocialPostPerformance({ limit: 20 });
     const profileStats = await syncBlueskyProfileSnapshots();
+    const history = await syncAutomaticSocialHistory(2).catch((error) => ({checked:0,imported:0,failed:1,error:error instanceof Error?error.message:"Unavailable"}));
     await resolveOperationalEvent("worker:analytics-processor");
     await markWorkerSucceeded("analytics-processor", startedAtMs, {
       attempted: result.attempted, synced: result.synced,
       failed: result.failed, unsupported: result.unsupported,
       profileSynced: profileStats.synced, profileFailed: profileStats.failed,
+      historyImported: history.imported, historyFailed: history.failed,
     });
     return NextResponse.json({
       ok: true,
       source: "scheduled-social-performance",
       ...result,
       profileStats,
+      history,
     }, {
       headers: { "Cache-Control": "no-store" },
     });
