@@ -1,5 +1,5 @@
 import { inspectBlueskyText } from "./bluesky-text";
-import { validateInstagramReelSelection, isInstagramReelUrl } from "./instagram-reels";
+import { validateInstagramReelSelection } from "./instagram-reels";
 import { getPublishingAdapterCapability, unsupportedKnownImageExtensions } from "./publishing-capabilities";
 
 export const SUPPORTED_PUBLISHING_PLATFORMS = [
