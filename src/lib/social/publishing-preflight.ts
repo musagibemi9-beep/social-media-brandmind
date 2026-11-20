@@ -105,7 +105,7 @@ export function validatePublishingPreflight(input: PreflightInput): PublishingPr
   if (platform === "youtube") {
     if (process.env.YOUTUBE_PUBLISHING_ENABLED !== "true") {
       return failure("YOUTUBE_UPLOADS_NOT_CERTIFIED",
-        "YouTube connection is available for setup, but BrandMind video publishing is not enabled until Google credentials, approval and upload testing are complete.");
+        "YouTube video publishing is currently disabled in BrandMind. Your channel connection may still work, but uploading is not enabled until Google authorization and a supervised private-upload test pass. Open Social Accounts → YouTube → Check setup. No video has been uploaded.");
     }
     if (media.length !== 1 || mediaKind(media[0]) !== "video") {
       return failure("YOUTUBE_SINGLE_VIDEO_REQUIRED",
