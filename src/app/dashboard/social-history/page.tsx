@@ -19,7 +19,7 @@ export default async function SocialHistoryPage({searchParams}:{searchParams:Pro
   ids.length?supabase.from("social_post_archive").select("id,caption,permalink,media_url,platform,published_at,metrics,social_account_id",{count:"exact"}).in("brand_id",ids).order("published_at",{ascending:false}).range((page-1)*size,page*size-1):Promise.resolve({data:[],error:null,count:0})
  ]);
  const connected=(accounts??[]).filter(a=>a.status==="connected"&&!((a.metadata??{}) as Record<string,unknown>).brandmindArchived);
- const supported=connected.filter(a=>["facebook","instagram","bluesky"].includes(a.platform));
+ const supported=connected.filter(a=>["facebook","instagram","bluesky","youtube"].includes(a.platform));
  const items=(posts??[]) as ArchivedPost[];const total=count??0;
  return <main className="min-h-screen bg-[#f7f8fa] px-4 py-7 text-slate-900 sm:px-7">
   <div className="mx-auto max-w-6xl">
@@ -33,7 +33,7 @@ export default async function SocialHistoryPage({searchParams}:{searchParams:Pro
     {accountError?<p role="alert" className="text-sm text-red-700">Could not load accounts.</p>:supported.length?<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{supported.map(a=><div key={a.id} className="flex flex-col gap-2 rounded-md border border-slate-200 p-3">
       <div><p className="text-sm font-semibold">{a.account_name||a.username||a.platform}</p><p className="text-xs capitalize text-slate-500">{a.platform} · {workspace?.brands.find(b=>b.id===a.brand_id)?.name||"Brand"}</p></div>
       <ImportHistoryButton brandId={a.brand_id} accountId={a.id} platform={a.platform}/>
-    </div>)}</div>:<p className="text-sm text-slate-600">Connect a Facebook Page, Instagram professional account or Bluesky profile to import existing posts. <Link href="/dashboard/social-accounts" className="font-semibold text-blue-700 underline">Connect accounts</Link></p>}
+    </div>)}</div>:<p className="text-sm text-slate-600">Connect a Facebook Page, Instagram professional account, Bluesky profile or YouTube channel to import existing posts. <Link href="/dashboard/social-accounts" className="font-semibold text-blue-700 underline">Connect accounts</Link></p>}
     {connected.some(a=>!["facebook","instagram","bluesky"].includes(a.platform))&&<p className="mt-3 text-xs text-slate-500">Historical import for other connected platforms is being developed.</p>}
    </section>
    <section className="mb-3 flex flex-wrap items-center justify-between gap-3">
