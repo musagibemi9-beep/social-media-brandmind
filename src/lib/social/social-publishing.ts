@@ -4,6 +4,7 @@ import { getValidSocialAccessToken, markSocialAccountError } from "./social-toke
 import { getBlueskyOAuthClient } from "./bluesky-oauth";
 import { inspectBlueskyText } from "./bluesky-text";
 import { validatePublishingPreflight } from "./publishing-preflight";
+import { isInstagramReelUrl, buildInstagramReelParams } from "./instagram-reels";
 import { buildPinterestImagePin, isPinterestBoardId } from "./pinterest";
 import { inspectMediaForPlatform, isTrustedMediaStorageUrl } from "@/lib/media/media-readiness";
 import {
@@ -857,7 +858,29 @@ async function publishInstagram(
   const graphBase = directInstagram ? "https://graph.instagram.com/" + META_VERSION : "https://graph.facebook.com/" + META_VERSION;
   let creationId: string;
 
-  if (media.length === 1) {
+  if (media.length === 1 && isInstagramReelUrl(media[0])) {
+    // Explicitly opt in after Meta approval and tested private/test-account
+    // publishing. Never interpret a video as a regular feed image.
+    if (process.env.INSTAGRAM_REELS_PUBLISHING_ENABLED !== "true") {
+      throw new SocialPublishError("Instagram Reels publishing is not certified.",403,
+        {code:"INSTAGRAM_REELS_NOT_CERTIFIED"});
+    }
+    const origin = process.env.NEXT_PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL;
+    if (!isTrustedMediaStorageUrl(media[0], origin)) {
+      throw new SocialPublishError("Upload the Reel MP4 into BrandMind media storage first.",400,
+        {code:"INSTAGRAM_REEL_STORAGE_REQUIRED"});
+    }
+    const response = await fetch(`${graphBase}/${encodeURIComponent(accountId)}/media`,{
+      method:"POST",body:buildInstagramReelParams(token,media[0],content.caption),
+      cache:"no-store",signal:AbortSignal.timeout(20000)
+    });
+    const data=await response.json().catch(()=>({})) as {id?:unknown};
+    if(!response.ok || typeof data.id!=="string" || !data.id){
+      throw new SocialPublishError(providerErrorMessage("Instagram","Reel container",response.status,data),
+        response.status,data);
+    }
+    creationId=data.id;
+  } else if (media.length === 1) {
     creationId = await createInstagramImageContainer(
       token,
       accountId,
