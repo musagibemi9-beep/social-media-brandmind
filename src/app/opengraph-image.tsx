@@ -14,7 +14,7 @@ export default async function OpenGraphImage() {
     });
     if (response.ok) {
       const svg = await response.text();
-      const match = svg.match(/href="(data:image\\/webp;base64,[A-Za-z0-9+/=]+)"/);
+      const match = svg.match(/href="(data:image\/webp;base64,[A-Za-z0-9+/=]+)"/);
       if (match) logo = match[1];
     }
   } catch {
