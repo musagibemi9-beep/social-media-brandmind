@@ -17,6 +17,15 @@ export default async function WhatsAppSetupPage({searchParams}:{searchParams:Pro
  const setup=describeWhatsAppSetup(process.env);
  const {error:storageError}=await supabase.from("brandmind_whatsapp_connections").select("id",{count:"exact",head:true}).limit(1);
  const storageAvailable=!storageError;
+ // Only report an actual connected number when the provider-verified record exists.
+ // The lookup is scoped by brand and authenticated RLS; never infer a
+ // connection from a successful Meta test message or webhook handshake.
+ const {data:connectionRows,error:connectionError}=brand&&storageAvailable
+  ?await supabase.from("brandmind_whatsapp_connections")
+    .select("id,display_phone_number,status,verified_at")
+    .eq("brand_id",brand.id).order("created_at",{ascending:false}).limit(20)
+  :{data:[],error:null};
+ const verifiedConnections=(connectionRows??[]).filter(item=>item.status==="connected"&&item.verified_at);
  return <main className="min-h-screen bg-[#f7f8fa] px-4 py-7 text-slate-900 sm:px-7">
    <div className="mx-auto max-w-4xl space-y-5">
     <header className="border-b border-slate-200 pb-4">
@@ -28,6 +37,10 @@ export default async function WhatsAppSetupPage({searchParams}:{searchParams:Pro
       <section className="rounded-md border border-slate-200 bg-white p-5">
        <h2 className="font-semibold">Selected brand: {brand.name}</h2>
        <p className="mt-2 text-sm text-slate-700">Connect the business account you manage. Your existing number is not changed by viewing this page.</p>
+       <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm" role="status">
+        <p className="font-semibold">{connectionError?"Connection status unavailable":verifiedConnections.length?`${verifiedConnections.length} verified WhatsApp number${verifiedConnections.length===1?"":"s"}`:"No verified WhatsApp business number connected"}</p>
+        {verifiedConnections.length>0?<ul className="mt-2 space-y-1 text-slate-700">{verifiedConnections.map(item=><li key={item.id}>{item.display_phone_number||"Verified business number"} — Connected to {brand.name}</li>)}</ul>:<p className="mt-1 text-slate-600">A successful Meta API test does not connect a business number to BrandMind. Customer messaging stays disabled until approved and tested.</p>}
+       </div>
        <Link href={"/dashboard/crm/whatsapp/inbox?brand="+encodeURIComponent(brand.id)}
         className="mt-3 inline-block rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-blue-800">
          View inbox readiness
