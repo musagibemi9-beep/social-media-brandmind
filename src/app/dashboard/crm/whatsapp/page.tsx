@@ -11,7 +11,9 @@ export default async function WhatsAppSetupPage({searchParams}:{searchParams:Pro
  const workspace=await getActiveWorkspace(await listMyWorkspacesAndBrands());
  const brands=workspace?.brands??[];
  const requested=(await searchParams).brand;
- const brand=brands.find(b=>b.id===requested)??brands[0]??null;
+ // An explicitly requested brand must never silently switch to another workspace brand.
+ const brand=requested?brands.find(b=>b.id===requested)??null:brands[0]??null;
+ if(requested&&!brand)return <main className="min-h-screen bg-[#f7f8fa] p-6 text-slate-900"><h1 className="text-lg font-semibold">Brand access denied</h1><p className="mt-2 text-sm">Select a brand you administer from your BrandMind workspace.</p><Link href="/dashboard/social-accounts" className="mt-3 inline-block text-sm font-semibold text-blue-700">Back to social accounts</Link></main>;
  const setup=describeWhatsAppSetup(process.env);
  const {error:storageError}=await supabase.from("brandmind_whatsapp_connections").select("id",{count:"exact",head:true}).limit(1);
  const storageAvailable=!storageError;
