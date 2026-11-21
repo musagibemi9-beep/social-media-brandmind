@@ -23,3 +23,10 @@ Only commit on `main`. Never treat the additional Vercel alias URL as another pr
 
 ## No changes to existing WhatsApp number
 Do not migrate, register or detach the user's production phone number while testing. Use the Meta test number and controlled business account. Never send API secrets or tokens into chat or GitHub.
+
+## Verified follow-up — 2026-11-21
+- Production Next.js build for `c9b8ce8` passed and Vercel marked it READY on `social-media-brandmind.vercel.app`.
+- All four additive WhatsApp migrations have now been applied to BrandMind Supabase: connection map, conversation/message tables with CRM links, signup sessions/encrypted token storage, and private inbox processor.
+- Catalog inspection confirms row-level security enabled on all seven WhatsApp tables; anonymous/authenticated clients cannot INSERT directly. The processing RPC can only be executed by service_role, not anonymous/authenticated roles.
+- No WhatsApp business connection row or inbound message has been verified. The receiver/processor/signup switches remain disabled; production is **not yet sending or receiving messages**.
+- Next external requirement is the Meta **App Secret** of the correct WhatsApp app, configured privately in Vercel (not the webhook verify token, not the API access token). Then verify WABA/phone account mapping and an actual signed test message before enabling the processor.
