@@ -72,7 +72,9 @@ export default function WhatsAppEmbeddedSignupButton({brandId}:{brandId:string})
     }catch(error){setMessage(error instanceof Error?error.message:"Meta authorization could not be completed.");setWorking(false)}
     })();
    },{config_id:cfg.configId,response_type:"code",override_default_response_type:true,
-      extras:{setup:{},sessionInfoVersion:"3"}});
+      // The Meta Embedded Signup Builder is configured for ES v4. Do not
+      // force the retired v3 session selector in this launch.
+      extras:{setup:{}}});
   }catch(e){setMessage(e instanceof Error?e.message:"WhatsApp signup failed.");setWorking(false)}
  }
  useEffect(()=>{
