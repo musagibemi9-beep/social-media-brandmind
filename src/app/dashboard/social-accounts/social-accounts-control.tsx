@@ -29,7 +29,7 @@ const networks = [
   { id: "bluesky", name: "Bluesky", mark: "✦", category: "Conversation", live: true },
   { id: "threads", name: "Threads", mark: "@", category: "Conversation", live: true },
   { id: "youtube", name: "YouTube", mark: "▶", category: "Video", live: true },
-  { id: "whatsapp_business", name: "WhatsApp Business", mark: "WA", category: "Messaging & CRM", live: false },
+  { id: "whatsapp_business", name: "WhatsApp Business", mark: "WA", category: "Messaging & CRM", live: true },
   { id: "reddit", name: "Reddit", mark: "r/", category: "Community", live: false },
   { id: "snapchat", name: "Snapchat", mark: "⌁", category: "Video", live: false },
   { id: "mastodon", name: "Mastodon", mark: "M", category: "Conversation", live: false },
@@ -202,12 +202,17 @@ export default function SocialAccountsControl({
   const visibleAccountCards = accounts.filter((account) =>
     accountFilter === "all" || (accountFilter === "connected" ? account.status === "connected" : account.status !== "connected"),
   );
-  const quickConnectNetworks = networks.filter((network) => network.live).slice(0, 9);
+  const quickConnectNetworks = networks.filter((network) => network.live).slice(0, 11);
   const filtered = networks.filter((network) =>
     [network.name, network.category].some((value) => value.toLowerCase().includes(query.toLowerCase().trim())),
   );
 
   function openConnect(platform: string) {
+    if(platform==="whatsapp_business"){
+      if(!activeBrandId){setIntegrationNotice("Choose a brand before connecting WhatsApp Business.");return;}
+      window.location.href=`/dashboard/crm/whatsapp?brand=${encodeURIComponent(activeBrandId)}`;
+      return;
+    }
     setSelectedPlatform(platform);
     setSelectedBrand(activeBrandId);
     setBlueskyHandle("");
@@ -232,6 +237,10 @@ export default function SocialAccountsControl({
 
   function continueConnect() {
     if (!selectedPlatform || !selectedBrand) return;
+    if(selectedPlatform==="whatsapp_business"){
+      window.location.href=`/dashboard/crm/whatsapp?brand=${encodeURIComponent(selectedBrand)}`;
+      return;
+    }
     if (selectedPlatform === "youtube" && !youtubeSetup?.configured) return;
     if (selectedPlatform === "google_business" && !googleBusinessSetup?.configured) return;
     if (selectedPlatform === "pinterest" && !pinterestSetup?.configured) return;
@@ -257,7 +266,7 @@ export default function SocialAccountsControl({
               className="bm-connect-platform-button" data-platform={network.id}
               aria-label={`Connect ${network.name} to ${activeBrandName}`}>
               <span className="bm-connect-platform-mark"><SocialPlatformIcon platform={network.id} size={22} /></span>
-              <strong>{network.name}</strong><small>{network.id === "youtube" ? (platformPresence.has("youtube") ? "Add channel" : "Setup") : platformPresence.has(network.id) ? "Add another" : "Connect"}</small>
+              <strong>{network.name}</strong><small>{network.id === "whatsapp_business" ? "Connect" : network.id === "youtube" ? (platformPresence.has("youtube") ? "Add channel" : "Setup") : platformPresence.has(network.id) ? "Add another" : "Connect"}</small>
             </button>
           ))}
         </div>
@@ -360,8 +369,8 @@ export default function SocialAccountsControl({
               {filtered.map((network) => (
                 <button key={network.id} type="button" disabled={Boolean(requestingPlatform)} onClick={() => network.live ? openConnect(network.id) : void requestInterest(network.id)} className="flex items-center gap-3 rounded-xl border border-[#D8E3ED] bg-white p-3 text-left transition hover:border-[#F39530] hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-45">
                   <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-violet-100 bg-violet-50 text-violet-700"><SocialPlatformIcon platform={network.id} size={20} /></span>
-                  <span className="flex-1"><span className="block text-sm font-semibold text-[#25213f]">{network.name}</span><span className="block text-[10px] text-[#85849c]">{network.id === "youtube" ? "Google OAuth setup · uploads pending" : platformPresence.has(network.id) ? "Connected · add another" : network.live ? "Ready to connect" : "Coming soon"}</span></span>
-                  <span className="text-xs font-semibold text-[#1B3764]">{network.id === "youtube" ? "Set up" : network.live ? (platformPresence.has(network.id) ? "Add +" : "Connect") : "Request"}</span>
+                  <span className="flex-1"><span className="block text-sm font-semibold text-[#25213f]">{network.name}</span><span className="block text-[10px] text-[#85849c]">{network.id === "whatsapp_business" ? "Business authorization · messaging activation pending" : network.id === "youtube" ? "Google OAuth setup · uploads pending" : platformPresence.has(network.id) ? "Connected · add another" : network.live ? "Ready to connect" : "Coming soon"}</span></span>
+                  <span className="text-xs font-semibold text-[#1B3764]">{network.id === "whatsapp_business" ? "Connect" : network.id === "youtube" ? "Set up" : network.live ? (platformPresence.has(network.id) ? "Add +" : "Connect") : "Request"}</span>
                 </button>
               ))}
             </div>
