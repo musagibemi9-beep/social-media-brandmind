@@ -387,6 +387,15 @@ export default function SocialAccountsControl({
             <p className="mt-2 text-sm text-white/70">Choose your brand, then approve access in the secure provider window. Your password is never entered into BrandMind.</p>
             
             <details className="mt-3 rounded-xl border border-white/10 p-3 text-xs leading-5 text-white/70"><summary className="cursor-pointer font-semibold">How it works</summary><p className="mt-2">{connectorDisclosure(selectedPlatform)} Provider approval may be required before publishing.</p></details>
+            {selectedPlatform === "linkedin" ? (
+              <div className="mt-4 rounded-xl border border-sky-300/25 bg-sky-300/10 p-3 text-xs leading-5 text-white/80" role="status">
+                <p className="font-semibold text-sky-100">LinkedIn profile connection</p>
+                <p className="mt-1">This connection currently authorizes a personal profile. Reading or managing LinkedIn organization Pages requires separate approved Community Management permissions and an eligible Page role. BrandMind will not display Page access as connected until these checks pass.</p>
+                <details className="mt-2"><summary className="cursor-pointer font-semibold">Administrator requirements</summary>
+                  <p className="mt-2">Apply for LinkedIn Community Management access and supported organization read permissions, verify the member&apos;s Page role, then complete account-specific authorization and tests. Do not request unapproved scopes or assume that profile access also grants Page access.</p>
+                </details>
+              </div>
+            ) : null}
             {selectedPlatform === "threads" ? (
               <div className="mt-3 rounded-xl border border-sky-300/25 bg-sky-300/10 p-3 text-xs leading-5 text-white/75">
                 <p className="font-semibold text-sky-100">Threads sign-in</p>
