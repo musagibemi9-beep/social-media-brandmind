@@ -20,12 +20,12 @@ export default async function WhatsAppSetupPage({searchParams}:{searchParams:Pro
     <header className="border-b border-slate-200 pb-4">
      <Link href="/dashboard/crm" className="text-xs font-semibold text-blue-700">← Leads</Link>
      <h1 className="mt-2 text-2xl font-semibold">WhatsApp Business setup</h1>
-     <p className="mt-2 text-sm text-slate-700">Read-only integration checks. No messages are sent or collected by this screen.</p>
+     <p className="mt-2 text-sm text-slate-700">Connect a WhatsApp Business Account to your selected brand. You approve access securely through Meta; BrandMind handles the technical integration.</p>
     </header>
     {!brand?<p className="rounded-md border border-slate-200 bg-white p-5 text-sm">Create a brand first.</p>:<>
       <section className="rounded-md border border-slate-200 bg-white p-5">
        <h2 className="font-semibold">Selected brand: {brand.name}</h2>
-       <p className="mt-2 text-sm text-slate-700">The Meta webhook can be verified without connecting a WhatsApp account. Receiving customer messages requires Meta signature verification, a mapped business phone and secure inbox storage.</p>
+       <p className="mt-2 text-sm text-slate-700">Connect the business account you manage. Your existing number is not changed by viewing this page.</p>
        <Link href={"/dashboard/crm/whatsapp/inbox?brand="+encodeURIComponent(brand.id)}
         className="mt-3 inline-block rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-blue-800">
          View inbox readiness
@@ -34,8 +34,8 @@ export default async function WhatsAppSetupPage({searchParams}:{searchParams:Pro
         <Link key={item.id} href={"/dashboard/crm/whatsapp?brand="+encodeURIComponent(item.id)}
           className={"rounded-md border px-3 py-2 text-xs "+(brand.id===item.id?"bg-blue-50 border-blue-300":"bg-white border-slate-300")}>{item.name}</Link>)}</nav>}
       </section>
-      <section className="rounded-md border border-slate-200 bg-white p-5">
-       <h2 className="font-semibold">Technical readiness</h2>
+      <details className="rounded-md border border-slate-200 bg-white p-5">
+       <summary className="cursor-pointer font-semibold">Technical readiness (administrator diagnostics)</summary>
        <dl className="mt-3 divide-y divide-slate-100 text-sm">
         {([
           ["Meta webhook verification token",setup.webhookConfigured?"Configured":"Missing"],
@@ -49,14 +49,14 @@ export default async function WhatsAppSetupPage({searchParams}:{searchParams:Pro
        </dl>
        <p className="mt-3 text-xs text-slate-600">Webhook endpoint: <code className="break-all">https://social-media-brandmind.vercel.app/api/social/whatsapp/webhook</code></p>
        <p className="mt-2 text-xs text-slate-600">The webhook verification token is different from the Meta App Secret or WhatsApp API access token. Keep credentials private in Vercel. Receiving messages remains disabled until tested brand routing and inbox storage are ready.</p>
-      </section>
+      </details>
       <section className="rounded-md border border-slate-200 bg-white p-5">
-       <h2 className="font-semibold">Business authorization</h2>
+       <h2 className="font-semibold">Connect WhatsApp Business</h2>
+       <p className="mt-2 text-sm text-slate-700">Select Connect and approve access in Meta’s secure window. Customers do not need to configure webhooks or developer credentials.</p>
        <div className="mt-3">{setup.embeddedSignupAvailable&&storageAvailable
         ?<WhatsAppEmbeddedSignupButton brandId={brand.id}/>
         :<p className="text-sm text-slate-700">Connection is not active yet. The required Meta business settings and inbox database must be verified first. Your existing WhatsApp number is unaffected.</p>}</div>
-       <h2 className="mt-5 font-semibold">Remaining work before connecting a number</h2>
-       <p className="mt-2 text-sm text-slate-700">Complete Meta business onboarding; securely link a WhatsApp Business Account and phone number to this brand; add verified, idempotent message storage; then test inbound delivery, consent and outbound templates.</p>
+       <details className="mt-5 rounded-md border border-slate-200 p-3 text-sm text-slate-700"><summary className="cursor-pointer font-semibold">What happens after approval?</summary><p className="mt-2">BrandMind verifies the business-number mapping, secure inbox delivery and permitted messaging before enabling live customer conversations. Some businesses may need additional Meta approval.</p></details>
       </section>
     </>}
    </div>
