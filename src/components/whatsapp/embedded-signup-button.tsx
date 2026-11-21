@@ -18,14 +18,18 @@ export default function WhatsAppEmbeddedSignupButton({brandId}:{brandId:string})
  const [working,setWorking]=useState(false),[message,setMessage]=useState("");
  const finish=useRef<SignedFinish|null>(null);
  const loginCode=useRef<string|null>(null);
+ const finishWaiter=useRef<((value:SignedFinish|null)=>void)|null>(null);
  useEffect(()=>{
   const listener=(event:MessageEvent)=>{
    if(!acceptedOrigins.has(event.origin))return;
    const parsed=parseFinish(event.data);
-   if(parsed)finish.current=parsed;
+   if(parsed){
+    finish.current=parsed;
+    if(finishWaiter.current){const resolve=finishWaiter.current;finishWaiter.current=null;resolve(parsed);}
+   }
   };
   window.addEventListener("message",listener);
-  return()=>window.removeEventListener("message",listener);
+  return()=>{window.removeEventListener("message",listener);finishWaiter.current=null;};
  },[]);
  async function start(){
   if(working)return;
@@ -45,12 +49,20 @@ export default function WhatsAppEmbeddedSignupButton({brandId}:{brandId:string})
     const code=result.authResponse?.code;
     if(!code){setMessage("Meta authorization was cancelled or incomplete.");setWorking(false);return}
     loginCode.current=code;
-    // postMessage FINISH may arrive immediately before/after the auth callback.
-    await new Promise(resolve=>setTimeout(resolve,650));
-    if(!finish.current){setMessage("Meta did not confirm a WhatsApp business number. Complete signup and retry.");setWorking(false);return}
+    // Meta sends the FINISH postMessage independently of the login callback.
+    // Wait for it instead of relying on an arbitrary fixed 650 ms delay.
+    const finished=finish.current ?? await new Promise<SignedFinish|null>(resolve=>{
+      const timer=window.setTimeout(()=>{
+        finishWaiter.current=null;
+        resolve(null);
+      },8000);
+      finishWaiter.current=value=>{window.clearTimeout(timer);resolve(value);};
+      if(finish.current){const respond=finishWaiter.current;finishWaiter.current=null;respond(finish.current);}
+    });
+    if(!finished){setMessage("Meta authorization returned, but the WhatsApp number was not confirmed. Complete the provider steps and retry.");setWorking(false);return}
     const resultResponse=await fetch("/api/social/whatsapp/signup/complete",{
      method:"POST",headers:{"Content-Type":"application/json"},cache:"no-store",
-     body:JSON.stringify({state:cfg.state,code:loginCode.current,wabaId:finish.current.wabaId,phoneNumberId:finish.current.phoneNumberId}),
+     body:JSON.stringify({state:cfg.state,code:loginCode.current,wabaId:finished.wabaId,phoneNumberId:finished.phoneNumberId}),
     });
     const outcome=await resultResponse.json() as {connected?:boolean;error?:string};
     setMessage(resultResponse.ok&&outcome.connected
