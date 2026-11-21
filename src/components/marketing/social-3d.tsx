@@ -53,7 +53,7 @@ export default function Social3D(){
  const textY=Math.min((row+1)*h/2-9,cardBottom+21);
  const labelSize=Math.max(10,Math.min(13,w/33));
  ctx.font=`600 ${labelSize}px system-ui`;
- ctx.fillStyle="#334155";ctx.textAlign="center";ctx.textBaseline="middle";
+ ctx.fillStyle=host!.closest(".bm-cinema-orbit")?"#e3edff":"#334155";ctx.textAlign="center";ctx.textBaseline="middle";
  ctx.fillText(m.name,cellX,textY,w*.42);
  }
  setReady(images.every(img=>img.complete&&img.naturalWidth>0));
