@@ -11,9 +11,8 @@ export default async function SignupPage({ searchParams }: SignupPageProps) {
     <main className="min-h-screen bg-white text-slate-900">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
         <Link href="/" className="inline-flex items-center gap-2 text-lg font-bold tracking-tight text-[#1B3764]" aria-label="BrandMind home">
-          <span className="grid h-9 w-9 place-items-center rounded-md bg-[#1B3764]">
-            <svg viewBox="0 0 40 40" className="h-7 w-7" aria-hidden="true"><path d="M9 6h13c9 0 14 5 14 12 0 5-3 9-8 11l6 5H22l-7-7V17h8c3 0 5-1 5-4s-2-4-5-4h-6v22H9z" fill="white"/><path d="M8 29l8-8 6 6-7 7c-3 2-6 0-7-2z" fill="#F39530"/></svg>
-          </span>BrandMind
+          <img src="/brandmind-logo.svg" width="40" height="40" alt="" className="h-10 w-10 rounded-lg object-contain" />
+          BrandMind
         </Link>
         <Link href="/" className="text-sm text-slate-600 hover:text-blue-700">Home</Link>
       </header>
