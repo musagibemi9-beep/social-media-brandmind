@@ -55,6 +55,11 @@ export const metadata: Metadata = {
     template: "%s",
   },
   description: "Plan, create and publish social content in a connected BrandMind workspace, with brand intelligence, scheduling and publishing visibility.",
+  icons: {
+    icon: [{ url: "/brandmind-logo.svg", type: "image/svg+xml", sizes: "any" }],
+    shortcut: [{ url: "/brandmind-logo.svg", type: "image/svg+xml" }],
+    apple: [{ url: "/brandmind-logo.svg" }],
+  },
   openGraph: {
     type: "website",
     siteName: "BrandMind",
