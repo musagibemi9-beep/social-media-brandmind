@@ -9,10 +9,7 @@ function BrandMark() {
   return (
     <span className="bm-site-brand" aria-label="BrandMind">
       <span className="bm-site-brand-icon" aria-hidden="true">
-        <svg width="32" height="32" viewBox="0 0 40 40" fill="none" focusable="false">
-          <path d="M9 6h13c9 0 14 5 14 12 0 5-3 9-8 11l6 5H22l-7-7V17h8c3 0 5-1 5-4s-2-4-5-4h-6v22H9z" fill="#fff" />
-          <path d="M8 29l8-8 6 6-7 7c-3 2-6 0-7-2z" fill="#F39530" />
-        </svg>
+        <img src="/brandmind-logo.svg" width="36" height="36" alt="" decoding="async" style={{width:"36px",height:"36px",objectFit:"contain",borderRadius:"9px"}} />
       </span>
       <span className="bm-site-brand-name">Brand<span>Mind</span><small>All your social media</small></span>
     </span>
