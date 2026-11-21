@@ -257,7 +257,7 @@ export default function SocialAccountsControl({
     <>
       <section className="bm-channel-launchpad" aria-label="Connect social networks">
         <div className="bm-channel-launchpad-heading">
-          <div><span className="bm-channel-launchpad-kicker">ADD CHANNELS</span><h2>Connect your networks</h2><p>Approve each network securely. All accounts stay under the brand you choose.</p></div>
+          <div><span className="bm-channel-launchpad-kicker">ADD CHANNELS</span><h2>Connect your networks</h2><p>Choose a network, confirm your brand, and approve access securely. BrandMind handles the connection setup.</p></div>
           <button type="button" onClick={() => setPickerOpen(true)} className="bm-launchpad-browse">All networks ↗</button>
         </div>
         <div className="bm-connect-platform-grid">
@@ -357,7 +357,7 @@ export default function SocialAccountsControl({
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-violet-600">Connect destination</p>
                 <h3 id="add-social-title" className="mt-1 text-xl font-semibold text-[#25213f]">Choose a network</h3>
-                <p className="mt-2 text-xs text-[#52627e]">Choose a network to authorize. You can repeat for other accounts.</p>{integrationNotice&&<p role="status" className="mt-3 rounded-xl bg-[#FFF3E2] p-3 text-xs font-semibold text-[#1B3764]">{integrationNotice}</p>}
+                <p className="mt-2 text-xs text-[#52627e]">Select a network. BrandMind handles the technical setup; you only approve access with the provider.</p>{integrationNotice&&<p role="status" className="mt-3 rounded-xl bg-[#FFF3E2] p-3 text-xs font-semibold text-[#1B3764]">{integrationNotice}</p>}
               </div>
               <button type="button" onClick={() => setPickerOpen(false)} className="rounded-xl border border-violet-100 px-3 py-2 text-[#77768f] hover:bg-violet-50">×</button>
             </div>
@@ -384,6 +384,7 @@ export default function SocialAccountsControl({
           <div role="dialog" aria-modal="true" className="bm-connect-context-dialog relative max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[24px] border border-white/10 bg-[#0c0e13] p-6 shadow-[0_30px_100px_rgba(0,0,0,.45)]">
             
             <h3 className="mt-2 text-xl font-semibold">Connect {label(selectedPlatform)}</h3>
+            <p className="mt-2 text-sm text-white/70">Choose your brand, then approve access in the secure provider window. Your password is never entered into BrandMind.</p>
             
             <details className="mt-3 rounded-xl border border-white/10 p-3 text-xs leading-5 text-white/70"><summary className="cursor-pointer font-semibold">How it works</summary><p className="mt-2">{connectorDisclosure(selectedPlatform)} Provider approval may be required before publishing.</p></details>
             {selectedPlatform === "threads" ? (
@@ -400,6 +401,7 @@ export default function SocialAccountsControl({
               </div>
             ) : null}
             {selectedPlatform === "pinterest" && (
+              <details className="mt-4 rounded-xl border border-white/15 bg-white/[0.03] p-3 text-xs text-white/70"><summary className="cursor-pointer font-semibold text-white/90">Platform setup and troubleshooting (BrandMind administrators)</summary>
               <section className="mt-4 space-y-3 rounded-xl border border-white/10 bg-white/[0.03] p-4 text-xs leading-5 text-white/75">
                 <h4 className="font-semibold text-white">Pinterest · Connection setup</h4>
                 <p>Register a Pinterest developer app and request the required API permissions. Do not paste your App Secret into this chat.</p>
@@ -419,8 +421,10 @@ export default function SocialAccountsControl({
                   {pinterestSetup?.publishingEnabled ? " enabled for controlled provider testing." : " disabled until provider approval and a supervised acceptance test."}
                 </p>
               </section>
+              </details>
             )}
             {selectedPlatform === "google_business" && (
+              <details className="mt-4 rounded-xl border border-white/15 bg-white/[0.03] p-3 text-xs text-white/70"><summary className="cursor-pointer font-semibold text-white/90">Platform setup and troubleshooting (BrandMind administrators)</summary>
               <section className="mt-4 space-y-3 rounded-md border border-white/15 bg-white/[0.035] p-4 text-xs leading-5 text-white/80">
                 <h4 className="font-semibold text-white">Google Business Profile</h4>
                 <p>Connect a business location you manage. Locations stay assigned to their selected BrandMind brand.</p>
@@ -436,8 +440,10 @@ export default function SocialAccountsControl({
                 {googleBusinessSetupError&&<p role="alert" className="text-red-200">{googleBusinessSetupError}</p>}
                 <p>After Google authorization, choose the correct business locations from the account selection screen. Publishing is not yet enabled.</p>
               </section>
+              </details>
             )}
             {selectedPlatform === "youtube" && (
+              <details className="mt-4 rounded-xl border border-white/15 bg-white/[0.03] p-3 text-xs text-white/70"><summary className="cursor-pointer font-semibold text-white/90">Platform setup and troubleshooting (BrandMind administrators)</summary>
               <section className="bm-youtube-setup mt-4" aria-label="Set up YouTube channel connection">
                 <div className="bm-youtube-setup-heading">
                   <span aria-hidden="true">▶</span>
@@ -479,6 +485,7 @@ export default function SocialAccountsControl({
                   BrandMind pilot uploads are private by default, and public publishing is not yet certified.
                 </p>
               </section>
+              </details>
             )}
             <label className="mt-5 block text-xs font-semibold text-white/70">Brand</label>
             <select value={selectedBrand} onChange={(event) => setSelectedBrand(event.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-3 text-sm text-white outline-none focus:border-violet-300/40">
@@ -488,9 +495,10 @@ export default function SocialAccountsControl({
               <label className="mt-4 block text-xs font-semibold text-white/60">Bluesky handle</label>
               <input value={blueskyHandle} onChange={(event) => setBlueskyHandle(event.target.value)} placeholder="yourname.bsky.social" className="mt-2 w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-3 text-sm text-white outline-none placeholder:text-white/20 focus:border-violet-300/40" />
             </> : null}
+            {((selectedPlatform === "youtube" && !youtubeSetupLoading && !youtubeSetup?.configured) || (selectedPlatform === "google_business" && !googleBusinessSetupLoading && !googleBusinessSetup?.configured) || (selectedPlatform === "pinterest" && !pinterestSetupLoading && !pinterestSetup?.configured)) && <p role="status" className="mt-3 rounded-xl border border-amber-300/30 bg-amber-200/10 p-3 text-xs text-amber-100">This connection is not available yet. BrandMind must finish the provider setup. You do not need to create a developer app or configure callback URLs.</p>}
             <div className="mt-6 flex justify-end gap-2">
               <button type="button" onClick={() => setSelectedPlatform(null)} className="bm-connect-cancel rounded-xl border border-white/10 px-4 py-2.5 text-sm font-semibold text-white/55 hover:text-white">Cancel</button>
-              <button type="button" disabled={!selectedBrand || (selectedPlatform === "bluesky" && !blueskyHandle.trim()) || (selectedPlatform === "youtube" && !youtubeSetup?.configured) || (selectedPlatform === "google_business" && !googleBusinessSetup?.configured) || (selectedPlatform === "pinterest" && !pinterestSetup?.configured)} onClick={continueConnect} className="bm-connect-confirm rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 disabled:opacity-40">{selectedPlatform === "pinterest" && !pinterestSetup?.configured ? "Configure Pinterest OAuth first" : selectedPlatform === "youtube" && !youtubeSetup?.configured ? "Set up YouTube OAuth first" : selectedPlatform === "google_business" && !googleBusinessSetup?.configured ? "Set up Google Business OAuth first" : selectedPlatform === "threads" ? (connectedThreads.length ? "Add another" : "Continue") : `Continue to ${label(selectedPlatform)}`}</button>
+              <button type="button" disabled={!selectedBrand || (selectedPlatform === "bluesky" && !blueskyHandle.trim()) || (selectedPlatform === "youtube" && !youtubeSetup?.configured) || (selectedPlatform === "google_business" && !googleBusinessSetup?.configured) || (selectedPlatform === "pinterest" && !pinterestSetup?.configured)} onClick={continueConnect} className="bm-connect-confirm rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 disabled:opacity-40">{selectedPlatform === "pinterest" && !pinterestSetup?.configured ? "Connection unavailable" : selectedPlatform === "youtube" && !youtubeSetup?.configured ? "Connection unavailable" : selectedPlatform === "google_business" && !googleBusinessSetup?.configured ? "Connection unavailable" : selectedPlatform === "threads" ? (connectedThreads.length ? "Add another" : "Continue") : "Connect account"}</button>
             </div>
           </div>
         </div>
