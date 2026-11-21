@@ -19,15 +19,22 @@ export default function Social3D(){
  const r=host!.getBoundingClientRect();if(r.bottom<0||r.top>innerHeight)return;
  const motion=!reduce.matches&&host!.closest(".bm-site")?.getAttribute("data-cinema")!=="off";
  const progress=motion?Math.max(0,Math.min(1,(innerHeight*.32-r.top)/Math.max(220,r.height*.95))):0;
- const f=Math.min(w*1.0,h*1.15),camera=4.7-progress*.64,cx=w*.5,cy=h*.49;
- const project=([x,y,z]:V):P=>[cx+x*f/(camera-z),cy-y*f/(camera-z)];
+ // Keep each 3D logo within its own responsive 2x2 cell. Projection
+ // rotates the tile locally rather than moving its label around the scene.
+ const f=Math.min(w*.82,h*.90),camera=4.7-progress*.18,cx=w*.5,cy=h*.49;
+ const project=([x,y,z]:V):P=>[x*f/(camera-z),-y*f/(camera-z)];
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
  const glow=ctx.createRadialGradient(cx,cy,0,cx,cy,Math.max(w,h)*.52);glow.addColorStop(0,"#9bbce52b");glow.addColorStop(1,"#487eb400");ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);
  const ordered=marks.map((m,i)=>({...m,i})).sort((a,b)=>a.z-b.z);
  for(const m of ordered){
  const ay=(m.i%2?-1:1)*.30+progress*.55+(motion?px*.14:0),ax=.22+progress*.16+(motion?py*.12:0),az=(m.i%2?1:-1)*.08;
- const transform=([x,y,z]:V):V=>{const a=x*Math.cos(ay)+z*Math.sin(ay),b=-x*Math.sin(ay)+z*Math.cos(ay),c=y*Math.cos(ax)-b*Math.sin(ax),d=y*Math.sin(ax)+b*Math.cos(ax);return [a*Math.cos(az)-c*Math.sin(az)+m.x,c*Math.cos(az)+a*Math.sin(az)+m.y,d+m.z]};
- const point=(x:number,y:number,z:number)=>project(transform([x,y,z]));
+ const transform=([x,y,z]:V):V=>{const a=x*Math.cos(ay)+z*Math.sin(ay),b=-x*Math.sin(ay)+z*Math.cos(ay),c=y*Math.cos(ax)-b*Math.sin(ax),d=y*Math.sin(ax)+b*Math.cos(ax);return [a*Math.cos(az)-c*Math.sin(az),c*Math.cos(az)+a*Math.sin(az),d+m.z]};
+ const col=m.i%2,row=Math.floor(m.i/2);
+ const cellX=w*(col===0?.25:.75),cellY=h*(row===0?.25:.75);
+ const point=(x:number,y:number,z:number):P=>{
+  const [dx,dy]=project(transform([x,y,z]));
+  return [cellX+dx,cellY+dy];
+ };
  const radius=.73,corner=.19,depth=.31;const ring:P[]=[];
  for(let k=0;k<4;k++){const a=k*Math.PI/2;const ox=(k===0||k===3?1:-1)*(radius-corner),oy=(k<2?1:-1)*(radius-corner);for(let j=0;j<=7;j++){const t=a+j*Math.PI/14;ring.push([ox+Math.cos(t)*corner,oy+Math.sin(t)*corner])}}
  const front=ring.map(([x,y])=>point(x,y,depth/2)),back=ring.map(([x,y])=>point(x,y,-depth/2));
@@ -39,7 +46,15 @@ export default function Social3D(){
  poly(front,fill);ctx.strokeStyle="#ffffff50";ctx.lineWidth=1;ctx.stroke();
  const center=point(0,0,depth/2),right=point(1,0,depth/2),down=point(0,-1,depth/2);
  const img=images[m.i];if(img?.complete&&img.naturalWidth){ctx.save();ctx.transform(right[0]-center[0],right[1]-center[1],down[0]-center[0],down[1]-center[1],center[0],center[1]);ctx.drawImage(img,-.51,-.51,1.02,1.02);ctx.restore()}
- const label=point(0,-1.02,0);ctx.font="500 12px system-ui";ctx.fillStyle="#334155";ctx.textAlign="center";ctx.fillText(m.name,label[0],label[1]);
+ // Labels are screen-aligned below the visible card boundary, never
+ // rotated or projected into a neighboring card.
+ const allCorners=[...front,...back];
+ const cardBottom=Math.max(...allCorners.map(([,y])=>y));
+ const textY=Math.min((row+1)*h/2-9,cardBottom+21);
+ const labelSize=Math.max(10,Math.min(13,w/33));
+ ctx.font=`600 ${labelSize}px system-ui`;
+ ctx.fillStyle="#334155";ctx.textAlign="center";ctx.textBaseline="middle";
+ ctx.fillText(m.name,cellX,textY,w*.42);
  }
  setReady(images.every(img=>img.complete&&img.naturalWidth>0));
  }
@@ -50,5 +65,5 @@ export default function Social3D(){
  host.addEventListener("pointermove",pointer,{passive:true});window.addEventListener("scroll",schedule,{passive:true});reduce.addEventListener("change",schedule);resize();
  return()=>{dead=true;cancelAnimationFrame(raf);ro.disconnect();mo.disconnect();host.removeEventListener("pointermove",pointer);window.removeEventListener("scroll",schedule);reduce.removeEventListener("change",schedule)};
  },[]);
- return <div ref={wrap} className="bm-real-social-scene" role="img" aria-label="Three-dimensional Facebook, Instagram, LinkedIn and Bluesky logos" style={{position:"relative",height:"clamp(290px,35vw,470px)",width:"100%",minWidth:0}}><div className="bm-3d-source" aria-hidden="true" style={{position:"absolute",inset:0,display:"grid",gridTemplateColumns:"1fr 1fr",placeItems:"center",opacity:ready?0:1}}>{marks.map(m=><div key={m.id} style={{background:m.color,color:"white",borderRadius:22,padding:20}}><SocialPlatformIcon platform={m.id} size={64}/></div>)}</div><canvas ref={canvas} aria-hidden="true" style={{position:"absolute",inset:0,width:"100%",height:"100%",opacity:ready?1:0,pointerEvents:"none"}}/></div>
+ return <div ref={wrap} className="bm-real-social-scene" role="img" aria-label="Four evenly aligned 3D platform logos: Facebook, Instagram, LinkedIn and Bluesky" style={{position:"relative",height:"clamp(330px,36vw,470px)",width:"100%",minWidth:0}}><div className="bm-3d-source" aria-hidden="true" style={{position:"absolute",inset:0,display:"grid",gridTemplateColumns:"1fr 1fr",placeItems:"center",opacity:ready?0:1}}>{marks.map(m=><div key={m.id} style={{display:"grid",justifyItems:"center",gap:8,minWidth:0}}><div style={{background:m.color,color:"white",borderRadius:20,padding:16}}><SocialPlatformIcon platform={m.id} size={56}/></div><span style={{fontSize:12,fontWeight:600,color:"#334155"}}>{m.name}</span></div>)}</div><canvas ref={canvas} aria-hidden="true" style={{position:"absolute",inset:0,width:"100%",height:"100%",opacity:ready?1:0,pointerEvents:"none"}}/></div>
 }
