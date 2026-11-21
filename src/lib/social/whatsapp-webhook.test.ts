@@ -25,6 +25,9 @@ describe("WhatsApp Business webhook security",()=>{
     WHATSAPP_WEBHOOK_RECEIVER_ENABLED:"true",
   });
   expect(status.webhookConfigured).toBe(true);
+  expect(status.signatureConfigured).toBe(true);
+  expect(status.receiverEnabled).toBe(true);
+  expect(status.inboxProcessorEnabled).toBe(false);
   expect(status.embeddedSignupAvailable).toBe(false);
   expect(status.outboundMessagingAvailable).toBe(false);
  });

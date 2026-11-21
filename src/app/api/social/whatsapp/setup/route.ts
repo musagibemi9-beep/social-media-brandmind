@@ -11,8 +11,9 @@ export async function GET(request:Request){
   const workspace=await getActiveWorkspace(await listMyWorkspacesAndBrands());
   if(!selected||!workspace?.brands.some(b=>b.id===selected))
     return NextResponse.json({error:"Select a brand in the current workspace."},{status:403});
-  return NextResponse.json({...describeWhatsAppSetup(process.env),
-    callbackUrl:new URL("/api/social/whatsapp/webhook",request.url).toString(),
-    nextStep:"Complete Meta business setup, app verification and account authorization before messages are enabled.",
+  const {error:storageError}=await db.from("brandmind_whatsapp_connections").select("id",{head:true}).limit(1);
+  return NextResponse.json({...describeWhatsAppSetup(process.env),storageAvailable:!storageError,
+    callbackUrl:"https://social-media-brandmind.vercel.app/api/social/whatsapp/webhook",
+    nextStep:"Webhook verification is separate from incoming messages. Configure Meta app signature secret, secure inbox storage, authorized phone mapping and tests before enabling the receiver.",
   },{headers:{"Cache-Control":"no-store"}});
 }

@@ -17,9 +17,12 @@ export function verifyWhatsAppSignature(payload:Buffer,signature:string|null,app
 }
 export function describeWhatsAppSetup(env:Record<string,string|undefined>){
   return {
-    webhookConfigured:Boolean(env.WHATSAPP_WEBHOOK_VERIFY_TOKEN&&env.META_WHATSAPP_APP_SECRET),
+    webhookConfigured:Boolean(env.WHATSAPP_WEBHOOK_VERIFY_TOKEN),
+    signatureConfigured:Boolean(env.META_WHATSAPP_APP_SECRET),
+    receiverEnabled:env.WHATSAPP_WEBHOOK_RECEIVER_ENABLED==="true",
+    inboxProcessorEnabled:env.WHATSAPP_INBOX_PROCESSOR_ENABLED==="true",
     webhookReady:Boolean(env.WHATSAPP_WEBHOOK_VERIFY_TOKEN&&env.META_WHATSAPP_APP_SECRET&&env.WHATSAPP_WEBHOOK_RECEIVER_ENABLED==="true"),
-    embeddedSignupAvailable:false,
+    embeddedSignupAvailable:Boolean(env.WHATSAPP_EMBEDDED_SIGNUP_ENABLED==="true"&&env.META_WHATSAPP_APP_ID&&env.META_WHATSAPP_SIGNUP_CONFIG_ID&&env.META_WHATSAPP_APP_SECRET),
     outboundMessagingAvailable:false,
     connectionStatus:"awaiting_business_authorization" as const,
   };
