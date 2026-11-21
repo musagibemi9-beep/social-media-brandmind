@@ -9,12 +9,7 @@ type LoginPageProps = {
 function BrandMark() {
   return (
     <div className="flex items-center gap-3">
-      <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#1B3764] shadow-lg shadow-[0_10px_30px_rgba(27,55,100,0.25)]">
-        <svg viewBox="0 0 40 40" aria-hidden="true" className="h-8 w-8">
-          <path d="M9 6h13c9 0 14 5 14 12 0 5-3 9-8 11l6 5H22l-7-7V17h8c3 0 5-1 5-4s-2-4-5-4h-6v22H9z" fill="white" />
-          <path d="M8 29l8-8 6 6-7 7c-3 2-6 0-7-2z" fill="#F39530" />
-        </svg>
-      </div>
+      <img src="/brandmind-logo.svg" width="48" height="48" alt="" className="h-12 w-12 shrink-0 rounded-xl object-contain" />
       <div>
         <p className="text-xl font-extrabold tracking-tight text-slate-950">Brand<span className="text-[#1B3764]">Mind</span></p>
         <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-slate-400">Social growth, simplified</p>
