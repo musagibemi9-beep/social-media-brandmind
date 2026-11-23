@@ -16,6 +16,7 @@ const READ_TOOLS = new Set([
   "brandmind_get_brand_context",
   "brandmind_list_brand_knowledge",
   "brandmind_list_brand_assets",
+  "brandmind_list_designs",
   "brandmind_list_workspace_members",
   "brandmind_get_plan",
   "brandmind_list_accounts",
@@ -31,7 +32,7 @@ const READ_TOOLS = new Set([
   "brandmind_check_account",
 ]);
 const PLAN_TOOLS = new Set(["brandmind_add_plan_ideas","brandmind_create_campaign_plan"]);
-const DRAFT_TOOLS = new Set(["brandmind_create_draft","brandmind_update_content","brandmind_upload_media"]);
+const DRAFT_TOOLS = new Set(["brandmind_create_draft","brandmind_update_content","brandmind_upload_media","brandmind_generate_design"]);
 const SCHEDULE_TOOLS = new Set([
   "brandmind_schedule_post","brandmind_reschedule_post","brandmind_cancel_schedule","brandmind_dismiss_failed_publish",
 ]);
