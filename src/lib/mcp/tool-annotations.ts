@@ -4,7 +4,7 @@
  */
 const READ_TOOLS = new Set([
   "brandmind_profile", "brandmind_get_brand_context", "brandmind_list_brand_knowledge",
-  "brandmind_list_brand_assets", "brandmind_list_workspace_members",
+  "brandmind_list_brand_assets", "brandmind_list_workspace_members", "brandmind_list_designs",
   "brandmind_get_plan", "brandmind_list_accounts", "brandmind_list_content",
   "brandmind_get_content", "brandmind_get_calendar", "brandmind_get_publishing_status",
   "brandmind_get_analytics_health", "brandmind_get_system_health",
@@ -19,7 +19,7 @@ const INTERNAL_WRITES = new Set([
   "brandmind_add_plan_ideas", "brandmind_create_campaign_plan",
   "brandmind_update_content", "brandmind_dismiss_failed_publish",
   "brandmind_sync_social_performance", "brandmind_connect_candidates",
-  "brandmind_create_draft",
+  "brandmind_create_draft", "brandmind_generate_design",
 ]);
 
 const EXTERNAL_WRITES = new Set([
