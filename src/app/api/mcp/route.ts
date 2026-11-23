@@ -1,3 +1,6 @@
+import { cloudGate, cloudGateMessages } from "@/lib/ai/cloud-gate";
+import { runWorkersAI } from "@/lib/ai/cloudflare";
+import { buildPhotoBrief, readFluxPhoto } from "@/app/dashboard/design-studio/photo-composition";
 import { NextResponse } from "next/server";
 import { checkSocialAccountProviderHealth } from "@/lib/social/social-account-health";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -613,6 +616,22 @@ const tools = [
     securitySchemes: [{ type: "oauth2", scopes: ["brandmind:write"] }],
   },
   {
+    name: "brandmind_list_designs",
+    title: "List BrandMind Design Studio projects",
+    description: "List saved Design Studio projects for one authorized brand. Read-only; returns metadata without exposing project documents.",
+    inputSchema: { type: "object", required: ["brandId"], properties: { brandId: { type: "string" } }, additionalProperties: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    securitySchemes: [{ type: "oauth2", scopes: ["brandmind:read"] }],
+  },
+  {
+    name: "brandmind_generate_design",
+    title: "Generate a BrandMind creative image",
+    description: "Generate one original photographic creative asset for an authorized brand using the approved Cloudflare AI pilot, then store it in BrandMind media. Does not create editable text/layout, schedule, or publish. Administrator approval, operator allowlist, free-plan verification and database quota reservation are mandatory. No paid fallback or automatic retry.",
+    inputSchema: { type: "object", required: ["brandId","prompt","width","height"], properties: { brandId: { type: "string" }, prompt: { type: "string", minLength: 1, maxLength: 1200 }, width: { type: "integer", minimum: 64, maximum: 4096 }, height: { type: "integer", minimum: 64, maximum: 4096 } }, additionalProperties: false },
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+    securitySchemes: [{ type: "oauth2", scopes: ["brandmind:drafts"] }],
+  },
+  {
     name: "brandmind_upload_media",
     title: "Upload BrandMind media",
     description: "Upload an image into BrandMind media storage and return a permanent public URL that can be attached to a draft or publication. Use only for media the user explicitly wants to send to BrandMind.",
@@ -1155,6 +1174,47 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
     }).select("id,brand_id,title,caption,hashtags,status,media_urls,source_url,created_at,updated_at").single();
     if (error || !data) throw new Error(error?.message ?? "Unable to create draft.");
     return { item: data };
+  }
+
+  if (name === "brandmind_list_designs") {
+    const brandId = typeof args.brandId === "string" ? args.brandId : "";
+    if (!brandIds.includes(brandId)) throw new Error("Brand is not in the connected BrandMind workspace.");
+    const { data, error } = await admin.from("design_studio_projects")
+      .select("id,name,updated_at,revision").eq("brand_id", brandId).eq("owner_id", userId)
+      .order("updated_at", { ascending: false }).limit(50);
+    if (error) throw new Error("Unable to list Design Studio projects.");
+    return { designs: data ?? [] };
+  }
+
+  if (name === "brandmind_generate_design") {
+    const brandId = typeof args.brandId === "string" ? args.brandId : "";
+    if (!brandIds.includes(brandId)) throw new Error("Brand is not in the connected BrandMind workspace.");
+    const prompt = typeof args.prompt === "string" ? args.prompt.trim() : "";
+    const width = args.width, height = args.height;
+    if (!prompt || prompt.length > 1200 || !Number.isInteger(width) || !Number.isInteger(height) ||
+      Number(width) < 64 || Number(height) < 64 || Number(width) > 4096 || Number(height) > 4096) {
+      throw new Error("Provide a brief (1–1200 characters) and canvas dimensions (64–4096 pixels).");
+    }
+    const gate = cloudGate(process.env, userId);
+    if (gate !== "CLOUD_READY") throw new Error(cloudGateMessages[gate]);
+    const { data: brand, error: brandError } = await admin.from("brands").select("name").eq("id", brandId).single();
+    if (brandError || !brand) throw new Error("Brand unavailable.");
+    const { data: identity } = await admin.from("brand_identities").select("primary_color,secondary_color,accent_color").eq("brand_id",brandId).maybeSingle();
+    const palette = [identity?.primary_color,identity?.secondary_color,identity?.accent_color]
+      .filter((v): v is string => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v));
+    const brief = buildPhotoBrief(prompt,brand.name,palette,Number(width),Number(height));
+    const { data: reserved, error: quotaError } = await admin.rpc("reserve_brandmind_cloud_ai",{p_user:userId,p_kind:"image"});
+    if (quotaError) throw new Error("Cloud AI quota safeguards are unavailable. No generation request was sent.");
+    if (reserved !== true) throw new Error("Cloud AI daily quota reached. No generation request was sent.");
+    const raw = await runWorkersAI("image",{prompt:brief,steps:4});
+    const dataUrl = readFluxPhoto(raw);
+    const uploaded = await handleTool("brandmind_upload_media",{
+      brandId,filename:"brandmind-design-"+Date.now()+".jpg",mimeType:"image/jpeg",
+      dataBase64:dataUrl.slice("data:image/jpeg;base64,".length)
+    },userId) as {media?:{url?:string}};
+    if (!uploaded.media?.url) throw new Error("Generated image could not be saved in BrandMind.");
+    return {brandId,imageUrl:uploaded.media.url,width,height,provider:"cloudflare",savedToMedia:true,
+      editableDesignProject:false,published:false};
   }
 
   if (name === "brandmind_publish_now") {
