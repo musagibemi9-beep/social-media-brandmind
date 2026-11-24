@@ -38,6 +38,7 @@ import "./brandmind-workspace-cleanup.css";
 import "./brandmind-connection-contrast.css";
 // Homepage-only cinematic visual system. Loaded last to preserve its scoped overrides.
 import "./brandmind-cinema-home.css";
+import "./arstarcom-auth.css";
 import PublicMotion from "@/components/marketing/public-motion";
 
 const geistSans = Geist({
@@ -53,10 +54,10 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL("https://social-media-brandmind.vercel.app"),
   title: {
-    default: "BrandMind — All your social media in one place",
+    default: "ARSTARCOM | All in one social media",
     template: "%s",
   },
-  description: "Plan, create and publish social content in a connected BrandMind workspace, with brand intelligence, scheduling and publishing visibility.",
+  description: "Plan, create and publish social content in a connected ARSTARCOM workspace, with brand intelligence, scheduling and publishing visibility.",
   icons: {
     icon: [{ url: "/brandmind-logo.svg", type: "image/svg+xml", sizes: "any" }],
     shortcut: [{ url: "/brandmind-logo.svg", type: "image/svg+xml" }],
@@ -64,8 +65,8 @@ export const metadata: Metadata = {
   },
   openGraph: {
     type: "website",
-    siteName: "BrandMind",
-    title: "BrandMind — Social Publishing Workspace",
+    siteName: "ARSTARCOM",
+    title: "ARSTARCOM | All in one social media",
     description: "Bring your brands, ideas, calendar and publishing into one organized workspace.",
     url: "https://social-media-brandmind.vercel.app/",
   },

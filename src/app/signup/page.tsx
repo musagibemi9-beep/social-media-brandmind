@@ -11,17 +11,17 @@ export default async function SignupPage({ searchParams }: SignupPageProps) {
   return (
     <main className="auth-clean relative min-h-screen bg-white text-[#122d54] lg:grid lg:grid-cols-[1.12fr_.88fr]">
       <section className="auth-clean-visual relative hidden min-h-screen bg-white px-10 py-10 lg:flex lg:flex-col lg:justify-between xl:px-16">
-        <Link href="/" className={styles.brand}>BrandMind<span>.</span></Link>
-        <div className="mx-auto w-full max-w-3xl">
+        <Link href="/" className={styles.brand}>ARSTARCOM</Link>
+        <div className="auth-clean-content mx-auto w-full max-w-3xl">
           <p className={styles.welcome}>Welcome</p>
           <h2 className="mb-6 text-[clamp(32px,3.6vw,58px)] leading-[1.08] font-bold tracking-tight text-[#122d54]">Reach more people</h2>
-          <img src="/marketing/person-man.webp" alt="A welcoming professional" className="mx-auto h-auto max-h-[44vh] w-auto max-w-full object-contain" decoding="async"/>
+          <img src="/marketing/person-woman.webp" alt="A welcoming professional" className="auth-clean-portrait" decoding="async"/>
           <p className="mt-5 text-lg font-medium">ALL IN ONE SOCIAL MEDIA</p>
         </div>
         <p className="text-sm text-[#53647a]">Start free. No credit card needed.</p>
       </section>
       <section className="mx-auto flex min-h-screen w-full max-w-[480px] flex-col justify-center px-6 py-10 sm:px-8">
-        <div className="mb-6 lg:hidden"><Link href="/" className={styles.brand}>BrandMind<span>.</span></Link></div>
+        <div className="mb-6 lg:hidden"><Link href="/" className={styles.brand}>ARSTARCOM</Link></div>
         <Link href="/" className="mb-5 text-sm font-medium text-[#0f52ba] hover:underline">Home</Link>
         <p className={styles.welcome}>Get started</p>
         <h1 className="mb-7 text-2xl font-semibold tracking-tight text-slate-900">Create your account</h1>
