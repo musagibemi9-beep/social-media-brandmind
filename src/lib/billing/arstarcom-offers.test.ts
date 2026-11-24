@@ -13,6 +13,13 @@ describe("approved ARSTARCOM offer design",()=>{
   expect(proposedFeatureAllowed("pro","websiteAnalytics")).toBe(false);
   expect(proposedFeatureAllowed("plus","customerEmailDraft")).toBe(false);
  });
+ it("reserves campaigns for paid offers while keeping basic planning free",()=>{
+  expect(OFFERS.map(p=>p.allowances?.campaigns??null)).toEqual([0,15,75,null]);
+  expect(proposedFeatureAllowed("free","planBasic")).toBe(true);
+  expect(proposedFeatureAllowed("free","campaignCreate")).toBe(false);
+  expect(proposedFeatureAllowed("free","campaignManage")).toBe(false);
+  expect(proposedFeatureAllowed("pro","campaignCreate")).toBe(true);
+ });
  it("requires explicit Custom grants and denies unknown tools",()=>{
   expect(proposedFeatureAllowed("custom","customerEmailDraft")).toBe(false);
   expect(proposedFeatureAllowed("custom","customerEmailDraft",["customerEmailDraft"])).toBe(true);

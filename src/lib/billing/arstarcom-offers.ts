@@ -9,7 +9,7 @@ export type Tier = "free"|"pro"|"plus"|"custom";
 type Allowances = Record<Meter,number>;
 type Offer = {key:Tier;name:string;purpose:string;monthlyCents:number|null;brands:number|null;storageMB:number|null;allowances:Allowances|null;permissions:string};
 export const OFFERS:readonly Offer[]=[
- {key:"free",name:"Free",purpose:"Manage",monthlyCents:0,brands:1,storageMB:100,permissions:"Basic",allowances:{aiActions:50,publications:60,canvaImports:15,driveImports:20,adobeImports:15,designExports:30,campaigns:2,reports:5,workflows:0}},
+ {key:"free",name:"Free",purpose:"Manage",monthlyCents:0,brands:1,storageMB:100,permissions:"Basic",allowances:{aiActions:50,publications:60,canvaImports:15,driveImports:20,adobeImports:15,designExports:30,campaigns:0,reports:5,workflows:0}},
  {key:"pro",name:"Pro",purpose:"Grow",monthlyCents:999,brands:3,storageMB:10000,permissions:"Full core",allowances:{aiActions:1000,publications:300,canvaImports:150,driveImports:200,adobeImports:150,designExports:300,campaigns:15,reports:50,workflows:5}},
  {key:"plus",name:"Plus",purpose:"Scale",monthlyCents:4999,brands:15,storageMB:40000,permissions:"Extended",allowances:{aiActions:5000,publications:1500,canvaImports:750,driveImports:1000,adobeImports:750,designExports:1500,campaigns:75,reports:250,workflows:30}},
  {key:"custom",name:"Custom",purpose:"Convert",monthlyCents:null,brands:null,storageMB:null,permissions:"Customized",allowances:null}
@@ -18,7 +18,7 @@ export const AI_PASS={priceCents:99,days:30,additionalActions:200,headline:"Let 
 export const FEATURES={
  brandPull:"free",brandEdit:"free",planBasic:"free",designBasic:"free",manualImport:"free",manualExport:"free",
  connectExternal:"free",basicAnalytics:"free",draft:"free",publish:"free",
- advancedBrand:"pro",advancedPlanning:"pro",brandTemplates:"pro",detailedSocialAnalytics:"pro",recurringWorkflow:"pro",
+ advancedBrand:"pro",advancedPlanning:"pro",campaignCreate:"pro",campaignManage:"pro",brandTemplates:"pro",detailedSocialAnalytics:"pro",recurringWorkflow:"pro",
  multiBrandCampaign:"plus",bulkDesign:"plus",websiteAnalytics:"plus",limitedAdAnalytics:"plus",teamWorkflow:"plus",
  crm:"custom",customerEmailDraft:"custom",customerEmailSend:"custom",customerMessaging:"custom",conversionAnalytics:"custom"
 } as const satisfies Record<string,Tier>;
