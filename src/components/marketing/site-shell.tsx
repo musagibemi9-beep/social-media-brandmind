@@ -8,10 +8,7 @@ export type PublicSection = "home" | "features" | "workflows" | "integrations";
 function BrandMark() {
   return (
     <span className="bm-site-brand" aria-label="ARSTARCOM">
-      <span className="bm-site-brand-icon" aria-hidden="true">
-        <img src="/brandmind-logo.svg" width="36" height="36" alt="" decoding="async" style={{width:"36px",height:"36px",objectFit:"contain",borderRadius:"9px"}} />
-      </span>
-      <span className="bm-site-brand-name">ARSTARCOM<small>All your social media</small></span>
+      <span className="bm-site-brand-name">ARSTARCOM</span>
     </span>
   );
 }
@@ -19,10 +16,10 @@ function BrandMark() {
 const nav: {href:string;label:string;id:PublicSection}[] = [{href:"/",label:"Home",id:"home"}];
 
 export default function SiteShell({
-  children,current="home",
-}: {children:ReactNode;current?:PublicSection}) {
+  children,current="home",information=false,
+}: {children:ReactNode;current?:PublicSection;information?:boolean}) {
   return (
-    <div className="bm-site bm-cinema-site">
+    <div className={information ? "bm-site arstarcom-info" : "bm-site bm-cinema-site"}>
 
       <a className="bm-site-skip" href="#main-content">Skip to content</a>
       <header className="bm-site-header">
@@ -37,14 +34,14 @@ export default function SiteShell({
           </nav>
           <div className="bm-site-header-cta">
             <Link href="/login" className="bm-site-header-login">Sign in</Link>
-            <Link href="/signup" data-save-time className="bm-site-button bm-site-button-small">Get started</Link>
+            <Link href="/signup" data-save-time className="bm-site-button bm-site-button-small">Start Free</Link>
           </div>
           <details className="bm-site-mobile-nav">
             <summary aria-label="Toggle navigation"><span aria-hidden="true">☰</span><span>Menu</span></summary>
             <nav aria-label="Mobile navigation">
               {nav.map(link => <Link key={link.id} href={link.href}>{link.label}</Link>)}
               <Link href="/login">Sign in</Link>
-              <Link href="/signup">Get started</Link>
+              <Link href="/signup">Start Free</Link>
             </nav>
           </details>
         </div>
