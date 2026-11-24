@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import AuthArtwork from '@/components/marketing/auth-artwork'
 import styles from '../home.module.css'
 import { login,loginWithGoogle,sendEmailSignInLink,sendPhoneCode } from './actions'
 
@@ -17,12 +18,11 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
       <div className="arstar-auth-story">
         <Link href="/" className={styles.brand}>ARSTARCOM</Link>
         <div className="arstar-auth-message">
-          <p className="arstar-auth-kicker">Your workspace</p>
           <h1>Good to have you back</h1>
-          <p className="arstar-auth-lede">We make managing your social media simple, so you can focus on growing your brand.</p>
-          <div className="arstar-auth-principles" aria-label="Your social media workflow"><span>Create</span><span>Manage</span><span>Grow</span></div>
+          <p className="arstar-auth-lede">We make managing your social media simple.</p>
+          <AuthArtwork src="/marketing/auth-team.webp" alt="A team celebrating shared success"/>
         </div>
-        <p className="arstar-auth-foot">All in one social media</p>
+        
       </div>
       <div className="arstar-auth-form">
         <div className="w-full max-w-md">

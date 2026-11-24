@@ -56,7 +56,7 @@ export default function Home(){return <HomeMotion className={styles.page}>
   </section>
   <section className={styles.networkChapter} data-scene aria-label="Connected audiences">
    <AudienceScene/>
-   <div className={styles.chapterCopy} style={{textAlign:"center",margin:"clamp(28px,5vw,72px) auto 28px"}}><h2 style={{fontFamily:"var(--font-arstar-body), Arial, sans-serif",fontSize:"clamp(36px,4.7vw,74px)",fontWeight:700,lineHeight:1.12,letterSpacing:"-.04em",color:"#111",margin:"0 0 16px"}}>Manage your brand</h2><p>Increase brand awareness</p><p>Understand your website and social presence</p></div>
+   <div className={styles.chapterCopy} style={{textAlign:"center",margin:"clamp(28px,5vw,72px) auto 28px"}}><h2 style={{fontFamily:"var(--font-arstar-body), Arial, sans-serif",fontSize:"clamp(36px,4.7vw,74px)",fontWeight:700,lineHeight:1.12,letterSpacing:"-.04em",color:"#111",margin:"0 0 16px"}}>Manage your brand</h2><p className={styles.benefitPrimary}>Increase brand awareness</p><p className={styles.benefitSecondary}>Reach more markets. Understand your audience.</p></div>
    <div className={styles.companyRow}>{[1,2,3].map(i=><img key={i} src={asset("company-0"+i)} alt="" width="460" height="147" loading="lazy" decoding="async" style={{"--delay":i*100+"ms"} as CSSProperties}/>)}</div>
   </section>
   <section className={styles.chapter+" "+styles.reverse} data-scene aria-labelledby="publish-heading">
@@ -64,7 +64,7 @@ export default function Home(){return <HomeMotion className={styles.page}>
    <PublishingPreview/>
   </section>
   <section className={styles.chapter} data-scene aria-labelledby="track-heading">
-   <div className={styles.chapterCopy}><h2 id="track-heading">Track your performance</h2><p>Reach. Engagement. Audience.</p></div>
+   <div className={styles.chapterCopy}><h2 id="track-heading">Track your performance</h2><p className={styles.benefitPrimary}>Reach. Engagement. Audience.</p><p className={styles.benefitSecondary}>Your goals: Get leads. Answer messages.</p></div>
    <figure className={styles.featureArt} data-layer><img src={asset("analytics")} alt="Concept illustration of a person reviewing analytics on a laptop" width="1600" height="900" loading="lazy" decoding="async"/><figcaption>Illustrative interface</figcaption></figure>
   </section>
   <section className={styles.closing} data-scene><img className={styles.closingBackground} src={asset("background")} alt="" width="1600" height="900" loading="lazy"/><div><h2>Start free<br/>Scale as you grow</h2><StartFree/></div></section>
