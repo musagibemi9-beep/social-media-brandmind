@@ -53,7 +53,7 @@ export default function SiteShell({
       <footer className="bm-site-footer">
         <div className="bm-site-container">
           <div className="bm-simple-footer"><Link href="/" className="bm-site-logo-link"><BrandMark /></Link><p>© {new Date().getFullYear()} BrandMind</p><nav aria-label="Footer"><Link href="/support">Support</Link><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link></nav></div>
-          <p className="bm-simple-disclaimer">Platform availability depends on account permissions.</p>
+          
         </div>
       </footer>
 

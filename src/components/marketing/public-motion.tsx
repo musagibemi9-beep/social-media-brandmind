@@ -1,14 +1,12 @@
 "use client";
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useState} from "react";
 import {usePathname} from "next/navigation";
 export default function PublicMotion(){
  const pathname=usePathname();
  const [enabled,setEnabled]=useState(false);
- const [available,setAvailable]=useState(false);
- const preference=useRef(true);
  useEffect(()=>{
   const reduced=window.matchMedia("(prefers-reduced-motion: reduce)");
-  function sync(){let saved=true;try{saved=sessionStorage.getItem("bm-cinema-motion")!=="off"}catch{}preference.current=saved;setAvailable(!reduced.matches);setEnabled(saved&&!reduced.matches)}
+  function sync(){setEnabled(!reduced.matches)}
   sync();reduced.addEventListener("change",sync);return()=>reduced.removeEventListener("change",sync);
  },[]);
  useEffect(()=>{
@@ -60,7 +58,5 @@ export default function PublicMotion(){
   for(const node of nodes)observer?.observe(node);
   return()=>{cancelAnimationFrame(frame);window.removeEventListener("scroll",schedule);window.removeEventListener("resize",resize);document.removeEventListener("visibilitychange",schedule);observer?.disconnect();canvas.remove();hero.classList.remove("bm-depth-ready");hero.style.removeProperty("--bm-depth-progress");nodes.forEach(node=>node.classList.remove("bm-cinema-visible"));delete root.dataset.cinema};
  },[pathname,enabled]);
- const publicPage=["/","/features","/workflows","/integrations","/support","/privacy","/terms"].includes(pathname);
- if(!publicPage||!available)return null;
- return <button type="button" className="bm-cinema-toggle" aria-pressed={enabled} onClick={()=>{const next=!enabled;preference.current=next;setEnabled(next);try{sessionStorage.setItem("bm-cinema-motion",next?"on":"off")}catch{}}}>{enabled?"Motion: on":"Motion: off"}</button>;
+ return null;
 }

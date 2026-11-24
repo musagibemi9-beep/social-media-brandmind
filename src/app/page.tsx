@@ -6,7 +6,7 @@ import HomeMotion from "./home-motion";
 import styles from "./home.module.css";
 
 export const metadata: Metadata = {
- title: "BrandMind — Free all-in-one social media management",
+ title: "BrandMind | All in one social media",
  description: "Reach more people. Connect your social accounts, create, schedule, publish and track performance.",
  alternates: { canonical: "/" }
 };
@@ -46,7 +46,7 @@ export default function Home(){return <HomeMotion className={styles.page}>
  <main>
   <section className={styles.hero} data-scene aria-labelledby="home-heading">
    <img className={styles.heroBackground} src={asset("background")} alt="" width="1600" height="900" decoding="async"/>
-   <div className={styles.intro}><p className={styles.welcome}>Welcome to BrandMind</p><h1 id="home-heading">Free all-in-one<br/> social media management.</h1><p className={styles.caption}>Reach more people.</p><StartFree/></div>
+   <div className={styles.intro}><p className={styles.welcome}>Welcome to BrandMind</p><h1 id="home-heading">ALL IN ONE<br/> SOCIAL MEDIA</h1><p className={styles.caption}>Reach more people</p><StartFree/></div>
    <div className={styles.heroMedia} data-layer><img className={styles.heroArt} src={asset("hero")} alt="Two professionals working with a laptop and phone, connected to social networks" width="1600" height="900" fetchPriority="high" decoding="async"/></div>
    <div className={styles.channelRow} aria-label="Supported social networks">{channels.map(c=><div key={c.id} style={{color:c.color}}><SocialPlatformIcon platform={c.id} size={26}/><span>{c.name}</span></div>)}</div>
   </section>
@@ -63,11 +63,11 @@ export default function Home(){return <HomeMotion className={styles.page}>
    <PublishingPreview/>
   </section>
   <section className={styles.chapter} data-scene aria-labelledby="track-heading">
-   <div className={styles.chapterCopy}><span className={styles.index}>03</span><h2 id="track-heading">Track your performance.</h2><p>Reach. Engagement. Audience.</p><small>Insights depend on connected account permissions.</small></div>
-   <figure className={styles.featureArt} data-layer><img src={asset("analytics")} alt="Concept illustration of a person reviewing analytics on a laptop" width="1600" height="900" loading="lazy" decoding="async"/><figcaption>Illustrative interface — not live results.</figcaption></figure>
+   <div className={styles.chapterCopy}><span className={styles.index}>03</span><h2 id="track-heading">Track your performance.</h2><p>Reach. Engagement. Audience.</p></div>
+   <figure className={styles.featureArt} data-layer><img src={asset("analytics")} alt="Concept illustration of a person reviewing analytics on a laptop" width="1600" height="900" loading="lazy" decoding="async"/><figcaption>Illustrative interface</figcaption></figure>
   </section>
   <section className={styles.leadChapter} data-scene aria-labelledby="lead-heading"><div className={styles.chapterCopy}><span className={styles.index}>04 / Planned feature</span><h2 id="lead-heading">Track leads.</h2></div><div className={styles.customerStrip}>{[1,2,3,4].map(i=><img data-layer key={i} src={asset("customer-0"+i)} alt="" width="380" height="181" loading="lazy" decoding="async" style={{"--delay":i*90+"ms"} as CSSProperties}/>)}</div></section>
-  <section className={styles.closing} data-scene><img className={styles.closingBackground} src={asset("background")} alt="" width="1600" height="900" loading="lazy"/><div><h2>Start free.<br/>Scale as you grow.</h2><StartFree/></div></section>
+  <section className={styles.closing} data-scene><img className={styles.closingBackground} src={asset("background")} alt="" width="1600" height="900" loading="lazy"/><div><h2>Start free<br/>Scale as you grow</h2><StartFree/></div></section>
  </main>
- <footer className={styles.footer}><Link href="/" className={styles.brand}>BrandMind<span>.</span></Link><nav aria-label="Footer"><Link href="/support">Support</Link><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link></nav><small>Platform availability depends on account permissions.</small></footer>
+ <footer className={styles.footer}><Link href="/" className={styles.brand}>BrandMind<span>.</span></Link><nav aria-label="Footer"><Link href="/support">Support</Link><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link></nav></footer>
  </HomeMotion>}

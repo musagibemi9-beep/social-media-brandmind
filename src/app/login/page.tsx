@@ -13,15 +13,14 @@ function BrandMark() {
 export default async function LoginPage({ searchParams }: LoginPageProps) {
   const params = await searchParams
   return (
-    <main className="relative min-h-screen bg-white text-[#122d54] lg:grid lg:grid-cols-[1.12fr_.88fr]">
-      <section className="relative isolate hidden min-h-screen overflow-hidden bg-white px-10 py-10 lg:flex lg:flex-col lg:justify-between xl:px-16">
-        <img src="/marketing/background.webp" alt="" className="pointer-events-none absolute inset-0 -z-10 h-full w-full object-cover opacity-60" />
+    <main className="relative min-h-screen bg-white text-[#122d54] auth-clean lg:grid lg:grid-cols-[1.12fr_.88fr]">
+      <section className="relative isolate hidden min-h-screen overflow-hidden bg-white auth-clean-visual px-10 py-10 lg:flex lg:flex-col lg:justify-between xl:px-16">
         <div><BrandMark /></div>
         <div className="relative mx-auto w-full max-w-3xl">
           <p className={styles.welcome}>Welcome back</p>
-          <h1 className="mb-6 text-[clamp(32px,3.6vw,58px)] leading-[1.08] font-bold tracking-tight text-[#122d54]">Reach more people.</h1>
-          <img src="/marketing/hero.webp" alt="Professionals connecting with their audiences using a laptop and phone" width="1600" height="900" className="h-auto w-full" fetchPriority="high" decoding="async"/>
-          <p className="mt-5 text-lg font-medium text-[#122d54]">Free all-in-one social media management.</p>
+          <h1 className="mb-6 text-[clamp(32px,3.6vw,58px)] leading-[1.08] font-bold tracking-tight text-[#122d54]">Reach more people</h1>
+          <img src="/marketing/person-woman.webp" alt="A welcoming professional" className="mx-auto h-auto max-h-[44vh] w-auto max-w-full object-contain" fetchPriority="high" decoding="async"/>
+          <p className="mt-5 text-lg font-medium text-[#122d54]">ALL IN ONE SOCIAL MEDIA</p>
         </div>
         <p className="text-sm text-[#53647a]">No credit card needed.</p>
       </section>
@@ -45,7 +44,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
                   Continue with Google
                 </button>
               </form>
-              <details className="mt-2 text-xs text-slate-500"><summary className="cursor-pointer">Google sign-in help</summary><p className="mt-1">Google sign-in requires an approved Supabase Auth setup.</p></details>
+              
             </div>
             <details className="mt-4 rounded-xl border border-slate-200 bg-[#FBFCFE] p-4">
               <summary className="cursor-pointer text-sm font-semibold text-[#0F52BA]">Other sign-in methods</summary>
