@@ -1,0 +1,22 @@
+import {describe,it,expect} from "vitest";
+import {OFFERS,AI_PASS,proposedFeatureAllowed} from "./arstarcom-offers";
+describe("approved ARSTARCOM offer design",()=>{
+ it("preserves approved brand capacities and USD pricing",()=>{
+  expect(OFFERS.map(p=>p.brands)).toEqual([1,3,15,null]);
+  expect(OFFERS.map(p=>p.monthlyCents)).toEqual([0,999,4999,null]);
+  expect(OFFERS.map(p=>p.storageMB)).toEqual([100,10000,40000,null]);
+ });
+ it("keeps core access free and advanced permissions separate",()=>{
+  expect(proposedFeatureAllowed("free","connectExternal")).toBe(true);
+  expect(proposedFeatureAllowed("free","advancedPlanning")).toBe(false);
+  expect(proposedFeatureAllowed("pro","advancedPlanning")).toBe(true);
+  expect(proposedFeatureAllowed("pro","websiteAnalytics")).toBe(false);
+  expect(proposedFeatureAllowed("plus","customerEmailDraft")).toBe(false);
+ });
+ it("requires explicit Custom grants and denies unknown tools",()=>{
+  expect(proposedFeatureAllowed("custom","customerEmailDraft")).toBe(false);
+  expect(proposedFeatureAllowed("custom","customerEmailDraft",["customerEmailDraft"])).toBe(true);
+  expect(proposedFeatureAllowed("plus","unknown")).toBe(false);
+ });
+ it("keeps the access pass independent from permissions",()=>expect(AI_PASS).toMatchObject({priceCents:99,days:30,additionalActions:200}));
+});

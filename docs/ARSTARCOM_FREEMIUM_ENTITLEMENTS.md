@@ -1,0 +1,10 @@
+# ARSTARCOM approved freemium design
+Status: specification and signed-in plans presentation only; no live billing or new quota enforcement.
+- Core modules, manual transfer within storage limits, external connection and customer-owned exports remain free.
+- Free/Pro/Plus/Custom: 1/3/15/negotiable brands; 100 MB/10 GB/40 GB/negotiable storage; USD 0/9.99/49.99/negotiable monthly.
+- Free four social accounts proposed; paid account limits not settled. Preserve existing subscription keys, active slot checks and grandfathered access until migration approved and tested.
+- External AI pass: $0.99, 30 days, 200 additional actions (50 + 200 = 250 for the first Free allowance); no premium feature grant. Other $0.99 extensions remain candidates with unassigned quantities.
+- Usage counters must be durable, workspace-scoped, period-specific, atomically reserved and idempotent; deletion, export, reconnect and provider switching cannot reset consumption. Count successful logical work units; reserve before execution and release failed reservations safely. Batch publications count by destination, imports/exports by completed item. Active workflows are capacity not monthly actions.
+- Next: audit every UI/API/MCP entrypoint; map read/create/update/execute/automate/delete individually; enforce OAuth scope, workspace membership, resource ownership, entitlement, consent, quota and approvals on server. Default deny unknown tool; Custom explicitly negotiated. Do not bypass existing authorization. Use a single ledger across UI/API/MCP, no raw database access, no fake usage counts.
+- Integration priorities: Drive selected-file picker, Canva direct design import, MCP, Adobe Express, Docs/Sheets, Dropbox/OneDrive, analytics, Custom communication and commerce. Review provider OAuth, terms, cost, security and availability before connecting. No new paid service.
+- Acceptance: concurrent requests cannot overspend; expired extensions fail closed; data export remains available; legacy users unaffected during migration; denied actions have clear explanations; prices and balances honest; billing stays disabled pending approved merchant and review.
