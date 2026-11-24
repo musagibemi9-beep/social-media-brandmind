@@ -16,7 +16,7 @@ export default async function SignupPage({ searchParams }: SignupPageProps) {
         <div className="arstar-auth-message">
           <h1>Glad to have you on board</h1>
           <p className="arstar-auth-lede">It's time to break the limits and fly.</p>
-          <AuthArtwork src="/marketing/auth-growth.webp" alt="An upward staircase arrow representing growth"/>
+          <AuthArtwork src="/marketing/auth-growth.jpg" alt="An upward staircase arrow representing growth"/>
         </div>
         
       </div>

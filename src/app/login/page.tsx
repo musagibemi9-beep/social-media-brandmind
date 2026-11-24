@@ -20,7 +20,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         <div className="arstar-auth-message">
           <h1>Good to have you back</h1>
           <p className="arstar-auth-lede">We make managing your social media simple.</p>
-          <AuthArtwork src="/marketing/auth-team.webp" alt="A team celebrating shared success"/>
+          <AuthArtwork src="/marketing/auth-team.jpg" alt="A team celebrating shared success"/>
         </div>
         
       </div>
