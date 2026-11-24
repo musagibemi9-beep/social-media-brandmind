@@ -56,6 +56,7 @@ export default function Home(){return <HomeMotion className={styles.page}>
   </section>
   <section className={styles.networkChapter} data-scene aria-label="Connected audiences">
    <AudienceScene/>
+   <div className={styles.chapterCopy} style={{textAlign:"center",margin:"clamp(28px,5vw,72px) auto 28px"}}><h2 style={{fontFamily:"var(--font-arstar-body), Arial, sans-serif",fontSize:"clamp(36px,4.7vw,74px)",fontWeight:700,lineHeight:1.12,letterSpacing:"-.04em",color:"#111",margin:"0 0 16px"}}>Manage your brand</h2><p>Increase brand awareness</p><p>Understand your website and social presence</p></div>
    <div className={styles.companyRow}>{[1,2,3].map(i=><img key={i} src={asset("company-0"+i)} alt="" width="460" height="147" loading="lazy" decoding="async" style={{"--delay":i*100+"ms"} as CSSProperties}/>)}</div>
   </section>
   <section className={styles.chapter+" "+styles.reverse} data-scene aria-labelledby="publish-heading">
