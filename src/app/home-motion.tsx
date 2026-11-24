@@ -4,7 +4,8 @@ import { useEffect, useRef, type ReactNode } from "react";
 export default function HomeMotion({children,className}:{children:ReactNode;className:string}){
  const root=useRef<HTMLDivElement>(null);
  useEffect(()=>{
-  const host=root.current;if(!host)return;
+  const element=root.current;if(!element)return;
+  const host:HTMLDivElement=element;
   const scenes=Array.from(host.querySelectorAll<HTMLElement>("[data-scene]"));
   const media=window.matchMedia("(prefers-reduced-motion: reduce)");
   let frame=0;
