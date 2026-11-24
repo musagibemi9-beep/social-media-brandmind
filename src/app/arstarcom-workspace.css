@@ -109,7 +109,6 @@ body .bm-app.arstar-dashboard[data-theme] aside.bm-sidebar.bm-control-dock .bm-d
 body .bm-app.arstar-dashboard[data-theme] .bm-topbar-inner{height:48px!important;min-height:48px!important;padding:0 12px!important}
 body .bm-app.arstar-dashboard[data-theme] .bm-topbar{min-height:48px!important}
 body .bm-app.arstar-dashboard[data-theme] :is(.bm-publishing-workspace-nav,.bm-brand-workspace-nav-container){top:48px!important}
-body .bm-app.arstar-dashboard[data-theme="pearl"] aside.bm-sidebar.bm-control-dock :is(p,span,summary,a,select){opacity:1!important;color:#111!important}
 body .bm-app.arstar-dashboard[data-theme="pearl"] aside.bm-sidebar.bm-control-dock .arstar-dashboard-mark{color:#fff!important}
 body .bm-app.arstar-dashboard[data-theme="pearl"] aside.bm-sidebar.bm-control-dock nav a.bm-nav-link[aria-current="page"],body .bm-app.arstar-dashboard[data-theme="pearl"] aside.bm-sidebar.bm-control-dock nav a.bm-nav-link[aria-current="page"] span{color:#0F52BA!important;background:#eef4fc!important}
 body .bm-app.arstar-dashboard[data-theme="pearl"] :is(main,.bm-operational-home) :is(p,small,label,legend,summary,time,span,div)[class*="text-white/"]:not([class*="bg-"]){color:#374151!important;opacity:1!important}

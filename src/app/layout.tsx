@@ -40,6 +40,7 @@ import "./brandmind-connection-contrast.css";
 import "./brandmind-cinema-home.css";
 import "./arstarcom-auth.css";
 import "./arstarcom-workspace.css";
+import "./arstarcom-brand-system.css";
 import PublicMotion from "@/components/marketing/public-motion";
 
 const geistSans = Geist({
