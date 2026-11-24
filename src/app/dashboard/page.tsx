@@ -28,6 +28,16 @@ export default async function DashboardPage() {
     ? await supabase.from("content_targets").select("id,content_id,social_account_id,status,scheduled_at,published_at,last_error").in("social_account_id", accountIds).in("content_id", contentIds).order("scheduled_at", { ascending: true, nullsFirst: false })
     : { data: [] };
 
+  // Recovery counts must cover the entire active workspace, not just the last 30 content items.
+  const cutoff = new Date(Date.now()-10*60_000).toISOString();
+  const [uncertainResult, failedResult] = brandIds.length ? await Promise.all([
+    supabase.from("content_targets").select("id,content_items!inner(brand_id)",{count:"exact",head:true}).in("content_items.brand_id",brandIds).eq("status","publishing").lte("updated_at",cutoff),
+    supabase.from("content_targets").select("id,content_items!inner(brand_id)",{count:"exact",head:true}).in("content_items.brand_id",brandIds).eq("status","failed")
+  ]) : [{count:0,error:null},{count:0,error:null}];
+  const recoveryUnavailable=Boolean(uncertainResult.error||failedResult.error||uncertainResult.count===null||failedResult.count===null);
+  const uncertainDestinations=uncertainResult.count??0;
+  const failedDestinations=failedResult.count??0;
+
   const items = contentItems ?? [];
   const targetRows = targets ?? [];
   const drafts = items.filter((item) => item.status === "draft").length;
@@ -56,7 +66,7 @@ export default async function DashboardPage() {
           <div className="bm-oh-section-title"><h2>Publishing overview</h2><span>Last 30 posts</span></div>
           <div className="bm-oh-metrics">{metrics.map(m=><Link href={m.href} key={m.label}><span>{m.label}</span><strong className={m.label==="Failed"&&m.value?"bm-oh-error":undefined}>{m.value}</strong></Link>)}</div>
         </div>
-        {failed>0&&<div className="bm-oh-alert"><span>{failed} post{failed===1?" needs":"s need"} attention.</span><Link href="/dashboard/content?status=failed">Review failures →</Link></div>}
+        {(recoveryUnavailable||uncertainDestinations>0||failedDestinations>0)&&<div className="bm-oh-alert" role="status"><span>{recoveryUnavailable?"Publishing recovery counts unavailable.":`${uncertainDestinations} unconfirmed · ${failedDestinations} failed destinations across this workspace`}</span><Link href="/dashboard/publishing/recovery">Review publishing recovery</Link></div>}
         <div className="bm-oh-grid">
           <section className="bm-oh-panel">
             <div className="bm-oh-section-title"><h2>Recent posts</h2><Link href="/dashboard/content">All posts →</Link></div>

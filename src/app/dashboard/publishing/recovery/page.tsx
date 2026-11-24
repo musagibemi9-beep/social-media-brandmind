@@ -29,20 +29,24 @@ export default async function PublishingRecoveryPage() {
     .in("brand_id",brandIds).order("updated_at",{ascending:false}).limit(300);
   const items=(rawItems??[]) as ContentRow[];
   const byId=new Map(items.map(item=>[item.id,item]));
-  const contentIds=items.map(item=>item.id);
   const cutoff=new Date(Date.now()-10*60_000).toISOString();
-  const {data:targets,error:targetError}=contentIds.length
-    ?await supabase.from("content_targets")
-       .select("id,content_id,updated_at,last_error,status,social_accounts(platform,account_name,username,profile_url)")
-       .in("content_id",contentIds).eq("status","publishing")
-       .lte("updated_at",cutoff).order("updated_at",{ascending:true}).limit(50)
-    :{data:[],error:null};
-  const {data:failedTargets,error:failedError}=contentIds.length
-    ?await supabase.from("content_targets")
-      .select("id,content_id,updated_at,last_error,status,social_accounts(platform,account_name,username,profile_url)")
-      .in("content_id",contentIds).eq("status","failed")
+  // Scope by the parent brand on every query, independently of recent-content limits.
+  const [uncertainResponse,failedResponse]=await Promise.all([
+    supabase.from("content_targets")
+      .select("id,content_id,updated_at,last_error,status,content_items!inner(id,brand_id,title,brands(name)),social_accounts(platform,account_name,username,profile_url)",{count:"exact"})
+      .in("content_items.brand_id",brandIds).eq("status","publishing")
+      .lte("updated_at",cutoff).order("updated_at",{ascending:true}).limit(50),
+    supabase.from("content_targets")
+      .select("id,content_id,updated_at,last_error,status,content_items!inner(id,brand_id,title,brands(name)),social_accounts(platform,account_name,username,profile_url)",{count:"exact"})
+      .in("content_items.brand_id",brandIds).eq("status","failed")
       .order("updated_at",{ascending:false}).limit(30)
-    :{data:[],error:null};
+  ]);
+  const {data:targets,error:targetError,count:uncertainCount}=uncertainResponse;
+  const {data:failedTargets,error:failedError,count:failedCount}=failedResponse;
+  for(const target of [...(targets??[]),...(failedTargets??[])]){
+    const parent=(Array.isArray(target.content_items)?target.content_items[0]:target.content_items) as ContentRow|null;
+    if(parent)byId.set(parent.id,parent);
+  }
   const {data:history,error:historyError}=await createAdminClient()
     .from("publishing_manual_resolutions")
     .select("id,content_target_id,content_id,brand_id,resolution,evidence_url,explanation,resolved_at")
@@ -59,7 +63,7 @@ export default async function PublishingRecoveryPage() {
         <Link href="/dashboard/content" className="rounded-xl border border-white/15 px-4 py-2 text-sm font-semibold text-white/75">Back to Library</Link>
       </div>
       <div className="mt-5 grid gap-3 sm:grid-cols-3">
-        <div className="rounded-2xl border border-white/10 bg-white/[.035] p-4"><p className="text-xs text-white/50">Needs verification</p><strong className="mt-2 block text-2xl">{targets?.length??0}</strong></div>
+        <div className="rounded-2xl border border-white/10 bg-white/[.035] p-4"><p className="text-xs text-white/50">Needs verification</p><strong className="mt-2 block text-2xl">{targetError||uncertainCount===null?"Unavailable":uncertainCount}</strong></div>
         <div className="rounded-2xl border border-white/10 bg-white/[.035] p-4"><p className="text-xs text-white/50">Minimum processing age</p><strong className="mt-2 block text-2xl">10 min</strong></div>
         <div className="rounded-2xl border border-white/10 bg-white/[.035] p-4"><p className="text-xs text-white/50">Manual history</p><strong className="mt-2 block text-2xl">{history?.length??0}</strong></div>
       </div>
@@ -68,9 +72,9 @@ export default async function PublishingRecoveryPage() {
       </p>
       {(contentError||targetError||failedError||historyError)&&
         <p className="mt-5 rounded-xl border border-red-300/30 p-4 text-sm text-red-200">Some publishing data could not be loaded. Refresh the page.</p>}
-      {!targets?.length ? (
+      {targetError ? <p className="mt-5 text-sm text-red-200">Unconfirmed destinations could not be loaded.</p> : !targets?.length ? (
         <section className="mt-5 rounded-2xl border border-dashed border-white/15 p-9 text-center">
-          <h2 className="text-base font-semibold">No stuck publishing attempts found</h2>
+          <h2 className="text-base font-semibold">No stuck publishing attempts found in this workspace</h2>
           <p className="mt-2 text-sm text-white/50">Destinations appear here only after being in publishing for over ten minutes.</p>
         </section>
       ) : <div className="mt-5 space-y-4">
@@ -97,6 +101,7 @@ export default async function PublishingRecoveryPage() {
           </section>;
         })}
       </div>}
+      {uncertainCount!==null&&uncertainCount>50&&<p className="mt-3 text-sm text-white/60">Showing the oldest 50 of {uncertainCount} unconfirmed destinations. Resolve verified outcomes to reveal more.</p>}
       <section className="mt-9" aria-labelledby="failed-destination-title">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -110,7 +115,7 @@ export default async function PublishingRecoveryPage() {
             Check media readiness
           </Link>
         </div>
-        {failedTargets?.length? <div className="mt-4 space-y-3">
+        {failedError?<p className="mt-4 text-sm text-red-200">Failed destinations could not be loaded.</p>:failedTargets?.length? <div className="mt-4 space-y-3">
           {failedTargets.map(target=>{
             const item=byId.get(target.content_id);
             const raw=target.social_accounts;
@@ -134,9 +139,10 @@ export default async function PublishingRecoveryPage() {
             </article>;
           })}
         </div>:<div className="mt-4 rounded-2xl border border-dashed border-white/15 px-5 py-7 text-sm text-white/50">
-          No failed destinations found among recent content in this workspace.
+          No failed destinations found in this workspace.
         </div>}
       </section>
+      {failedCount!==null&&failedCount>30&&<p className="mt-3 text-sm text-white/60">Showing the latest 30 of {failedCount} failed destinations.</p>}
       <section className="mt-8">
         <h2 className="text-base font-semibold">Recent manual resolutions</h2>
         <p className="mt-1 text-xs text-white/45">Human attestations, not provider API receipts. A record is retained for every completed verification.</p>
