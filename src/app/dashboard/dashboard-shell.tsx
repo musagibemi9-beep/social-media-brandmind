@@ -232,18 +232,18 @@ export default function DashboardShell({
   return (
     <div className="bm-app arstar-dashboard min-h-screen" data-theme={theme} data-design-system="publishing-workspace">
       <div className="flex min-h-screen">
-        <aside aria-label="ARSTARCOM primary navigation" className="bm-sidebar bm-control-dock hidden w-[222px] shrink-0 border-r border-white/[0.07] bg-[#0a0b0f]/95 lg:flex lg:flex-col">
-          <div className="bm-dock-brand px-5 pb-6 pt-6">
+        <aside aria-label="ARSTARCOM primary navigation" className="bm-sidebar bm-control-dock hidden w-[184px] shrink-0 border-r border-white/[0.07] bg-[#0a0b0f]/95 lg:flex lg:flex-col">
+          <div className="bm-dock-brand px-3 py-3">
             <Link href="/dashboard" className="group flex items-center gap-3 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a0b0f]">
               <span className="arstar-dashboard-mark" aria-hidden="true">A</span>
               <span>
-                <p className="bm-brand-wordmark text-[17px] font-bold tracking-[-0.03em]">ARSTARCOM</p>
+                <p className="bm-brand-wordmark text-[14px] font-bold tracking-[-0.03em]">ARSTARCOM</p>
                 
               </span>
             </Link>
           </div>
 
-          <div className="bm-workspace-area px-4 pb-4">
+          <div className="bm-workspace-area px-2 pb-2">
             <div className="bm-workspace-switcher rounded-2xl border border-white/[0.09] bg-gradient-to-br from-white/[0.065] to-white/[0.02] p-3.5 shadow-[0_14px_40px_rgba(0,0,0,.18)]">
               <div className="flex items-center justify-between">
                 <p className="bm-workspace-label text-[9px] font-bold uppercase tracking-[0.18em] text-white/35">Workspace</p>
@@ -264,7 +264,7 @@ export default function DashboardShell({
             </div>
           </div>
 
-          <nav className="bm-scrollbar bm-dock-navigation flex-1 overflow-y-auto px-3.5 pb-5">
+          <nav className="bm-scrollbar bm-dock-navigation flex-1 overflow-y-auto px-2 pb-2">
             <NavGroup>
               <SectionLabel>Workspace</SectionLabel>
               <div className="mt-2">
@@ -278,7 +278,7 @@ export default function DashboardShell({
               </details>
             </NavGroup>
 
-            <div className="bm-dock-channels mt-8">
+            <div className="bm-dock-channels mt-3">
               <div className="flex items-center justify-between px-2">
                 <SectionLabel>Social accounts</SectionLabel>
                 <Link href={accountsUrl} className="bm-dock-manage text-[10px] font-semibold text-white/35 hover:text-white/70">Manage</Link>
@@ -328,7 +328,7 @@ export default function DashboardShell({
 
         <div className="min-w-0 flex-1">
           <header className="bm-topbar sticky top-0 z-30 border-b border-white/[0.07] bg-[#08090c]/78 shadow-[0_8px_32px_rgba(0,0,0,.16)] backdrop-blur-2xl">
-            <div className="bm-topbar-inner flex h-[66px] items-center gap-3 px-4 sm:px-5 lg:px-7">
+            <div className="bm-topbar-inner flex h-[48px] items-center gap-3 px-4 sm:px-5 lg:px-7">
               <button type="button" onClick={() => setMobileOpen(true)} className="bm-mobile-menu rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-sm text-white/70 transition hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80 lg:hidden">☰</button>
               <button type="button" onClick={() => setSearchOpen(true)} className="bm-mobile-search lg:hidden" aria-label="Search pages and channels"><NavSymbol name="Search" /></button>
               <div className="bm-topbar-context hidden min-w-0 items-center gap-3 lg:flex">
@@ -511,7 +511,7 @@ function NavItem({
       target={newTab ? "_blank" : undefined}
       rel={newTab ? "noopener noreferrer" : undefined}
       onClick={onClick}
-      className={`bm-nav-link group flex items-center gap-3 rounded-xl ${compact ? "px-2.5" : "px-3"} py-2.5 text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a0b0f] ${active ? "bg-white/[0.09] text-white shadow-[inset_0_1px_0_rgba(255,255,255,.05)]" : "text-white/50 hover:bg-white/[0.045] hover:text-white"}`}
+      className={`bm-nav-link group flex items-center gap-3 rounded-xl ${compact ? "px-2.5" : "px-3"} py-1.5 text-xs font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a0b0f] ${active ? "bg-white/[0.09] text-white shadow-[inset_0_1px_0_rgba(255,255,255,.05)]" : "text-white/50 hover:bg-white/[0.045] hover:text-white"}`}
     >
       {icon && <span className="bm-nav-icon" aria-hidden="true"><NavSymbol name={label} /></span>}
       <span>{label}</span>

@@ -1,3 +1,4 @@
+import { groupPostsByDay } from "@/lib/content/group-posts-by-day";
 import Link from "next/link";
 import SocialPlatformIcon from "@/components/social-platform-icon";
 import { createClient } from "@/lib/supabase/server";
@@ -61,7 +62,7 @@ export default async function DashboardPage() {
         <div><h1>Overview</h1><p>{activeWorkspace?.name ?? "Workspace"}</p></div>
         <Link className="bm-oh-primary" href="/dashboard/content-studio">+ New post</Link>
       </div>
-      <section className="ar-quick-tools" aria-label="Quick tools">{[{label:"Create post",href:"/dashboard/content-studio",image:"/marketing/asset-sheet.webp"},{label:"Plan Studio",href:"/ideation-studio",image:"/marketing/dashboard.webp"},{label:"Design Studio",href:"/dashboard/design-studio",image:"/marketing/hero.webp"},{label:"Analytics",href:"/dashboard/analytics",image:"/marketing/analytics.webp"}].map((tool,i)=><Link className="ar-tool-tile" key={tool.href} href={tool.href} style={{"--ar-index":i} as React.CSSProperties}><img src={tool.image} alt="" loading="lazy"/><strong>{tool.label}</strong></Link>)}<Link className="ar-all-tools" href="/dashboard/tools">All tools</Link></section>
+      <section className="ar-quick-tools" aria-label="Quick tools">{[{label:"Create post",href:"/dashboard/content-studio"},{label:"Plan Studio",href:"/ideation-studio"},{label:"Design Studio",href:"/dashboard/design-studio"},{label:"Analytics",href:"/dashboard/analytics"}].map(tool=><Link className="ar-tool-tile" key={tool.href} href={tool.href}><strong>{tool.label}</strong></Link>)}<Link className="ar-all-tools" href="/dashboard/tools">All tools</Link></section>
       {!brands.length ? <section className="bm-oh-panel"><h2>Get started</h2><p>Create a brand to connect your social channels.</p><Link href="/dashboard/brands">Create a brand</Link></section> : <>
         <div className="bm-oh-summary">
           <div className="bm-oh-section-title"><h2>Publishing overview</h2><span>Last 30 posts</span></div>
@@ -71,14 +72,7 @@ export default async function DashboardPage() {
         <div className="bm-oh-grid">
           <section className="bm-oh-panel">
             <div className="bm-oh-section-title"><h2>Recent posts</h2><Link href="/dashboard/content">All posts</Link></div>
-            {items.length?<div className="bm-oh-posts">{items.slice(0,6).map(item=>{
-              const thumbnail=Array.isArray(item.media_urls)?item.media_urls.find((url):url is string=>typeof url==="string"&&/^https:\/\//i.test(url)&&/\.(?:png|jpe?g|webp)(?:\?|$)/i.test(url)):undefined;
-              return <Link key={item.id} href={`/dashboard/content-studio?contentId=${encodeURIComponent(item.id)}`} className="bm-oh-post">
-                {thumbnail?<img src={thumbnail} alt="" loading="lazy" className="bm-oh-thumb"/>:<span className="bm-oh-thumb bm-oh-placeholder" aria-hidden="true">✎</span>}
-                <div className="bm-oh-post-text"><strong>{item.title||"Untitled post"}</strong><p>{item.caption||"No caption"}</p><small>{brandById.get(item.brand_id)?.name??"Brand"} · {formatDate(item.updated_at)}</small></div>
-                <span className="bm-oh-status" data-status={item.status}>{item.status}</span>
-              </Link>;
-            })}</div>:<div className="bm-oh-empty"><p>No posts yet.</p><Link href="/dashboard/content-studio">Create a post</Link></div>}
+            {items.length?<div className="ar-post-groups">{groupPostsByDay(items.slice(0,12),item=>item.updated_at).map(group=><section key={group.key} className="ar-post-day"><h3>{group.label}</h3><div className="ar-post-grid">{group.items.map(item=><Link key={item.id} href={`/dashboard/content-studio?contentId=${encodeURIComponent(item.id)}`} className="ar-post-summary"><div className="ar-post-meta"><span>{brandById.get(item.brand_id)?.name??"Brand"}</span><span className="bm-oh-status" data-status={item.status}>{item.status}</span></div><strong>{item.title||"Untitled post"}</strong><p>{item.caption||"No caption"}</p><small>{formatDate(item.updated_at)}</small></Link>)}</div></section>)}</div>:<div className="bm-oh-empty"><p>No posts yet.</p><Link href="/dashboard/content-studio">Create a post</Link></div>}
           </section>
           <div className="bm-oh-right">
             <section className="bm-oh-panel">

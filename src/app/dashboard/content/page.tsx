@@ -1,3 +1,4 @@
+import { groupPostsByDay } from "@/lib/content/group-posts-by-day";
 import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
 import RetryPublishingButton from "./retry-publishing-button";
@@ -337,18 +338,19 @@ export default async function ContentLibraryPage({
             {!query && !status && <Link href="/dashboard/content-studio" className="mt-5 inline-block rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950">Create content</Link>}
           </div>
         ) : (
-          <div className="bm-library-card-grid bm-library-list mt-4">
-            {items.map((item: any) => {
+          <div className="ar-post-groups mt-4">
+            {groupPostsByDay(items,(item)=>item.updated_at).map(group=><section className="ar-post-day" key={group.key}><h3>{group.label}</h3><div className="ar-post-grid ar-library-grid">
+            {group.items.map((item: any) => {
               const media = mediaList(item.media_urls);
               return (
                 <article key={item.id} className="bm-library-post-card flex min-w-0 flex-col rounded-2xl border border-white/[0.08] bg-white/[0.025] p-3 transition hover:border-violet-200/70">
                   <div className="bm-library-row-layout min-w-0">
-                    <div className="bm-library-row-media"><CompactMediaThumb item={item} /></div>
+
                     <div className="bm-library-row-content min-w-0">
                       <div className="flex flex-wrap items-center gap-2 bm-library-card-tags">
                         <span className="rounded-lg bg-white/[0.05] px-2.5 py-1 text-[10px] font-semibold text-white/45">{item.brands?.name ?? "Brand"}</span>
                         <span className="rounded-lg bg-white/[0.05] px-2.5 py-1 text-[10px] font-semibold text-white/45">{platformLabel(item.platform)}</span>
-                        <span data-post-status={item.status} className={`bm-library-status rounded-lg border px-2.5 py-1 text-[10px] font-semibold capitalize ${statusTone(item.status)}`}>{item.status === "published" ? "Provider accepted" : item.status}</span>
+                        <span data-post-status={item.status} className={`bm-library-status rounded-lg border px-2.5 py-1 text-[10px] font-semibold capitalize ${statusTone(item.status)}`}>{item.status === "published" ? "Published" : item.status}</span>
                       </div>
                       <h2 className="mt-2 line-clamp-2 text-sm font-semibold text-white/90">{item.title}</h2>
                       <p className="mt-2 line-clamp-2 whitespace-pre-wrap break-words text-xs leading-5 text-white/45">{item.caption || "No caption yet."}</p>
@@ -365,20 +367,20 @@ export default async function ContentLibraryPage({
                         const brandId = Array.isArray(item.brands) ? item.brands[0]?.id : item.brands?.id;
                         return (
                           <details key={target.id} className="mt-2 rounded-xl border border-red-300/15 bg-red-300/[0.045] p-2.5">
-                            <summary className="cursor-pointer text-xs font-semibold text-red-100">{platformLabel(account?.platform ?? null)} · Needs attention · View error</summary>
+                            <summary className="cursor-pointer text-xs font-semibold text-red-100">{platformLabel(account?.platform ?? null)} · Needs attention</summary>
                             <div className="mt-2">
                             <p className="text-xs text-red-100">{account?.account_name || account?.username || "Social account"}</p>
-                            <p className="mt-2 break-words text-xs leading-5 text-red-100/65">{target.last_error || "The platform did not complete publishing."}</p>
-                            <p className="mt-2 text-[11px] leading-5 text-white/45">{recovery.reason}</p>
+                            
+                            
                             {recovery.action === "retry_publish" ? (
                               <RetryPublishingButton targetId={target.id} />
                             ) : recovery.action === "reconnect_account" && brandId ? (
                               <Link href={`/dashboard/brands/${brandId}/social-accounts`} className="mt-3 inline-flex rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-zinc-950">
-                                Reconnect account →
+                                Reconnect account
                               </Link>
                             ) : (
                               <Link href="/dashboard/social-accounts" className="mt-3 inline-flex rounded-xl border border-white/[0.10] px-3.5 py-2 text-xs font-semibold text-white/65">
-                                Manage social accounts →
+                                Manage accounts
                               </Link>
                             )}
                             </div>
@@ -404,14 +406,14 @@ export default async function ContentLibraryPage({
                   </div>
                 </article>
               );
-            })}
+            })}</div></section>)}
           </div>
         )}
         {!error && (count ?? 0) > pageSize ? (
           <nav aria-label="Library pages" className="mt-5 flex items-center justify-center gap-3 text-xs text-white/70">
-            {page > 1 && <Link href={hrefFor(page - 1)} className="rounded-lg border border-white/15 px-4 py-2 hover:bg-white/10">← Previous</Link>}
+            {page > 1 && <Link href={hrefFor(page - 1)} className="rounded-lg border border-white/15 px-4 py-2 hover:bg-white/10">Previous</Link>}
             <span>Page {page} of {totalPages}</span>
-            {page < totalPages && <Link href={hrefFor(page + 1)} className="rounded-lg border border-white/15 px-4 py-2 hover:bg-white/10">Next →</Link>}
+            {page < totalPages && <Link href={hrefFor(page + 1)} className="rounded-lg border border-white/15 px-4 py-2 hover:bg-white/10">Next</Link>}
           </nav>
         ) : null}
       </div>
