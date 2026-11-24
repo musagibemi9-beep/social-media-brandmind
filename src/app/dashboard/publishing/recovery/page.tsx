@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getActiveWorkspace,listMyWorkspacesAndBrands } from "@/lib/workspaces/workspace-service";
 import UncertainPublishingResolutionForm from "./uncertain-resolution-form";
+import { getRecordedRetryBlock } from "@/lib/publishing/uncertain-publish";
 import { getProviderFailureAdvice } from "@/lib/publishing/provider-error-guidance";
 
 type ContentRow = {id:string;brand_id:string;title:string;brands:{name:string}|{name:string}[]|null};
@@ -33,11 +34,11 @@ export default async function PublishingRecoveryPage() {
   // Scope by the parent brand on every query, independently of recent-content limits.
   const [uncertainResponse,failedResponse]=await Promise.all([
     supabase.from("content_targets")
-      .select("id,content_id,updated_at,last_error,status,content_items!inner(id,brand_id,title,brands(name)),social_accounts(platform,account_name,username,profile_url)",{count:"exact"})
+      .select("id,content_id,updated_at,last_error,status,provider_post_id,published_at,content_items!inner(id,brand_id,title,brands(name)),social_accounts(platform,account_name,username,profile_url)",{count:"exact"})
       .in("content_items.brand_id",brandIds).eq("status","publishing")
       .lte("updated_at",cutoff).order("updated_at",{ascending:true}).limit(50),
     supabase.from("content_targets")
-      .select("id,content_id,updated_at,last_error,status,content_items!inner(id,brand_id,title,brands(name)),social_accounts(platform,account_name,username,profile_url)",{count:"exact"})
+      .select("id,content_id,updated_at,last_error,status,provider_post_id,published_at,content_items!inner(id,brand_id,title,brands(name)),social_accounts(platform,account_name,username,profile_url)",{count:"exact"})
       .in("content_items.brand_id",brandIds).eq("status","failed")
       .order("updated_at",{ascending:false}).limit(30)
   ]);
@@ -121,6 +122,7 @@ export default async function PublishingRecoveryPage() {
             const raw=target.social_accounts;
             const account=(Array.isArray(raw)?raw[0]:raw) as AccountRow|null;
             const advice=getProviderFailureAdvice(account?.platform??"",target.last_error);
+            const retryBlock=getRecordedRetryBlock({providerPostId:target.provider_post_id,publishedAt:target.published_at,lastError:target.last_error});
             return <article key={target.id} className="rounded-2xl border border-white/10 bg-white/[.035] p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -128,14 +130,14 @@ export default async function PublishingRecoveryPage() {
                   <h3 className="mt-2 text-sm font-semibold">{item?.title??"Saved post"}</h3>
                   <p className="mt-1 text-[11px] text-white/40">{new Date(target.updated_at).toLocaleString("en-UG",{timeZone:"Africa/Kampala"})}</p>
                 </div>
-                <span className="rounded-lg border border-rose-200/25 bg-rose-300/[.07] px-2.5 py-1 text-[10px] font-semibold text-rose-200">Not published</span>
+                <span className="rounded-lg border border-rose-200/25 bg-rose-300/[.07] px-2.5 py-1 text-[10px] font-semibold text-rose-200">{retryBlock?"Verification required":"Recorded failure"}</span>
               </div>
               <div className="mt-4 border-l-2 border-amber-300/50 pl-3">
                 <p className="text-sm font-semibold text-amber-100">{advice.headline}</p>
                 <p className="mt-1 text-xs leading-5 text-white/65">{advice.action}</p>
               </div>
               {target.last_error&&<p className="mt-3 break-words text-[11px] leading-5 text-white/45">Recorded provider error: {target.last_error}</p>}
-              <p className="mt-3 text-[11px] text-white/45">No automated retry is initiated. Review the original content before making another publishing decision.</p>
+              <p className="mt-3 text-[11px] text-white/70">{retryBlock??"No automated retry is initiated. Review the original content before making another publishing decision."}</p>
             </article>;
           })}
         </div>:<div className="mt-4 rounded-2xl border border-dashed border-white/15 px-5 py-7 text-sm text-white/50">

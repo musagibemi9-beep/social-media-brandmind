@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getPublishingRecoveryGuidance } from "@/lib/publishing/recovery-guidance";
 import { validatePublishingPreflight } from "@/lib/social/publishing-preflight";
 import { reconcileContentPublishingState } from "@/lib/publishing/reconcile-content-state";
+import { getRecordedRetryBlock } from "@/lib/publishing/uncertain-publish";
 import { requireVerifiedStepUp } from "@/lib/auth/require-step-up";
 
 export async function POST(request: Request) {
@@ -28,7 +29,7 @@ export async function POST(request: Request) {
 
   const { data: target, error: targetError } = await supabase
     .from("content_targets")
-    .select("id,content_id,status,updated_at,social_account_id,social_accounts(status,account_name,username,platform,token_expires_at,refresh_token_encrypted,refresh_token_expires_at)")
+    .select("id,content_id,status,updated_at,last_error,provider_post_id,published_at,social_account_id,social_accounts(status,account_name,username,platform,token_expires_at,refresh_token_encrypted,refresh_token_expires_at)")
     .eq("id", targetId)
     .maybeSingle();
 
@@ -39,6 +40,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Publishing destination not found." }, { status: 404 });
   }
 
+  const retryBlock=getRecordedRetryBlock({providerPostId:target.provider_post_id,publishedAt:target.published_at,lastError:target.last_error});
+  if(retryBlock)return NextResponse.json({error:retryBlock,code:"PUBLICATION_VERIFICATION_REQUIRED"},{status:409});
   const rawAccount = Array.isArray(target.social_accounts)
     ? target.social_accounts[0]
     : target.social_accounts;
@@ -94,6 +97,9 @@ export async function POST(request: Request) {
     })
     .eq("id", targetId)
     .eq("status", "failed")
+    .eq("updated_at",target.updated_at)
+    .is("provider_post_id",null)
+    .is("published_at",null)
     .select("id")
     .maybeSingle();
 

@@ -5,6 +5,7 @@ import { decryptSocialToken } from "@/lib/social/social-token-crypto";
 import { getLatestSocialPerformance, getSocialAnalyticsHealth, getTopContentPerformance, syncSocialPostPerformance } from "@/lib/analytics/social-performance";
 import { listOpenOperationalEvents, resolveOperationalEvent } from "@/lib/operations/monitoring";
 import { getPublishingAuthorizationHealth, getPublishingRecoveryGuidance } from "@/lib/publishing/recovery-guidance";
+import { getRecordedRetryBlock } from "@/lib/publishing/uncertain-publish";
 import { validatePublishingPreflight } from "@/lib/social/publishing-preflight";
 import { reconcileContentPublishingState } from "@/lib/publishing/reconcile-content-state";
 import { evaluateWorkerHeartbeats, type WorkerHeartbeatRow } from "@/lib/operations/health";
@@ -404,6 +405,8 @@ export async function getMcpPublishingStatus(userId: string, input: {
 export async function retryMcpPublishing(userId: string, input: { targetId: string }) {
   const { target } = await requireTarget(userId, input.targetId);
   if (target.status !== "failed") throw new Error("Only failed publishing destinations can be retried.");
+  const retryBlock=getRecordedRetryBlock({providerPostId:target.provider_post_id,publishedAt:target.published_at,lastError:target.last_error});
+  if(retryBlock)throw new Error(retryBlock);
   const account = await requireConnectedTargetAccount(target);
   const { item } = await requireContent(userId, target.content_id);
   const validation = validatePublishingPreflight({
@@ -419,6 +422,9 @@ export async function retryMcpPublishing(userId: string, input: { targetId: stri
     .update({ status: "queued", scheduled_at: now, last_error: null, updated_at: now })
     .eq("id", target.id)
     .eq("status", "failed")
+    .eq("updated_at",target.updated_at)
+    .is("provider_post_id",null)
+    .is("published_at",null)
     .select("id,status,scheduled_at")
     .maybeSingle();
   if (error) throw new Error(error.message);
