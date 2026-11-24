@@ -26,7 +26,8 @@ type DashboardShellProps = {
 };
 
 const mainNavigation = [
-  { label: "Home", href: "/dashboard", icon: "⌂" },
+  { label: "Overview", href: "/dashboard", icon: "⌂" },
+  { label: "All tools", href: "/dashboard/tools", icon: "▦" },
   { label: "Create", href: "/dashboard/content-studio", icon: "✦" },
   { label: "Library", href: "/dashboard/content", icon: "▣" },
   { label: "Social history", href: "/dashboard/social-history", icon: "▤" },
@@ -35,15 +36,18 @@ const mainNavigation = [
   { label: "Analytics", href: "/dashboard/analytics", icon: "◒" },
 ];
 const advancedNavigation = [
-  { label: "Ideation Studio", href: "/ideation-studio", icon: "✳", newTab: true },
+  { label: "Plan Studio", href: "/ideation-studio", icon: "✳", newTab: true },
   { label: "Design Studio", href: "/dashboard/design-studio", icon: "◇" },
   { label: "CRM", href: "/dashboard/crm", icon: "▤" },
   { label: "AI Agents", href: "/dashboard/agents", icon: "✧" },
   { label: "Brands", href: "/dashboard/brands", icon: "◇" },
+  { label: "Brand Intelligence", href: "/dashboard/intelligence", icon: "◇" },
+  { label: "Publishing", href: "/dashboard/publishing/recovery", icon: "▤" },
   { label: "Plans", href: "/dashboard/plans", icon: "◈" },
 ];
 
 const workspaceNavigation = [
+  { label: "Integrations", href: "/dashboard/integrations", icon: "◎" },
   { label: "Settings", href: "/dashboard/settings", icon: "⚙" },
 ];
 
@@ -65,6 +69,9 @@ function platformMark(platform: string) {
 
 function navigationCategory(href: string): string {
   if (href === "/dashboard") return "home";
+  if (href.includes("/tools")) return "tools";
+  if (href.includes("/integrations")) return "integrations";
+  if (href.includes("/intelligence")) return "intelligence";
   if (href.startsWith("/dashboard/analytics")) return "analytics";
   if (href.startsWith("/dashboard/social-history")) return "library";
   if (href.startsWith("/dashboard/calendar")) return "calendar";
@@ -239,7 +246,7 @@ export default function DashboardShell({
           <div className="bm-workspace-area px-4 pb-4">
             <div className="bm-workspace-switcher rounded-2xl border border-white/[0.09] bg-gradient-to-br from-white/[0.065] to-white/[0.02] p-3.5 shadow-[0_14px_40px_rgba(0,0,0,.18)]">
               <div className="flex items-center justify-between">
-                <p className="bm-workspace-label text-[9px] font-bold uppercase tracking-[0.18em] text-white/35">Current workspace</p>
+                <p className="bm-workspace-label text-[9px] font-bold uppercase tracking-[0.18em] text-white/35">Workspace</p>
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 shadow-[0_0_12px_rgba(110,231,183,.7)]" />
               </div>
               <select
@@ -266,7 +273,7 @@ export default function DashboardShell({
               ))}
               </div>
               <details className="bm-more-navigation bm-nav-more group mt-3 px-1" open={moreOpen} onToggle={(event)=>setMoreOpen(event.currentTarget.open)}>
-                <summary className="cursor-pointer rounded-xl px-3 py-2.5 text-xs font-semibold text-white/65 transition hover:bg-white/10"><span className="bm-more-title">More tools</span><span className="bm-more-chevron" aria-hidden="true">⌄</span></summary>
+                <summary className="cursor-pointer rounded-xl px-3 py-2.5 text-xs font-semibold text-white/65 transition hover:bg-white/10"><span className="bm-more-title">Studios & tools</span><span className="bm-more-chevron" aria-hidden="true">⌄</span></summary>
                 <div className="mt-1">{advancedNavigation.map(item=><NavItem key={item.href} {...item} active={isActive(pathname,item.href)} />)}</div>
               </details>
             </NavGroup>
@@ -290,7 +297,7 @@ export default function DashboardShell({
                   <div className="bm-no-channels rounded-xl border border-dashed border-white/10 px-3 py-3 text-xs leading-5 text-white/35">No channels linked yet.</div>
                 )}
               </div>
-              <Link href={accountsUrl} className="bm-add-channel">+ Connect a channel</Link>
+              <Link href={accountsUrl} className="bm-add-channel">Connect account</Link>
             </div>
 
             <div className="mt-7">
@@ -305,7 +312,7 @@ export default function DashboardShell({
 
           <div className="bm-dock-profile border-t border-white/[0.07] bg-black/10 p-3.5">
             <div className="bm-dock-profile-card flex items-center gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.03] p-2.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-300 via-fuchsia-300 to-cyan-200 text-xs font-black text-zinc-900 shadow-[0_0_20px_rgba(167,139,250,.15)]">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0F52BA] text-xs font-bold text-white">
                 {(email[0] || "A").toUpperCase()}
               </div>
               <div className="min-w-0 flex-1">
@@ -434,7 +441,7 @@ export default function DashboardShell({
               <button type="button" onClick={closeMobile} className="rounded-xl border border-white/10 px-3 py-2 text-white/60">×</button>
             </div>
             <nav className="bm-scrollbar flex-1 overflow-y-auto px-4 py-5">
-              <NavGroup>{contextNavigation.map((item) => <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} onClick={closeMobile} />)}</NavGroup><details className="mt-3 px-2" open={moreOpen} onToggle={(event)=>setMoreOpen(event.currentTarget.open)}><summary className="cursor-pointer rounded-xl px-3 py-2 text-xs text-white/70">More tools</summary><div className="mt-2">{advancedNavigation.map(item=><NavItem key={item.href} {...item} active={isActive(pathname,item.href)} onClick={closeMobile}/>)}</div></details>
+              <NavGroup>{contextNavigation.map((item) => <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} onClick={closeMobile} />)}</NavGroup><details className="mt-3 px-2" open={moreOpen} onToggle={(event)=>setMoreOpen(event.currentTarget.open)}><summary className="cursor-pointer rounded-xl px-3 py-2 text-xs text-white/70">Studios & tools</summary><div className="mt-2">{advancedNavigation.map(item=><NavItem key={item.href} {...item} active={isActive(pathname,item.href)} onClick={closeMobile}/>)}</div></details>
               <div className="mt-7"><SectionLabel>Connected</SectionLabel><div className="mt-2 space-y-1">{visibleAccounts.slice(0,5).map((account) => <Link key={account.id} href={accountsUrl} onClick={closeMobile} className="bm-mobile-channel flex items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-sm text-white/55 hover:bg-white/[0.05]"><span className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 text-[10px] font-bold"><SocialPlatformIcon platform={account.platform} size={15} /></span><span className="truncate">{account.account_name || account.username || platformLabel(account.platform)}</span></Link>)}{!visibleAccounts.length && <Link href={accountsUrl} onClick={closeMobile} className="block rounded-xl border border-dashed border-white/10 px-3 py-3 text-xs text-white/35">Connect your first channel.</Link>}</div></div>
               <div className="mt-7"><SectionLabel>Workspace</SectionLabel><div className="mt-2 space-y-1">{workspaceNavigation.map((item) => <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} compact onClick={closeMobile} />)}</div></div>
             </nav>
@@ -449,9 +456,13 @@ export default function DashboardShell({
 function NavSymbol({ name }: { name: string }) {
   const common = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   const shapes: Record<string, React.ReactNode> = {
+    "All tools": <><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></>,
+    Integrations: <><path d="M8 3v5M16 3v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v3"/></>,
+    "Brand Intelligence": <><circle cx="12" cy="12" r="8"/><path d="M12 4v16M4 12h16"/></>,
+    Publishing: <><path d="m3 4 18 8-18 8 4-8zM7 12h14"/></>,
     Search: <><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></>,
     Alerts: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></>,
-    Home: <><path d="m3 10 9-7 9 7v10H3z" /><path d="M9 20v-7h6v7" /></>,
+    Overview: <><path d="m3 10 9-7 9 7v10H3z" /><path d="M9 20v-7h6v7" /></>,
     "Design Studio": <><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M6 18 11 8l4 7 3-4 3 5M7 6h.01"/></>,
     Create: <><path d="M12 20h9" /><path d="m16 4 4 4-12 12-5 1 1-5z" /></>,
     Calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M7 3v4M17 3v4M3 10h18" /></>,
@@ -462,7 +473,7 @@ function NavSymbol({ name }: { name: string }) {
     "AI Agents": <><rect x="5" y="8" width="14" height="12" rx="3" /><path d="M12 3v5M9 14h.01M15 14h.01M9 18h6" /></>,
     Plans: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18M7 15h4" /></>,
     Settings: <><circle cx="12" cy="12" r="3" /><path d="M12 2v2M12 20v2M22 12h-2M4 12H2m17.1-7.1-1.4 1.4M6.3 17.7l-1.4 1.4m14.2 0-1.4-1.4M6.3 6.3 4.9 4.9" /></>,
-    "Ideation Studio": <><path d="M9 18h6M10 22h4" /><path d="M8 15a7 7 0 1 1 8 0l-1 3H9z" /></>,
+    "Plan Studio": <><path d="M9 18h6M10 22h4" /><path d="M8 15a7 7 0 1 1 8 0l-1 3H9z" /></>,
   };
   return <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" {...common}>{shapes[name] ?? <circle cx="12" cy="12" r="8" />}</svg>;
 }

@@ -214,7 +214,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
                 </tr>;
               })}</tbody>
             </table></div>}
-            <p className="mt-3 text-xs text-slate-500">N/A means the provider did not supply that metric; 0 means it reported zero. Covers up to 1,000 latest imported posts for this brand, separate from BrandMind-published statistics.</p>
+            <p className="mt-3 text-xs text-slate-500">Latest 1,000 imported posts. N/A = unavailable.</p>
           </section>
 
           <section className="bm-analytics-panel mt-5" aria-label="Publishing reliability">
@@ -247,7 +247,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
             </div>
             {(overdueTargets.length || stalledTargets.length) ? (
               <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                Review the affected publishing attempts before retrying. A provider might have published a post even if BrandMind did not receive confirmation.
+                Some posts need attention.
               </p>
             ) : <p className="mt-3 text-xs text-slate-500">No overdue or stalled posts in this workspace at the time of this check.</p>}
           </section>
@@ -341,7 +341,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
                 </table>
               </div>
             ) : (
-              <EmptyState title="No performance ranking yet" detail="Publish content and sync provider metrics to let BrandMind identify what is working." />
+              <EmptyState title="No performance ranking yet" detail="No performance data yet." />
             )}
           </section>
 

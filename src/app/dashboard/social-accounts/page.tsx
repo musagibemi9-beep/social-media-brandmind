@@ -41,8 +41,8 @@ export default async function SocialAccountsPage({ searchParams }: { searchParam
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 shadow-[0_0_12px_rgba(110,231,183,.8)]" />
                 Brand channels
               </div>
-              <h1 className="text-3xl font-semibold tracking-[-0.045em] sm:text-4xl">Every channel. One place.</h1>
-              <p className="bm-account-hero-description">Connect accounts and manage them by brand, without mixing destinations.</p>
+              <h1 className="text-3xl font-semibold tracking-[-0.045em] sm:text-4xl">Social accounts</h1>
+              
               <div className="bm-account-hero-platforms" aria-label="Supported or planned integrations">
                 {["facebook", "instagram", "linkedin", "threads", "bluesky", "tiktok", "x", "youtube", "pinterest", "google_business", "whatsapp_business"].map((platform) => (
                   <span key={platform} className="bm-account-hero-platform" data-platform={platform} title={platform === "youtube" ? "YouTube (planned)" : platform}>
@@ -52,11 +52,11 @@ export default async function SocialAccountsPage({ searchParams }: { searchParam
                 <span className="bm-account-hero-platform-caption">Integrations</span>
               </div>
               <Link href="/dashboard/publishing/visibility" className="mt-4 inline-flex rounded-xl border border-cyan-200/20 bg-cyan-200/[.06] px-4 py-2 text-xs font-semibold text-cyan-100">
-                Publishing checks
+                Published posts
               </Link>
               <Link href="/dashboard/publishing/certification"
                 className="mt-4 inline-flex rounded-xl border border-violet-200/25 bg-white/10 px-4 py-2 text-xs font-semibold text-white/85 hover:bg-white/15">
-                Media checks
+                Media check
               </Link>
 
             </div>

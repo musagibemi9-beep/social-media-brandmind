@@ -3,7 +3,7 @@ import {createClient} from "@/lib/supabase/server";
 import {getActiveWorkspace,listMyWorkspacesAndBrands} from "@/lib/workspaces/workspace-service";
 import ImportHistoryButton from "./import-button";
 
-export const metadata={title:"Imported social posts | BrandMind"};
+export const metadata={title:"Social history | ARSTARCOM"};
 type ArchivedPost={id:string;caption:string;permalink:string|null;media_url:string|null;platform:string;published_at:string|null;metrics:Record<string,number|null>;social_account_id:string};
 function metric(value:number|null|undefined){return typeof value==="number"?value.toLocaleString("en-UG"):"—"}
 export default async function SocialHistoryPage({searchParams}:{searchParams:Promise<{brand?:string;page?:string}>}){
@@ -24,7 +24,7 @@ export default async function SocialHistoryPage({searchParams}:{searchParams:Pro
  return <main className="min-h-screen bg-[#f7f8fa] px-4 py-7 text-slate-900 sm:px-7">
   <div className="mx-auto max-w-6xl">
    <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
-    <div><h1 className="text-2xl font-semibold">Social post history</h1><p className="mt-1 text-sm text-slate-600">Posts published directly on your social networks, separate from BrandMind drafts.</p></div>
+    <div><h1 className="text-2xl font-semibold">Social history</h1></div>
     <Link href="/dashboard/analytics" className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium">View analytics</Link>
    </header>
    <section className="mb-5 rounded-md border border-slate-200 bg-white p-4">

@@ -58,18 +58,19 @@ export default async function DashboardPage() {
   return (
     <div className="bm-operational-home">
       <div className="bm-oh-heading">
-        <div><h1>Home</h1><p>{activeWorkspace?.name ?? "Workspace"}</p></div>
+        <div><h1>Overview</h1><p>{activeWorkspace?.name ?? "Workspace"}</p></div>
         <Link className="bm-oh-primary" href="/dashboard/content-studio">+ New post</Link>
       </div>
-      {!brands.length ? <section className="bm-oh-panel"><h2>Get started</h2><p>Create a brand to connect your social channels.</p><Link href="/dashboard/brands">Create a brand →</Link></section> : <>
+      <section className="ar-quick-tools" aria-label="Quick tools">{[{label:"Create post",href:"/dashboard/content-studio",image:"/marketing/asset-sheet.webp"},{label:"Plan Studio",href:"/ideation-studio",image:"/marketing/dashboard.webp"},{label:"Design Studio",href:"/dashboard/design-studio",image:"/marketing/hero.webp"},{label:"Analytics",href:"/dashboard/analytics",image:"/marketing/analytics.webp"}].map((tool,i)=><Link className="ar-tool-tile" key={tool.href} href={tool.href} style={{"--ar-index":i} as React.CSSProperties}><img src={tool.image} alt="" loading="lazy"/><strong>{tool.label}</strong></Link>)}<Link className="ar-all-tools" href="/dashboard/tools">All tools</Link></section>
+      {!brands.length ? <section className="bm-oh-panel"><h2>Get started</h2><p>Create a brand to connect your social channels.</p><Link href="/dashboard/brands">Create a brand</Link></section> : <>
         <div className="bm-oh-summary">
           <div className="bm-oh-section-title"><h2>Publishing overview</h2><span>Last 30 posts</span></div>
           <div className="bm-oh-metrics">{metrics.map(m=><Link href={m.href} key={m.label}><span>{m.label}</span><strong className={m.label==="Failed"&&m.value?"bm-oh-error":undefined}>{m.value}</strong></Link>)}</div>
         </div>
-        {(recoveryUnavailable||uncertainDestinations>0||failedDestinations>0)&&<div className="bm-oh-alert" role="status"><span>{recoveryUnavailable?"Publishing recovery counts unavailable.":`${uncertainDestinations} unconfirmed · ${failedDestinations} failed destinations across this workspace`}</span><Link href="/dashboard/publishing/recovery">Review publishing recovery</Link></div>}
+        {(recoveryUnavailable||uncertainDestinations>0||failedDestinations>0)&&<div className="bm-oh-alert" role="status"><span>{recoveryUnavailable?"Publishing recovery counts unavailable.":`${uncertainDestinations} to check · ${failedDestinations} failed`}</span><Link href="/dashboard/publishing/recovery">Review posts</Link></div>}
         <div className="bm-oh-grid">
           <section className="bm-oh-panel">
-            <div className="bm-oh-section-title"><h2>Recent posts</h2><Link href="/dashboard/content">All posts →</Link></div>
+            <div className="bm-oh-section-title"><h2>Recent posts</h2><Link href="/dashboard/content">All posts</Link></div>
             {items.length?<div className="bm-oh-posts">{items.slice(0,6).map(item=>{
               const thumbnail=Array.isArray(item.media_urls)?item.media_urls.find((url):url is string=>typeof url==="string"&&/^https:\/\//i.test(url)&&/\.(?:png|jpe?g|webp)(?:\?|$)/i.test(url)):undefined;
               return <Link key={item.id} href={`/dashboard/content-studio?contentId=${encodeURIComponent(item.id)}`} className="bm-oh-post">
@@ -77,23 +78,23 @@ export default async function DashboardPage() {
                 <div className="bm-oh-post-text"><strong>{item.title||"Untitled post"}</strong><p>{item.caption||"No caption"}</p><small>{brandById.get(item.brand_id)?.name??"Brand"} · {formatDate(item.updated_at)}</small></div>
                 <span className="bm-oh-status" data-status={item.status}>{item.status}</span>
               </Link>;
-            })}</div>:<div className="bm-oh-empty"><p>No posts yet.</p><Link href="/dashboard/content-studio">Create a post →</Link></div>}
+            })}</div>:<div className="bm-oh-empty"><p>No posts yet.</p><Link href="/dashboard/content-studio">Create a post</Link></div>}
           </section>
           <div className="bm-oh-right">
             <section className="bm-oh-panel">
-              <div className="bm-oh-section-title"><h2>Upcoming posts</h2><Link href="/dashboard/calendar">Calendar →</Link></div>
+              <div className="bm-oh-section-title"><h2>Upcoming posts</h2><Link href="/dashboard/calendar">Calendar</Link></div>
               {upcoming.length?<div className="bm-oh-queue">{upcoming.map(target=>{
                 const item=contentById.get(target.content_id);const account=accountById.get(target.social_account_id);
                 return <div className="bm-oh-channel" key={target.id}><SocialPlatformIcon platform={account?.platform||""} size={20}/><div><strong>{item?.title||"Untitled post"}</strong><small>{formatDate(target.scheduled_at)} · {platformNames[account?.platform||""]||account?.platform||"Channel"}</small></div></div>;
-              })}</div>:<div className="bm-oh-empty"><p>No upcoming posts.</p><Link href="/dashboard/calendar">Open calendar →</Link></div>}
+              })}</div>:<div className="bm-oh-empty"><p>No upcoming posts.</p><Link href="/dashboard/calendar">Open calendar</Link></div>}
             </section>
             <section className="bm-oh-panel">
-              <div className="bm-oh-section-title"><h2>Connected channels <span>({connectedAccounts.length})</span></h2><Link href="/dashboard/social-accounts">Manage →</Link></div>
-              {connectedAccounts.length?connectedAccounts.slice(0,8).map(account=><div className="bm-oh-channel" key={account.id}><SocialPlatformIcon platform={account.platform} size={22}/><div><strong>{account.account_name||account.username||platformNames[account.platform]||account.platform}</strong><small>{brandById.get(account.brand_id)?.name??"Brand"} · {platformNames[account.platform]||account.platform}</small></div><span className="bm-oh-connected" title="Connected" aria-label="Connected"/></div>):<div className="bm-oh-empty"><p>No connected channels.</p><Link href="/dashboard/social-accounts">Connect a channel →</Link></div>}
+              <div className="bm-oh-section-title"><h2>Connected channels <span>({connectedAccounts.length})</span></h2><Link href="/dashboard/social-accounts">Manage</Link></div>
+              {connectedAccounts.length?connectedAccounts.slice(0,8).map(account=><div className="bm-oh-channel" key={account.id}><SocialPlatformIcon platform={account.platform} size={22}/><div><strong>{account.account_name||account.username||platformNames[account.platform]||account.platform}</strong><small>{brandById.get(account.brand_id)?.name??"Brand"} · {platformNames[account.platform]||account.platform}</small></div><span className="bm-oh-connected" title="Connected" aria-label="Connected"/></div>):<div className="bm-oh-empty"><p>No connected channels.</p><Link href="/dashboard/social-accounts">Connect a channel</Link></div>}
             </section>
           </div>
         </div>
-        <section className="bm-oh-panel bm-oh-brands"><div className="bm-oh-section-title"><h2>Brands</h2><Link href="/dashboard/brands">Manage brands →</Link></div><div className="bm-oh-brand-list">{brands.map(brand=><Link key={brand.id} href={`/dashboard/brands/${encodeURIComponent(brand.id)}`}><span aria-hidden="true">{brand.name.slice(0,2).toUpperCase()}</span><div><strong>{brand.name}</strong><small>{connectedAccounts.filter(a=>a.brand_id===brand.id).length} connected channels</small></div></Link>)}</div></section>
+        <section className="bm-oh-panel bm-oh-brands"><div className="bm-oh-section-title"><h2>Brands</h2><Link href="/dashboard/brands">Manage brands</Link></div><div className="bm-oh-brand-list">{brands.map(brand=><Link key={brand.id} href={`/dashboard/brands/${encodeURIComponent(brand.id)}`}><span aria-hidden="true">{brand.name.slice(0,2).toUpperCase()}</span><div><strong>{brand.name}</strong><small>{connectedAccounts.filter(a=>a.brand_id===brand.id).length} connected channels</small></div></Link>)}</div></section>
       </>}
     </div>
   );

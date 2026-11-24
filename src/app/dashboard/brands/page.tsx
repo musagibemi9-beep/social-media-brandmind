@@ -19,7 +19,7 @@ export default async function BrandsPage() {
         <header className="bm-directory-heading"><div>
             
             <h1 className="mt-2 text-3xl font-semibold tracking-[-0.045em] sm:text-4xl">Brands</h1>
-            <p className="bm-brand-hero-subtitle">Manage brand profiles and connected social accounts.</p>
+            
             <div className="bm-brand-hero-stats">
               <span><strong>{brandIds.length}</strong> brands</span>
               <span><strong>{connections.filter((account) => account.status === "connected").length}</strong> linked channels</span>
