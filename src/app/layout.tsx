@@ -39,6 +39,7 @@ import "./brandmind-connection-contrast.css";
 // Homepage-only cinematic visual system. Loaded last to preserve its scoped overrides.
 import "./brandmind-cinema-home.css";
 import "./arstarcom-auth.css";
+import "./arstarcom-workspace.css";
 import PublicMotion from "@/components/marketing/public-motion";
 
 const geistSans = Geist({
