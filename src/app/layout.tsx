@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist, Geist_Mono, Manrope, Lexend } from "next/font/google";
 import "./globals.css";
 import "./brandmind-product-ui.css";
 import "./brandmind-creative-home.css";
@@ -51,6 +51,9 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const manrope = Manrope({ subsets: ["latin"], variable: "--font-arstar-heading", display: "swap" });
+const lexend = Lexend({ subsets: ["latin"], variable: "--font-arstar-body", display: "swap" });
+
 export const metadata: Metadata = {
   metadataBase: new URL("https://social-media-brandmind.vercel.app"),
   title: {
@@ -76,7 +79,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${manrope.variable} ${lexend.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">{children}<PublicMotion/></body>
     </html>
