@@ -19,7 +19,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         <Link href="/" className={styles.brand}>ARSTARCOM</Link>
         <div className="arstar-auth-message">
           <h1>Good to have you back</h1>
-          <p className="arstar-auth-lede">We make managing your social media simple.</p>
+          <p className="arstar-auth-lede">We make everything simple for you.</p>
           <AuthArtwork src="/marketing/auth-team.jpg" alt="A team celebrating shared success"/>
         </div>
         
