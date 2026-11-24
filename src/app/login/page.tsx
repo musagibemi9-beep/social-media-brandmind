@@ -13,40 +13,40 @@ function BrandMark() {
 export default async function LoginPage({ searchParams }: LoginPageProps) {
   const params = await searchParams
   return (
-    <main className="relative min-h-screen bg-white text-[#122d54] auth-clean lg:grid lg:grid-cols-[1.12fr_.88fr]">
-      <section className="relative isolate hidden min-h-screen overflow-hidden bg-white auth-clean-visual px-10 py-10 lg:flex lg:flex-col lg:justify-between xl:px-16">
-        <div><BrandMark /></div>
-        <div className="auth-clean-content relative mx-auto w-full max-w-3xl">
-          <p className={styles.welcome}>Welcome back</p>
-          <h1 className="mb-6 text-[clamp(32px,3.6vw,58px)] leading-[1.08] font-bold tracking-tight text-[#122d54]">Reach more people</h1>
-          <img src="/marketing/person-woman.webp" alt="A welcoming professional" className="auth-clean-portrait" fetchPriority="high" decoding="async"/>
-          <p className="mt-5 text-lg font-medium text-[#122d54]">ALL IN ONE SOCIAL MEDIA</p>
+    <main className="relative min-h-screen bg-white text-[#122d54] auth-clean arstar-auth-layout">
+      <div className="arstar-auth-story">
+        <Link href="/" className={styles.brand}>ARSTARCOM</Link>
+        <div className="arstar-auth-message">
+          <p className="arstar-auth-kicker">Your workspace</p>
+          <h1>Good to have you back</h1>
+          <p className="arstar-auth-lede">We make managing your social media simple, so you can focus on growing your brand.</p>
+          <div className="arstar-auth-principles" aria-label="Your social media workflow"><span>Create</span><span>Manage</span><span>Grow</span></div>
         </div>
-        <p className="text-sm text-[#53647a]">No credit card needed.</p>
-      </section>
-      <section className="flex min-h-screen items-center justify-center px-5 py-10 sm:px-8">
+        <p className="arstar-auth-foot">All in one social media</p>
+      </div>
+      <div className="arstar-auth-form">
         <div className="w-full max-w-md">
           <div className="mb-10 lg:hidden"><BrandMark /></div>
-          <Link href="/" className="mb-5 inline-flex items-center gap-2 text-sm font-medium text-[#0f52ba] hover:underline" aria-label="Return to ARSTARCOM home"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m3 10 9-7 9 7v10h-6v-7H9v7H3z" strokeLinejoin="round"/></svg> Home</Link><div className="rounded-[28px] border border-slate-200/80 bg-white p-7 shadow-[0_24px_80px_rgba(28,55,120,.10)] sm:p-10">
-            <div className="mb-8"><p className={styles.welcome}>Welcome back</p><h2 className="text-3xl font-bold tracking-tight text-slate-950">Sign in to ARSTARCOM</h2></div>
+          <Link href="/" className="mb-5 inline-flex items-center gap-2 text-sm font-medium text-[#0f52ba] hover:underline" aria-label="Return to ARSTARCOM home"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m3 10 9-7 9 7v10h-6v-7H9v7H3z" strokeLinejoin="round"/></svg> Home</Link><div className="arstar-auth-fields">
+            <div className="mb-8"><h2 className="text-3xl font-bold tracking-tight text-slate-950">Sign in to ARSTARCOM</h2></div>
             {params.message === 'check-email' && <div role="status" className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Account created. Confirm your email, then sign in.</div>}
             {params.error && <div role="alert" className="mb-5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{params.error}</div>}
             <form action={login} className="space-y-5">
               <input type="hidden" name="next" value={params.next ?? ''} />
-              <div><label htmlFor="email" className="mb-2 block text-sm font-semibold text-slate-700">Email address</label><input id="email" name="email" type="email" required autoComplete="email" placeholder="you@company.com" className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#0F52BA] focus:bg-white focus:ring-4 focus:ring-[#0F52BA]/10" /></div>
+              <div><label htmlFor="email" className="mb-2 block text-sm font-semibold text-slate-700">Email address</label><input id="email" name="email" type="email" required autoComplete="email" placeholder="you@company.com" className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#0F52BA] focus:bg-white focus:ring-4 focus:ring-[#0F52BA]/10" /></div>
               <div><label htmlFor="password" className="mb-2 block text-sm font-semibold text-slate-700">Password</label><input id="password" name="password" type="password" required autoComplete="current-password" placeholder="Enter your password" className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#0F52BA] focus:bg-white focus:ring-4 focus:ring-[#0F52BA]/10" /></div>
               <button data-save-time type="submit" className="group flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F52BA] px-4 py-3.5 text-sm font-bold text-white shadow-lg shadow-[0_10px_30px_rgba(27,55,100,0.20)] transition hover:-translate-y-0.5 hover:shadow-xl focus:outline-none focus:ring-4 focus:ring-[#D4A63A]/20">Sign in</button>
             </form>
             <div className="mt-5">
               <form action={loginWithGoogle}>
                 <input type="hidden" name="next" value={params.next??""}/>
-                <button type="submit" className="w-full rounded-xl border border-[#0F52BA]/25 bg-[#F3F6FA] px-4 py-3 text-sm font-semibold text-[#0F52BA] transition hover:border-[#D4A63A]">
+                <button type="submit" className="w-full rounded-xl border border-[#0F52BA]/25 bg-white px-4 py-3 text-sm font-semibold text-[#0F52BA] transition hover:border-[#D4A63A]">
                   Continue with Google
                 </button>
               </form>
               
             </div>
-            <details className="mt-4 rounded-xl border border-slate-200 bg-[#FBFCFE] p-4">
+            <details className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
               <summary className="cursor-pointer text-sm font-semibold text-[#0F52BA]">Other sign-in methods</summary>
               <form action={sendEmailSignInLink} className="mt-4 space-y-3">
                 <input type="hidden" name="next" value={params.next??""}/>
@@ -69,7 +69,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           </div>
           <p className="mt-6 text-center text-sm text-[#0f52ba] hover:underline"><Link href="/">Back to ARSTARCOM website</Link></p>
         </div>
-      </section>
+      </div>
     </main>
   )
 }

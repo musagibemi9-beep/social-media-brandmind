@@ -9,22 +9,22 @@ const fieldClass = "w-full rounded-md border border-slate-300 bg-white px-3 py-2
 export default async function SignupPage({ searchParams }: SignupPageProps) {
   const params = await searchParams
   return (
-    <main className="auth-clean relative min-h-screen bg-white text-[#122d54] lg:grid lg:grid-cols-[1.12fr_.88fr]">
-      <section className="auth-clean-visual relative hidden min-h-screen bg-white px-10 py-10 lg:flex lg:flex-col lg:justify-between xl:px-16">
+    <main className="auth-clean arstar-auth-layout relative min-h-screen bg-white text-[#122d54]">
+      <div className="arstar-auth-story">
         <Link href="/" className={styles.brand}>ARSTARCOM</Link>
-        <div className="auth-clean-content mx-auto w-full max-w-3xl">
-          <p className={styles.welcome}>Welcome</p>
-          <h2 className="mb-6 text-[clamp(32px,3.6vw,58px)] leading-[1.08] font-bold tracking-tight text-[#122d54]">Reach more people</h2>
-          <img src="/marketing/person-woman.webp" alt="A welcoming professional" className="auth-clean-portrait" decoding="async"/>
-          <p className="mt-5 text-lg font-medium">ALL IN ONE SOCIAL MEDIA</p>
+        <div className="arstar-auth-message">
+          <p className="arstar-auth-kicker">Your growth starts here</p>
+          <h1>Glad to have you on board</h1>
+          <p className="arstar-auth-lede">It's time to break the limits and fly. Manage your brand and grow your presence, all in one place.</p>
+          <div className="arstar-auth-principles" aria-label="Your social media workflow"><span>Create</span><span>Manage</span><span>Grow</span></div>
         </div>
-        <p className="text-sm text-[#53647a]">Start free. No credit card needed.</p>
-      </section>
-      <section className="mx-auto flex min-h-screen w-full max-w-[480px] flex-col justify-center px-6 py-10 sm:px-8">
+        <p className="arstar-auth-foot">All in one social media</p>
+      </div>
+      <div className="arstar-auth-form"><div className="w-full max-w-md">
         <div className="mb-6 lg:hidden"><Link href="/" className={styles.brand}>ARSTARCOM</Link></div>
         <Link href="/" className="mb-5 text-sm font-medium text-[#0f52ba] hover:underline">Home</Link>
-        <p className={styles.welcome}>Get started</p>
-        <h1 className="mb-7 text-2xl font-semibold tracking-tight text-slate-900">Create your account</h1>
+        
+        <h1 className="mb-7 text-3xl font-bold tracking-tight text-slate-900">Create your account</h1>
         {params.error && <div role="alert" className="mb-5 rounded-md border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{params.error}</div>}
         <form action={signup} className="space-y-4">
           <div><label htmlFor="email" className="mb-1.5 block text-sm font-medium">Email</label><input id="email" name="email" type="email" required autoComplete="email" placeholder="you@example.com" className={fieldClass}/></div>
@@ -41,7 +41,7 @@ export default async function SignupPage({ searchParams }: SignupPageProps) {
         </form>
         <p className="mt-6 text-center text-sm text-slate-600">Already have an account? <Link href="/login" className="font-semibold text-blue-700 hover:underline">Sign in</Link></p>
         <nav aria-label="Legal" className="mt-8 flex justify-center gap-4 text-xs text-slate-500"><Link href="/privacy" className="hover:underline">Privacy</Link><Link href="/terms" className="hover:underline">Terms</Link></nav>
-      </section>
+      </div></div>
     </main>
   )
 }
