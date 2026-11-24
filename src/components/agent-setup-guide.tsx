@@ -86,8 +86,8 @@ export default function AgentSetupGuide() {
   return (
     <section className="bm-agent-setup" aria-label="Choose an AI assistant to configure">
       <div className="bm-agent-heading">
-        <div><p className="bm-agent-kicker">GUIDED CONNECTION</p><h2>Choose your AI</h2>
-          <p>Pick an assistant. Follow a few steps to connect it to your BrandMind workspace.</p></div>
+        <div><h2>Choose your AI</h2>
+          </div>
         <span className="bm-agent-setup-note">Connection requires your approval</span>
       </div>
       <div className="bm-agent-provider-grid" role="group" aria-label="AI assistant">
@@ -97,7 +97,7 @@ export default function AgentSetupGuide() {
             onClick={() => { setSelected(option.id); setCopied(false); setError(""); }}>
             <span className="bm-agent-provider-icon" aria-hidden="true">{option.initial}</span>
             <strong>{option.name}</strong><small>{option.availability}</small>
-            <span className="bm-agent-select-action">{selected === option.id ? "Selected ✓" : "Choose →"}</span>
+            <span className="bm-agent-select-action">{selected === option.id ? "Selected" : "Choose"}</span>
           </button>
         ))}
       </div>
@@ -111,17 +111,17 @@ export default function AgentSetupGuide() {
             ))}
           </ol>
           <div className="bm-agent-guide-actions">
-            <a href={provider.home} target="_blank" rel="noopener noreferrer" className="bm-agent-open-link">Open {provider.name} ↗</a>
-            <a href={provider.guide} target="_blank" rel="noopener noreferrer" className="bm-agent-doc-link">Official setup guide ↗</a>
+            <a href={provider.home} target="_blank" rel="noopener noreferrer" className="bm-agent-open-link">Open {provider.name}</a>
+            <a href={provider.guide} target="_blank" rel="noopener noreferrer" className="bm-agent-doc-link">Setup guide</a>
           </div>
           <p className="bm-agent-caution">{provider.caution}</p>
         </div>
         <aside className="bm-agent-endpoint-box">
-          <p className="bm-agent-kicker">BRANDMIND MCP SERVER</p>
+          <p className="bm-agent-kicker">CONNECTION ADDRESS</p>
           <h3>Copy your connection address</h3>
           <p>Paste this into your AI client's remote MCP connector settings when prompted.</p>
           <div className="bm-agent-endpoint-row">
-            <input aria-label="BrandMind remote MCP address" value={MCP_ENDPOINT} readOnly onFocus={(event) => event.currentTarget.select()}/>
+            <input aria-label="ARSTARCOM connection address" value={MCP_ENDPOINT} readOnly onFocus={(event) => event.currentTarget.select()}/>
             <button type="button" onClick={() => void copyEndpoint()}>{copied ? "Copied ✓" : "Copy"}</button>
           </div>
           {error && <p role="alert" className="bm-agent-copy-error">{error}</p>}

@@ -75,3 +75,15 @@ body .arstar-dashboard .ar-inline-actions{display:flex;gap:8px;flex-wrap:wrap;ma
 @media(prefers-reduced-motion:no-preference){body .arstar-dashboard :is(.ar-tool-tile,.ar-integration-card){animation:arWorkspaceReveal .42s cubic-bezier(.22,.82,.22,1) both;animation-delay:calc(var(--ar-index,0)*40ms)}}
 @media(max-width:680px){body .arstar-dashboard .ar-workspace-directory{padding:14px}body .arstar-dashboard .ar-quick-tools{grid-template-columns:repeat(2,minmax(0,1fr))}body .arstar-dashboard .ar-directory-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){body .arstar-dashboard :is(.ar-tool-tile,.ar-tool-tile img,.ar-integration-card){animation:none!important;transition:none!important;transform:none!important}}
+
+body .bm-app.arstar-dashboard[data-theme="pearl"] :is(.bm-intelligence-page header,.bm-studio-phase2-header){background:#fff!important;background-image:none!important;box-shadow:none!important;border-color:#dce4ee!important}
+body .bm-app.arstar-dashboard[data-theme="pearl"] :is(.bm-intelligence-page header,.bm-studio-phase2-header) h1{color:#111!important;font-weight:800!important}
+body .bm-app.arstar-dashboard[data-theme="pearl"] :is(.bm-intelligence-page header,.bm-studio-phase2-header) p{color:#526175!important}
+body .bm-app.arstar-dashboard[data-theme="pearl"] .bm-agent-provider[aria-pressed="true"]{border-color:#0F52BA!important;background:#eef4fc!important;box-shadow:none!important}
+body .bm-app.arstar-dashboard[data-theme="pearl"] .bm-agent-provider[aria-pressed="true"] .bm-agent-select-action{color:#0F52BA!important}
+body .arstar-plan-studio .bm-plan-header{background:#fff!important;border-color:#dce4ee!important;box-shadow:none!important}
+body .arstar-plan-studio .bm-plan-header h1{color:#111!important;font-family:var(--font-arstar-body),sans-serif;font-weight:800!important}
+body .arstar-plan-studio .bm-plan-header-inner>a:first-child{color:#0F52BA!important;font-family:var(--font-arstar-heading),sans-serif;font-weight:800!important}
+body .arstar-dashboard[data-theme="pearl"] .ds-header{background:#fff!important;color:#111!important;border-color:#dce4ee!important;box-shadow:none!important}
+body .arstar-dashboard[data-theme="pearl"] .ds-header h1{color:#111!important;font-weight:800!important}
+body .arstar-dashboard[data-theme="pearl"] .ds-header .ds-primary{background:#0F52BA!important;color:#fff!important;border-color:#0F52BA!important}

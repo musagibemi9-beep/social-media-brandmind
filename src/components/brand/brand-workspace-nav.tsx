@@ -29,7 +29,7 @@ export default function BrandWorkspaceNav({ brandId }: { brandId: string }) {
     <div className="bm-brand-workspace-nav-container">
       <nav className="bm-brand-workspace-nav" aria-label="Brand workspace sections">
         <Link href="/dashboard/brands" className="bm-brand-workspace-return">
-          <span aria-hidden="true">←</span><span>All brands</span>
+          <span>All brands</span>
         </Link>
         <span className="bm-brand-nav-divider" aria-hidden="true" />
         <div className="bm-brand-tabs" role="list">

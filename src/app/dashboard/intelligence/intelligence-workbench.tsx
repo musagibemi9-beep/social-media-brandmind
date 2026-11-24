@@ -99,10 +99,10 @@ export default function IntelligenceWorkbench({ brands, workspaceName }: { brand
       <div className="mx-auto max-w-5xl">
         <header className="relative overflow-hidden rounded-[30px] border border-white/[0.09] bg-[linear-gradient(135deg,rgba(124,58,237,.18),rgba(255,255,255,.035)_46%,rgba(34,211,238,.08))] p-6 sm:p-8">
           <div className="relative">
-            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-violet-200/60">{workspaceName} · Intelligence Engine</p>
-            <h1 className="mt-3 text-3xl font-semibold tracking-[-0.045em] sm:text-4xl">Understand before acting.</h1>
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-violet-200/60">{workspaceName}</p>
+            <h1 className="mt-3 text-3xl font-semibold tracking-[-0.045em] sm:text-4xl">Brand Intelligence</h1>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-white/55">
-              Give BrandMind a goal. It will assess what it knows, identify important gaps, decide whether research is worthwhile, and explain its next step. It will not publish or change your accounts.
+              Set a goal for your brand.
             </p>
           </div>
         </header>
@@ -110,7 +110,7 @@ export default function IntelligenceWorkbench({ brands, workspaceName }: { brand
         {brands.length === 0 ? (
           <section className="mt-6 rounded-[26px] border border-white/[0.08] bg-white/[0.025] p-6">
             <h2 className="text-lg font-semibold">Add a brand first</h2>
-            <p className="mt-2 text-sm text-white/50">BrandMind needs brand context to make useful, specific assessments.</p>
+            
             <Link href="/dashboard/brands" className="mt-4 inline-flex rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950">Open brands</Link>
           </section>
         ) : (
@@ -123,7 +123,7 @@ export default function IntelligenceWorkbench({ brands, workspaceName }: { brand
                 </select>
               </label>
               <label className="grid gap-2 text-sm font-semibold text-white/80">
-                What are you trying to understand or achieve?
+                Your goal
                 <textarea value={goal} onChange={(event) => setGoal(event.target.value)} required minLength={3} maxLength={4000} rows={4} placeholder="Example: We want to increase meaningful engagement. Help me determine what we need to learn before choosing a strategy." className="resize-y rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-sm font-normal leading-6 text-white outline-none placeholder:text-white/25 focus:border-violet-300/60" />
               </label>
               <div className="flex flex-wrap items-center gap-3">
@@ -158,7 +158,7 @@ export default function IntelligenceWorkbench({ brands, workspaceName }: { brand
 
             {result.assessment.clarificationQuestions.length ? (
               <article className="rounded-[24px] border border-amber-200/15 bg-amber-200/[0.04] p-5">
-                <h3 className="font-semibold text-amber-100">What BrandMind needs to clarify</h3>
+                <h3 className="font-semibold text-amber-100">What we need to know</h3>
                 <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-6 text-white/70">
                   {result.assessment.clarificationQuestions.map((question, index) => <li key={index}>{question}</li>)}
                 </ul>

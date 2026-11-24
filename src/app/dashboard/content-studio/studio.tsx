@@ -291,7 +291,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
   async function uploadFiles(files: FileList | null) {
     if (!files?.length || loading) return;
     setLoading(true);
-    setStatus("Uploading media to secure BrandMind storage…");
+    setStatus("Uploading…");
     let errors = 0;
     try {
       for (const file of Array.from(files)) {
@@ -586,7 +586,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
       <main className="min-h-screen bg-zinc-50 p-8">
         <div className="mx-auto max-w-3xl rounded-2xl border bg-white p-8">
           <h1 className="text-2xl font-bold">Create</h1>
-          <p className="mt-2 text-zinc-600">Create a brand first so BrandMind has approved context for content.</p>
+          <p className="mt-2 text-zinc-600">Create a brand first.</p>
           <Link href="/dashboard/brands" className="mt-5 inline-block rounded-lg bg-zinc-900 px-4 py-2 text-sm font-semibold text-white">Create brand</Link>
         </div>
       </main>
@@ -609,7 +609,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
                 {brands.map((brand) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}
               </select>
             </label>
-            <a href="/plan-studio" target="_blank" rel="noopener noreferrer" aria-label="Open Plan Studio in a new tab" className="rounded-xl border border-violet-200 bg-violet-50 px-3.5 py-2.5 text-xs font-semibold text-violet-800 transition duration-200 hover:-translate-y-0.5 hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600">↗ Plan</a>
+            <a href="/plan-studio" target="_blank" rel="noopener noreferrer" aria-label="Open Plan Studio in a new tab" className="rounded-xl border border-violet-200 bg-violet-50 px-3.5 py-2.5 text-xs font-semibold text-violet-800 transition duration-200 hover:-translate-y-0.5 hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600">Plan Studio</a>
             <Link href="/dashboard/content" className="rounded-xl border border-violet-100 bg-white px-3.5 py-2.5 text-xs font-semibold text-violet-700 hover:bg-violet-50">Library</Link>
           </div>
         </header>
