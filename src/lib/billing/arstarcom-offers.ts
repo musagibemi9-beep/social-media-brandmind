@@ -63,7 +63,7 @@ export const EXTENSION_CATEGORIES=[
   {name:"Recurring workflows",description:"Approved recurring tasks and scheduling"},
   {name:"Bulk design",description:"Generate and manage designs at scale"},
   {name:"Automated reporting",description:"Recurring reports and summaries"},
-  {name:"Direct cloud file imports",description:"Select files inside ARSTARCOM from connected cloud and creative tools"},
+  {name:"Direct cloud file imports",description:"Four complimentary selected-file imports across cloud providers; purchase additional import capacity when available."},
  ]},
  {key:"conversion",name:"Conversion",benefit:"Generate business",items:[
   {name:"CRM",description:"Dedicated lead and customer management"},
@@ -106,3 +106,6 @@ export function proposedValueFeatureAllowed(input:{workspaceId:string;feature:st
   return (STANDALONE_FEATURE_GROUPS[grant.group] as readonly string[]).includes(input.feature);
  });
 }
+
+/** Approved starter allowance, shared across providers. No live enforcement until server-metered transfer. */
+export const CLOUD_IMPORT_STARTER={included:4,scope:"customer",period:"one-time",unit:"completed logical file import"} as const;
