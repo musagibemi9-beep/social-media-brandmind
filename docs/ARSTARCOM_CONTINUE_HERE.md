@@ -117,3 +117,6 @@ Projected globe background under homepage, authentication, shared public informa
 
 ## Public homepage — rotating globe stage
 Replaced the homepage backdrop illustration with a shaded circular globe behind the product laptop. Gold land dots and sapphire meridians rotate together in projected 3D above a perspective floor. Animation pauses offscreen and honors reduced motion. Browser acceptance pending.
+
+## Cinematic public product chapters
+Mesh3D's scroll narrative informed the public Reach, Publishing and Analytics chapters. Each uses an original sapphire stage, a particle field and layered camera motion driven by native scroll. Reduced motion and small screens use stacked scenes. The hero globe and studio remain the entry point.
