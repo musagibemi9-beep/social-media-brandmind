@@ -205,7 +205,7 @@ export default function SocialAccountsPage({ params }: { params: Promise<{ brand
                 <input type="checkbox" checked={selectedCandidates.includes(candidate.id)} onChange={() => setSelectedCandidates((current) => current.includes(candidate.id) ? current.filter((id) => id !== candidate.id) : [...current, candidate.id])} />
                 <div>
                   <p className="text-sm font-semibold text-white/80">{candidate.account_name ?? candidate.username ?? candidate.provider_account_id}</p>
-                  <p className="text-xs text-white/30">{candidate.platform === "facebook" ? "Facebook Page" : candidate.platform === "google_business" ? "Google Business location" : "Instagram professional account"}</p>
+                  <p className="text-xs text-white/30">{candidate.platform === "linkedin" ? "LinkedIn company Page" : candidate.platform === "facebook" ? "Facebook Page" : candidate.platform === "google_business" ? "Google Business location" : "Instagram professional account"}</p>
                 </div>
               </label>
             ))}
@@ -257,6 +257,7 @@ export default function SocialAccountsPage({ params }: { params: Promise<{ brand
                 </div>
                 {platform.id === "bluesky" ? <button onClick={() => setBlueskyOpen((v) => !v)} className="rounded-xl bg-white px-4 py-2 text-sm font-bold text-zinc-950 transition hover:bg-zinc-100">{blueskyOpen ? "Close" : "Connect"}</button> : <button onClick={() => connect(platform.id)} className="rounded-xl bg-white px-4 py-2 text-sm font-bold text-zinc-950 transition hover:bg-zinc-100">{platform.id === "threads" && connected.some((account) => account.status === "connected") ? "Connect another" : platform.id === "threads" ? "Continue with Threads" : "Connect"}</button>}
               </div>
+              {platform.id==="linkedin"&&<a className="mt-2 inline-block text-xs font-semibold underline" href={"/dashboard/linkedin-pages?brand="+encodeURIComponent(brandId)}>Company Pages</a>}
               {platform.id === "threads" ? <p className="mt-3 rounded-xl border border-sky-300/15 bg-sky-300/5 p-3 text-xs leading-5 text-white/65">On mobile, approval opens in the browser. If you are already signed in to Threads there, Meta may recognize your session. Connected accounts remain available without signing in for each post.</p> : null}
               {platform.id === "bluesky" && blueskyOpen && <div className="mt-5 rounded-xl border border-white/[0.08] bg-white/[0.03] p-4"><p className="text-xs text-white/40">Enter your Bluesky handle. BrandMind will send you to Bluesky to authorize access.</p><input value={blueskyIdentifier} onChange={(e) => setBlueskyIdentifier(e.target.value)} placeholder="yourname.bsky.social" className="mt-3 w-full rounded-lg border border-white/[0.1] bg-black/20 px-3 py-2 text-sm text-white outline-none" /><button onClick={connectBluesky} disabled={!blueskyIdentifier.trim()} className="mt-3 rounded-lg bg-white px-4 py-2 text-sm font-bold text-zinc-950 disabled:opacity-50">Continue to Bluesky</button></div>}
               <div className="mt-5 space-y-3">

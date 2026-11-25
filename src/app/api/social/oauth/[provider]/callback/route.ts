@@ -1,3 +1,6 @@
+import {discoverLinkedInPages} from "@/lib/social/linkedin-pages";
+import {hasLinkedInPageScopes} from "@/lib/social/linkedin-pages-policy";
+import {requireVerifiedStepUp} from "@/lib/auth/require-step-up";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getInstagramDirectProviderConfig, requireInstagramDirectProvider, requireProviderClient } from "@/lib/social/social-oauth";
@@ -381,6 +384,21 @@ export async function GET(request: Request, context: { params: Promise<{ provide
     } else if (platform === "x") {
       const profile = await fetchXProfile(accessToken);
       await saveSocialAccount({ brandId: oauthState.brand_id, platform, providerAccountId: profile.id, accountName: profile.name, username: profile.username, profileUrl: profile.profileUrl, accessToken, refreshToken, tokenExpiresAt, refreshTokenExpiresAt, scopes: typeof token.scope === "string" ? token.scope.split(" ").filter(Boolean) : ["tweet.read", "tweet.write", "users.read", "offline.access", "media.write"], metadata: { provider: "x" } });
+    } else if (platform === "linkedin" && state.startsWith("lipages_")) {
+      if(process.env.LINKEDIN_PAGE_CONNECTIONS_ENABLED!=="true"||!(await requireVerifiedStepUp()))throw new Error("LinkedIn Page authorization unavailable.");
+      const {data:brand}=await supabase.from("brands").select("workspace_id,status").eq("id",oauthState.brand_id).maybeSingle();
+      if(!brand||brand.status==="archived")throw new Error("Brand unavailable.");
+      const {data:member}=await supabase.from("workspace_members").select("role").eq("workspace_id",brand.workspace_id).eq("user_id",oauthState.user_id).maybeSingle();
+      if(!member||!["owner","admin"].includes(member.role))throw new Error("Administrator access required.");
+      const scopes=typeof token.scope==="string"?token.scope.split(/[\\s,]+/).filter(Boolean):[];
+      if(!hasLinkedInPageScopes(scopes))throw new Error("LinkedIn did not confirm Page permissions.");
+      const pages=await discoverLinkedInPages(accessToken);
+      if(!pages.length)throw new Error("No eligible LinkedIn Pages were returned.");
+      const encrypted=await encryptSocialToken(accessToken);
+      const expires_at=new Date(Date.now()+15*60*1000).toISOString();
+      const {error:saveError}=await supabase.from("social_connection_candidates").insert(pages.map(page=>({brand_id:oauthState.brand_id,user_id:oauthState.user_id,platform:"linkedin",provider_account_id:page.id,account_name:page.name,access_token_encrypted:encrypted,token_expires_at:tokenExpiresAt,scopes,metadata:{provider:"linkedin",accountType:"organization",authorUrn:"urn:li:organization:"+page.id},expires_at})));
+      if(saveError)throw new Error("LinkedIn Page selection unavailable.");
+      return redirectToAccounts(request,oauthState.brand_id,{select:"linkedin"});
     } else if (platform === "linkedin") {
       const profile = await fetchLinkedInProfile(accessToken);
       await saveSocialAccount({ brandId: oauthState.brand_id, platform, providerAccountId: profile.id, accountName: profile.name, username: profile.username, profileUrl: profile.profileUrl, accessToken, refreshToken, tokenExpiresAt, refreshTokenExpiresAt, scopes: typeof token.scope === "string" ? token.scope.split(/\\s+/).filter(Boolean) : (process.env.LINKEDIN_ENABLE_POST_ANALYTICS === "true" ? ["openid", "profile", "email", "w_member_social", "r_member_postAnalytics"] : ["openid", "profile", "email", "w_member_social"]), metadata: { provider: "linkedin", authorUrn: "urn:li:person:" + profile.id } });

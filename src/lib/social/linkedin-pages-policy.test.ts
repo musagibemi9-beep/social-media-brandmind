@@ -1,0 +1,3 @@
+import {describe,it,expect} from "vitest";
+import {linkedInAdminPages,hasLinkedInPageScopes} from "./linkedin-pages-policy";
+describe("LinkedIn Page selection",()=>{it("rejects profile-only scope",()=>expect(hasLinkedInPageScopes(["w_member_social"])).toBe(false));it("accepts only approved administrator organization roles",()=>expect(linkedInAdminPages([{role:"ADMINISTRATOR",state:"APPROVED",organizationTarget:"urn:li:organization:123"},{role:"ADMINISTRATOR",state:"REVOKED",organization:"urn:li:organization:456"},{role:"ANALYST",state:"APPROVED",organization:"urn:li:organization:789"}])).toEqual(["123"]));});

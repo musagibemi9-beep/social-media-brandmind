@@ -1,0 +1,4 @@
+-- REVIEW ONLY, NOT applied. Live constraint currently allows facebook/instagram only.
+-- Review ALL previously approved candidate providers, then choose a non-regressive constraint.
+-- For LinkedIn alone: extend the existing permitted platform list with 'linkedin'.
+-- Do not activate LINKEDIN_PAGE_CONNECTIONS_ENABLED until migration and provider authorization are verified.

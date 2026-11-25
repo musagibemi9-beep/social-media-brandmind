@@ -1,3 +1,6 @@
+import {listLinkedInAdminPages} from "@/lib/social/linkedin-pages";
+import {hasLinkedInPageScopes} from "@/lib/social/linkedin-pages-policy";
+import {requireVerifiedStepUp} from "@/lib/auth/require-step-up";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { encryptSocialToken, decryptSocialToken } from "@/lib/social/social-token-crypto";
@@ -43,6 +46,16 @@ export async function POST(request: Request) {
     const selected = candidates ?? [];
     if (selected.length !== new Set(ids).size) return NextResponse.json({ error: "Some selected accounts are not available for this brand. Reload and try again." }, { status: 400 });
 
+    if(selected.some(c=>c.platform==="linkedin")){
+      if(process.env.LINKEDIN_PAGE_CONNECTIONS_ENABLED!=="true"||!(await requireVerifiedStepUp()))return NextResponse.json({error:"LinkedIn Page selection unavailable."},{status:403});
+      const role=await supabase.from("workspace_members").select("role").eq("workspace_id",brand.workspace_id).eq("user_id",userId).maybeSingle();
+      if(role.error||!["owner","admin"].includes(role.data?.role??""))return NextResponse.json({error:"Administrator access required."},{status:403});
+      for(const c of selected.filter(c=>c.platform==="linkedin")){
+        if(!hasLinkedInPageScopes(c.scopes)||!/^\\d+$/.test(c.provider_account_id)||c.metadata?.authorUrn!=="urn:li:organization:"+c.provider_account_id||c.metadata?.accountType!=="organization")throw new Error("LinkedIn Page permission unavailable.");
+        const token=await decryptSocialToken(c.access_token_encrypted);
+        if(!(await listLinkedInAdminPages(token)).includes(c.provider_account_id))throw new Error("LinkedIn Page role no longer available.");
+      }
+    }
     for (const candidate of selected) {
       const token = await decryptSocialToken(candidate.access_token_encrypted);
 
@@ -72,7 +85,7 @@ export async function POST(request: Request) {
 
       await saveSocialAccount({
         brandId,
-        platform: candidate.platform as "facebook" | "instagram" | "google_business",
+        platform: candidate.platform as "facebook" | "instagram" | "google_business" | "linkedin",
         providerAccountId: candidate.provider_account_id,
         accountName: candidate.account_name,
         username: candidate.username,

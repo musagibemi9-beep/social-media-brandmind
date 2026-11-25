@@ -5,6 +5,8 @@ import type { SocialPlatform } from "@/lib/social/social-account-types";
 import { PINTEREST_SCOPES } from "@/lib/social/pinterest";
 import {requireVerifiedStepUp} from "@/lib/auth/require-step-up";
 
+import {LINKEDIN_PAGE_SCOPES} from "@/lib/social/linkedin-pages-policy";
+
 const LINKEDIN_BASE_SCOPES = ["openid", "profile", "email", "w_member_social"];
 const LINKEDIN_SCOPES = process.env.LINKEDIN_ENABLE_POST_ANALYTICS === "true"
   ? [...LINKEDIN_BASE_SCOPES, "r_member_postAnalytics"]
@@ -25,6 +27,8 @@ export async function GET(request: Request, context: { params: Promise<{ provide
     const requestUrl = new URL(request.url);
     const brandId = requestUrl.searchParams.get("brandId");
     const directInstagram = platform === "instagram" && requestUrl.searchParams.get("mode") === "direct";
+    const linkedInPages=platform==="linkedin"&&requestUrl.searchParams.get("mode")==="pages";
+    if(linkedInPages&&process.env.LINKEDIN_PAGE_CONNECTIONS_ENABLED!=="true")return NextResponse.json({error:"LinkedIn Page authorization unavailable. Contact support."},{status:503});
     if (!brandId) return NextResponse.json({ error: "brandId is required." }, { status: 400 });
 
     const supabase = await createClient();
@@ -38,7 +42,7 @@ export async function GET(request: Request, context: { params: Promise<{ provide
 
     if(!(await requireVerifiedStepUp()))return NextResponse.json({error:"Complete two-factor authentication before connecting social accounts."},{status:403});
     const config = directInstagram ? requireInstagramDirectProvider() : requireProviderClient(platform);
-    const state = directInstagram ? "igdirect_" + createOAuthState() : createOAuthState();
+    const state = directInstagram ? "igdirect_" + createOAuthState() : linkedInPages?"lipages_"+createOAuthState():createOAuthState();
     const xPKCEVerifier = platform === "x" ? createPKCEVerifier() : null;
     const redirectUri = getOAuthRedirectBaseUrl(request) + "/api/social/oauth/" + platform + "/callback";
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
@@ -86,7 +90,7 @@ export async function GET(request: Request, context: { params: Promise<{ provide
       url.searchParams.set("prompt", "consent");
       url.searchParams.set("include_granted_scopes", "true");
     } else {
-      url.searchParams.set("scope", LINKEDIN_SCOPES.join(" "));
+      url.searchParams.set("scope", (linkedInPages?[...LINKEDIN_BASE_SCOPES,...LINKEDIN_PAGE_SCOPES]:LINKEDIN_SCOPES).join(" "));
     }
 
     return NextResponse.redirect(url);

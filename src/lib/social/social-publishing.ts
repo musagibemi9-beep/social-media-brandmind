@@ -360,6 +360,7 @@ async function publishLinkedIn(
       ? account.metadata.authorUrn
       : `urn:li:person:${account.provider_account_id}`;
 
+  if(author.startsWith("urn:li:organization:")&&(process.env.LINKEDIN_PAGE_PUBLISHING_ENABLED!=="true"||author!=="urn:li:organization:"+account.provider_account_id))throw new SocialPublishError("LinkedIn Page publishing unavailable.",403,{code:"LINKEDIN_PAGE_NOT_CERTIFIED"});
   if(media.length===1&&isMp4Video(media[0]))return linkedInVideo(token,account,content,media[0]);
   const imageUrns = await Promise.all(media.map(url => uploadLinkedInImage(token, author, url)));
   const body = buildLinkedInPostPayload({
