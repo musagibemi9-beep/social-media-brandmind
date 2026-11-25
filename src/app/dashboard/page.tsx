@@ -61,7 +61,8 @@ export default async function DashboardPage() {
     <div className="bm-operational-home">
       <div className="bm-oh-heading">
         <div><h1>Overview</h1></div>
-        <Link className="bm-oh-primary" href="/dashboard/content-studio">+ New post</Link>
+        <Link className="bm-oh-primary" href={brands.length ? "/dashboard/social-accounts" : "/dashboard/brands"}>{brands.length ? "Connect socials" : "Create your first brand"}</Link>
+        {connectedAccounts.length > 0 && <Link href="/dashboard/content-studio">New post</Link>}
       </div>
       <section className="ar-quick-tools" aria-label="Quick tools">{[{label:"Create post",href:"/dashboard/content-studio"},{label:"Plan Studio",href:"/ideation-studio"},{label:"Design Studio",href:"/dashboard/design-studio"},{label:"Analytics",href:"/dashboard/analytics"}].map(tool=><Link className="ar-tool-tile" key={tool.href} href={tool.href}><strong>{tool.label}</strong></Link>)}<Link className="ar-all-tools" href="/dashboard/tools">All tools</Link></section>
       {!brands.length ? <section className="bm-oh-panel"><h2>Get started</h2><p>Create a brand to connect your social channels.</p><Link href="/dashboard/brands">Create a brand</Link></section> : <>

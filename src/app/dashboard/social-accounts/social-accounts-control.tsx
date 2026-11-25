@@ -77,7 +77,11 @@ export default function SocialAccountsControl({
   brands,
   accounts,
   activeBrandId,
+  instagramDirectReady,
+  linkedInPagesReady,
 }: {
+  instagramDirectReady: boolean;
+  linkedInPagesReady: boolean;
   brands: Brand[];
   accounts: Account[];
   activeBrandId: string;
@@ -499,9 +503,13 @@ export default function SocialAccountsControl({
               <input value={blueskyHandle} onChange={(event) => setBlueskyHandle(event.target.value)} placeholder="yourname.bsky.social" className="mt-2 w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-3 text-sm text-white outline-none placeholder:text-white/20 focus:border-violet-300/40" />
             </> : null}
             {((selectedPlatform === "youtube" && !youtubeSetupLoading && !youtubeSetup?.configured) || (selectedPlatform === "google_business" && !googleBusinessSetupLoading && !googleBusinessSetup?.configured) || (selectedPlatform === "pinterest" && !pinterestSetupLoading && !pinterestSetup?.configured)) && <p role="status" className="mt-3 rounded-xl border border-amber-300/30 bg-amber-200/10 p-3 text-xs text-amber-100">This connection is not available yet. BrandMind must finish the provider setup. You do not need to create a developer app or configure callback URLs.</p>}
-            <div className="mt-6 flex justify-end gap-2">
+            {selectedPlatform === "instagram" && !instagramDirectReady && <p>Direct Instagram login is awaiting setup. You can connect a Facebook-linked professional account below.</p>}
+            {selectedPlatform === "linkedin" && !linkedInPagesReady && <p>Company Page access is awaiting activation. You can connect your personal profile below.</p>}
+            <div className="mt-6 flex flex-wrap justify-end gap-2">
               <button type="button" onClick={() => setSelectedPlatform(null)} className="bm-connect-cancel rounded-xl border border-white/10 px-4 py-2.5 text-sm font-semibold text-white/55 hover:text-white">Cancel</button>
-              <button type="button" disabled={!selectedBrand || (selectedPlatform === "bluesky" && !blueskyHandle.trim()) || (selectedPlatform === "youtube" && !youtubeSetup?.configured) || (selectedPlatform === "google_business" && !googleBusinessSetup?.configured) || (selectedPlatform === "pinterest" && !pinterestSetup?.configured)} onClick={continueConnect} className="bm-connect-confirm rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 disabled:opacity-40">{selectedPlatform === "pinterest" && !pinterestSetup?.configured ? "Connection unavailable" : selectedPlatform === "youtube" && !youtubeSetup?.configured ? "Connection unavailable" : selectedPlatform === "google_business" && !googleBusinessSetup?.configured ? "Connection unavailable" : selectedPlatform === "threads" ? (connectedThreads.length ? "Add another" : "Continue") : "Connect account"}</button>
+              {selectedBrand && selectedPlatform === "instagram" && instagramDirectReady && <a className="bm-connect-confirm rounded-xl px-4 py-2.5" href={`/api/social/oauth/instagram/start?mode=direct&brandId=${encodeURIComponent(selectedBrand)}`}>Connect with Instagram</a>}
+              {selectedBrand && selectedPlatform === "linkedin" && linkedInPagesReady && <a className="bm-connect-confirm rounded-xl px-4 py-2.5" href={`/api/social/oauth/linkedin/start?mode=pages&brandId=${encodeURIComponent(selectedBrand)}`}>Choose a LinkedIn Page</a>}
+              <button type="button" disabled={!selectedBrand || (selectedPlatform === "bluesky" && !blueskyHandle.trim()) || (selectedPlatform === "youtube" && !youtubeSetup?.configured) || (selectedPlatform === "google_business" && !googleBusinessSetup?.configured) || (selectedPlatform === "pinterest" && !pinterestSetup?.configured)} onClick={continueConnect} className="bm-connect-confirm rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 disabled:opacity-40">{selectedPlatform === "pinterest" && !pinterestSetup?.configured ? "Connection unavailable" : selectedPlatform === "youtube" && !youtubeSetup?.configured ? "Connection unavailable" : selectedPlatform === "google_business" && !googleBusinessSetup?.configured ? "Connection unavailable" : selectedPlatform === "threads" ? (connectedThreads.length ? "Add another" : "Continue") : selectedPlatform === "instagram" ? "Connect through Facebook" : selectedPlatform === "linkedin" ? "Connect personal profile" : "Connect account"}</button>
             </div>
           </div>
         </div>

@@ -93,3 +93,6 @@ Live audit: 3 LinkedIn social-account records, zero recorded both rw_organizatio
 
 ## Session — Website inquiries and email draft export
 Previous 6b6d053 production READY. Applied additive production migration 20261125075328, verified RLS and service-only intake/review RPCs. Added website integration UI, revocable hashed server key, bounded request API, consent, idempotency, quotas, private review queue and accept/dismiss. Added author-private .eml draft export with opt-out check; no Gmail/Outlook API authorization or send. No key created or website connected, no fake lead data or new expense. Tests committed, not run; production and authenticated end-to-end QA pending. CRM execution guide updated.
+
+## Social connection onboarding
+Dashboard header now links to social setup or first brand creation. Instagram direct and Facebook-linked authorization have separate controls. LinkedIn personal and gated company Page selection have separate controls. Signed-in provider and onboarding acceptance remain pending.
