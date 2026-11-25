@@ -5,7 +5,8 @@ import { listMyWorkspacesAndBrands } from "@/lib/workspaces/workspace-service";
 import { createClient } from "@/lib/supabase/server";
 import SocialPlatformIcon from "@/components/social-platform-icon";
 
-export default async function BrandsPage() {
+export default async function BrandsPage({searchParams}:{searchParams:Promise<{setup?:string}>}) {
+  const setup = (await searchParams).setup === "1";
   const workspaces = await listMyWorkspacesAndBrands();
   const brandIds = [...new Set(workspaces.flatMap((workspace) => workspace.brands.map((brand) => brand.id)))];
   const supabase = await createClient();
@@ -36,6 +37,7 @@ export default async function BrandsPage() {
             <summary className="ar-brand-create-summary">Create a brand</summary>
 
             <form action={createBrandAction} className="mt-6 grid gap-4">
+              {setup && <input type="hidden" name="setup" value="1"/>}
               <Field label="Brand name *"><input name="name" required className={inputClass} placeholder="e.g. Photex Media" /></Field>
               <Field label="Website (optional)"><input name="websiteUrl" type="url" className={inputClass} placeholder="https://example.com" /></Field>
               <details className="group rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4">

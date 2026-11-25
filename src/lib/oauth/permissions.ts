@@ -38,6 +38,7 @@ const SCHEDULE_TOOLS = new Set([
 ]);
 const PUBLISH_TOOLS = new Set(["brandmind_publish_now","brandmind_retry_publish"]);
 const MANAGE_TOOLS = new Set([
+  "brandmind_get_system_health",
   "brandmind_update_brand_profile",
   "brandmind_update_brand_identity",
   "brandmind_add_brand_knowledge",
@@ -60,6 +61,7 @@ export function requiredToolScope(name: string): BrandMindScope {
 }
 
 export function toolIsAuthorized(scopes: ReadonlySet<string>, name: string): boolean {
+  if (![READ_TOOLS, PLAN_TOOLS, DRAFT_TOOLS, SCHEDULE_TOOLS, PUBLISH_TOOLS, MANAGE_TOOLS].some(group => group.has(name))) return false;
   const required = requiredToolScope(name);
   return scopes.has(required) || (required !== "brandmind:read" && scopes.has("brandmind:write"));
 }

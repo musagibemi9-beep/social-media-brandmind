@@ -521,7 +521,7 @@ const tools = [
       additionalProperties: false,
     },
     annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
-    securitySchemes: [{ type: "oauth2", scopes: ["brandmind:read"] }],
+    securitySchemes: [{ type: "oauth2", scopes: ["brandmind:manage"] }],
   },
   {
     name: "brandmind_get_analytics",

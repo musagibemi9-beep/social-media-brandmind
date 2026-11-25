@@ -14,6 +14,7 @@ export default function SettingsPage(){
     <aside className="bm-settings-shortcuts" aria-label="Account settings shortcuts">
       <h2>Account settings</h2>
       {[
+        {href:"/dashboard/onboarding",label:"Account use",icon:"users",detail:"Personal or business"},
         {href:"/dashboard/social-accounts",label:"Social accounts",icon:"users",detail:"Connected profiles"},
         {href:"/dashboard/plans",label:"Plans",icon:"layout-grid",detail:"Usage and capacity"},
         {href:"/dashboard/brands",label:"Brands",icon:"layout-grid",detail:"Brand profiles"},

@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import PostCardMedia from "@/components/post-card-media";
 import { groupPostsByDay } from "@/lib/content/group-posts-by-day";
 import Link from "next/link";
@@ -8,13 +9,18 @@ import { listMyWorkspacesAndBrands, getActiveWorkspace } from "@/lib/workspaces/
 export default async function DashboardPage() {
   const supabase = await createClient();
   const workspaces = await listMyWorkspacesAndBrands();
+  if (!workspaces.some(workspace => workspace.brands.length > 0)) {
+    const { data } = await supabase.auth.getUser();
+    const segment = data.user?.user_metadata?.arstar_onboarding_segment;
+    if (data.user && segment !== "personal" && segment !== "business") redirect("/dashboard/onboarding");
+  }
   const activeWorkspace = await getActiveWorkspace(workspaces);
   const brands = activeWorkspace?.brands ?? [];
   const brandIds = brands.map((brand) => brand.id);
 
   const [{ data: accounts }, { data: contentItems }] = await Promise.all([
     brandIds.length
-      ? supabase.from("social_accounts").select("id,brand_id,platform,account_name,username,status").in("brand_id", brandIds)
+      ? supabase.from("social_accounts").select("id,brand_id,platform,account_name,username,status,metadata").in("brand_id", brandIds)
       : Promise.resolve({ data: [] }),
     brandIds.length
       ? supabase.from("content_items").select("id,brand_id,title,caption,media_urls,status,updated_at,published_at,scheduled_at").in("brand_id", brandIds).order("updated_at", { ascending: false }).limit(30)
@@ -22,7 +28,7 @@ export default async function DashboardPage() {
   ]);
 
   const allAccounts = accounts ?? [];
-  const connectedAccounts = allAccounts.filter((account) => account.status === "connected");
+  const connectedAccounts = allAccounts.filter(account => account.status === "connected" && account.metadata?.brandmindArchived !== true);
   const accountIds = allAccounts.map((account) => account.id);
   const contentIds = (contentItems ?? []).map((item) => item.id);
 

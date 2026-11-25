@@ -15,7 +15,7 @@ export default async function PlansPage(){
  ]);
  const used=(accounts.data??[]).filter(a=>{const m=a.metadata&&typeof a.metadata==="object"&&!Array.isArray(a.metadata)?a.metadata as Record<string,unknown>:null;return m?.brandmindArchived!==true}).length;
  const now=new Date();const monthStart=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),1)).toISOString();
- const monthly=brandIds.length?await supabase.from("content_targets").select("id,content_items!inner(brand_id)",{count:"exact",head:true}).in("content_items.brand_id",brandIds).eq("status","published").gte("published_at",monthStart):{count:0,error:null};
+ const monthly=workspace ? await supabase.from("arstar_publication_usage").select("target_id",{count:"exact",head:true}).eq("workspace_id",workspace.id).gte("published_at",monthStart) : {count:0,error:null};
  const quota=connectionSlots({planKey:subs.data?.plan_key,accountLimit:subs.data?.account_limit,used});
  return <main className="ar-plans-compact min-h-screen bg-white px-5 py-10 text-slate-900 sm:px-8">
  <div className="mx-auto max-w-6xl space-y-9">
