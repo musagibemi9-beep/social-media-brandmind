@@ -593,7 +593,7 @@ export async function getMcpAttentionItems(userId: string, input: { brandId?: st
   const { data: targets, error: targetsError } = contentIds.length
     ? await admin
         .from("content_targets")
-        .select("id,content_id,social_account_id,status,scheduled_at,last_error,attempt_count,updated_at")
+        .select("id,content_id,social_account_id,status,scheduled_at,last_error,attempt_count,updated_at,provider_post_id,published_at")
         .in("content_id", contentIds)
         .in("status", ["failed", "publishing"])
         .order("updated_at", { ascending: false })
@@ -707,6 +707,9 @@ export async function getMcpAttentionItems(userId: string, input: { brandId?: st
       const recovery = getPublishingRecoveryGuidance({
         targetStatus: target.status,
         targetUpdatedAt: target.updated_at,
+        providerPostId: target.provider_post_id,
+        publishedAt: target.published_at,
+        lastError: target.last_error,
         accountStatus: account?.status ?? null,
         tokenExpiresAt: account?.token_expires_at ?? null,
         hasRefreshToken: Boolean(account?.refresh_token_encrypted),
