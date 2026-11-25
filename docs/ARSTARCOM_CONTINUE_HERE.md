@@ -96,3 +96,6 @@ Previous 6b6d053 production READY. Applied additive production migration 2026112
 
 ## Social connection onboarding
 Dashboard header now links to social setup or first brand creation. Instagram direct and Facebook-linked authorization have separate controls. LinkedIn personal and gated company Page selection have separate controls. Signed-in provider and onboarding acceptance remain pending.
+
+## S01 — recorded network failures and production reconciliation, 25 November 2026
+Verified main 4716612 on the production alias. Supabase aggregate: 50 published with recorded evidence, 17 failed, 14 in publishing without a provider ID or publication timestamp, 10 queued and none overdue. Four workers healthy; overall status critical. Extended the shared dashboard/connector retry guard for recorded fetch failures and socket interruption. Seven direct Node assertions passed against the changed module; full suite and authenticated UI still pending. No destination changed or retried. Next: inspect publish-now and schedule entrypoints for equivalent guards and reconcile the 14 outstanding destinations against provider evidence. S01 remains open. S02/S03 commercial rules remain specifications and partial access helpers, not enforced billing. Connection controls are deployed, while S05 onboarding and provider acceptance remain open.
