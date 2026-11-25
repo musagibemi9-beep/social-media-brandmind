@@ -114,3 +114,6 @@ Added a CSS perspective laptop with pointer-directed rotation, keyboard-accessib
 
 ## Spatial design across the product
 Projected globe background under homepage, authentication, shared public information and dashboard main surfaces. Existing product journey retained. Scroll-linked chapter tilt, layered audience imagery, elevated calendar and workspace cards; mobile and reduced-motion treatments. Signed-in visual acceptance remains open.
+
+## Public homepage — rotating globe stage
+Replaced the homepage backdrop illustration with a shaded circular globe behind the product laptop. Gold land dots and sapphire meridians rotate together in projected 3D above a perspective floor. Animation pauses offscreen and honors reduced motion. Browser acceptance pending.
