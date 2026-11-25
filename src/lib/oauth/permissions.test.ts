@@ -24,6 +24,11 @@ describe("BrandMind OAuth least privilege", () => {
     expect(toolIsAuthorized(new Set(["brandmind:write"]), "brandmind_publish_now")).toBe(true);
     expect(toolIsAuthorized(new Set(["brandmind:write"]), "brandmind_profile")).toBe(false);
   });
+  it("denies unclassified tools for every scope including legacy write", () => {
+    for(const scope of ["brandmind:read","brandmind:plan","brandmind:drafts","brandmind:schedule","brandmind:publish","brandmind:manage","brandmind:write"]){
+      expect(toolIsAuthorized(new Set([scope]),"brandmind_unknown_action")).toBe(false);
+    }
+  });
   it("rejects unknown or empty scopes", () => {
     expect(requestedScopesAreAllowed("brandmind:read brandmind:drafts")).toBe(true);
     expect(requestedScopesAreAllowed("brandmind:read admin")).toBe(false);
