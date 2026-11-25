@@ -12,6 +12,8 @@ export default async function BrandsPage({searchParams}:{searchParams:Promise<{s
   const workspaces = await listMyWorkspacesAndBrands();
   const brandIds = [...new Set(workspaces.flatMap((workspace) => workspace.brands.map((brand) => brand.id)))];
   const supabase = await createClient();
+  const {data:profile}=await supabase.auth.getUser();
+  const personal=profile.user?.user_metadata?.arstar_onboarding_segment==="personal";
   const { data: brandConnections } = brandIds.length
     ? await supabase.from("social_accounts").select("brand_id,platform,status,metadata").in("brand_id", brandIds)
     : { data: [] };
@@ -23,7 +25,8 @@ export default async function BrandsPage({searchParams}:{searchParams:Promise<{s
       <div className="mx-auto max-w-[1700px]">
         <header className="bm-directory-heading"><div>
             
-            <h1 className="mt-2 text-3xl font-semibold tracking-[-0.045em] sm:text-4xl">Brands</h1>
+            {setup&&<p className="mb-2 text-xs font-semibold">Account type · Plan · <strong>Brand</strong> · Social accounts</p>}
+            <h1 className="mt-2 text-2xl font-semibold tracking-tight">{setup?"Create your first brand":"Brands"}</h1>
             
             <div className="bm-brand-hero-stats">
               <span><strong>{brandIds.length}</strong> brands</span>
@@ -42,7 +45,7 @@ export default async function BrandsPage({searchParams}:{searchParams:Promise<{s
               {creationError && <p role="alert" className="text-sm font-semibold">{creationError}</p>}
               {params.created === "1" && !creationError && <p role="status" className="text-sm">Brand created.</p>}
               {setup && <input type="hidden" name="setup" value="1"/>}
-              <Field label="Brand name *"><input name="name" required className={inputClass} placeholder="e.g. Photex Media" /></Field>
+              <Field label="Brand name *"><input name="name" required className={inputClass} placeholder={personal?"Your name or creator brand":"Your business name"} /></Field>
               <Field label="Website (optional)"><input name="websiteUrl" type="url" className={inputClass} placeholder="https://example.com" /></Field>
               <details className="group rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4">
                 <summary className="cursor-pointer list-none text-sm font-semibold text-white/75 marker:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300">
