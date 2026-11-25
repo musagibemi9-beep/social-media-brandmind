@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import DriveFilePicker,{type DrivePickerConfig} from "@/components/drive-file-picker";
 import SocialPlatformIcon from "@/components/social-platform-icon";
 import { generateLocalStudioContent } from "./local-content";
 import { BLUESKY_MAX_GRAPHEMES, inspectBlueskyText } from "@/lib/social/bluesky-text";
@@ -66,7 +67,7 @@ const platformLabel: Record<string, string> = {
   snapchat: "Snapchat",
 };
 
-export default function ContentStudio({ brands, accounts, initialScheduledAt, onClose, initialBrandId, youtubePublishingEnabled = false }: { brands: Brand[]; accounts: Account[]; initialScheduledAt?: string; onClose?: () => void; initialBrandId?:string; youtubePublishingEnabled?: boolean }) {
+export default function ContentStudio({ brands, accounts, initialScheduledAt, onClose, initialBrandId, driveConfig, youtubePublishingEnabled = false }: { brands: Brand[]; accounts: Account[]; initialScheduledAt?: string; onClose?: () => void; initialBrandId?:string; driveConfig?:DrivePickerConfig|null; youtubePublishingEnabled?: boolean }) {
   const [brandId, setBrandId] = useState(brands.find(brand=>brand.id===initialBrandId)?.id??brands[0]?.id??"");
   const [flowStep, setFlowStep] = useState<"compose" | "accounts" | "schedule" | "legacy">("compose");
   const [returnTo, setReturnTo] = useState("/dashboard");
@@ -306,7 +307,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
     setSelectedAccounts(allSelected ? [] : availableAccounts.map((account) => account.id));
   }
 
-  async function uploadFiles(files: FileList | null) {
+  async function uploadFiles(files: FileList | File[] | null) {
     if (!files?.length || loading) return;
     if(!brandId){setStatus("Select a brand before adding media.");if(fileInput.current)fileInput.current.value="";return;}
     if(!window.confirm("These files will be stored for social publishing and accessible to anyone with their media links. Only add media you are authorized to share publicly. Continue?")){if(fileInput.current)fileInput.current.value="";return;}
@@ -730,6 +731,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
               <button type="button" onClick={() => fileInput.current?.click()} disabled={loading} className="flex min-h-20 items-center justify-center rounded-2xl border border-dashed border-white/[0.10] bg-black/10 px-4 text-sm font-semibold text-white/55 hover:border-violet-300/30 hover:text-white/80 disabled:opacity-40">
                 {media.length ? `◈ ${media.length} attachment${media.length === 1 ? "" : "s"} · Add more` : "＋ Add photo or video"}
               </button>
+              {driveConfig&&brandId&&<DriveFilePicker key={brandId} config={driveConfig} types={["image/jpeg","image/png","image/webp","video/mp4","video/quicktime","video/webm"]} maxBytes={3_900_000} disabled={loading||publicationSubmitted.current} onFile={file=>uploadFiles([file])}/>}
               <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" multiple hidden onChange={(e) => uploadFiles(e.target.files)} />
               {media.length > 0 && (
                 <div className="flex gap-2 overflow-x-auto rounded-2xl border border-white/[0.08] bg-black/10 p-2">
