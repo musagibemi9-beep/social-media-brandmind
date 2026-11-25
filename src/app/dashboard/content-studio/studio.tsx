@@ -66,8 +66,8 @@ const platformLabel: Record<string, string> = {
   snapchat: "Snapchat",
 };
 
-export default function ContentStudio({ brands, accounts, initialScheduledAt, onClose, youtubePublishingEnabled = false }: { brands: Brand[]; accounts: Account[]; initialScheduledAt?: string; onClose?: () => void; youtubePublishingEnabled?: boolean }) {
-  const [brandId, setBrandId] = useState(brands[0]?.id ?? "");
+export default function ContentStudio({ brands, accounts, initialScheduledAt, onClose, initialBrandId, youtubePublishingEnabled = false }: { brands: Brand[]; accounts: Account[]; initialScheduledAt?: string; onClose?: () => void; initialBrandId?:string; youtubePublishingEnabled?: boolean }) {
+  const [brandId, setBrandId] = useState(brands.find(brand=>brand.id===initialBrandId)?.id??brands[0]?.id??"");
   const [flowStep, setFlowStep] = useState<"compose" | "accounts" | "schedule" | "legacy">("compose");
   const [returnTo, setReturnTo] = useState("/dashboard");
   const [title, setTitle] = useState("");
@@ -129,6 +129,8 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
     const requestedReturnTo = params.get("returnTo");
     if (requestedReturnTo?.startsWith("/dashboard") && !requestedReturnTo.startsWith("//")) setReturnTo(requestedReturnTo);
     const prefill = params.get("prefill");
+    const validLinkedBrand = !brandFromLink || brands.some(brand=>brand.id===brandFromLink);
+    if(!sourceId && !validLinkedBrand){setBrandId("");setStatus("Select an available brand before creating content.");hydrated.current=true;return;}
     const sourceTitleParam = params.get("sourceTitle");
     const sourceTextParam = params.get("sourceText");
     const sourceUrlParam = params.get("sourceUrl");
@@ -137,7 +139,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
       setFlowStep("schedule");
       setStatus(`Ready to create a post for ${new Date(requestedScheduleAt).toLocaleString()}.`);
     }
-    if (prefill && sourceUrlParam) {
+    if (!sourceId && (prefill === "post" || prefill === "template") && sourceUrlParam && validLinkedBrand) {
       setSourceUrl(sourceUrlParam);
       setSourceContent(sourceTextParam ?? "");
       setTitle(sourceTitleParam ?? "Website post");
@@ -290,6 +292,8 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
 
   async function uploadFiles(files: FileList | null) {
     if (!files?.length || loading) return;
+    if(!brandId){setStatus("Select a brand before adding media.");if(fileInput.current)fileInput.current.value="";return;}
+    if(!window.confirm("These files will be stored for social publishing and accessible to anyone with their media links. Only add media you are authorized to share publicly. Continue?")){if(fileInput.current)fileInput.current.value="";return;}
     setLoading(true);
     setStatus("Uploading…");
     let errors = 0;
@@ -703,7 +707,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
               <button type="button" onClick={() => fileInput.current?.click()} disabled={loading} className="flex min-h-20 items-center justify-center rounded-2xl border border-dashed border-white/[0.10] bg-black/10 px-4 text-sm font-semibold text-white/55 hover:border-violet-300/30 hover:text-white/80 disabled:opacity-40">
                 {media.length ? `◈ ${media.length} attachment${media.length === 1 ? "" : "s"} · Add more` : "＋ Add photo or video"}
               </button>
-              <input ref={fileInput} type="file" accept="image/*,video/*" multiple hidden onChange={(e) => uploadFiles(e.target.files)} />
+              <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" multiple hidden onChange={(e) => uploadFiles(e.target.files)} />
               {media.length > 0 && (
                 <div className="flex gap-2 overflow-x-auto rounded-2xl border border-white/[0.08] bg-black/10 p-2">
                   {media.map((item, index) => (
