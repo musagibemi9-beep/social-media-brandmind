@@ -81,3 +81,7 @@
  .cameraFrame .featureArt img { max-height:70svh;object-fit:contain; }
 }
 @media(max-width:799px) { .cameraFrame.chapter {padding-block:64px;} }
+
+.page > main { background-image:var(--ar-network);background-size:var(--ar-network-size); }
+.hero,.cameraStage,.closing { background-image:var(--ar-network);background-size:var(--ar-network-size);background-repeat:repeat; }
+@media print { .page > main,.hero,.cameraStage,.closing {background-image:none;} }
