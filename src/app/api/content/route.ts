@@ -45,6 +45,13 @@ export async function PUT(request: Request) {
     if (!previous) return NextResponse.json({error:"Content not found."},{status:404});
     if (body.brandId !== undefined && body.brandId !== previous.brand_id) return NextResponse.json({error:"Copy the post into the other brand instead of moving the original."},{status:409});
 
+    // Historical destinations are authoritative even when a legacy parent says "draft".
+    const {data:historical,error:historyError}=await supabase.from("content_targets")
+      .select("id").eq("content_id",previous.id).or("status.neq.queued,provider_post_id.not.is.null,published_at.not.is.null").limit(1);
+    if(historyError)throw new Error("Unable to verify publication history.");
+    if(historical?.length||["published","partial","publishing","failed"].includes(previous.status)){
+      return NextResponse.json({error:"This post has publishing history. Create a copy to edit it.",code:"CONTENT_HISTORY_LOCKED"},{status:409});
+    }
     const updates = {
       brand_id: previous.brand_id,
       title: body.title ?? "Untitled post",
@@ -60,8 +67,9 @@ export async function PUT(request: Request) {
       status: body.status ?? "draft",
       scheduled_at: body.scheduledAt ?? null,
     };
-    const { data, error } = await supabase.from("content_items").update(updates).eq("id", body.contentId).eq("brand_id",previous.brand_id).select("*").single();
+    const { data, error } = await supabase.from("content_items").update(updates).eq("id", body.contentId).eq("brand_id",previous.brand_id).eq("status",previous.status).select("*").maybeSingle();
     if (error) throw new Error(error.message);
+    if(!data)return NextResponse.json({error:"This post changed. Refresh before editing."},{status:409});
 
     if (previous) {
       const changedFields: string[] = [];
