@@ -32,7 +32,7 @@ export async function createBrandAction(formData: FormData): Promise<void> {
     const created = await createWorkspaceAndBrand(validated);
     if (setup) {
       (await cookies()).set("brandmind_workspace_id", created.workspace.id, {path:"/",httpOnly:true,sameSite:"lax"});
-      next = `/dashboard/social-accounts?brandId=${encodeURIComponent(created.brand.id)}`;
+      next = `/dashboard/social-accounts?brandId=${encodeURIComponent(created.brand.id)}&setup=1`;
     }
     revalidatePath("/dashboard");
     revalidatePath("/dashboard/brands");
