@@ -1,0 +1,81 @@
+"use client";
+import {useEffect,useRef,useState} from "react";
+export type DrivePickerConfig={clientId:string;apiKey:string;appId:string};
+type PickerDoc={id?:string;name?:string;mimeType?:string};
+type PickerResponse={action?:string;docs?:PickerDoc[]};
+type TokenResponse={access_token?:string;error?:string};
+type PickerInstance={setVisible:(visible:boolean)=>void};
+type PickerBuilder={addView:(view:unknown)=>PickerBuilder;setOAuthToken:(token:string)=>PickerBuilder;setDeveloperKey:(key:string)=>PickerBuilder;setAppId:(id:string)=>PickerBuilder;setOrigin:(origin:string)=>PickerBuilder;setCallback:(callback:(data:PickerResponse)=>void)=>PickerBuilder;build:()=>PickerInstance};
+type PickerWindow=Window&{
+ gapi?:{load:(name:string,options:{callback:()=>void;onerror:()=>void;timeout:number;ontimeout:()=>void})=>void};
+ google?:{accounts?:{oauth2?:{initTokenClient:(options:{client_id:string;scope:string;include_granted_scopes:boolean;callback:(response:TokenResponse)=>void;error_callback:()=>void})=>{requestAccessToken:(options:{prompt:string})=>void}}};picker?:{DocsView:new()=>{setMimeTypes:(types:string)=>unknown};PickerBuilder:new()=>PickerBuilder;Action:{PICKED:string;CANCEL:string}}};
+};
+const SCOPE="https://www.googleapis.com/auth/drive.file";
+const scriptLoads=new Map<string,Promise<void>>();
+function loadScript(src:string):Promise<void>{
+ const cached=scriptLoads.get(src);if(cached)return cached;
+ const promise=new Promise<void>((resolve,reject)=>{
+  const script=document.createElement("script");script.src=src;script.async=true;
+  const timer=window.setTimeout(()=>{script.remove();reject(Error("Google service did not load."));},15000);
+  script.onload=()=>{clearTimeout(timer);resolve();};script.onerror=()=>{clearTimeout(timer);script.remove();reject(Error("Google service is unavailable."));};document.head.appendChild(script);
+ });scriptLoads.set(src,promise);promise.catch(()=>scriptLoads.delete(src));return promise;
+}
+let pickerLoading:Promise<void>|null=null;
+function loadPicker(){
+ if(pickerLoading)return pickerLoading;
+ const w=window as PickerWindow;
+ pickerLoading=Promise.all([loadScript("https://apis.google.com/js/api.js"),loadScript("https://accounts.google.com/gsi/client")]).then(()=>new Promise<void>((resolve,reject)=>{
+  if(!w.gapi){reject(Error("Google Picker is unavailable."));return;}
+  w.gapi.load("picker",{callback:resolve,onerror:()=>reject(Error("Google Picker failed to load.")),timeout:15000,ontimeout:()=>reject(Error("Google Picker timed out."))});
+ }));pickerLoading.catch(()=>{pickerLoading=null;});return pickerLoading;
+}
+async function selectedFile(doc:PickerDoc,token:string,types:readonly string[],maxBytes:number,signal:AbortSignal){
+ if(!doc.id||!/^[A-Za-z0-9_-]{1,256}$/.test(doc.id))throw Error("Select a valid file.");
+ const url="https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(doc.id);
+ const options={headers:{Authorization:"Bearer "+token},signal,cache:"no-store" as const,redirect:"error" as const};
+ const meta=await fetch(url+"?fields=id,name,mimeType,size,capabilities(canDownload)&supportsAllDrives=true",options);
+ if(!meta.ok)throw Error("Google Drive could not authorize this file.");
+ const data=await meta.json() as {name?:string;mimeType?:string;size?:string;capabilities?:{canDownload?:boolean}};
+ const size=Number(data.size);
+ if(!data.mimeType||!types.includes(data.mimeType)||!data.capabilities?.canDownload)throw Error("Select a supported downloadable file.");
+ if(!Number.isSafeInteger(size)||size<=0||size>maxBytes)throw Error("File exceeds this editor's import limit.");
+ const result=await fetch(url+"?alt=media&supportsAllDrives=true",options);
+ if(!result.ok||!result.body)throw Error("Drive download failed.");
+ const reader=result.body.getReader();const chunks:Uint8Array<ArrayBuffer>[]=[];let total=0;
+ try{
+  while(true){const {value,done}=await reader.read();if(done)break;total+=value.byteLength;if(total>maxBytes){await reader.cancel();throw Error("File exceeds this editor's import limit.");}chunks.push(new Uint8Array(value));}
+ }finally{reader.releaseLock();}
+ if(total!==size)throw Error("File size changed during import. Select the file again.");
+ return new File(chunks,(data.name||"Drive file").replace(/[\\/\u0000-\u001f]/g,"_").slice(0,180),{type:data.mimeType});
+}
+export default function DriveFilePicker({config,types,maxBytes,onFile,disabled=false,className}:{config:DrivePickerConfig;types:readonly string[];maxBytes:number;onFile:(file:File)=>void|Promise<void>;disabled?:boolean;className?:string}){
+ const [ready,setReady]=useState(false);const [busy,setBusy]=useState(false);const [status,setStatus]=useState("");
+ const mounted=useRef(false);const active=useRef(false);const controller=useRef<AbortController|null>(null);const pickerRef=useRef<PickerInstance|null>(null);
+ useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;active.current=false;controller.current?.abort();pickerRef.current?.setVisible(false);};},[]);
+ async function prepare(){setBusy(true);setStatus("Loading Google Drive…");try{await loadPicker();if(mounted.current){setReady(true);setStatus("Ready. Select a file.");}}catch{if(mounted.current)setStatus("Google Drive is unavailable. Upload a file manually.");}finally{if(mounted.current)setBusy(false);}}
+ function finish(message:string){active.current=false;controller.current=null;pickerRef.current=null;if(mounted.current){setStatus(message);setBusy(false);}}
+ function pick(){
+  if(!ready||disabled||busy||active.current)return;
+  const w=window as PickerWindow;const oauth=w.google?.accounts?.oauth2;const api=w.google?.picker;if(!oauth||!api){setStatus("Google Drive is unavailable.");return;}
+  active.current=true;setBusy(true);setStatus("Choose your Google account.");
+  try{
+   const client=oauth.initTokenClient({client_id:config.clientId,scope:SCOPE,include_granted_scopes:false,error_callback:()=>finish("Google authorization was cancelled or unavailable."),callback:response=>{
+    if(!mounted.current||!active.current)return;
+    if(response.error||!response.access_token){finish("Drive permission was not granted.");return;}
+    const token=response.access_token;const view=new api.DocsView();view.setMimeTypes(types.join(","));
+    try{
+     pickerRef.current=new api.PickerBuilder().addView(view).setOAuthToken(token).setDeveloperKey(config.apiKey).setAppId(config.appId).setOrigin(window.location.origin).setCallback(async data=>{
+      if(!mounted.current||!active.current)return;
+      if(data.action===api.Action.CANCEL){finish("No file selected.");return;}
+      if(data.action!==api.Action.PICKED)return;
+      const doc=data.docs?.[0];if(!doc){finish("No file selected.");return;}
+      const abort=new AbortController();controller.current=abort;const timeout=window.setTimeout(()=>abort.abort(),30000);
+      setStatus("Importing selected file…");
+      try{const file=await selectedFile(doc,token,types,maxBytes,abort.signal);if(!mounted.current||abort.signal.aborted)return;await onFile(file);finish("Selected file transferred to the editor.");}catch{finish("Could not import this file. Check its type, size and permission, or upload manually.");}finally{clearTimeout(timeout);}
+     }).build();pickerRef.current.setVisible(true);setStatus("Select one file from Drive.");
+    }catch{finish("Google Picker could not open.");}
+   }});client.requestAccessToken({prompt:""});
+  }catch{finish("Google authorization could not start.");}
+ }
+ return <div className="min-w-0"><button type="button" className={className??"rounded-md border border-[#0F52BA] px-3 py-2 text-sm font-semibold text-[#0F52BA]"} disabled={disabled||busy} onClick={()=>ready?pick():void prepare()}>{busy?"Google Drive…":ready?"Select from Drive":"Connect Google Drive"}</button>{status&&<p role="status" className="mt-1 text-xs">{status}</p>}</div>;
+}
