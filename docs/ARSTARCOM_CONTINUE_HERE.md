@@ -126,3 +126,6 @@ Gold signal packets travel along sapphire connections beneath foreground content
 
 ## Network visibility refinement
 Public homepage and login review revealed opaque panels could cover the background. Added a shared masked, noninteractive viewport-edge layer so moving signals remain visible around content on opaque routes. Mobile has narrower edge bands.
+
+## Background paint correction
+Removed the fixed viewport overlay. Network artwork is painted on page surfaces, including the authentication columns. Foreground elements are painted afterwards.
