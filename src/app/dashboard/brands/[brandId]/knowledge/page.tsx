@@ -8,7 +8,7 @@ export default async function BrandKnowledgePage({
   searchParams,
 }: {
   params: Promise<{ brandId: string }>;
-  searchParams: Promise<{ saved?: string; error?: string }>;
+  searchParams: Promise<{ saved?: string; error?: string; review?:string; q?:string }>;
 }) {
   const { brandId } = await params;
   const query = await searchParams;
@@ -20,6 +20,9 @@ export default async function BrandKnowledgePage({
     throw error;
   }
 
+  const review=["approved","pending","rejected"].includes(query.review??"")?query.review:"all";
+  const term=(typeof query.q==="string"?query.q:"").trim().slice(0,100).toLowerCase();
+  const records=knowledge.filter(item=>(review==="all"||item.review_status===review)&&(!term||[item.title,item.content,item.knowledge_type].some(value=>typeof value==="string"&&value.toLowerCase().includes(term))));
   return (
     <main className="bm-brand-detail-page min-h-[calc(100vh-4.25rem)] bg-[radial-gradient(circle_at_78%_0%,rgba(124,58,237,.12),transparent_30rem),radial-gradient(circle_at_8%_20%,rgba(34,211,238,.05),transparent_25rem)] px-4 py-6 text-white sm:px-6 lg:px-8 lg:py-8">
       <div className="mx-auto max-w-[1480px]">
@@ -47,9 +50,10 @@ export default async function BrandKnowledgePage({
         </section>
 
         <section className="mt-6">
-          <div className="flex items-end justify-between gap-4"><div><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/30">Sources</p><h2 className="mt-1 text-2xl font-semibold tracking-[-0.03em] text-white/90">Knowledge records</h2></div><p className="text-sm text-white/30">{knowledge.length} record{knowledge.length === 1 ? "" : "s"}</p></div>
+          <div className="flex items-end justify-between gap-4"><div><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/30">Sources</p><h2 className="mt-1 text-2xl font-semibold tracking-[-0.03em] text-white/90">Knowledge records</h2></div><p className="text-sm text-white/30">{records.length} of {knowledge.length} records</p></div>
+          <form method="get" className="mt-3 flex flex-wrap gap-2"><input name="q" aria-label="Search knowledge" placeholder="Search knowledge" defaultValue={term} className="rounded border px-3 py-2"/><select name="review" aria-label="Review status" defaultValue={review} className="rounded border px-3 py-2"><option value="all">All records</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select><button className="rounded bg-[#0F52BA] px-3 py-2 text-sm text-white">Filter</button><Link href={`/dashboard/brands/${brandId}/knowledge`}>Clear</Link></form>
           <div className="mt-5 grid gap-4">
-            {knowledge.length === 0 ? <div className="rounded-2xl border border-dashed border-white/10 bg-white/[0.02] p-6 text-sm text-white/30">No knowledge records yet.</div> : knowledge.map((item) => (
+            {records.length === 0 ? <div className="rounded-2xl border border-dashed border-white/10 bg-white/[0.02] p-6 text-sm text-white/30">No matching knowledge records.</div> : records.map((item) => (
               <article key={item.id} className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-6 shadow-[0_18px_50px_rgba(0,0,0,.12)]">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div><h3 className="text-lg font-semibold text-white/85">{item.title || "Untitled knowledge"}</h3><p className="mt-1 text-[10px] uppercase tracking-[0.16em] text-white/25">{item.knowledge_type} · {item.source_type}</p></div>
