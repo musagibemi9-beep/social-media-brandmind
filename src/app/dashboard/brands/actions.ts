@@ -19,19 +19,25 @@ export async function createBrandAction(formData: FormData): Promise<void> {
     contentPillars: String(formData.get("contentPillars") ?? ""),
   };
 
+  const setup = formData.get("setup") === "1";
+  const failurePath = `/dashboard/brands?${setup ? "setup=1&" : ""}error=`;
+  let validated: ReturnType<typeof validateBrandForm>;
+  try {
+    validated = validateBrandForm(input);
+  } catch {
+    redirect(`${failurePath}invalid`);
+  }
   let next = "/dashboard/brands?created=1";
   try {
-    const validated = validateBrandForm(input);
     const created = await createWorkspaceAndBrand(validated);
-    if (formData.get("setup") === "1") {
+    if (setup) {
       (await cookies()).set("brandmind_workspace_id", created.workspace.id, {path:"/",httpOnly:true,sameSite:"lax"});
       next = `/dashboard/social-accounts?brandId=${encodeURIComponent(created.brand.id)}`;
     }
     revalidatePath("/dashboard");
     revalidatePath("/dashboard/brands");
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Unable to create brand.";
-    redirect(`/dashboard/brands?error=${encodeURIComponent(message)}`);
+  } catch {
+    redirect(`${failurePath}create`);
   }
 
   redirect(next);
