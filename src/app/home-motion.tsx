@@ -16,6 +16,11 @@ export default function HomeMotion({children,className}:{children:ReactNode;clas
    const vh=window.innerHeight||1;
    for(const scene of visible){
     const r=scene.getBoundingClientRect();
+    if(scene.hasAttribute("data-camera")){
+     const travel=Math.max(1,r.height-vh);
+     const advance=Math.max(-1,Math.min(1.4,-r.top/travel));
+     scene.style.setProperty("--camera-travel",advance.toFixed(3));
+    }
     const p=Math.max(0,Math.min(1,(vh-r.top)/(vh+r.height)));
     scene.style.setProperty("--scene-progress",p.toFixed(3));
     scene.style.setProperty("--scene-shift",((p-.5)*-34).toFixed(2)+"px");
