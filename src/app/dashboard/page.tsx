@@ -13,6 +13,9 @@ export default async function DashboardPage() {
     const { data } = await supabase.auth.getUser();
     const segment = data.user?.user_metadata?.arstar_onboarding_segment;
     if (data.user && segment !== "personal" && segment !== "business") redirect("/dashboard/onboarding");
+    const interest=data.user?.user_metadata?.arstar_plan_interest;
+    if(data.user&&!(interest==="free"||interest==="pro"||interest==="plus"||interest==="custom"))redirect("/dashboard/onboarding?step=plan");
+    if(data.user)redirect("/dashboard/brands?setup=1");
   }
   const activeWorkspace = await getActiveWorkspace(workspaces);
   const brands = activeWorkspace?.brands ?? [];
