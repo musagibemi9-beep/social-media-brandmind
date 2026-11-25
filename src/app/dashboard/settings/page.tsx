@@ -1,7 +1,7 @@
 import Link from "next/link";
 import AccountSecurityPanel from "./security-panel";
 export default function SettingsPage(){
- return <main className="bm-saas-settings-page min-h-[calc(100vh-4.25rem)] bg-[#F3F6FA] px-5 py-9 text-[#1B3764] sm:px-8">
+ return <main className="bm-saas-settings-page ar-settings-compact min-h-[calc(100vh-4.25rem)] bg-[#F3F6FA] px-5 py-9 text-[#1B3764] sm:px-8">
   <div className="mx-auto max-w-6xl">
    <header className="bm-settings-hero mb-5 rounded-[25px] bg-[#1B3764] px-7 py-8 text-white sm:px-9">
     

@@ -30,12 +30,8 @@ export default async function BrandsPage() {
         </header>
 
         <div className="bm-brand-management-grid mt-4 grid gap-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(360px,.95fr)]">
-          <section className="bm-brand-create-panel rounded-[26px] border border-white/[0.08] bg-white/[0.025] p-5 shadow-[0_22px_70px_rgba(0,0,0,.14)] sm:p-6">
-            <div className="border-b border-white/[0.07] pb-5">
-              
-              <h2 className="mt-1 text-xl font-semibold">Create a brand</h2>
-              
-            </div>
+          <details open={brandIds.length===0} className="bm-brand-create-panel rounded-[26px] border border-white/[0.08] bg-white/[0.025] p-5 shadow-[0_22px_70px_rgba(0,0,0,.14)] sm:p-6">
+            <summary className="ar-brand-create-summary">Create a brand</summary>
 
             <form action={createBrandAction} className="mt-6 grid gap-4">
               <Field label="Brand name *"><input name="name" required className={inputClass} placeholder="e.g. Photex Media" /></Field>
@@ -62,7 +58,7 @@ export default async function BrandsPage() {
                 Create brand
               </button>
             </form>
-          </section>
+          </details>
 
           <section className="bm-brand-portfolio">
             <div className="flex items-end justify-between gap-4">
@@ -75,7 +71,7 @@ export default async function BrandsPage() {
               </span>
             </div>
 
-            <div className="mt-4 grid gap-4">
+            <div className="ar-brand-card-grid mt-4 grid gap-4">
               {brandIds.length === 0 ? (
                 <div className="rounded-[24px] border border-dashed border-white/10 bg-white/[0.02] p-8 text-center text-sm text-white/35">
                   No brands yet.

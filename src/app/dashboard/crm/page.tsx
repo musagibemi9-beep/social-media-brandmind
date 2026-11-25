@@ -22,7 +22,7 @@ export default async function CrmPage({searchParams}:{searchParams:Promise<{bran
  const statusText:{[key:string]:string}={
    created:"Lead added.",updated:"Lead stage updated.",invalid:"Check the form. Enter a name and email or phone.",failed:"Could not save the lead. Try again."
  };
- return <main className="min-h-screen bg-[#f7f8fa] px-4 py-7 text-slate-900 sm:px-7">
+ return <main className="ar-crm-compact min-h-screen bg-[#f7f8fa] px-4 py-7 text-slate-900 sm:px-7">
    <div className="mx-auto max-w-6xl space-y-5">
      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-5">
        <div><Link href="/dashboard" className="text-xs font-medium text-blue-700">← Home</Link>

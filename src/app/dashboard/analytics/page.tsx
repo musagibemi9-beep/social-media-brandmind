@@ -160,7 +160,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
           <Link href="/dashboard/calendar" className="bm-analytics-breadcrumb-calendar">Calendar</Link>
         </nav>
         <header className="bm-report-heading">
-          <div><h1>Analytics</h1><p>{selectedBrand?.name ?? "Choose a brand"} · Social performance and publishing</p></div>
+          <div><h1>Analytics</h1><p>{selectedBrand?.name ?? "Choose a brand"} · Performance</p></div>
           <div className="bm-report-actions"><Link href={"/dashboard/analytics/youtube"+(selectedBrand?"?brand="+encodeURIComponent(selectedBrand.id):"")} className="bm-analytics-secondary">YouTube reports</Link><Link href="/dashboard/social-accounts" className="bm-analytics-secondary">Accounts</Link><AnalyticsSyncButton disabledReason={providerBackendConfigured ? undefined : "Provider syncing is not configured."}/></div>
         </header>
         {availableBrands.length>1 && (
@@ -220,7 +220,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
           <section className="bm-analytics-panel mt-5" aria-label="Publishing reliability">
             <div className="bm-panel-heading">
               <div>
-                <span className="bm-analytics-eyebrow">AUTOMATIC MONITORING</span>
+                
                 <h2>Publishing reliability</h2>
                 <p>Delays are flagged after 15 minutes; attempts stuck publishing after 10 minutes. No automatic reposting.</p>
               </div>
@@ -255,7 +255,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
           <section className="bm-analytics-panel mt-5" aria-label="Follower growth">
             <div className="bm-panel-heading">
               <div>
-                <span className="bm-analytics-eyebrow">AUDIENCE GROWTH</span>
+                
                 <h2>Follower baseline</h2>
                 <p>Verified public Bluesky profile counts. Growth appears after at least two different daily snapshots.</p>
               </div>
@@ -294,7 +294,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
           <section className="bm-analytics-panel mt-5">
             <div className="bm-panel-heading">
               <div>
-                <span className="bm-analytics-eyebrow">PERFORMANCE INTELLIGENCE</span>
+                
                 <h2>Top content performance</h2>
                 <p>Ranked from real synced provider engagement—not guesses or placeholder scores.</p>
               </div>
@@ -347,7 +347,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
 
           <section className="bm-analytics-main-grid">
             <article className="bm-analytics-panel bm-activity-panel">
-              <div className="bm-panel-heading"><div><span className="bm-analytics-eyebrow">YOUR RHYTHM</span><h2>Publishing activity</h2><p>Last seven days</p></div><span className="bm-panel-icon violet">⌁</span></div>
+              <div className="bm-panel-heading"><div><h2>Publishing activity</h2><p>Last seven days</p></div><span className="bm-panel-icon violet">⌁</span></div>
               <div className="bm-activity-legend"><span><i className="legend-created" /> Content created</span><span><i className="legend-published" /> Destinations published</span></div>
               <div className="bm-bar-chart" role="img" aria-label="Bar chart showing daily posts created and published over the last seven days">
                 {weeklyActivity.map((day) => <div className="bm-bar-day" key={day.label}><div className="bm-bars"><span className="bm-bar bm-bar-created" style={{ height: `${day.created / maxActivity * 100}%` }} title={`${day.created} created`} /><span className="bm-bar bm-bar-published" style={{ height: `${day.sent / maxActivity * 100}%` }} title={`${day.sent} published`} /></div><span className="bm-bar-label">{day.label}</span></div>)}
@@ -356,7 +356,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
             </article>
 
             <article className="bm-analytics-panel bm-status-panel">
-              <div className="bm-panel-heading"><div><span className="bm-analytics-eyebrow">DELIVERY HEALTH</span><h2>Destination status</h2><p>Publishing attempts across connected accounts</p></div><span className="bm-panel-icon cyan">◉</span></div>
+              <div className="bm-panel-heading"><div><h2>Destination status</h2><p>Publishing attempts across connected accounts</p></div><span className="bm-panel-icon cyan">◉</span></div>
               <div className="bm-donut-layout">
                 <div className="bm-donut" style={{ background: totalTargetStates ? `conic-gradient(${donutStops})` : "conic-gradient(#e2e8f0 0% 100%)" }} role="img" aria-label={`Destination status: ${publishedTargets} published, ${queuedTargets} queued, ${failedTargets} failed`}><div className="bm-donut-hole"><strong>{totalTargetStates}</strong><span>DESTINATIONS</span></div></div>
                 <div className="bm-donut-legend">{statusParts.map((part) => <div className="bm-donut-row" key={part.label}><span className="bm-donut-label"><i style={{ background: part.color }} />{part.label}</span><strong>{part.value}</strong></div>)}</div>
@@ -367,7 +367,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
 
           <section className="bm-analytics-bottom-grid">
             <article className="bm-analytics-panel bm-channels-panel">
-              <div className="bm-panel-heading"><div><span className="bm-analytics-eyebrow">DISTRIBUTION</span><h2>Channel performance</h2><p>Results by platform</p></div><span className="bm-count-pill">{platforms.length} channels</span></div>
+              <div className="bm-panel-heading"><div><h2>Channel performance</h2><p>Results by platform</p></div><span className="bm-count-pill">{platforms.length} channels</span></div>
               {platforms.length ? <div className="bm-channel-list">{platforms.map((platform, index) => {
                 const platformAccounts = accounts.filter((account) => account.platform === platform);
                 const platformTargets = targets.filter((target) => platformAccounts.some((account) => account.id === target.social_account_id));
@@ -380,7 +380,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
             </article>
 
             <article className="bm-analytics-panel bm-learning-panel">
-              <div className="bm-panel-heading"><div><span className="bm-analytics-eyebrow">LOCAL AI FEEDBACK</span><h2>Creative learning signals</h2><p>Your feedback helps guide future local generation</p></div><span className="bm-panel-icon pink">✧</span></div>
+              <div className="bm-panel-heading"><div><h2>Creative learning signals</h2><p>Your feedback helps guide future local generation</p></div><span className="bm-panel-icon pink">✧</span></div>
               <div className="bm-feedback-grid"><div className="bm-feedback-card useful"><span>✦ Useful</span><strong>{positiveFeedback}</strong><small>positive signals</small></div><div className="bm-feedback-card improve"><span>↗ Needs work</span><strong>{negativeFeedback}</strong><small>improvement signals</small></div></div>
               <div className="bm-learning-foot"><span>Learning events checked</span><strong>{learningEvents.length} <small>/ 100 recent</small></strong></div>
               <p className="bm-data-note">Real post performance is supported for Facebook, Instagram, X, Bluesky, TikTok and LinkedIn. TikTok needs video.list; LinkedIn needs r_member_postAnalytics.</p>
@@ -390,7 +390,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
           <section className="bm-analytics-panel mt-5">
             <div className="bm-panel-heading">
               <div>
-                <span className="bm-analytics-eyebrow">CONNECTION HEALTH</span>
+                
                 <h2>Analytics permission health</h2>
                 <p>Performance access by account</p>
               </div>
@@ -446,7 +446,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
             )}
           </section>
 
-          <section className="bm-data-boundary"><div><span className="bm-analytics-eyebrow">TRANSPARENT BY DESIGN</span><h2>Data coverage</h2><p>Workflow data and synced post performance are stored in your workspace. Provider coverage expands as permissions are added.</p></div><div className="bm-boundary-chips"><span><i className="state-available" /> Content workflow</span><span><i className="state-available" /> Social performance</span><span className="bm-workspace-chip">{activeWorkspace?.name ?? "No workspace"}</span></div></section>
+          <section className="bm-data-boundary"><div><h2>Data coverage</h2><p>Metrics depend on connected account permissions.</p></div><div className="bm-boundary-chips"><span><i className="state-available" /> Content workflow</span><span><i className="state-available" /> Social performance</span><span className="bm-workspace-chip">{activeWorkspace?.name ?? "No workspace"}</span></div></section>
         </>
       </div>
     </main>

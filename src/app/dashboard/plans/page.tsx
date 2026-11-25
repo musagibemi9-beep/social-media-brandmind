@@ -17,9 +17,9 @@ export default async function PlansPage(){
  const now=new Date();const monthStart=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),1)).toISOString();
  const monthly=brandIds.length?await supabase.from("content_targets").select("id,content_items!inner(brand_id)",{count:"exact",head:true}).in("content_items.brand_id",brandIds).eq("status","published").gte("published_at",monthStart):{count:0,error:null};
  const quota=connectionSlots({planKey:subs.data?.plan_key,accountLimit:subs.data?.account_limit,used});
- return <main className="min-h-screen bg-white px-5 py-10 text-slate-900 sm:px-8">
+ return <main className="ar-plans-compact min-h-screen bg-white px-5 py-10 text-slate-900 sm:px-8">
  <div className="mx-auto max-w-6xl space-y-9">
- <header><p className="text-sm font-semibold text-[#0F52BA]">ARSTARCOM</p><h1 className="mt-2 text-4xl font-extrabold tracking-tight">Your workspace</h1><p className="mt-2 text-base text-slate-600">Manage for free. Expand as you grow.</p></header>
+ <header><h1 className="mt-2 text-4xl font-extrabold tracking-tight">Usage &amp; plans</h1></header>
  <section className="rounded-xl border border-slate-200 p-5" aria-label="Current workspace usage">
  <h2 className="text-xl font-bold">Current usage</h2>
  <p className="mt-1 text-sm text-slate-600">{workspace?.name??"No workspace selected"}</p>

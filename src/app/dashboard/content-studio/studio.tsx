@@ -683,7 +683,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
                 setCaption(value);
               }}
               aria-label="Post caption" placeholder="Write your post…"
-              className="bm-composer-caption mt-3 min-h-[190px] w-full resize-y rounded-2xl border border-white/[0.08] bg-black/10 p-5 text-[15px] leading-7 text-white outline-none placeholder:text-white/20 focus:border-violet-300/40 focus:ring-2 focus:ring-violet-300/10"
+              className="bm-composer-caption mt-3 min-h-[140px] w-full resize-y rounded-2xl border border-white/[0.08] bg-black/10 p-5 text-sm leading-6 text-white outline-none placeholder:text-white/20 focus:border-violet-300/40 focus:ring-2 focus:ring-violet-300/10"
             />
             <div className="mt-3">
               <label className="mb-1.5 block text-[11px] font-semibold text-white/45">Hashtags</label>
