@@ -294,3 +294,26 @@ body .bm-app.arstar-dashboard[data-theme] .ar-website-grid{display:grid;grid-tem
 body .bm-app.arstar-dashboard[data-theme] .ar-website-key{display:grid;gap:7px;padding:8px 0;font-size:12px}
 body .bm-app.arstar-dashboard[data-theme] .ar-website-key button{background:var(--ar-sapphire)!important;color:white!important;border-radius:6px;padding:7px 10px}
 body .bm-app.arstar-dashboard[data-theme] .ar-website-key input{display:block;width:100%;border:1px solid var(--p1-border);padding:7px;border-radius:6px;background:var(--p1-surface);color:var(--p1-text)}
+
+/* Design Studio: compact icon rail and readable, collapsible tool groups. */
+body .bm-app.arstar-dashboard[data-theme] .bm-design-studio .ds-workspace{--ds-left-width:256px;--ds-right-width:178px}
+body .bm-app.arstar-dashboard[data-theme] .bm-design-studio[data-left-open=false] .ds-workspace{--ds-left-width:48px}
+body .bm-app.arstar-dashboard[data-theme] .bm-design-studio .ds-tools{width:48px!important;padding:5px 3px;gap:4px}
+body .bm-app.arstar-dashboard[data-theme] .bm-design-studio .ds-tools button{height:44px!important;border-radius:6px;font-size:9px!important;flex-shrink:0}
+body .bm-app.arstar-dashboard[data-theme] .bm-design-studio .ds-library{padding:10px 9px;overflow-x:hidden;scrollbar-width:thin}
+.bm-design-studio .ds-heading>a{flex:none;white-space:nowrap}
+.bm-design-studio .ds-ai-primary{display:grid;gap:4px;margin:6px 0 10px}
+.bm-design-studio .ds-tool-group{border:1px solid var(--ds-line);border-radius:6px;margin:6px 0;background:white}
+.bm-design-studio .ds-tool-group>summary,.bm-design-studio .ds-command-menu>summary{cursor:pointer;padding:7px 8px;font-weight:650;font-size:11px;color:var(--ds-ink)}
+.bm-design-studio .ds-tool-group>div{padding:5px}
+.bm-design-studio .ds-tool-group .ds-ai-assets{margin:0 0 6px}
+.bm-design-studio .ds-library textarea{resize:vertical;min-height:105px;line-height:1.45;font-size:12px}
+.bm-design-studio .ds-command-group{display:flex;align-items:center;gap:4px}
+.bm-design-studio .ds-command-separator{width:1px;height:20px;background:var(--ds-line);margin:0 3px}
+.bm-design-studio .ds-command-menu{border:1px solid var(--ds-line);border-radius:6px;background:#fff;flex:none}
+.bm-design-studio .ds-command-menu>summary{padding:4px 7px;white-space:nowrap;min-height:26px}
+.bm-design-studio .ds-command-menu[open]>div{display:flex;gap:4px;flex-wrap:wrap;padding:4px}
+.bm-design-studio .ds-command-menu[open]{align-self:flex-start}
+.bm-design-studio :is(.ds-command-menu,.ds-tool-group)>summary:focus-visible{outline:2px solid #0f52ba;outline-offset:2px}
+@media(max-width:900px){body .bm-app.arstar-dashboard[data-theme] .bm-design-studio .ds-workspace{--ds-left-width:224px}body .bm-app.arstar-dashboard[data-theme] .bm-design-studio[data-left-open=false] .ds-workspace{--ds-left-width:48px}}
+@media(max-width:620px){body .bm-app.arstar-dashboard[data-theme] .bm-design-studio .ds-tools{width:100%!important}body .bm-app.arstar-dashboard[data-theme] .bm-design-studio .ds-left{max-height:260px}body .bm-app.arstar-dashboard[data-theme] .bm-design-studio .ds-library{max-height:205px}}
