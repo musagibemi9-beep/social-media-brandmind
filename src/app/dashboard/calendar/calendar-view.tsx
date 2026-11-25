@@ -81,7 +81,7 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
   const router = useRouter();
 
   async function movePost(item: CalendarItem, date: Date) {
-    if (!item.account?.id || item.status === "published" || item.status === "publishing") return;
+    if (!item.account?.id || item.status !== "queued") return;
     const current = item.scheduled_at ? new Date(item.scheduled_at) : new Date();
     const target = new Date(date);
     target.setHours(current.getHours(), current.getMinutes(), 0, 0);
@@ -89,7 +89,7 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
     if (target.getTime() <= Date.now()) { setFeedback("Choose a future day."); return; }
     setBusyId(item.id); setFeedback("");
     try {
-      const response = await fetch("/api/content-targets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contentId: item.content_id, socialAccountIds: [item.account.id], scheduledAt: target.toISOString() }) });
+      const response = await fetch("/api/content-targets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ targetId: item.id, previousScheduledAt: item.scheduled_at, contentId: item.content_id, socialAccountIds: [item.account.id], scheduledAt: target.toISOString() }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not move this post.");
       setSelectedDate(date); setFeedback("Post moved."); router.refresh();
@@ -98,7 +98,7 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
   }
 
   async function removePost(item: CalendarItem) {
-    if (item.status === "published" || item.status === "publishing") return;
+    if (item.status !== "queued") return;
     if (!window.confirm("Remove this scheduled post from this channel? The original post remains in your library.")) return;
     setBusyId(item.id); setFeedback("");
     try {
@@ -300,7 +300,7 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
                 >
                   <span className="block space-y-1">
                     {dayItems.slice(0, 3).map((item) => (
-                      <span key={item.id} draggable={item.status !== "published" && item.status !== "publishing"} onDragStart={(event) => { event.dataTransfer.setData("text/brandmind-target", item.id); event.dataTransfer.effectAllowed = "move"; }} title={`${item.content?.title || "Untitled"} · ${item.scheduled_at ? formatTime(item.scheduled_at) : ""} · ${item.status === "queued" ? "Scheduled" : item.status}`} data-publishing-status={item.status} className={`bm-calendar-post-chip block truncate rounded-lg border px-1.5 py-1 text-[10px] font-semibold sm:text-xs ${item.status === "published" ? "border-emerald-300/15 bg-emerald-300/[0.07] text-emerald-200" : item.status === "failed" ? "border-red-300/15 bg-red-300/[0.07] text-red-200" : item.status === "publishing" ? "border-amber-300/15 bg-amber-300/[0.07] text-amber-200" : "border-cyan-300/15 bg-cyan-300/[0.07] text-cyan-200"}`}>
+                      <span key={item.id} draggable={item.status === "queued"} onDragStart={(event) => { event.dataTransfer.setData("text/brandmind-target", item.id); event.dataTransfer.effectAllowed = "move"; }} title={`${item.content?.title || "Untitled"} · ${item.scheduled_at ? formatTime(item.scheduled_at) : ""} · ${item.status === "queued" ? "Scheduled" : item.status}`} data-publishing-status={item.status} className={`bm-calendar-post-chip block truncate rounded-lg border px-1.5 py-1 text-[10px] font-semibold sm:text-xs ${item.status === "published" ? "border-emerald-300/15 bg-emerald-300/[0.07] text-emerald-200" : item.status === "failed" ? "border-red-300/15 bg-red-300/[0.07] text-red-200" : item.status === "publishing" ? "border-amber-300/15 bg-amber-300/[0.07] text-amber-200" : "border-cyan-300/15 bg-cyan-300/[0.07] text-cyan-200"}`}>
                         <span className="mr-1 inline-flex align-middle"><SocialPlatformIcon platform={item.account?.platform || ""} size={12} /></span>
                         {mediaThumbnail(item.content?.media_urls) ? <img src={mediaThumbnail(item.content?.media_urls)!} alt="" draggable={false} loading="lazy" className="bm-calendar-chip-thumb mr-1 inline-block h-5 w-5 rounded align-middle object-contain" /> : null}
                         <span className="bm-calendar-chip-time">{item.scheduled_at ? formatTime(item.scheduled_at) : ""}</span> {item.content?.title || "Untitled"}
@@ -331,7 +331,7 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
               {viewMode === "agenda" ? "No posts in the next seven days." : "No posts for this day."}
             </div>
           ) : visibleAgenda.map((item) => (
-            <article key={item.id} draggable={item.status !== "published" && item.status !== "publishing"} onDragStart={(event) => { event.dataTransfer.setData("text/brandmind-target", item.id); event.dataTransfer.effectAllowed = "move"; }} data-publishing-status={item.status} className="bm-calendar-agenda-row group rounded-2xl border border-white/[0.07] bg-black/10 p-4 transition hover:border-violet-200/70 hover:shadow-md">
+            <article key={item.id} draggable={item.status === "queued"} onDragStart={(event) => { event.dataTransfer.setData("text/brandmind-target", item.id); event.dataTransfer.effectAllowed = "move"; }} data-publishing-status={item.status} className="bm-calendar-agenda-row group rounded-2xl border border-white/[0.07] bg-black/10 p-4 transition hover:border-violet-200/70 hover:shadow-md">
               <div className="flex items-center justify-between gap-3">
                 <span className="flex min-w-0 items-center gap-2 text-xs font-semibold capitalize text-white/70">
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] text-[11px] text-white/55"><SocialPlatformIcon platform={item.account?.platform || ""} size={15} /></span>
@@ -349,7 +349,7 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
                 <span className={`inline-flex rounded-lg border px-2.5 py-1 text-[10px] font-bold capitalize ${item.status === "published" ? "border-emerald-300/15 bg-emerald-300/[0.07] text-emerald-200" : item.status === "failed" ? "border-red-300/15 bg-red-300/[0.07] text-red-200" : item.status === "publishing" ? "border-amber-300/15 bg-amber-300/[0.07] text-amber-200" : "border-cyan-300/15 bg-cyan-300/[0.07] text-cyan-200"}`}>{item.status === "published" ? "Provider accepted" : item.status === "queued" ? "Scheduled" : item.status}</span>
                 <div className="flex items-center gap-2">
                   <Link href={`/dashboard/content-studio?contentId=${item.content_id}`} className="rounded-lg border border-white/10 px-2.5 py-1.5 text-[10px] font-semibold text-white/60 hover:bg-white/5">Edit</Link>
-                  {item.status !== "published" && item.status !== "publishing" && <button type="button" disabled={busyId === item.id} onClick={() => void removePost(item)} className="rounded-lg border border-red-200 px-2.5 py-1.5 text-[10px] font-semibold text-red-600 disabled:opacity-50">{busyId === item.id ? "…" : "Remove"}</button>}
+                  {item.status === "queued" && <button type="button" disabled={busyId === item.id} onClick={() => void removePost(item)} className="rounded-lg border border-red-200 px-2.5 py-1.5 text-[10px] font-semibold text-red-600 disabled:opacity-50">{busyId === item.id ? "…" : "Remove"}</button>}
                 </div>
               </div>
             </article>

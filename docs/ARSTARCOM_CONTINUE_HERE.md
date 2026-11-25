@@ -102,3 +102,6 @@ Verified main 4716612 on the production alias. Supabase aggregate: 50 published 
 
 ## S01 — connector schedule lifecycle
 Inspected dashboard Publish Now: it claims destinations before dispatch via a database RPC. Connector scheduling previously overwrote an existing destination; changed creation to insert-only, and limited rescheduling/cancellation to the same queued record version with no publication evidence. Source checks passed. No provider dispatch. Live concurrency and end-to-end tests, dashboard scheduling audit and provider reconciliation remain pending.
+
+## S01 — dashboard calendar history
+New schedules insert destinations. Calendar moves condition on the selected queued target and previous schedule; removal checks queue state, version and absence of attempts or publication evidence. Mocked route checks passed for duplicate creation, stale moves, valid moves and missing version input. Production DB attempt audit: six Bluesky, six LinkedIn and two X unresolved targets; none has a successful attempt or stored provider response. No posts changed. Signed-in calendar checks, concurrent database tests and independent provider records remain outstanding.
