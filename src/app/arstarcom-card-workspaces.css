@@ -242,3 +242,14 @@ body .bm-app.arstar-dashboard[data-theme] .ar-message-list{display:grid;gap:8px;
 body .bm-app.arstar-dashboard[data-theme] .ar-message{max-width:85%;padding:8px;border-radius:8px;background:var(--p1-soft);border:1px solid var(--p1-border)}
 body .bm-app.arstar-dashboard[data-theme] .ar-message[data-direction="outbound"]{justify-self:end;border-left:3px solid var(--ar-sapphire)}
 body .bm-app.arstar-dashboard[data-theme] .ar-message p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:var(--p1-text)!important}
+
+body .bm-app.arstar-dashboard[data-theme] .ar-contact-profile{max-width:none;display:grid;gap:12px;align-content:start}
+body .bm-app.arstar-dashboard[data-theme] .ar-crm-contact-link{color:var(--p1-blue)!important;text-decoration:none}
+body .bm-app.arstar-dashboard[data-theme] .ar-contact-form{display:grid;gap:7px;margin:8px 0}
+body .bm-app.arstar-dashboard[data-theme] .ar-contact-form label{display:grid;gap:4px;font-size:12px}
+body .bm-app.arstar-dashboard[data-theme] .ar-contact-form :is(input:not([type="checkbox"]),textarea){width:100%;border:1px solid var(--p1-border);border-radius:6px;padding:7px;background:var(--p1-surface);color:var(--p1-text)}
+body .bm-app.arstar-dashboard[data-theme] .ar-contact-form button{justify-self:start;background:var(--ar-sapphire)!important;color:white!important;border-radius:6px;padding:6px 12px}
+body .bm-app.arstar-dashboard[data-theme] .ar-contact-profile summary{cursor:pointer;color:var(--p1-blue)!important;font-size:12px;font-weight:650;padding:7px 0}
+body .bm-app.arstar-dashboard[data-theme] .ar-contact-profile p{font-size:13px;overflow-wrap:anywhere;white-space:pre-wrap}
+body .bm-app.arstar-dashboard[data-theme] .ar-contact-permission{padding:7px;margin:7px 0;border:1px solid var(--p1-border);border-radius:6px}
+body .bm-app.arstar-dashboard[data-theme] .ar-contact-permission[data-blocked=true]{border-color:var(--ar-gold);font-weight:700}

@@ -75,3 +75,6 @@ User reconfirmed original CRM scope (Master Strategy sections 03, 07, 08): overv
 
 ## Session 2026-11-25 — CRM follow-ups and reports
 30b309e production READY. Added additive production migration 20261125063507 (follow-up tasks, RLS, same-brand composite FK, column-level grants). Migration succeeded; RLS enabled verified. Self-assigned follow-ups, due date grouping and complete/reopen; added lead-source report and read-only message thread. No external send, no new provider accounts or paid expenses. Tests committed but not run; authenticated functional and cross-brand negative tests pending. Full CRM remains in progress; see docs/ARSTARCOM_CRM_EXECUTION.md.
+
+## Session — CRM contact activity and private email drafts
+Previous 03a661e READY. Applied additive migration 20261125065409, RLS confirmed on both contact events and email drafts. Added contact detail editing, notes, opt-out record, related tasks and author-private draft editing/list. No outbound messaging, no invented contacts, no provider activation. Contact permissions unverified by default. Opt-out blocks draft actions at server; production send system absent. Remaining CRM roadmap and authenticated tests open.

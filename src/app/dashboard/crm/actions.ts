@@ -83,3 +83,41 @@ export async function updateCrmFollowup(form:FormData){
  if(error||!data)followupBack(brandId,"task_failed");
  revalidatePath("/dashboard/crm");followupBack(brandId,"task_updated");
 }
+
+function contactBack(brandId:string,leadId:string,status:string):never{
+ redirect("/dashboard/crm/contacts/"+encodeURIComponent(leadId)+"?brand="+encodeURIComponent(brandId)+"&status="+encodeURIComponent(status));
+}
+async function authorizedContact(form:FormData){
+ const scope=await authorizedBrand(form.get("brandId"));
+ const leadId=textField(form,"leadId",36);
+ if(!UUID.test(leadId))back(scope.brandId,"invalid");
+ const {data:lead,error}=await scope.client.from("brandmind_crm_leads").select("id,email").eq("brand_id",scope.brandId).eq("id",leadId).maybeSingle();
+ if(error||!lead)back(scope.brandId,"failed");
+ return {...scope,leadId,lead};
+}
+export async function updateCrmContact(form:FormData){
+ const {client,brandId,leadId}=await authorizedContact(form);
+ const name=textField(form,"contactName",140),email=textField(form,"email",254),phone=textField(form,"phone",40),company=textField(form,"company",140);
+ if(name.length<2||(!email&&!phone)||(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))contactBack(brandId,leadId,"invalid");
+ const {data,error}=await client.from("brandmind_crm_leads").update({contact_name:name,email:email||null,phone:phone||null,company:company||null,updated_at:new Date().toISOString()}).eq("brand_id",brandId).eq("id",leadId).select("id").maybeSingle();
+ if(error||!data)contactBack(brandId,leadId,"failed");
+ revalidatePath("/dashboard/crm");contactBack(brandId,leadId,"saved");
+}
+export async function addCrmContactEvent(form:FormData){
+ const {client,userId,brandId,leadId}=await authorizedContact(form);
+ const kind=textField(form,"kind",20),body=textField(form,"body",2000);
+ if((kind!=="note"&&kind!=="opt_out")||!body||(kind==="opt_out"&&form.get("confirmed")!=="yes"))contactBack(brandId,leadId,"invalid");
+ const {error}=await client.from("brandmind_crm_contact_events").insert({brand_id:brandId,lead_id:leadId,kind,body,created_by:userId});
+ if(error)contactBack(brandId,leadId,"failed");
+ revalidatePath("/dashboard/crm");contactBack(brandId,leadId,"saved");
+}
+export async function saveCrmEmailDraft(form:FormData){
+ const {client,userId,brandId,leadId,lead}=await authorizedContact(form);
+ const subject=textField(form,"subject",200),body=textField(form,"body",8000),draftId=textField(form,"draftId",36);
+ if(!subject||!body||!lead.email||(draftId&&!UUID.test(draftId)))contactBack(brandId,leadId,"invalid");
+ const block=await client.from("brandmind_crm_contact_events").select("id",{count:"exact",head:true}).eq("brand_id",brandId).eq("lead_id",leadId).eq("kind","opt_out");
+ if(block.error||block.count===null||block.count>0)contactBack(brandId,leadId,"blocked");
+ const result=draftId?await client.from("brandmind_crm_email_drafts").update({subject,body,updated_at:new Date().toISOString()}).eq("brand_id",brandId).eq("lead_id",leadId).eq("id",draftId).eq("created_by",userId).select("id").maybeSingle():await client.from("brandmind_crm_email_drafts").insert({brand_id:brandId,lead_id:leadId,subject,body,created_by:userId}).select("id").single();
+ if(result.error||!result.data)contactBack(brandId,leadId,"failed");
+ revalidatePath("/dashboard/crm");contactBack(brandId,leadId,"saved");
+}
