@@ -1,3 +1,5 @@
+import { getRecordedRetryBlock } from "./uncertain-publish";
+
 export type PublishingRecoveryAction =
   | "retry_publish"
   | "reconnect_account"
@@ -13,6 +15,9 @@ export type PublishingAuthorizationInput = {
 
 export type PublishingRecoveryInput = PublishingAuthorizationInput & {
   targetStatus: string;
+  providerPostId?: string | null;
+  publishedAt?: string | null;
+  lastError?: string | null;
   targetUpdatedAt?: string | null;
 };
 
@@ -72,6 +77,10 @@ export function getPublishingRecoveryGuidance(
   input: PublishingRecoveryInput,
   nowMs = Date.now(),
 ): PublishingRecoveryGuidance {
+  if (input.targetStatus === "failed") {
+    const reason = getRecordedRetryBlock(input);
+    if (reason) return { action: "inspect_stuck_publish", reason, requiresUserApproval: false };
+  }
   const authorization = getPublishingAuthorizationHealth(input, nowMs);
   if (!authorization.usable) {
     return {
