@@ -2,7 +2,7 @@ import Link from "next/link";
 import {createClient} from "@/lib/supabase/server";
 import {getActiveWorkspace,listMyWorkspacesAndBrands} from "@/lib/workspaces/workspace-service";
 import {connectionSlots} from "@/lib/billing/plans";
-import {OFFERS,METER_LABELS,AI_PASS} from "@/lib/billing/arstarcom-offers";
+import {OFFERS,METER_LABELS,AI_PASS,CORE_MODULES,EXTENSION_CATEGORIES} from "@/lib/billing/arstarcom-offers";
 export default async function PlansPage(){
  const supabase=await createClient();
  const {data:claims}=await supabase.auth.getClaims();
@@ -36,9 +36,14 @@ export default async function PlansPage(){
  <div className="rounded-lg border border-slate-200 p-3"><h3 className="text-sm font-semibold">Storage and AI usage</h3><p className="mt-2 text-sm text-slate-600">Live totals are not available yet.</p></div>
  </div></section>
  <section className="rounded-xl border border-slate-200 p-4 sm:p-5"><h2 className="text-lg font-bold">Your extensions</h2><p className="mt-2 text-sm text-slate-600">Purchasing and activation are not available yet. Your existing access remains unchanged.</p>{preferred&&<p className="mt-2 text-xs text-slate-600">Previously saved interest: {preferred.key==="custom"?"Negotiated":preferred.name}. This is not an active extension.</p>}</section>
+ <section aria-label="Free core software" className="rounded-xl border border-slate-200 p-4 sm:p-5">
+ <h2 className="text-lg font-bold">What is included</h2><p className="mt-1 text-sm text-slate-600">The core tools remain free. Additional value is optional. Availability depends on the tools and integrations currently supported.</p>
+ <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[520px] text-left text-sm"><thead><tr className="border-b border-slate-200"><th className="p-2">Tool</th><th className="p-2">Free core</th><th className="p-2">Optional added value</th></tr></thead><tbody>{CORE_MODULES.map(item=><tr key={item.name} className="border-b border-slate-100"><th scope="row" className="p-2 font-semibold">{item.name}</th><td className="p-2">{item.included}</td><td className="p-2 text-slate-600">{item.extra}</td></tr>)}</tbody></table></div>
+ <details className="mt-4 rounded-md border border-slate-200 p-3"><summary className="cursor-pointer text-sm font-semibold">Planned included allowances</summary><p className="mt-2 text-xs text-slate-600">Proposed limits, not active account balances. Your actual access is shown above.</p><dl className="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">{[{label:"Brands",value:"1"},{label:"Social accounts",value:"4"},{label:"Storage",value:"100 MB"},{label:"External AI actions",value:"50 / month"},{label:"Publications",value:"60 / month"}].map(item=><div key={item.label}><dt className="text-xs text-slate-600">{item.label}</dt><dd className="font-semibold">{item.value}</dd></div>)}</dl></details>
+ </section>
  <section id="extensions" aria-label="Optional extensions" className="scroll-mt-6"><h2 className="text-xl font-bold">Explore extensions</h2><p className="mt-1 text-sm text-slate-600">Optional additions, not a requirement to use the software. Planned capabilities are shown for information only.</p>
  <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
- {([{name:"Capacity",description:"More storage, brands and social account slots."},{name:"Intelligence",description:"More AI actions and advanced insights."},{name:"Automation",description:"Recurring workflows and campaign assistance."},{name:"Conversion",description:"Customer management and business growth capabilities."}]).map(item=><article key={item.name} className="rounded-lg border border-slate-200 p-4"><h3 className="font-semibold text-[#0F52BA]">{item.name}</h3><p className="mt-2 text-sm text-slate-700">{item.description}</p><p className="mt-3 text-xs text-slate-600">Not available for purchase yet</p></article>)}
+ {EXTENSION_CATEGORIES.map(item=><article key={item.key} className="rounded-lg border border-slate-200 border-t-[#D4A63A] p-4"><h3 className="font-semibold text-[#0F52BA]">{item.name}</h3><p className="mt-1 text-sm font-medium">{item.benefit}</p><div className="mt-3 space-y-3">{item.items.map(extension=><div key={extension.name} className="border-t border-slate-100 pt-2"><h4 className="text-sm font-semibold">{extension.name}</h4><p className="mt-0.5 text-xs text-slate-600">{extension.description}</p></div>)}</div><p className="mt-3 text-xs text-slate-600">Not available for purchase yet</p></article>)}
  </div>
  <article className="mt-3 rounded-lg border border-slate-200 p-4"><h3 className="font-semibold">AI action extension</h3><p className="mt-1 text-sm">Proposed: ${(AI_PASS.priceCents/100).toFixed(2)} for {AI_PASS.additionalActions} additional actions over {AI_PASS.days} days.</p><p className="mt-2 text-xs text-slate-600">Purchases unavailable.</p></article>
  </section>
