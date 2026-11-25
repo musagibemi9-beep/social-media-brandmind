@@ -1,3 +1,4 @@
+import AppIcon from "@/components/app-icon";
 import Link from "next/link";
 import AccountSecurityPanel from "./security-panel";
 export default function SettingsPage(){
@@ -10,16 +11,16 @@ export default function SettingsPage(){
    </header>
    <div className="bm-settings-layout">
     <section className="bm-settings-security"><AccountSecurityPanel/></section>
-    <aside className="bm-settings-shortcuts" aria-label="Workspace settings shortcuts">
-      <h2>Workspace</h2>
+    <aside className="bm-settings-shortcuts" aria-label="Account settings shortcuts">
+      <h2>Account settings</h2>
       {[
-        {href:"/dashboard/social-accounts",label:"Accounts",icon:"◎",detail:"Social accounts"},
-        {href:"/dashboard/plans",label:"Plans",icon:"◈",detail:"Usage and capacity"},
-        {href:"/dashboard/brands",label:"Brands",icon:"◇",detail:"Brand profiles"},
-        {href:"/dashboard/agents",label:"AI Agents",icon:"✦",detail:"Connected assistants"},
-        {href:"/dashboard/integrations",label:"Integrations",icon:"◎",detail:"Connected tools"},
+        {href:"/dashboard/social-accounts",label:"Social accounts",icon:"users",detail:"Connected profiles"},
+        {href:"/dashboard/plans",label:"Plans",icon:"layout-grid",detail:"Usage and capacity"},
+        {href:"/dashboard/brands",label:"Brands",icon:"layout-grid",detail:"Brand profiles"},
+        {href:"/dashboard/agents",label:"AI Agents",icon:"bot",detail:"Connected assistants"},
+        {href:"/dashboard/integrations",label:"Integrations",icon:"layout-grid",detail:"Connected tools"},
       ].map((item) => <Link key={item.href} href={item.href} className="bm-settings-shortcut">
-        <span className="bm-settings-shortcut-icon" aria-hidden="true">{item.icon}</span>
+        <span className="bm-settings-shortcut-icon" aria-hidden="true"><AppIcon name={item.icon}/></span>
         <span><strong>{item.label}</strong><small>{item.detail}</small></span>
         
       </Link>)}

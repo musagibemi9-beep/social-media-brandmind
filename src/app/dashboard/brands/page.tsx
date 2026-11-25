@@ -1,3 +1,4 @@
+import { brandDisplayStatus } from "@/lib/brand/brand-display-status";
 import Link from "next/link";
 import { createBrandAction } from "./actions";
 import { listMyWorkspacesAndBrands } from "@/lib/workspaces/workspace-service";
@@ -9,9 +10,10 @@ export default async function BrandsPage() {
   const brandIds = [...new Set(workspaces.flatMap((workspace) => workspace.brands.map((brand) => brand.id)))];
   const supabase = await createClient();
   const { data: brandConnections } = brandIds.length
-    ? await supabase.from("social_accounts").select("brand_id,platform,status").in("brand_id", brandIds)
+    ? await supabase.from("social_accounts").select("brand_id,platform,status,metadata").in("brand_id", brandIds)
     : { data: [] };
-  const connections = brandConnections ?? [];
+  const connections = (brandConnections ?? []).filter(account=>!(account.metadata&&typeof account.metadata==="object"&&!Array.isArray(account.metadata)&&(account.metadata as Record<string,unknown>).brandmindArchived===true));
+  const activity = new Set((await Promise.all(brandIds.map(async id=>{const result=await supabase.from("content_items").select("id").eq("brand_id",id).limit(1);return !result.error&&result.data?.length?id:null;}))).filter((id):id is string=>id!==null));
 
   return (
     <main className="bm-brands-page bm-brand-directory min-h-[calc(100vh-4.25rem)] bg-[radial-gradient(circle_at_80%_0%,rgba(124,58,237,.13),transparent_30rem),radial-gradient(circle_at_8%_25%,rgba(34,211,238,.06),transparent_25rem)] px-4 py-6 text-white sm:px-6 lg:px-8 lg:py-8">
@@ -92,7 +94,7 @@ export default async function BrandsPage() {
                             {brand.name.slice(0, 2).toUpperCase()}
                           </div>
                           <span className="rounded-full border border-white/10 bg-white/[0.045] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white/35">
-                            {brand.status==="archived"?"Archived":brand.status==="active"||liveAccounts.length>0?"Active":"Available"}
+                            {brandDisplayStatus(brand.status,liveAccounts.length>0||activity.has(brand.id))}
                           </span>
                         </div>
                         <h3 className="mt-4 text-lg font-semibold text-white/90">{brand.name}</h3>

@@ -198,3 +198,10 @@ body .arstar-plan-studio .ar-note-actions{display:flex;justify-content:flex-end;
 body .arstar-plan-studio .ar-note-dialog button{border:1px solid var(--ar-line);padding:6px 10px;border-radius:5px;color:var(--ar-sapphire)}
 body .arstar-plan-studio .ar-note-dialog button[type="submit"]{background:var(--ar-sapphire);color:#fff;border-color:var(--ar-sapphire)}
 body .arstar-plan-studio .ar-plan-footer{padding:6px 12px;font-size:12px;color:var(--ar-sapphire)}
+
+body .bm-app.arstar-dashboard[data-theme] .ar-plans-compact section[aria-label="Current usage"]{background:var(--p1-surface)!important;border:1px solid var(--p1-border)!important;box-shadow:var(--ar-card-shadow)!important;border-radius:10px!important;padding:12px!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-crm-compact>div,.bm-app.arstar-dashboard[data-theme] .ar-crm-pipeline,.bm-app.arstar-dashboard[data-theme] .ar-crm-columns{min-width:0!important;max-width:100%!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-crm-columns{grid-template-columns:repeat(6,minmax(145px,1fr))!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-crm-column{min-width:0!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-crm-column select{min-width:0!important;max-width:100%!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-agent-instructions summary{padding-block:5px}
