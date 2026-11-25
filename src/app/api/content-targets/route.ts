@@ -34,7 +34,7 @@ export async function POST(request: Request) {
 
     if (!(await requireVerifiedStepUp())) return NextResponse.json({error:"Complete two-factor verification before scheduling.",code:"MFA_STEP_UP_REQUIRED"},{status:403});
 
-    const body = await request.json() as { contentId?: string; socialAccountIds?: unknown[]; scheduledAt?: string | null };
+    const body = await request.json() as { targetId?: string; previousScheduledAt?: string | null; contentId?: string; socialAccountIds?: unknown[]; scheduledAt?: string | null };
     const contentId = typeof body.contentId === "string" ? body.contentId.trim() : "";
     const accountIds = Array.isArray(body.socialAccountIds)
       ? [...new Set(body.socialAccountIds.filter((value): value is string => typeof value === "string" && value.trim().length > 0).map((value) => value.trim()))]
@@ -122,10 +122,24 @@ export async function POST(request: Request) {
       last_error: null,
       updated_at: new Date().toISOString(),
     }));
-    const { data, error } = await supabase
-      .from("content_targets")
-      .upsert(rows, { onConflict: "content_id,social_account_id" })
-      .select("*");
+    const targets = supabase.from("content_targets");
+    let write;
+    if (body.targetId !== undefined) {
+      if (typeof body.targetId !== "string" || !body.targetId || accountIds.length !== 1 || !scheduledAt ||
+          (typeof body.previousScheduledAt !== "string" && body.previousScheduledAt !== null)) {
+        return NextResponse.json({ error: "Refresh the calendar and select one scheduled post." }, { status: 400 });
+      }
+      const move = targets.update({ scheduled_at: scheduledAt, updated_at: rows[0].updated_at })
+        .eq("id", body.targetId).eq("content_id", contentId).eq("social_account_id", accountIds[0])
+        .eq("status", "queued").is("published_at", null).is("provider_post_id", null);
+      write = body.previousScheduledAt === null ? move.is("scheduled_at", null) : move.eq("scheduled_at", body.previousScheduledAt);
+    } else {
+      write = targets.insert(rows);
+    }
+    const { data, error } = await write.select("*");
+    if (error?.code === "23505" || (!error && !data?.length)) {
+      return NextResponse.json({ error: "This destination already exists or has changed. Refresh the calendar to see its current status." }, { status: 409 });
+    }
     if (error) throw new Error(error.message);
 
     const { error: updateError } = await supabase
@@ -156,17 +170,20 @@ export async function DELETE(request: Request) {
 
     const { data: target, error: lookupError } = await supabase
       .from("content_targets")
-      .select("id,content_id,status")
+      .select("id,content_id,status,updated_at")
       .eq("id", targetId)
       .maybeSingle();
     if (lookupError) throw new Error(lookupError.message);
     if (!target) return NextResponse.json({ error: "Scheduled destination not found." }, { status: 404 });
-    if (target.status === "published" || target.status === "publishing") {
-      return NextResponse.json({ error: "Published or currently publishing posts cannot be removed from the calendar." }, { status: 409 });
+    if (target.status !== "queued") {
+      return NextResponse.json({ error: "Only queued posts can be removed from the calendar." }, { status: 409 });
     }
 
-    const { error: deleteError } = await supabase.from("content_targets").delete().eq("id", targetId);
+    const { data: deleted, error: deleteError } = await supabase.from("content_targets").delete()
+      .eq("id", targetId).eq("status", "queued").eq("updated_at", target.updated_at)
+      .eq("attempt_count", 0).is("provider_post_id", null).is("published_at", null).select("id").maybeSingle();
     if (deleteError) throw new Error(deleteError.message);
+    if (!deleted) return NextResponse.json({ error: "This destination changed or has publishing history. Refresh the calendar." }, { status: 409 });
 
     const { data: remaining, error: remainingError } = await supabase
       .from("content_targets")
