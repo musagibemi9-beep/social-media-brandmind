@@ -101,6 +101,9 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
   const [draftFeedback, setDraftFeedback] = useState<"positive" | "negative" | null>(null);
   const [feedbackStatus, setFeedbackStatus] = useState("");
   const hydrated = useRef(false);
+  const [historicalPost,setHistoricalPost]=useState<string|null>(null);
+  const publicationSubmitted=useRef(false);
+  const savedSnapshot=useRef<string|null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const temporaryMediaUrls = useRef<string[]>([]);
 
@@ -164,6 +167,15 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
         if (!brands.some((brand) => brand.id === item.brand_id)) {
           throw new Error("This post is unavailable in the active workspace.");
         }
+        if(!duplicating){
+          const targetResponse=await fetch(`/api/content-targets?contentId=${encodeURIComponent(item.id)}`,{cache:"no-store"});
+          const targetData=await targetResponse.json();
+          if(!targetResponse.ok||!Array.isArray(targetData.targets))throw new Error("Could not verify publishing history. Open the Library and try again.");
+          const hasHistory=targetData.targets.some((target:{status?:string;provider_post_id?:string|null;published_at?:string|null})=>target.status!=="queued"||Boolean(target.provider_post_id)||Boolean(target.published_at));
+          if(hasHistory||["published","partial","publishing","failed"].includes(item.status)){
+            setHistoricalPost(item.id);return;
+          }
+        }
         // Reuse starts a brand-scoped draft. No existing post ID, targets or schedule.
         setDraftId(duplicating ? null : item.id);
         setBrandId(item.brand_id);
@@ -193,6 +205,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
           : new URLSearchParams(window.location.search).get("action") === "publish"
             ? "Post loaded. Review and select the exact destinations before publishing." : "Post loaded.");
       } catch (error) {
+        setBrandId("");
         setStatus(error instanceof Error ? error.message : "Could not load post.");
       } finally {
         hydrated.current = true;
@@ -201,11 +214,13 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
   }, []);
 
   useEffect(() => {
-    if (!hydrated.current || !brandId) return;
+    if (!hydrated.current || !brandId || historicalPost || publicationSubmitted.current) return;
     const uploadedMedia = media.filter((item) => item.status === "uploaded" && /^https?:\/\//i.test(item.url));
     const hasContent = Boolean(title.trim() || caption.trim() || sourceContent.trim() || uploadedMedia.length);
     if (media.some((item) => item.status === "uploading")) return;
     if (!hasContent || loading) return;
+    const snapshot=JSON.stringify([brandId,title,caption,hashtags,sourceContent,sourceUrl,rationale,objective,uploadedMedia.map(item=>item.url),isScheduled,savedScheduleAt]);
+    if(savedSnapshot.current===snapshot)return;
     const timer = window.setTimeout(async () => {
       setAutoSaveState("saving");
       try {
@@ -232,6 +247,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Auto-save failed.");
+        savedSnapshot.current=snapshot;
         setDraftId(data.item.id);
         setAutoSaveState("saved");
       } catch {
@@ -239,7 +255,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
       }
     }, 1200);
     return () => window.clearTimeout(timer);
-  }, [brandId, title, caption, hashtags, sourceContent, sourceUrl, objective, media, draftId, loading, isScheduled, savedScheduleAt]);
+  }, [brandId, title, caption, hashtags, sourceContent, sourceUrl, rationale, objective, media, draftId, loading, isScheduled, savedScheduleAt,historicalPost]);
 
   const brandAccounts = useMemo(
     () => accounts.filter((a) => a.brand_id === brandId),
@@ -445,6 +461,8 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
 
     setLoading(true);
     setPublishingResults(null);
+    // Do not let draft autosave rewrite the record after a possibly delivered request.
+    publicationSubmitted.current=true;
     setStatus("Submitting to selected provider accounts…");
     if (!publishRequestKey.current) publishRequestKey.current = crypto.randomUUID();
     try {
@@ -526,6 +544,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
     setStatus(`Scheduled for ${new Date(scheduleAt).toLocaleString()}. This post will publish automatically when the scheduler runs.`);
   }
   async function saveDraft() {
+    if(publicationSubmitted.current){setStatus("Check Publishing before editing this submitted post.");return;}
     if (isScheduled) {
       setStatus("This post is already scheduled. Use Schedule for later to update its publishing time.");
       return;
@@ -583,7 +602,11 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
     setAutoSaveState("idle"); setStatus("");
     setPreviewPlatform("instagram");
     publishRequestKey.current = null;
+    publicationSubmitted.current=false;
+    savedSnapshot.current=null;
   }
+
+  if(historicalPost)return <section className="bm-oh-panel p-5"><h1 className="text-xl font-semibold">Post history</h1><p className="mt-2 text-sm">This post has publishing history. Create a copy to edit it, or review its destinations in Publishing.</p><div className="mt-4 flex flex-wrap gap-4"><Link href={"/dashboard/content-studio?duplicateFrom="+encodeURIComponent(historicalPost)} className="rounded bg-[#0F52BA] px-3 py-2 text-white">Create a copy</Link><Link href="/dashboard/publishing/recovery">Publishing</Link><Link href="/dashboard/content">Library</Link></div></section>;
 
   if (!brands.length) {
     return (
