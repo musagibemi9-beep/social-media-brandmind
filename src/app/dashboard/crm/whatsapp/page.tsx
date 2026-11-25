@@ -27,7 +27,7 @@ export default async function WhatsAppSetupPage({searchParams}:{searchParams:Pro
     .eq("brand_id",brand.id).order("created_at",{ascending:false}).limit(20)
   :{data:[],error:null};
  const verifiedConnections=(connectionRows??[]).filter(item=>item.status==="connected"&&item.verified_at);
- return <main className="min-h-screen bg-[#f7f8fa] px-4 py-7 text-slate-900 sm:px-7">
+ return <main className="ar-crm-compact min-h-screen bg-[#f7f8fa] px-4 py-7 text-slate-900 sm:px-7">
    <div className="mx-auto max-w-4xl space-y-5">
     <header className="border-b border-slate-200 pb-4">
      <Link href="/dashboard/crm" className="text-xs font-semibold text-blue-700">CRM</Link>
@@ -40,9 +40,9 @@ export default async function WhatsAppSetupPage({searchParams}:{searchParams:Pro
        
        <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm" role="status">
         <p className="font-semibold">{connectionError?"Connection status unavailable":verifiedConnections.length?`${verifiedConnections.length} verified WhatsApp number${verifiedConnections.length===1?"":"s"}`:"No verified WhatsApp business number connected"}</p>
-        {verifiedConnections.length>0?<ul className="mt-2 space-y-1 text-slate-700">{verifiedConnections.map(item=><li key={item.id}>{item.display_phone_number||"Verified business number"} — Connected to {brand.name}</li>)}</ul>:<p className="mt-1 text-slate-600">A successful Meta API test does not connect a business number to BrandMind. Customer messaging stays disabled until approved and tested.</p>}
+        {verifiedConnections.length>0?<ul className="mt-2 space-y-1 text-slate-700">{verifiedConnections.map(item=><li key={item.id}>{item.display_phone_number||"Verified business number"} — Connected to {brand.name}</li>)}</ul>:<p className="mt-1 text-slate-600">Connect and verify your business number.</p>}
        </div>
-       <Link href={"/dashboard/crm/whatsapp/inbox?brand="+encodeURIComponent(brand.id)}
+       <Link href={"/dashboard/crm/inbox?brand="+encodeURIComponent(brand.id)}
         className="mt-3 inline-block rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-blue-800">
          Inbox
        </Link>
@@ -51,7 +51,7 @@ export default async function WhatsAppSetupPage({searchParams}:{searchParams:Pro
           className={"rounded-md border px-3 py-2 text-xs "+(brand.id===item.id?"bg-blue-50 border-blue-300":"bg-white border-slate-300")}>{item.name}</Link>)}</nav>}
       </section>
       <details className="rounded-md border border-slate-200 bg-white p-5">
-       <summary className="cursor-pointer font-semibold">Technical readiness (administrator diagnostics)</summary>
+       <summary className="cursor-pointer font-semibold">Connection help</summary>
        <dl className="mt-3 divide-y divide-slate-100 text-sm">
         {([
           ["Meta webhook verification token",setup.webhookConfigured?"Configured":"Missing"],
@@ -68,11 +68,11 @@ export default async function WhatsAppSetupPage({searchParams}:{searchParams:Pro
       </details>
       <section className="rounded-md border border-slate-200 bg-white p-5">
        <h2 className="font-semibold">Connect WhatsApp Business</h2>
-       <p className="mt-2 text-sm text-slate-700">Select Connect and approve access in Meta’s secure window. Customers do not need to configure webhooks or developer credentials.</p>
+       <p className="mt-2 text-sm text-slate-700">Approve access in Meta.</p>
        <div className="mt-3">{setup.embeddedSignupAvailable&&storageAvailable
         ?<WhatsAppEmbeddedSignupButton brandId={brand.id}/>
-        :<p className="text-sm text-slate-700">Connection is not active yet. The required Meta business settings and inbox database must be verified first. Your existing WhatsApp number is unaffected.</p>}</div>
-       <details className="mt-5 rounded-md border border-slate-200 p-3 text-sm text-slate-700"><summary className="cursor-pointer font-semibold">What happens after approval?</summary><p className="mt-2">BrandMind verifies the business-number mapping, secure inbox delivery and permitted messaging before enabling live customer conversations. Some businesses may need additional Meta approval.</p></details>
+        :<p className="text-sm text-slate-700">Connection unavailable.</p>}</div>
+       <details className="mt-5 rounded-md border border-slate-200 p-3 text-sm text-slate-700"><summary className="cursor-pointer font-semibold">Help with connecting</summary><p className="mt-2">Meta approval and verification may be required.</p></details>
       </section>
     </>}
    </div>

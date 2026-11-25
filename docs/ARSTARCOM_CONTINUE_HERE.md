@@ -78,3 +78,6 @@ User reconfirmed original CRM scope (Master Strategy sections 03, 07, 08): overv
 
 ## Session — CRM contact activity and private email drafts
 Previous 03a661e READY. Applied additive migration 20261125065409, RLS confirmed on both contact events and email drafts. Added contact detail editing, notes, opt-out record, related tasks and author-private draft editing/list. No outbound messaging, no invented contacts, no provider activation. Contact permissions unverified by default. Opt-out blocks draft actions at server; production send system absent. Remaining CRM roadmap and authenticated tests open.
+
+## Session — Unified inbox increment
+Previous 4a70ad0 READY. New canonical CRM inbox with compact responsive conversation list, filters, pagination, direct selected conversation retrieval, read-only thread and linked lead/contact panel. Legacy inbox redirects. Uses existing verified WhatsApp records and brand-scoped RLS. No live provider activation, sends or invented channel connections; no new schema. Authentication, interaction and receipt testing remain pending. CRM roadmap updated.

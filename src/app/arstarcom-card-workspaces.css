@@ -253,3 +253,33 @@ body .bm-app.arstar-dashboard[data-theme] .ar-contact-profile summary{cursor:poi
 body .bm-app.arstar-dashboard[data-theme] .ar-contact-profile p{font-size:13px;overflow-wrap:anywhere;white-space:pre-wrap}
 body .bm-app.arstar-dashboard[data-theme] .ar-contact-permission{padding:7px;margin:7px 0;border:1px solid var(--p1-border);border-radius:6px}
 body .bm-app.arstar-dashboard[data-theme] .ar-contact-permission[data-blocked=true]{border-color:var(--ar-gold);font-weight:700}
+
+/* Unified inbox shell: only authorized existing WhatsApp records, no simulated channels. */
+body .bm-app.arstar-dashboard[data-theme] .ar-unified-inbox{display:grid;gap:10px;align-content:start;min-width:0}
+body .bm-app.arstar-dashboard[data-theme] .ar-unified-inbox .ar-simple-header{margin:0!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-inbox-account-row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+body .bm-app.arstar-dashboard[data-theme] .ar-inbox-account-row nav{display:flex;gap:5px;flex-wrap:wrap}
+body .bm-app.arstar-dashboard[data-theme] .ar-inbox-account-row nav a,.bm-app.arstar-dashboard[data-theme] .ar-inbox-filters a{padding:5px 8px;border-radius:6px;font-size:12px;color:var(--p1-blue)!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-inbox-account-row nav a[aria-current="page"],.bm-app.arstar-dashboard[data-theme] .ar-inbox-filters a[aria-current="page"]{background:var(--ar-sapphire)!important;color:#fff!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-inbox-channel{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--p1-text)}
+body .bm-app.arstar-dashboard[data-theme] .ar-inbox-channel small{color:var(--p1-copy);border:1px solid var(--p1-border);border-radius:5px;padding:3px 6px}
+body .bm-app.arstar-dashboard[data-theme] .ar-inbox-layout{display:grid;grid-template-columns:minmax(210px,265px) minmax(0,1fr) minmax(145px,210px);gap:8px;min-width:0;min-height:calc(100dvh - 215px)}
+body .bm-app.arstar-dashboard[data-theme] .ar-inbox-layout>section{padding:9px!important;min-width:0;display:flex;flex-direction:column;gap:8px;margin:0!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-inbox-panel-title{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--p1-border);padding:5px 0 8px}
+body .bm-app.arstar-dashboard[data-theme] .ar-inbox-panel-title h2{font-size:14px;font-weight:700;color:var(--p1-blue)!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-inbox-filters{display:flex;flex-wrap:wrap;gap:3px;text-transform:capitalize}
+body .bm-app.arstar-dashboard[data-theme] .ar-inbox-conversations{overflow:auto;max-height:calc(100dvh - 330px);min-height:80px}
+body .bm-app.arstar-dashboard[data-theme] .ar-inbox-row{display:flex;align-items:flex-start;gap:6px;padding:8px 5px;border-bottom:1px solid var(--p1-border);border-radius:6px;color:var(--p1-text)!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-inbox-row[aria-current="page"]{background:var(--p1-soft);border-left:3px solid var(--ar-sapphire)}
+body .bm-app.arstar-dashboard[data-theme] .ar-inbox-row>div{min-width:0;flex:1;display:grid;gap:3px;overflow-wrap:anywhere}
+body .bm-app.arstar-dashboard[data-theme] .ar-inbox-row strong{font-size:12px}
+body .bm-app.arstar-dashboard[data-theme] .ar-inbox-row small,.bm-app.arstar-dashboard[data-theme] .ar-inbox-layout small{font-size:11px;color:var(--p1-copy)!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-inbox-avatar{width:28px;height:28px;display:grid;place-items:center;background:var(--ar-sapphire);color:#fff;border-radius:6px;flex-shrink:0}
+body .bm-app.arstar-dashboard[data-theme] .ar-inbox-pagination,.bm-app.arstar-dashboard[data-theme] .ar-inbox-thread-footer{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-top:auto;padding-top:8px;border-top:1px solid var(--p1-border);font-size:12px}
+body .bm-app.arstar-dashboard[data-theme] .ar-inbox-conversation-panel .ar-message-list{max-height:calc(100dvh - 330px);min-height:100px}
+body .bm-app.arstar-dashboard[data-theme] .ar-inbox-empty{padding:10px 4px;display:grid;gap:8px;color:var(--p1-copy)!important;font-size:12px}
+body .bm-app.arstar-dashboard[data-theme] .ar-inbox-contact-panel{font-size:12px;overflow-wrap:anywhere}
+body .bm-app.arstar-dashboard[data-theme] .ar-inbox-contact-panel h3{font-size:13px;font-weight:700;margin-top:6px;color:var(--p1-blue)}
+body .bm-app.arstar-dashboard[data-theme] .ar-inbox-contact-panel a{color:var(--p1-blue)!important;display:grid;gap:3px;padding:5px;border:1px solid var(--p1-border);border-radius:5px}
+@media(max-width:1100px){body .bm-app.arstar-dashboard[data-theme] .ar-inbox-layout{grid-template-columns:minmax(180px,230px) minmax(0,1fr)}body .bm-app.arstar-dashboard[data-theme] .ar-inbox-contact-panel{grid-column:1/-1}}
+@media(max-width:640px){body .bm-app.arstar-dashboard[data-theme] .ar-inbox-layout{grid-template-columns:minmax(0,1fr)}body .bm-app.arstar-dashboard[data-theme] .ar-inbox-conversations{max-height:220px}body .bm-app.arstar-dashboard[data-theme] .ar-inbox-conversation-panel .ar-message-list{max-height:380px}}

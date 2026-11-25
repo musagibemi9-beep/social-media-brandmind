@@ -4,7 +4,7 @@ export type CrmView="overview"|"leads"|"contacts"|"customers"|"inbox"|"followups
 export function crmHref(view:CrmView,brandId?:string){
  const params=new URLSearchParams();
  if(brandId)params.set("brand",brandId);
- if(view==="inbox")return "/dashboard/crm/whatsapp/inbox"+(params.size?"?"+params.toString():"");
+ if(view==="inbox")return "/dashboard/crm/inbox"+(params.size?"?"+params.toString():"");
  if(view!=="overview")params.set("view",view);
  return "/dashboard/crm"+(params.size?"?"+params.toString():"");
 }
