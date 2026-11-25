@@ -11,7 +11,7 @@ export default function AgentHubPage() {
           
         </header>
         <AgentSetupGuide/>
-        <div className="ar-inline-actions"><Link href="/ideation-studio">Plan Studio</Link><Link href="/dashboard/content-studio">Content Studio</Link><Link href="/dashboard/plans">Usage</Link></div>
+        <div className="ar-inline-actions"><Link href="/support">Contact support</Link></div>
       </div>
     </main>
   );

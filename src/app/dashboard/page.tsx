@@ -60,7 +60,7 @@ export default async function DashboardPage() {
   return (
     <div className="bm-operational-home">
       <div className="bm-oh-heading">
-        <div><h1>Overview</h1><p>{activeWorkspace?.name ?? "Workspace"}</p></div>
+        <div><h1>Overview</h1></div>
         <Link className="bm-oh-primary" href="/dashboard/content-studio">+ New post</Link>
       </div>
       <section className="ar-quick-tools" aria-label="Quick tools">{[{label:"Create post",href:"/dashboard/content-studio"},{label:"Plan Studio",href:"/ideation-studio"},{label:"Design Studio",href:"/dashboard/design-studio"},{label:"Analytics",href:"/dashboard/analytics"}].map(tool=><Link className="ar-tool-tile" key={tool.href} href={tool.href}><strong>{tool.label}</strong></Link>)}<Link className="ar-all-tools" href="/dashboard/tools">All tools</Link></section>

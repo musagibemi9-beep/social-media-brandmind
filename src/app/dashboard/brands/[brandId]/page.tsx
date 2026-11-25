@@ -10,9 +10,9 @@ export default async function BrandBrainPage({ params }: { params: Promise<{ bra
   return (
     <main className="bm-brand-detail-page min-h-[calc(100vh-4.25rem)] bg-[radial-gradient(circle_at_78%_0%,rgba(124,58,237,.12),transparent_30rem),radial-gradient(circle_at_8%_20%,rgba(34,211,238,.05),transparent_25rem)] px-4 py-6 text-white sm:px-6 lg:px-8 lg:py-8">
       <div className="mx-auto max-w-[1480px]">
-        <Link href="/dashboard/brands" className="text-xs font-semibold text-white/35 transition hover:text-white/70">← Brand portfolio</Link>
+        <Link href="/dashboard/brands" className="text-xs font-semibold text-white/35 transition hover:text-white/70">Brands</Link>
         <header className="bm-brand-detail-hero mt-6 flex flex-wrap items-start justify-between gap-5 rounded-[30px] border border-white/[0.08] bg-[linear-gradient(135deg,rgba(124,58,237,.16),rgba(255,255,255,.025)_48%,rgba(34,211,238,.06))] p-6 shadow-[0_28px_90px_rgba(0,0,0,.2)] sm:p-8">
-          <div><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-violet-200/35">Brand Brain</p><h1 className="mt-2 text-3xl font-semibold tracking-[-0.045em] sm:text-4xl">{brand.name}</h1><div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-white/35"><span className="rounded-full border border-white/10 bg-white/[0.045] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white/40">{brand.status}</span>{brand.website_url && <span>{brand.website_url}</span>}</div></div>
+          <div><h1 className="mt-2 text-3xl font-semibold tracking-[-0.045em] sm:text-4xl">{brand.name}</h1><div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-white/35"><span className="rounded-full border border-white/10 bg-white/[0.045] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white/40">{brand.status==="archived"?"Archived":"Available"}</span>{brand.website_url && <span>{brand.website_url}</span>}</div></div>
           <div className="bm-brand-health-meter rounded-2xl border border-white/[0.08] bg-white/[0.035] px-5 py-4 shadow-[0_18px_50px_rgba(0,0,0,.14)]">
             <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/30">Brand readiness</p>
             <p className="mt-1 text-3xl font-bold text-white/90">{completeness.overall}%</p>

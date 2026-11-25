@@ -1,4 +1,6 @@
 "use client";
+import AppIcon from "@/components/app-icon";
+
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -252,14 +254,14 @@ export default function DashboardShell({
           <div className="bm-workspace-area px-2 pb-2">
             <div className="bm-workspace-switcher rounded-2xl border border-white/[0.09] bg-gradient-to-br from-white/[0.065] to-white/[0.02] p-3.5 shadow-[0_14px_40px_rgba(0,0,0,.18)]">
               <div className="flex items-center justify-between">
-                <p className="bm-workspace-label text-[9px] font-bold uppercase tracking-[0.18em] text-white/35">Workspace</p>
+                <p className="bm-workspace-label text-[9px] font-bold uppercase tracking-[0.18em] text-white/35">Brands</p>
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 shadow-[0_0_12px_rgba(110,231,183,.7)]" />
               </div>
               <select
                 value={activeWorkspaceId}
                 disabled={switching}
                 onChange={(event) => switchWorkspace(event.target.value)}
-                className="bm-workspace-select mt-1.5 w-full appearance-none rounded-lg bg-transparent pr-5 text-sm font-semibold text-white outline-none focus-visible:ring-2 focus-visible:ring-violet-300/70" aria-label="Switch workspace or brand"
+                className="bm-workspace-select mt-1.5 w-full appearance-none rounded-lg bg-transparent pr-5 text-sm font-semibold text-white outline-none focus-visible:ring-2 focus-visible:ring-violet-300/70" aria-label="Switch brand group"
               >
                 {workspaces.map((workspace) => (
                   <option key={workspace.id} value={workspace.id} className="bg-[#11131a] text-white">{workspace.name}</option>
@@ -272,7 +274,7 @@ export default function DashboardShell({
 
           <nav className="bm-scrollbar bm-dock-navigation flex-1 overflow-y-auto px-2 pb-2">
             <NavGroup>
-              <SectionLabel>Workspace</SectionLabel>
+              <SectionLabel>Settings</SectionLabel>
               <div className="mt-2">
               {contextNavigation.map((item) => (
                 <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} />
@@ -285,7 +287,7 @@ export default function DashboardShell({
             </NavGroup>
 
             <div className="mt-7">
-              <SectionLabel>Workspace</SectionLabel>
+              <SectionLabel>Settings</SectionLabel>
               <div className="mt-2 space-y-1">
                 {workspaceNavigation.map((item) => (
                   <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} compact />
@@ -313,10 +315,10 @@ export default function DashboardShell({
         <div className="min-w-0 flex-1">
           <header className="bm-topbar sticky top-0 z-30 border-b border-white/[0.07] bg-[#08090c]/78 shadow-[0_8px_32px_rgba(0,0,0,.16)] backdrop-blur-2xl">
             <div className="bm-topbar-inner flex h-[48px] items-center gap-3 px-4 sm:px-5 lg:px-7">
-              <button type="button" onClick={() => setMobileOpen(true)} aria-label="Open navigation" aria-expanded={mobileOpen} className="bm-mobile-menu rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-sm text-white/70 transition hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80 lg:hidden">☰</button>
+              <button type="button" onClick={() => setMobileOpen(true)} aria-label="Open navigation" aria-expanded={mobileOpen} className="bm-mobile-menu rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-sm text-white/70 transition hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80 lg:hidden"><AppIcon name="menu"/></button>
               <button type="button" onClick={() => setSearchOpen(true)} className="bm-mobile-search lg:hidden" aria-label="Search pages and channels"><NavSymbol name="Search" /></button>
               <div className="bm-topbar-context hidden min-w-0 items-center gap-3 lg:flex">
-                <span className="bm-topbar-breadcrumb text-xs text-white/30">Workspace</span>
+                <span className="bm-topbar-breadcrumb text-xs text-white/30">Brand</span>
                 <span className="h-1 w-1 rounded-full bg-white/20" />
                 <span className="max-w-[260px] truncate text-sm font-medium text-white/80">{activeWorkspaceName}</span>
               </div>
@@ -361,7 +363,7 @@ export default function DashboardShell({
                 </div>
                 <div className="relative hidden sm:block">
                   <button type="button" aria-expanded={notificationsOpen} aria-haspopup="dialog" onClick={() => setNotificationsOpen((open) => !open)} className="relative rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2 text-sm text-white/55 transition hover:border-white/15 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80" aria-label="Workspace notifications"><NavSymbol name="Alerts" /><span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-cyan-300" /></button>
-                  {notificationsOpen && <div role="dialog" aria-label="Workspace status" className="absolute right-0 top-[calc(100%+10px)] z-[80] w-[min(88vw,320px)] rounded-2xl border border-white/10 bg-[#101219] p-4 shadow-[0_24px_70px_rgba(0,0,0,.45)]"><div className="flex items-center justify-between"><p className="text-sm font-semibold text-white">Workspace status</p><button type="button" onClick={() => setNotificationsOpen(false)} className="rounded-md px-2 py-1 text-white/40 hover:bg-white/5" aria-label="Close notifications">×</button></div><div className="mt-3 flex gap-3 rounded-xl border border-white/[0.07] bg-white/[0.025] p-3"><span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-cyan-300" /><div><p className="text-xs font-semibold text-white/80">{visibleAccounts.length} connected channel{visibleAccounts.length===1?"":"s"}</p><p className="mt-1 text-[11px] leading-5 text-white/40">{visibleAccounts.length ? "" : "Connect an account."}</p><Link href={accountsUrl} onClick={() => setNotificationsOpen(false)} className="mt-2 inline-flex text-[11px] font-semibold text-cyan-200 hover:text-white">Accounts</Link></div></div><p className="mt-3 text-[10px] leading-4 text-white/25"></p></div>}
+                  {notificationsOpen && <div role="dialog" aria-label="Workspace status" className="absolute right-0 top-[calc(100%+10px)] z-[80] w-[min(88vw,320px)] rounded-2xl border border-white/10 bg-[#101219] p-4 shadow-[0_24px_70px_rgba(0,0,0,.45)]"><div className="flex items-center justify-between"><p className="text-sm font-semibold text-white">Workspace status</p><button type="button" onClick={() => setNotificationsOpen(false)} className="rounded-md px-2 py-1 text-white/40 hover:bg-white/5" aria-label="Close notifications"><AppIcon name="x"/></button></div><div className="mt-3 flex gap-3 rounded-xl border border-white/[0.07] bg-white/[0.025] p-3"><span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-cyan-300" /><div><p className="text-xs font-semibold text-white/80">{visibleAccounts.length} connected channel{visibleAccounts.length===1?"":"s"}</p><p className="mt-1 text-[11px] leading-5 text-white/40">{visibleAccounts.length ? "" : "Connect an account."}</p><Link href={accountsUrl} onClick={() => setNotificationsOpen(false)} className="mt-2 inline-flex text-[11px] font-semibold text-cyan-200 hover:text-white">Accounts</Link></div></div><p className="mt-3 text-[10px] leading-4 text-white/25"></p></div>}
                 </div>
                 <Link href="/dashboard/content-studio" className="bm-action-primary bm-top-create bm-primary-button rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 shadow-[0_8px_30px_rgba(255,255,255,.08)] transition hover:-translate-y-0.5 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#08090c]">
                   + New post
@@ -427,7 +429,7 @@ export default function DashboardShell({
             <nav className="bm-scrollbar flex-1 overflow-y-auto px-4 py-5">
               <NavGroup>{contextNavigation.map((item) => <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} onClick={closeMobile} />)}</NavGroup><details className="mt-3 px-2" open={moreOpen} onToggle={(event)=>setMoreOpen(event.currentTarget.open)}><summary className="cursor-pointer rounded-xl px-3 py-2 text-xs text-white/70">Studios & tools</summary><div className="mt-2">{advancedNavigation.map(item=><NavItem key={item.href} {...item} active={isActive(pathname,item.href)} onClick={closeMobile}/>)}</div></details>
               <div className="ar-mobile-account-summary"><span>Connected accounts: {visibleAccounts.length}</span></div>
-              <div className="mt-7"><SectionLabel>Workspace</SectionLabel><div className="mt-2 space-y-1">{workspaceNavigation.map((item) => <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} compact onClick={closeMobile} />)}</div></div>
+              <div className="mt-7"><SectionLabel>Settings</SectionLabel><div className="mt-2 space-y-1">{workspaceNavigation.map((item) => <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} compact onClick={closeMobile} />)}</div></div>
             </nav>
             <div className="border-t border-white/[0.07] p-4"><p className="truncate text-xs text-white/45">{email}</p><form action="/auth/signout" method="post" className="mt-3"><button type="submit" className="w-full rounded-xl border border-white/10 px-3 py-2 text-sm font-semibold text-white/70">Sign out</button></form></div>
           </aside>
@@ -438,6 +440,8 @@ export default function DashboardShell({
 }
 
 function NavSymbol({ name }: { name: string }) {
+  if(name==="CRM")return <AppIcon name="users"/>;
+  if(name==="Social history")return <AppIcon name="layout-grid"/>;
   const common = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   const shapes: Record<string, React.ReactNode> = {
     "All tools": <><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></>,

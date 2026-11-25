@@ -23,7 +23,7 @@ export default async function BrandsPage() {
             <div className="bm-brand-hero-stats">
               <span><strong>{brandIds.length}</strong> brands</span>
               <span><strong>{connections.filter((account) => account.status === "connected").length}</strong> linked channels</span>
-              <span><strong>{workspaces.length}</strong> workspaces</span>
+              
             </div>
 
           </div>
@@ -92,11 +92,11 @@ export default async function BrandsPage() {
                             {brand.name.slice(0, 2).toUpperCase()}
                           </div>
                           <span className="rounded-full border border-white/10 bg-white/[0.045] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white/35">
-                            {brand.status}
+                            {brand.status==="archived"?"Archived":brand.status==="active"||liveAccounts.length>0?"Active":"Available"}
                           </span>
                         </div>
                         <h3 className="mt-4 text-lg font-semibold text-white/90">{brand.name}</h3>
-                        <p className="bm-brand-workspace-name">{workspace.name}</p>
+                        
                         {brand.website_url && <p className="mt-1 truncate text-sm text-white/30">{brand.website_url}</p>}
                         <div className="bm-brand-connection-line">
                           <span>{liveAccounts.length} linked account{liveAccounts.length === 1 ? "" : "s"}</span>

@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import AppIcon from "@/components/app-icon";
+
 
 const MCP_ENDPOINT = "https://social-media-brandmind.vercel.app/api/mcp";
 type ProviderId = "chatgpt" | "claude" | "gemini";
@@ -88,45 +90,43 @@ export default function AgentSetupGuide() {
       <div className="bm-agent-heading">
         <div><h2>Choose your AI</h2>
           </div>
-        <span className="bm-agent-setup-note">Connection requires your approval</span>
+        <span className="bm-agent-setup-note">Authorization required</span>
       </div>
       <div className="bm-agent-provider-grid" role="group" aria-label="AI assistant">
         {providers.map((option) => (
           <button type="button" key={option.id} className="bm-agent-provider"
             data-provider={option.id} aria-pressed={selected === option.id}
             onClick={() => { setSelected(option.id); setCopied(false); setError(""); }}>
-            <span className="bm-agent-provider-icon" aria-hidden="true">{option.initial}</span>
-            <strong>{option.name}</strong><small>{option.availability}</small>
+            <span className="bm-agent-provider-icon"><AppIcon name={option.id==="chatgpt"?"bot":option.id==="claude"?"message-circle":"terminal"} size={22}/></span>
+            <strong>{option.name}</strong>{option.id==="gemini"&&<small>CLI</small>}
             <span className="bm-agent-select-action">{selected === option.id ? "Selected" : "Choose"}</span>
           </button>
         ))}
       </div>
       <div className="bm-agent-guide-layout">
         <div className="bm-agent-guide-main">
-          <div className="bm-agent-guide-heading"><span className="bm-agent-guide-icon" aria-hidden="true">{provider.initial}</span>
-            <div><p>SETUP GUIDE</p><h3>{provider.label}</h3></div></div>
-          <ol className="bm-agent-steps">
+          <div className="bm-agent-guide-heading"><span className="bm-agent-guide-icon"><AppIcon name="bot"/></span>
+            <div><h3>{provider.label}</h3></div></div>
+          <details className="ar-agent-instructions"><summary>Connection instructions</summary><ol className="bm-agent-steps">
             {provider.steps.map((step, index) => (
               <li key={step}><span className="bm-agent-step-number">{index + 1}</span><span>{step}</span></li>
             ))}
-          </ol>
+          </ol><p className="bm-agent-caution">{provider.caution}</p></details>
           <div className="bm-agent-guide-actions">
             <a href={provider.home} target="_blank" rel="noopener noreferrer" className="bm-agent-open-link">Open {provider.name}</a>
             <a href={provider.guide} target="_blank" rel="noopener noreferrer" className="bm-agent-doc-link">Setup guide</a>
           </div>
-          <p className="bm-agent-caution">{provider.caution}</p>
         </div>
         <aside className="bm-agent-endpoint-box">
-          <p className="bm-agent-kicker">CONNECTION ADDRESS</p>
-          <h3>Copy your connection address</h3>
-          <p>Paste this into your AI client's remote MCP connector settings when prompted.</p>
+          
+          <h3>Connection address</h3>
+          
           <div className="bm-agent-endpoint-row">
             <input aria-label="ARSTARCOM connection address" value={MCP_ENDPOINT} readOnly onFocus={(event) => event.currentTarget.select()}/>
-            <button type="button" onClick={() => void copyEndpoint()}>{copied ? "Copied ✓" : "Copy"}</button>
+            <button type="button" onClick={() => void copyEndpoint()}>{copied ? "Copied" : "Copy"}</button>
           </div>
           {error && <p role="alert" className="bm-agent-copy-error">{error}</p>}
-          <p className="bm-agent-safe-note">Never paste passwords, access tokens, or private API keys into this page.</p>
-          <p className="bm-agent-safe-note">Opening an AI website does not automatically connect it. Complete the sign-in and authorization there.</p>
+          <details className="ar-agent-instructions"><summary>Connection help</summary><p className="bm-agent-safe-note">Authorize in your AI app. Never paste passwords or API keys here.</p><a href="/support">Contact support</a></details>
         </aside>
       </div>
     </section>
