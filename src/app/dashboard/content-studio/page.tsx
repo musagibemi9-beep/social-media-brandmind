@@ -3,6 +3,7 @@ import { listMyWorkspacesAndBrands, getActiveWorkspace } from "@/lib/workspaces/
 import ContentStudio from "./studio";
 import {drivePickerConfig} from "@/lib/integrations/drive-picker-config";
 import {dropboxPickerConfig} from "@/lib/integrations/dropbox-picker-config";
+import {oneDrivePickerConfig} from "@/lib/integrations/onedrive-config";
 import Link from "next/link";
 
 export default async function ContentStudioPage({searchParams}:{searchParams:Promise<{brandId?:string;contentId?:string;duplicateFrom?:string}>}) {
@@ -16,5 +17,5 @@ export default async function ContentStudioPage({searchParams}:{searchParams:Pro
   const { data: accounts } = brandIds.length
     ? await supabase.from("social_accounts").select("id,brand_id,platform,account_name,username,status,provider_account_id,metadata").in("brand_id", brandIds).eq("status", "connected").order("created_at", { ascending: false })
     : { data: [] };
-  return <ContentStudio key={[params.brandId,params.contentId,params.duplicateFrom,activeWorkspace?.id].join(":")} initialBrandId={params.brandId} driveConfig={drivePickerConfig(activeWorkspace?.id)} dropboxConfig={dropboxPickerConfig(activeWorkspace?.id)} brands={brands} accounts={(accounts??[]).filter(account=>!(account.metadata&&typeof account.metadata==="object"&&!Array.isArray(account.metadata)&&(account.metadata as Record<string,unknown>).brandmindArchived===true))} youtubePublishingEnabled={process.env.YOUTUBE_PUBLISHING_ENABLED === "true"} />;
+  return <ContentStudio key={[params.brandId,params.contentId,params.duplicateFrom,activeWorkspace?.id].join(":")} initialBrandId={params.brandId} driveConfig={drivePickerConfig(activeWorkspace?.id)} dropboxConfig={dropboxPickerConfig(activeWorkspace?.id)} oneDriveConfig={oneDrivePickerConfig(activeWorkspace?.id)} brands={brands} accounts={(accounts??[]).filter(account=>!(account.metadata&&typeof account.metadata==="object"&&!Array.isArray(account.metadata)&&(account.metadata as Record<string,unknown>).brandmindArchived===true))} youtubePublishingEnabled={process.env.YOUTUBE_PUBLISHING_ENABLED === "true"} />;
 }
