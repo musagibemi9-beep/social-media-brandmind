@@ -59,3 +59,25 @@
 .stage::after {content:"";position:absolute;left:6%;bottom:9%;width:65%;height:8%;border-radius:50%;background:#0c2c5b40;filter:blur(10px);pointer-events:none;}
 .stage .world {width:68%;justify-self:start;margin-left:4%;align-self:end;margin-bottom:14%;z-index:2;}
 @media(max-width:760px){.hero{padding-top:24px}.stage{aspect-ratio:1.28}.orbit{width:58%;right:4%}.stage .world{width:65%;margin-bottom:12%}}
+
+.cameraTrack { position:relative; background:#081937; color:white; }
+.cameraStage { position:relative; overflow:clip; isolation:isolate; }
+.cameraFrame.chapter { position:relative; z-index:1; border:0; }
+.cameraFrame .chapterCopy h2,.cameraFrame .chapterCopy p { color:white; }
+.cameraFrame .chapterCopy h2 { max-width:12ch; }
+.cameraFrame .chapterCopy .benefitSecondary { color:#c8d8ef; }
+.cameraFrame .featureArt,.cameraFrame .calendar { border:1px solid #adcbf0; box-shadow:0 2px 0 #6683a3,0 8px 0 -3px #294a72,0 20px 55px #02091380; }
+.galleryField { position:absolute; inset:-7%; pointer-events:none; overflow:hidden; }
+.galleryField i { position:absolute; width:3px;height:3px;border-radius:50%;background:#819bc7; }
+.galleryField i:nth-child(3n) { width:5px;height:5px;background:#d4a63a; }
+.galleryField i:nth-child(4n) { width:2px;height:2px;background:white; }
+@media(min-width:800px) and (min-height:560px) and (prefers-reduced-motion:no-preference) {
+ .page[data-motion="on"] .cameraTrack { min-height:165svh; }
+ .page[data-motion="on"] .cameraStage { position:sticky;top:0;height:100svh;perspective:1300px; }
+ .cameraStage .cameraFrame { height:100%;padding-block:4vh;box-sizing:border-box; }
+ .cameraFrame .featureArt,.cameraFrame .publishVisual { transform:perspective(1150px) translate3d(calc((1 - var(--camera-travel,0))*3vw),0,calc(var(--camera-travel,0)*95px)) rotateY(calc(-11deg + var(--camera-travel,0)*16deg)); }
+ .cameraFrame .chapterCopy { transform:translateY(calc(var(--camera-travel,0)*-32px)); }
+ .galleryField { transform:translate3d(0,calc(var(--camera-travel,0)*-30px),-60px) scale(1.13); }
+ .cameraFrame .featureArt img { max-height:70svh;object-fit:contain; }
+}
+@media(max-width:799px) { .cameraFrame.chapter {padding-block:64px;} }
