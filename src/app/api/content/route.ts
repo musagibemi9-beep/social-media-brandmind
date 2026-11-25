@@ -42,9 +42,11 @@ export async function PUT(request: Request) {
       .eq("id", body.contentId)
       .maybeSingle();
     if (previousError) throw new Error(previousError.message);
+    if (!previous) return NextResponse.json({error:"Content not found."},{status:404});
+    if (body.brandId !== undefined && body.brandId !== previous.brand_id) return NextResponse.json({error:"Copy the post into the other brand instead of moving the original."},{status:409});
 
     const updates = {
-      brand_id: body.brandId,
+      brand_id: previous.brand_id,
       title: body.title ?? "Untitled post",
       caption: body.caption ?? "",
       hashtags: body.hashtags ?? [],
@@ -58,7 +60,7 @@ export async function PUT(request: Request) {
       status: body.status ?? "draft",
       scheduled_at: body.scheduledAt ?? null,
     };
-    const { data, error } = await supabase.from("content_items").update(updates).eq("id", body.contentId).select("*").single();
+    const { data, error } = await supabase.from("content_items").update(updates).eq("id", body.contentId).eq("brand_id",previous.brand_id).select("*").single();
     if (error) throw new Error(error.message);
 
     if (previous) {
