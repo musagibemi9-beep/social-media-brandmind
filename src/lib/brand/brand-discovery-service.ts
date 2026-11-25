@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { isDiscoveryWebUrl, readPublicDiscoveryPage } from "./public-discovery-http";
 import {
   extractPageSignals,
   extractRelatedNames,
@@ -22,13 +23,17 @@ function mapFinding(row: Record<string, unknown>): DiscoveryFinding { return { i
 
 async function fetchPage(url: URL, root: URL): Promise<{ signals: PageSignals; url: string } | null> {
   try {
-    const response = await fetch(url, { headers: { "user-agent": "BrandMind/1.0 public-brand-discovery" }, redirect: "follow", signal: AbortSignal.timeout(8000) });
-    const contentType = response.headers.get("content-type") ?? "";
-    if (!response.ok || !contentType.toLowerCase().includes("text/html")) return null;
-    const finalUrl = normalizeCrawlUrl(response.url || url.toString());
-    if (!isCrawlableUrl(finalUrl, root)) return null;
-    const html = (await response.text()).slice(0, 2_000_000);
-    return { signals: extractPageSignals(html, finalUrl.toString()), url: finalUrl.toString() };
+    let current = url;
+    for (let redirects = 0; redirects <= 3; redirects++) {
+      if (!isCrawlableUrl(current, root) || !isDiscoveryWebUrl(current)) return null;
+      const result = await readPublicDiscoveryPage(current);
+      if (!result) return null;
+      if ("html" in result) return { signals: extractPageSignals(result.html, current.toString()), url: current.toString() };
+      const next = new URL(result.redirect, current);
+      if (current.protocol === "https:" && next.protocol !== "https:") return null;
+      current = next;
+    }
+    return null;
   } catch { return null; }
 }
 
@@ -42,6 +47,7 @@ export async function startBrandDiscovery(brandId: string, mode: CrawlMode): Pro
   if (brandError) throw new Error("Unable to load brand.");
   if (!brand?.website_url) throw new Error("Add a website URL to this brand first.");
   const root = normalizeCrawlUrl(brand.website_url);
+  if (!isDiscoveryWebUrl(root)) throw new Error("A public website domain is required.");
   const { data: run, error: runError } = await supabase.from("brand_discovery_runs").insert({ brand_id: brandId, root_url: root.toString(), crawl_mode: mode, created_by: claimsData.claims.sub }).select("id").single();
   if (runError || !run) throw new Error("Unable to start website discovery.");
   const runId = String(run.id);
@@ -54,11 +60,13 @@ export async function startBrandDiscovery(brandId: string, mode: CrawlMode): Pro
   let pagesScanned = 0;
   let findingsCount = 0;
   let failures = 0;
+  let attempted = 0;
 
   try {
-    while (queue.length > 0 && pagesScanned < PAGE_LIMITS[mode]) {
+    while (queue.length > 0 && attempted < PAGE_LIMITS[mode]) {
       queue.sort((a, b) => prioritizeUrl(b) - prioritizeUrl(a));
-      const batch = queue.splice(0, Math.min(4, PAGE_LIMITS[mode] - pagesScanned));
+      const batch = queue.splice(0, Math.min(4, PAGE_LIMITS[mode] - attempted));
+      attempted += batch.length;
       const results = await Promise.all(batch.map(async (url) => ({ url, result: await fetchPage(url, root) })));
       for (const { url, result } of results) {
         const key = normalizedUrlKey(url.toString());
@@ -90,11 +98,11 @@ export async function startBrandDiscovery(brandId: string, mode: CrawlMode): Pro
           const { error } = await supabase.from("brand_discovery_findings").insert({ run_id: runId, brand_id: brandId, finding_type: "social_profile", title: `${social.platform} profile`, content: social.url, source_url: pageUrl, confidence: "high", metadata: { platform: social.platform, profileUrl: social.url } });
           if (!error) findingsCount += 1;
         }
-        for (const rawLink of signals.links) {
+        for (const rawLink of signals.links.slice(0, 500)) {
           try {
             const link = normalizeCrawlUrl(rawLink);
             const linkKey = normalizedUrlKey(link.toString());
-            if (!visited.has(linkKey) && !queued.has(linkKey) && isCrawlableUrl(link, root)) { queued.add(linkKey); queue.push(link); }
+            if (queued.size < 1000 && !visited.has(linkKey) && !queued.has(linkKey) && isCrawlableUrl(link, root) && isDiscoveryWebUrl(link)) { queued.add(linkKey); queue.push(link); }
           } catch { /* ignore malformed links */ }
         }
       }
