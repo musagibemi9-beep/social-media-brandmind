@@ -39,7 +39,7 @@ export const CORE_MODULES=[
  {name:"Calendar",included:"Manual scheduling",extra:"Recurring and bulk scheduling"},
  {name:"Brand Intelligence",included:"Brand identity, audience and guidelines",extra:"Advanced research and brand templates"},
  {name:"Analytics",included:"Basic social performance",extra:"Advanced reporting and growth insights"},
- {name:"Integrations",included:"Supported connections and manual transfers",extra:"Automated synchronization"},
+ {name:"Integrations",included:"Supported connections and manual transfers",extra:"Direct cloud file selection, imports and automated synchronization"},
  {name:"AI assistance",included:"Initial external AI allowance",extra:"Additional AI capacity and advanced workflows"},
  {name:"Library",included:"Store and organize content",extra:"Additional storage and automation"},
  {name:"Customers",included:"Basic customer awareness through social activity",extra:"Dedicated CRM and conversion tools"},
@@ -63,6 +63,7 @@ export const EXTENSION_CATEGORIES=[
   {name:"Recurring workflows",description:"Approved recurring tasks and scheduling"},
   {name:"Bulk design",description:"Generate and manage designs at scale"},
   {name:"Automated reporting",description:"Recurring reports and summaries"},
+  {name:"Direct cloud file imports",description:"Select files inside ARSTARCOM from connected cloud and creative tools"},
  ]},
  {key:"conversion",name:"Conversion",benefit:"Generate business",items:[
   {name:"CRM",description:"Dedicated lead and customer management"},
