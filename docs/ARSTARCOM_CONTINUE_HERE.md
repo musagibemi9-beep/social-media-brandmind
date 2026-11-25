@@ -123,3 +123,6 @@ Mesh3D's scroll narrative informed the public Reach, Publishing and Analytics ch
 
 ## Shared live network background
 Gold signal packets travel along sapphire connections beneath foreground content across public scenes, authentication, shared information pages and workspace main surfaces. The rotating hero globe and native scroll chapters remain in place. Animation uses an SVG background and respects reduced motion; signed-in visual QA pending.
+
+## Network visibility refinement
+Public homepage and login review revealed opaque panels could cover the background. Added a shared masked, noninteractive viewport-edge layer so moving signals remain visible around content on opaque routes. Mobile has narrower edge bands.
