@@ -108,3 +108,6 @@ New schedules insert destinations. Calendar moves condition on the selected queu
 
 ## S01 — public Bluesky timeline comparison, 25 November 2026
 Reviewed the full visible Posts timeline for the affected profile through its End of feed marker. All five public post keys matched destinations already recorded as published. None matched the six uncertain destinations. Two additional database-confirmed post keys also did not appear in that timeline, so timeline absence alone cannot establish historical non-delivery. Keep the six uncertain, avoid blind retries, and seek historical provider evidence or an authorized recovery decision. Six LinkedIn and two X destinations also remain open. Confirmed the production unique index on (content_id, social_account_id) required by insert-only scheduling. No publishing state changed.
+
+## Public homepage — interactive 3D studio
+Added a CSS perspective laptop with pointer-directed rotation, keyboard-accessible Create/Schedule/Measure views, illustrative data and reduced-motion support. Uses approved hero artwork. Verify production rendering across devices; S01 remains open.
