@@ -25,3 +25,16 @@ body .arstar-dashboard :is(.ar-tool-tile,.ar-integration-card,.bm-oh-panel,.ar-p
 @media print {
   .arstar-auth-layout.arstar-auth-layout,.bm-site #main-content > div,body .bm-app.arstar-dashboard[data-theme] main { background-image:none; }
 }
+
+/* Transparent SVG paint stays underneath links, controls and artwork. */
+:root { --ar-network: url("/marketing/live-network.svg"); --ar-network-size: clamp(420px,51vw,760px) auto; }
+body main { background-image:var(--ar-network); background-size:var(--ar-network-size); }
+.arstar-auth-layout.arstar-auth-layout,
+.bm-site #main-content > div,
+body .bm-app.arstar-dashboard[data-theme] main {
+  background-image:var(--ar-network),var(--ar-globe);
+  background-size:var(--ar-network-size),clamp(340px,65vw,960px);
+  background-repeat:repeat,no-repeat;
+  background-position:left top,right -14vw top 8vh;
+}
+@media print { body main,.arstar-auth-layout.arstar-auth-layout,.bm-site #main-content > div,body .bm-app.arstar-dashboard[data-theme] main {background-image:none;} }

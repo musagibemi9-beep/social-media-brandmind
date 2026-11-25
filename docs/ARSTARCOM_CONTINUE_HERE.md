@@ -120,3 +120,6 @@ Replaced the homepage backdrop illustration with a shaded circular globe behind 
 
 ## Cinematic public product chapters
 Mesh3D's scroll narrative informed the public Reach, Publishing and Analytics chapters. Each uses an original sapphire stage, a particle field and layered camera motion driven by native scroll. Reduced motion and small screens use stacked scenes. The hero globe and studio remain the entry point.
+
+## Shared live network background
+Gold signal packets travel along sapphire connections beneath foreground content across public scenes, authentication, shared information pages and workspace main surfaces. The rotating hero globe and native scroll chapters remain in place. Animation uses an SVG background and respects reduced motion; signed-in visual QA pending.
