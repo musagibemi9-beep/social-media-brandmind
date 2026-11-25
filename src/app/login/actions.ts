@@ -66,7 +66,8 @@ export async function signup(formData: FormData): Promise<never> {
   if (error) redirect(`/signup?error=${encodeMessage(error.message)}`)
   if (!data.user) redirect(`/signup?error=${encodeMessage('Account creation did not complete. Please try again.')}`)
 
-  redirect(`/login?message=check-email&email=${encodeURIComponent(email)}`)
+  if(data.session)redirect("/auth/continue?next=%2Fdashboard");
+  redirect("/login?message=check-email")
 }
 
 export async function loginWithGoogle(formData: FormData): Promise<never> {
