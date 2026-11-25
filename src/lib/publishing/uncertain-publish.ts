@@ -28,7 +28,7 @@ export function getRecordedRetryBlock(input:{providerPostId?:string|null;publish
  if(input.providerPostId?.trim()||input.publishedAt)
    return "This destination already has publication evidence. Verify the provider record before another attempt.";
  const error=input.lastError??"";
- if(/publication (?:could not be|was not) confirmed|unconfirmed publication|uncertain (?:publication|outcome)|unknown outcome|outcome (?:is )?uncertain|timed?\s*out|timeout|connection reset|socket hang up|ECONNRESET|ETIMEDOUT/i.test(error))
+ if(/publication (?:could not be|was not) confirmed|unconfirmed publication|uncertain (?:publication|outcome)|unknown outcome|outcome (?:is )?uncertain|timed?\s*out|timeout|connection reset|socket hang up|fetch failed|failed to fetch|network request failed|UND_ERR_SOCKET|ECONNRESET|ETIMEDOUT/i.test(error))
    return "The previous publication outcome is uncertain. Verify the exact post on the social platform before retrying.";
  return null;
 }
