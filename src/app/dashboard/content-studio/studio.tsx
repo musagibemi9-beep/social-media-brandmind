@@ -5,6 +5,7 @@ import Link from "next/link";
 import CloudFilePicker from "@/components/cloud-file-picker";
 import type {DrivePickerConfig} from "@/components/drive-file-picker";
 import type {DropboxPickerConfig} from "@/components/dropbox-file-picker";
+import type {OneDriveConfig} from "@/components/onedrive-file-picker";
 import SocialPlatformIcon from "@/components/social-platform-icon";
 import { generateLocalStudioContent } from "./local-content";
 import { BLUESKY_MAX_GRAPHEMES, inspectBlueskyText } from "@/lib/social/bluesky-text";
@@ -69,7 +70,7 @@ const platformLabel: Record<string, string> = {
   snapchat: "Snapchat",
 };
 
-export default function ContentStudio({ brands, accounts, initialScheduledAt, onClose, initialBrandId, driveConfig, dropboxConfig, youtubePublishingEnabled = false }: { brands: Brand[]; accounts: Account[]; initialScheduledAt?: string; onClose?: () => void; initialBrandId?:string; driveConfig?:DrivePickerConfig|null; dropboxConfig?:DropboxPickerConfig|null; youtubePublishingEnabled?: boolean }) {
+export default function ContentStudio({ brands, accounts, initialScheduledAt, onClose, initialBrandId, driveConfig, dropboxConfig, oneDriveConfig, youtubePublishingEnabled = false }: { brands: Brand[]; accounts: Account[]; initialScheduledAt?: string; onClose?: () => void; initialBrandId?:string; driveConfig?:DrivePickerConfig|null; dropboxConfig?:DropboxPickerConfig|null; oneDriveConfig?:OneDriveConfig|null; youtubePublishingEnabled?: boolean }) {
   const [brandId, setBrandId] = useState(brands.find(brand=>brand.id===initialBrandId)?.id??brands[0]?.id??"");
   const [flowStep, setFlowStep] = useState<"compose" | "accounts" | "schedule" | "legacy">("compose");
   const [returnTo, setReturnTo] = useState("/dashboard");
@@ -733,7 +734,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
               <button type="button" onClick={() => fileInput.current?.click()} disabled={loading} className="flex min-h-20 items-center justify-center rounded-2xl border border-dashed border-white/[0.10] bg-black/10 px-4 text-sm font-semibold text-white/55 hover:border-violet-300/30 hover:text-white/80 disabled:opacity-40">
                 {media.length ? `◈ ${media.length} attachment${media.length === 1 ? "" : "s"} · Add more` : "＋ Add photo or video"}
               </button>
-              {brandId&&<CloudFilePicker key={brandId} brandId={brandId} driveConfig={driveConfig} dropboxConfig={dropboxConfig} types={["image/jpeg","image/png","image/webp","video/mp4","video/quicktime","video/webm"]} maxBytes={3_900_000} disabled={loading||publicationSubmitted.current} onFile={file=>uploadFiles([file])}/>}
+              {brandId&&<CloudFilePicker key={brandId} brandId={brandId} driveConfig={driveConfig} dropboxConfig={dropboxConfig} oneDriveConfig={oneDriveConfig} types={["image/jpeg","image/png","image/webp","video/mp4","video/quicktime","video/webm"]} maxBytes={3_900_000} disabled={loading||publicationSubmitted.current} onFile={file=>uploadFiles([file])}/>}
               <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" multiple hidden onChange={(e) => uploadFiles(e.target.files)} />
               {media.length > 0 && (
                 <div className="flex gap-2 overflow-x-auto rounded-2xl border border-white/[0.08] bg-black/10 p-2">
