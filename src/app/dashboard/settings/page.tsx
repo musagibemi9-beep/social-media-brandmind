@@ -16,7 +16,7 @@ export default function SettingsPage(){
       {[
         {href:"/dashboard/onboarding?mode=account",label:"Account use",icon:"users",detail:"Personal or business"},
         {href:"/dashboard/social-accounts",label:"Social accounts",icon:"users",detail:"Connected profiles"},
-        {href:"/dashboard/plans",label:"Plans",icon:"layout-grid",detail:"Usage and capacity"},
+        {href:"/dashboard/plans",label:"Usage & extensions",icon:"layout-grid",detail:"Current access and optional additions"},
         {href:"/dashboard/brands",label:"Brands",icon:"layout-grid",detail:"Brand profiles"},
         {href:"/dashboard/agents",label:"AI Agents",icon:"bot",detail:"Connected assistants"},
         {href:"/dashboard/integrations",label:"Integrations",icon:"layout-grid",detail:"Connected tools"},
