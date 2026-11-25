@@ -286,8 +286,9 @@ export async function scheduleMcpContent(userId: string, input: {
 
   const { data, error } = await admin
     .from("content_targets")
-    .upsert(rows, { onConflict: "content_id,social_account_id" })
+    .insert(rows)
     .select("id,content_id,social_account_id,status,scheduled_at");
+  if (error?.code === "23505") throw new Error("A selected destination already has a publishing record. Open its schedule or publishing history.");
   if (error) throw new Error(error.message);
 
   const { error: contentError } = await admin
@@ -303,8 +304,8 @@ export async function rescheduleMcpTarget(userId: string, input: { targetId: str
   const timestamp = Date.parse(input.scheduledAt);
   if (!Number.isFinite(timestamp) || timestamp <= Date.now()) throw new Error("scheduledAt must be a valid future time.");
   const { target, content } = await requireTarget(userId, input.targetId);
-  if (target.status === "published" || target.status === "publishing") {
-    throw new Error("Published or currently publishing destinations cannot be rescheduled.");
+  if (target.status !== "queued") {
+    throw new Error("Only a queued destination can be rescheduled.");
   }
   const account = await requireConnectedTargetAccount(target);
   const { item } = await requireContent(userId, content.id);
@@ -320,9 +321,14 @@ export async function rescheduleMcpTarget(userId: string, input: { targetId: str
     .from("content_targets")
     .update({ status: "queued", scheduled_at: value, last_error: null, updated_at: new Date().toISOString() })
     .eq("id", target.id)
+    .eq("status", "queued")
+    .eq("updated_at", target.updated_at)
+    .is("provider_post_id", null)
+    .is("published_at", null)
     .select("id,content_id,social_account_id,status,scheduled_at")
-    .single();
+    .maybeSingle();
   if (error) throw new Error(error.message);
+  if (!data) throw new Error("This destination changed. Refresh its publishing history.");
 
   await admin.from("content_items").update({ status: "scheduled", scheduled_at: value }).eq("id", content.id);
   await reconcileContentPublishingState(content.id);
@@ -331,8 +337,8 @@ export async function rescheduleMcpTarget(userId: string, input: { targetId: str
 
 export async function cancelMcpSchedule(userId: string, input: { targetId: string }) {
   const { target, content } = await requireTarget(userId, input.targetId);
-  if (target.status === "published" || target.status === "publishing") {
-    throw new Error("Published or currently publishing destinations cannot be canceled.");
+  if (target.status !== "queued") {
+    throw new Error("Only a queued destination can be canceled.");
   }
 
   const admin = createAdminClient();
@@ -340,9 +346,14 @@ export async function cancelMcpSchedule(userId: string, input: { targetId: strin
     .from("content_targets")
     .update({ status: "canceled", scheduled_at: null, last_error: null, updated_at: new Date().toISOString() })
     .eq("id", target.id)
+    .eq("status", "queued")
+    .eq("updated_at", target.updated_at)
+    .is("provider_post_id", null)
+    .is("published_at", null)
     .select("id,content_id,social_account_id,status,scheduled_at")
-    .single();
+    .maybeSingle();
   if (error) throw new Error(error.message);
+  if (!data) throw new Error("This destination changed. Refresh its publishing history.");
 
   const { data: active, error: activeError } = await admin
     .from("content_targets")
