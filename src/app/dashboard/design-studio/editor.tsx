@@ -67,9 +67,9 @@ function getImage(src:string):Promise<HTMLImageElement>{return new Promise((reso
 function download(blob:Blob,name:string){const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)}
 const filename=(name:string)=>name.replace(/[^a-zA-Z0-9_-]+/g,"-").slice(0,80)||"brandmind-design";
 const isEditable=(target:EventTarget|null)=>target instanceof HTMLElement&&(target.isContentEditable||["INPUT","TEXTAREA","SELECT"].includes(target.tagName));
-export default function DesignStudio({accountScope,workspaceId,brands}:{accountScope:string;workspaceId:string;brands:Brand[]}){
+export default function DesignStudio({accountScope,workspaceId,brands,initialBrandId}:{accountScope:string;workspaceId:string;brands:Brand[];initialBrandId?:string}){
  const router=useRouter();
- const [brandId,setBrandId]=useState(brands[0]?.id??"");
+ const [brandId,setBrandId]=useState(brands.find(b=>b.id===initialBrandId)?.id??brands[0]?.id??"");
  const scope=accountScope+":"+workspaceId+":"+(brandId||"unassigned");
  const [design,setDesign]=useState<Design>(()=>({version:1,id:"initial-design",name:"Untitled design",width:1080,height:1080,background:"#ffffff",layers:[]}));
  const [pageList,setPageList]=useState<Design[]>([design]),[pageIndex,setPageIndex]=useState(0),[projectName,setProjectName]=useState("Untitled project");
