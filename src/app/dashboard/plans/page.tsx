@@ -3,13 +3,12 @@ import {createClient} from "@/lib/supabase/server";
 import {getActiveWorkspace,listMyWorkspacesAndBrands} from "@/lib/workspaces/workspace-service";
 import {connectionSlots} from "@/lib/billing/plans";
 import {OFFERS,METER_LABELS,AI_PASS} from "@/lib/billing/arstarcom-offers";
-export default async function PlansPage({searchParams}:{searchParams:Promise<{saved?:string}>}){
- const params=await searchParams;
+export default async function PlansPage(){
  const supabase=await createClient();
  const {data:claims}=await supabase.auth.getClaims();
  if(!claims?.claims?.sub)return <main className="p-8">Sign in to view usage.</main>;
  const {data:profile}=await supabase.auth.getUser();
- const preferred=OFFERS.find(p=>p.key===profile.user?.user_metadata?.arstar_plan_interest);
+ const preferred=OFFERS.find(p=>p.key===profile.user?.user_metadata?.arstar_plan_interest&&p.key!=="free");
  const workspace=await getActiveWorkspace(await listMyWorkspacesAndBrands());
  const brandIds=workspace?.brands.map(b=>b.id)??[];
  const [subs,accounts]=await Promise.all([
@@ -21,24 +20,34 @@ export default async function PlansPage({searchParams}:{searchParams:Promise<{sa
  const monthEnd=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+1,1)).toISOString();
  const monthly=workspace ? await supabase.from("arstar_publication_usage").select("target_id",{count:"exact",head:true}).eq("workspace_id",workspace.id).gte("published_at",monthStart).lt("published_at",monthEnd) : {count:0,error:null};
  const quota=connectionSlots({planKey:subs.data?.plan_key,accountLimit:subs.data?.account_limit,used});
- return <main className="ar-plans-compact min-h-screen bg-white px-5 py-10 text-slate-900 sm:px-8">
- <div className="mx-auto max-w-6xl space-y-9">
- <header className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-bold tracking-tight">Usage &amp; plans</h1><Link href="/dashboard/onboarding?step=plan" className="rounded-md bg-[#0F52BA] px-4 py-2 text-sm font-semibold text-white">Choose plan</Link></header>
- {params.saved==="1"&&<p role="status" className="rounded-md border border-slate-200 bg-slate-50 p-3 text-sm">Plan preference saved. No payment or access change.</p>}
- {preferred&&<p className="text-sm">Preferred plan: <strong>{preferred.key==="custom"?"Negotiated":preferred.name}</strong> · not an active subscription</p>}
- <section className="rounded-xl border border-slate-200 p-5" aria-label="Current usage">
- <h2 className="text-xl font-bold">Current usage</h2>
- 
- {workspace&&!subs.error&&!accounts.error?<><div className="mt-5 flex justify-between text-sm"><span>Social account slots used</span><span>{quota.used} / {quota.limit}</span></div><div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Social account slots used" aria-valuemin={0} aria-valuemax={quota.limit} aria-valuenow={Math.min(quota.used,quota.limit)}><div className="h-full bg-[#0F52BA]" style={{width:Math.min(100,100*quota.used/quota.limit)+"%"}}/></div><p className="mt-3 text-sm">Brands: {brandIds.length}</p><p className="mt-2 text-sm">Published this month (UTC): {monthly.error||monthly.count===null?"Unavailable":monthly.count}</p></>:<p className="mt-3 text-sm text-slate-600">Current usage unavailable.</p>}
- <Link className="mt-4 inline-block text-sm font-semibold text-[#0F52BA]" href="/dashboard/social-accounts">Manage accounts</Link>
- </section>
- <section aria-label="Subscription options"><h2 className="text-2xl font-bold">Subscriptions</h2><p className="mt-2 text-xs text-slate-600">New plans are not active yet. Your current limits remain unchanged.</p>
- <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
- {OFFERS.map(p=><article key={p.key} className="flex flex-col rounded-xl border border-slate-200 p-5"><p className="text-sm font-semibold text-[#0F52BA]">{p.key==="custom"?"Negotiated":p.name}</p><p className="mt-3 text-2xl font-extrabold">{p.monthlyCents===null?"Let's talk":p.monthlyCents===0?"Free":"$"+(p.monthlyCents/100).toFixed(2)}</p>{!!p.monthlyCents&&<p className="text-xs text-slate-500">per month</p>}<div className="mt-5 space-y-2 border-t border-slate-200 pt-4 text-sm"><p>{p.brands===null?"Negotiable brands":p.brands+" brand"+(p.brands===1?"":"s")}</p><p>{p.storageMB===null?"Negotiable storage":p.storageMB>=1000?p.storageMB/1000+" GB storage":p.storageMB+" MB storage"}</p><p>{p.permissions} AI permissions</p></div></article>)}
+ const currentAccess=subs.error?"Unavailable":!workspace?"Free access":!subs.data||subs.data.plan_key==="free"?"Free access":subs.data.plan_key==="legacy"?"Existing access":subs.data.plan_key==="creator"?"Existing Creator access":subs.data.plan_key==="studio"?"Existing Studio access":"Existing access";
+ return <main className="ar-plans-compact min-h-screen bg-white px-4 py-6 text-slate-900 sm:px-6">
+ <div className="mx-auto max-w-6xl space-y-6">
+ <header className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-bold tracking-tight">Usage &amp; extensions</h1><p className="mt-1 text-sm text-slate-600">Use ARSTARCOM for free. Add more capabilities when you need them.</p></div><Link href="#extensions" className="rounded-md border border-[#0F52BA] px-4 py-2 text-sm font-semibold text-[#0F52BA]">Explore extensions</Link></header>
+ <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5" aria-label="Your access">
+ <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">Your ARSTARCOM account</h2><span className="rounded-md bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-900">{currentAccess}</span></div>
+ <p className="mt-1 text-sm text-slate-600">Core software access does not require a new paid package. Existing allowances are preserved.</p>
+ <div className="mt-4 grid gap-3 sm:grid-cols-2">
+ <div className="rounded-lg border border-slate-200 p-3"><h3 className="text-sm font-semibold">Social accounts</h3>
+ {workspace&&!subs.error&&!accounts.error?<><div className="mt-2 flex justify-between text-sm"><span>Slots used</span><strong>{quota.used} / {quota.limit}</strong></div><div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Social account slots used" aria-valuemin={0} aria-valuemax={quota.limit} aria-valuenow={Math.min(quota.used,quota.limit)}><div className="h-full bg-[#0F52BA]" style={{width:Math.min(100,100*quota.used/quota.limit)+"%"}}/></div></>:<p className="mt-2 text-sm text-slate-600">{workspace?"Usage unavailable":"Create a brand to view capacity."}</p>}
+ <Link className="mt-3 inline-block text-xs font-semibold text-[#0F52BA]" href="/dashboard/social-accounts">Manage accounts</Link></div>
+ <div className="rounded-lg border border-slate-200 p-3"><h3 className="text-sm font-semibold">Brands</h3><p className="mt-2 text-lg font-bold">{brandIds.length}</p><Link className="mt-2 inline-block text-xs font-semibold text-[#0F52BA]" href="/dashboard/brands">Manage brands</Link></div>
+ <div className="rounded-lg border border-slate-200 p-3"><h3 className="text-sm font-semibold">Publications this month (UTC)</h3><p className="mt-2 text-lg font-bold">{monthly.error||monthly.count===null?"Unavailable":monthly.count}</p></div>
+ <div className="rounded-lg border border-slate-200 p-3"><h3 className="text-sm font-semibold">Storage and AI usage</h3><p className="mt-2 text-sm text-slate-600">Live totals are not available yet.</p></div>
+ </div></section>
+ <section className="rounded-xl border border-slate-200 p-4 sm:p-5"><h2 className="text-lg font-bold">Your extensions</h2><p className="mt-2 text-sm text-slate-600">Purchasing and activation are not available yet. Your existing access remains unchanged.</p>{preferred&&<p className="mt-2 text-xs text-slate-600">Previously saved interest: {preferred.key==="custom"?"Negotiated":preferred.name}. This is not an active extension.</p>}</section>
+ <section id="extensions" aria-label="Optional extensions" className="scroll-mt-6"><h2 className="text-xl font-bold">Explore extensions</h2><p className="mt-1 text-sm text-slate-600">Optional additions, not a requirement to use the software. Planned capabilities are shown for information only.</p>
+ <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+ {([{name:"Capacity",description:"More storage, brands and social account slots."},{name:"Intelligence",description:"More AI actions and advanced insights."},{name:"Automation",description:"Recurring workflows and campaign assistance."},{name:"Conversion",description:"Customer management and business growth capabilities."}]).map(item=><article key={item.name} className="rounded-lg border border-slate-200 p-4"><h3 className="font-semibold text-[#0F52BA]">{item.name}</h3><p className="mt-2 text-sm text-slate-700">{item.description}</p><p className="mt-3 text-xs text-slate-600">Not available for purchase yet</p></article>)}
  </div>
- <details className="mt-4 rounded-xl border border-slate-200 p-4"><summary className="cursor-pointer font-semibold">Compare allowances</summary><div className="mt-4 overflow-x-auto"><table className="w-full min-w-[480px] text-left text-sm"><thead><tr className="border-b border-slate-200"><th className="p-2">Usage</th>{OFFERS.map(p=><th key={p.key} className="p-2">{p.key==="custom"?"Negotiated":p.name}</th>)}</tr></thead><tbody>{(Object.keys(METER_LABELS) as (keyof typeof METER_LABELS)[]).map(k=><tr key={k} className="border-b border-slate-100"><td className="p-2">{METER_LABELS[k]}{k==="workflows"?" (active)":" / month"}</td>{OFFERS.map(p=><td key={p.key} className="p-2">{p.allowances?.[k]?.toLocaleString()??"Negotiable"}</td>)}</tr>)}</tbody></table></div></details>
+ <article className="mt-3 rounded-lg border border-slate-200 p-4"><h3 className="font-semibold">AI action extension</h3><p className="mt-1 text-sm">Proposed: ${(AI_PASS.priceCents/100).toFixed(2)} for {AI_PASS.additionalActions} additional actions over {AI_PASS.days} days.</p><p className="mt-2 text-xs text-slate-600">Purchases unavailable.</p></article>
  </section>
- <section className="rounded-xl border border-slate-200 p-5"><h2 className="text-xl font-bold">{AI_PASS.headline}</h2><p className="mt-2 text-sm">Extend your AI access for just <strong>$0.99</strong>.</p><p className="mt-1 text-sm text-slate-600">{AI_PASS.description}</p><p className="mt-3 text-xs text-slate-500">Purchases unavailable.</p></section>
+ <section aria-label="Optional value packages"><h2 className="text-xl font-bold">Value packages</h2><p className="mt-1 text-sm text-slate-600">Optional bundles of additional capabilities. Proposed pricing; not active subscriptions.</p>
+ <div className="mt-4 grid gap-3 sm:grid-cols-3">
+ {OFFERS.filter(p=>p.key!=="free").map(p=><article key={p.key} className="flex flex-col rounded-lg border border-slate-200 border-t-[#D4A63A] p-4"><h3 className="font-semibold text-[#0F52BA]">{p.key==="custom"?"Negotiated":p.name}</h3><p className="mt-1 text-xs text-slate-600">{p.purpose}</p><p className="mt-2 text-xl font-bold">{p.monthlyCents===null?"By agreement":"$"+(p.monthlyCents/100).toFixed(2)}</p>{!!p.monthlyCents&&<p className="text-xs text-slate-600">per month</p>}<div className="mt-3 space-y-2 border-t border-slate-200 pt-3 text-sm"><p>{p.brands===null?"Negotiated brand capacity":p.brands+" brands total"}</p><p>{p.storageMB===null?"Negotiated storage":p.storageMB/1000+" GB total storage"}</p><p>{p.permissions} AI capabilities</p></div><p className="mt-3 text-xs text-slate-600">Not available for purchase yet</p></article>)}
+ </div>
+ <details className="mt-3 rounded-lg border border-slate-200 p-4"><summary className="cursor-pointer text-sm font-semibold">Compare proposed total allowances</summary><p className="mt-2 text-xs text-slate-600">These are planned limits, not your current usage or enabled entitlements.</p><div className="mt-3 overflow-x-auto"><table className="w-full min-w-[480px] text-left text-sm"><thead><tr className="border-b border-slate-200"><th className="p-2">Usage</th>{OFFERS.map(p=><th key={p.key} className="p-2">{p.key==="free"?"Included":p.key==="custom"?"Negotiated":p.name}</th>)}</tr></thead><tbody>{(Object.keys(METER_LABELS) as (keyof typeof METER_LABELS)[]).map(k=><tr key={k} className="border-b border-slate-100"><td className="p-2">{METER_LABELS[k]}{k==="workflows"?" (active)":" / month"}</td>{OFFERS.map(p=><td key={p.key} className="p-2">{p.allowances?.[k]?.toLocaleString()??"Negotiable"}</td>)}</tr>)}</tbody></table></div></details>
+ </section>
  <Link href="/dashboard/settings" className="text-sm font-semibold text-[#0F52BA]">Settings</Link>
  </div></main>;
 }
