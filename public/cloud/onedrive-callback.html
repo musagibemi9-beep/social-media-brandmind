@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Return to ARSTARCOM</title></head><body><p>Return to the ARSTARCOM editor to finish connecting OneDrive.</p><script>
+(function(){
+ const p=new URLSearchParams(location.hash.slice(1));
+ const code=p.get("code"),state=p.get("state"),error=p.get("error");
+ history.replaceState(null,"",location.pathname);
+ if(window.opener&&state){window.opener.postMessage({type:"arstar-onedrive-auth",code:code,state:state,error:Boolean(error)},location.origin);}
+ window.close();
+})();
+</script></body></html>
