@@ -25,7 +25,7 @@ export default async function BrandsPage({searchParams}:{searchParams:Promise<{s
       <div className="mx-auto max-w-[1700px]">
         <header className="bm-directory-heading"><div>
             
-            {setup&&<p className="mb-2 text-xs font-semibold">Account type · Plan · <strong>Brand</strong> · Social accounts</p>}
+            {setup&&<p className="mb-2 text-xs font-semibold">Account type · <strong>Brand</strong> · Social accounts</p>}
             <h1 className="mt-2 text-2xl font-semibold tracking-tight">{setup?"Create your first brand":"Brands"}</h1>
             
             <div className="bm-brand-hero-stats">
