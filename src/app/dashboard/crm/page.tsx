@@ -1,3 +1,4 @@
+import WebsiteInquiries from "./website-inquiries";
 import EmailDrafts from "./email-drafts";
 import Followups from "./followups";
 import CrmReports from "./reports";
@@ -12,7 +13,7 @@ export const dynamic="force-dynamic";
 const stages=["new","contacted","qualified","proposal","won","lost"] as const;
 type Lead={id:string;brand_id:string;contact_name:string;company:string|null;email:string|null;phone:string|null;source:string;stage:string;notes:string|null;created_at:string};
 
-export default async function CrmPage({searchParams}:{searchParams:Promise<{brand?:string;status?:string;view?:string;q?:string}>}){
+export default async function CrmPage({searchParams}:{searchParams:Promise<{brand?:string;status?:string;view?:string;q?:string;websiteStatus?:string}>}){
  const params=await searchParams;
  const client=await createClient();
  const {data:auth,error:authError}=await client.auth.getClaims();
@@ -20,7 +21,7 @@ export default async function CrmPage({searchParams}:{searchParams:Promise<{bran
  const workspace=await getActiveWorkspace(await listMyWorkspacesAndBrands());
  const brands=workspace?.brands??[];
  const selected=params.brand?brands.find(b=>b.id===params.brand)??null:brands[0]??null;
- const view:CrmView=params.view==="leads"||params.view==="contacts"||params.view==="customers"||params.view==="followups"||params.view==="reports"||params.view==="email"?params.view:"overview";
+ const view:CrmView=params.view==="leads"||params.view==="contacts"||params.view==="customers"||params.view==="followups"||params.view==="reports"||params.view==="email"||params.view==="website"?params.view:"overview";
  const query=(params.q??"").trim().slice(0,100);
  const {data,error}=selected?await client.from("brandmind_crm_leads")
    .select("id,brand_id,contact_name,company,email,phone,source,stage,notes,created_at")
@@ -54,6 +55,7 @@ export default async function CrmPage({searchParams}:{searchParams:Promise<{bran
        {view==="followups"&&<Followups brandId={selected.id} userId={auth.claims.sub} leads={leads} archived={selected.status==="archived"}/>}
        {view==="reports"&&<CrmReports brandId={selected.id}/>}
        {view==="email"&&<EmailDrafts brandId={selected.id}/>}
+       {view==="website"&&<WebsiteInquiries brandId={selected.id} status={params.websiteStatus}/>}
 
        {view==="overview"&&<><div className="ar-crm-metrics">{[{label:"Total leads",value:total,view:"leads"},{label:"Open leads",value:active,view:"leads"},{label:"Customers",value:count("won"),view:"customers"},{label:"New inquiries",value:count("new"),view:"leads"}].map(item=><Link key={item.label} href={crmHref(item.view as CrmView,selected.id)}><small>{item.label}</small><strong>{item.value??"—"}</strong></Link>)}</div><div className="ar-crm-overview-grid"><section><h2>Open leads</h2>{error?<p role="alert">Unable to load leads.</p>:leads.filter(l=>l.stage!=="won"&&l.stage!=="lost").slice(0,8).map(l=><div className="ar-crm-recent" key={l.id}><strong>{l.contact_name}</strong><span className="capitalize">{l.stage}</span></div>)}{!error&&!leads.some(l=>l.stage!=="won"&&l.stage!=="lost")&&<p>No open leads</p>}<Link href={crmHref("leads",selected.id)}>View pipeline</Link><Link className="ar-crm-link-row" href={crmHref("followups",selected.id)}><AppIcon name="calendar-check"/> Follow-ups</Link></section><section><h2>Customer inbox</h2><Link className="ar-crm-link-row" href={crmHref("inbox",selected.id)}><AppIcon name="message-circle"/> WhatsApp inbox</Link><Link className="ar-crm-link-row" href={"/dashboard/crm/whatsapp?brand="+encodeURIComponent(selected.id)}>Connect WhatsApp</Link><Link className="ar-crm-link-row" href="/support"><AppIcon name="headset"/> Support</Link></section></div></>}
        {(view==="contacts"||view==="customers")&&<section><div className="ar-simple-header"><h2>{view==="customers"?"Customers":"Lead contacts"}</h2><form method="get" className="ar-crm-search"><input type="hidden" name="brand" value={selected.id}/><input type="hidden" name="view" value={view}/><input name="q" defaultValue={query} placeholder="Find contact" aria-label="Find contact"/><button>Search</button></form></div>{error?<p role="alert">Unable to load contacts.</p>:contactRows.length?<div className="ar-crm-contact-grid">{contactRows.map(l=><article className="ar-lead-card" key={l.id}><Link className="ar-crm-contact-link" href={"/dashboard/crm/contacts/"+encodeURIComponent(l.id)+"?brand="+encodeURIComponent(selected.id)}><strong>{l.contact_name}</strong></Link>{l.company&&<span>{l.company}</span>}{l.email&&<span>{l.email}</span>}{l.phone&&<span>{l.phone}</span>}<small className="capitalize">{l.stage} · {l.source}</small>{l.notes&&<details><summary>Notes</summary><p>{l.notes}</p></details>}</article>)}</div>:<p>No {view==="customers"?"customers":"contacts"} found.</p>}{total!==null&&total>100&&<p className="text-xs">Showing records from the latest 100 leads.</p>}</section>}

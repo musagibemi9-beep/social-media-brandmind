@@ -289,3 +289,8 @@ body .bm-app.arstar-dashboard[data-theme] .ar-messenger-reader .ar-simple-header
 body .bm-app.arstar-dashboard[data-theme] .ar-messenger-grid{display:grid;grid-template-columns:minmax(150px,230px) minmax(0,1fr);gap:10px}
 body .bm-app.arstar-dashboard[data-theme] .ar-messenger-grid button{width:100%;text-align:left;margin-bottom:5px}
 @media(max-width:640px){body .bm-app.arstar-dashboard[data-theme] .ar-messenger-grid{grid-template-columns:1fr}}
+
+body .bm-app.arstar-dashboard[data-theme] .ar-website-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:9px;margin-top:10px}
+body .bm-app.arstar-dashboard[data-theme] .ar-website-key{display:grid;gap:7px;padding:8px 0;font-size:12px}
+body .bm-app.arstar-dashboard[data-theme] .ar-website-key button{background:var(--ar-sapphire)!important;color:white!important;border-radius:6px;padding:7px 10px}
+body .bm-app.arstar-dashboard[data-theme] .ar-website-key input{display:block;width:100%;border:1px solid var(--p1-border);padding:7px;border-radius:6px;background:var(--p1-surface);color:var(--p1-text)}
