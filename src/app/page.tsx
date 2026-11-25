@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { CSSProperties } from "react";
 import Link from "next/link";
 import SocialPlatformIcon from "@/components/social-platform-icon";
+import StudioScene from "./studio-scene";
 import HomeMotion from "./home-motion";
 import styles from "./home.module.css";
 
@@ -47,7 +48,7 @@ export default function Home(){return <HomeMotion className={styles.page}>
   <section className={styles.hero} data-scene aria-labelledby="home-heading">
    <img className={styles.heroBackground} src={asset("background")} alt="" width="1600" height="900" decoding="async"/>
    <div className={styles.intro}><p className={styles.welcome}>Welcome to ARSTARCOM</p><h1 id="home-heading">ALL IN ONE<br/> SOCIAL MEDIA</h1><p className={styles.caption}>Reach more people<br/>Accelerate your growth</p><p className={styles.aiCaption}>Leverage the power of automation with AI agents</p><StartFree/></div>
-   <div className={styles.heroMedia} data-layer><img className={styles.heroArt} src={asset("hero")} alt="Two professionals working with a laptop and phone, connected to social networks" width="1600" height="900" fetchPriority="high" decoding="async"/></div>
+   <StudioScene/>
    <div className={styles.channelRow} aria-label="Supported social networks">{channels.map(c=><div key={c.id} style={{color:c.color}}><SocialPlatformIcon platform={c.id} size={26}/><span>{c.name}</span></div>)}</div>
   </section>
   <section className={styles.chapter} data-scene aria-labelledby="reach-heading">
