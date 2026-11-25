@@ -5,8 +5,10 @@ import { listMyWorkspacesAndBrands } from "@/lib/workspaces/workspace-service";
 import { createClient } from "@/lib/supabase/server";
 import SocialPlatformIcon from "@/components/social-platform-icon";
 
-export default async function BrandsPage({searchParams}:{searchParams:Promise<{setup?:string}>}) {
-  const setup = (await searchParams).setup === "1";
+export default async function BrandsPage({searchParams}:{searchParams:Promise<{setup?:string;error?:string;created?:string}>}) {
+  const params = await searchParams;
+  const setup = params.setup === "1";
+  const creationError = params.error === "invalid" ? "Enter a brand name and a valid website URL." : params.error ? "Your brand could not be created. Please try again." : null;
   const workspaces = await listMyWorkspacesAndBrands();
   const brandIds = [...new Set(workspaces.flatMap((workspace) => workspace.brands.map((brand) => brand.id)))];
   const supabase = await createClient();
@@ -33,10 +35,12 @@ export default async function BrandsPage({searchParams}:{searchParams:Promise<{s
         </header>
 
         <div className="bm-brand-management-grid mt-4 grid gap-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(360px,.95fr)]">
-          <details open={brandIds.length===0} className="bm-brand-create-panel rounded-[26px] border border-white/[0.08] bg-white/[0.025] p-5 shadow-[0_22px_70px_rgba(0,0,0,.14)] sm:p-6">
+          <details open={setup||brandIds.length===0||Boolean(creationError)} className="bm-brand-create-panel rounded-[26px] border border-white/[0.08] bg-white/[0.025] p-5 shadow-[0_22px_70px_rgba(0,0,0,.14)] sm:p-6">
             <summary className="ar-brand-create-summary">Create a brand</summary>
 
             <form action={createBrandAction} className="mt-6 grid gap-4">
+              {creationError && <p role="alert" className="text-sm font-semibold">{creationError}</p>}
+              {params.created === "1" && !creationError && <p role="status" className="text-sm">Brand created.</p>}
               {setup && <input type="hidden" name="setup" value="1"/>}
               <Field label="Brand name *"><input name="name" required className={inputClass} placeholder="e.g. Photex Media" /></Field>
               <Field label="Website (optional)"><input name="websiteUrl" type="url" className={inputClass} placeholder="https://example.com" /></Field>
