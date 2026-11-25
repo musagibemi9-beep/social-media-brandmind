@@ -1,0 +1,27 @@
+/* The globe is painted beneath the content and cannot receive pointer events. */
+:root { --ar-globe: url("/marketing/spatial-globe.svg"); }
+.arstar-auth-layout.arstar-auth-layout,
+.bm-site #main-content > div,
+body .bm-app.arstar-dashboard[data-theme] main {
+  background-image: var(--ar-globe);
+  background-repeat: no-repeat;
+  background-position: right -14vw top 8vh;
+  background-size: clamp(340px,65vw,960px);
+}
+.arstar-auth-layout .arstar-auth-form,
+.bm-site #main-content article,
+body .arstar-dashboard :is(.ar-tool-tile,.ar-integration-card,.bm-oh-panel,.ar-post-summary) {
+  box-shadow: 0 2px 0 #0f52ba36, 0 7px 18px #102c5012;
+}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  .bm-site article, .arstar-dashboard :is(.ar-tool-tile,.ar-integration-card,.ar-post-summary) {
+    transition: transform .23s ease, box-shadow .23s ease;
+  }
+  .bm-site article:hover, .arstar-dashboard :is(.ar-tool-tile,.ar-integration-card,.ar-post-summary):hover {
+    transform: perspective(950px) translateY(-2px) rotateX(1.6deg);
+    box-shadow: 0 3px 0 #0f52ba38, 0 10px 23px #102c501c;
+  }
+}
+@media print {
+  .arstar-auth-layout.arstar-auth-layout,.bm-site #main-content > div,body .bm-app.arstar-dashboard[data-theme] main { background-image:none; }
+}
