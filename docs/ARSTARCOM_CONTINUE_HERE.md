@@ -84,3 +84,6 @@ Previous 4a70ad0 READY. New canonical CRM inbox with compact responsive conversa
 
 ## Session — Messenger read-only pilot
 Previous eb75065 READY. Added Messenger account access screen, permission policy, server-only bounded reader and explicit admin action API/client. Uses existing Facebook page connection, no token exposed; provider permission evidence remains unverified. Gate defaults off, no external account activation or calls made, no new paid services, no database writes. Unit tests added, not executed. Next actual provider approval, pilot access verification and Instagram adapter. See CRM roadmap.
+
+## Session — Instagram messaging read-only pilot
+Previous c8c9334 READY. Separate Facebook-linked Instagram account eligibility gate and explicit read API, exact live Page/Instagram ownership check, reusable read-only conversation viewer. Feature flag off by default. Direct Instagram Login remains unsupported for messaging; no publishing OAuth changes or provider calls. No DB writes, costs, customer access or sends. Source tests added, not run; production and authenticated checks pending. CRM execution doc updated.

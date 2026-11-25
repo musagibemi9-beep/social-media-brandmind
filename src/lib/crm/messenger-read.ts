@@ -1,4 +1,5 @@
 import "server-only";
+import {matchesInstagramPage} from "./instagram-messaging-policy";
 import {validMessengerConversationId,verifiedConversation} from "./messenger-policy";
 type GraphRow=Record<string,unknown>;
 function record(value:unknown):GraphRow|null{return value&&typeof value==="object"&&!Array.isArray(value)?value as GraphRow:null;}
@@ -25,6 +26,26 @@ export async function readMessengerPage(pageId:string,token:string,selected?:str
  if(!validMessengerConversationId(selected)||!verifiedConversation(conversations,selected))throw new Error("Conversation unavailable.");
  const messages=(await graph(encodeURIComponent(selected)+"/messages",token,"id,created_time,from,message")).map(r=>{
  const from=record(r.from);return {id:short(r.id,250),body:short(r.message,12000),direction:from?.id===pageId?"outbound":"inbound",createdAt:short(r.created_time,60)};
+ }).filter(r=>r.id).reverse();
+ return {conversations,messages,selected};
+}
+
+/** Facebook-linked Instagram only; verify the current Page mapping before any conversation read. */
+export async function readInstagramPage(pageId:string,instagramId:string,token:string,selected?:string){
+ if(!/^\d{5,40}$/.test(pageId)||!/^\d{5,40}$/.test(instagramId))throw new Error("Account unavailable.");
+ const url=new URL("https://graph.facebook.com/v24.0/"+pageId);
+ url.searchParams.set("fields","id,instagram_business_account");
+ const check=await fetch(url,{headers:{Authorization:"Bearer "+token},cache:"no-store",redirect:"error",signal:AbortSignal.timeout(12000)});
+ if(!check.ok||!matchesInstagramPage(await check.json(),pageId,instagramId))throw new Error("Account mapping unavailable.");
+ const conversations=(await graph(pageId+"/conversations",token,"id,updated_time,participants",{platform:"instagram"})).flatMap(r=>{
+ if(!validMessengerConversationId(r.id))return [];
+ const participant=rows(r.participants).find(p=>typeof p.id==="string"&&p.id!==instagramId&&p.id!==pageId);
+ return [{id:r.id,name:short(participant?.username,160)||"Instagram customer",updatedAt:short(r.updated_time,60)}];
+ });
+ if(!selected)return {conversations,messages:[],selected:null};
+ if(!validMessengerConversationId(selected)||!verifiedConversation(conversations,selected))throw new Error("Conversation unavailable.");
+ const messages=(await graph(encodeURIComponent(selected)+"/messages",token,"id,created_time,from,message")).map(r=>{
+ const from=record(r.from);return {id:short(r.id,250),body:short(r.message,12000),direction:from?.id===instagramId||from?.id===pageId?"outbound":typeof from?.id==="string"?"inbound":"unknown",createdAt:short(r.created_time,60)};
  }).filter(r=>r.id).reverse();
  return {conversations,messages,selected};
 }
