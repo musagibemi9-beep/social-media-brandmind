@@ -44,7 +44,7 @@ const advancedNavigation = [
   { label: "Brands", href: "/dashboard/brands", icon: "◇" },
   { label: "Brand Intelligence", href: "/dashboard/intelligence", icon: "◇" },
   { label: "Publishing", href: "/dashboard/publishing/recovery", icon: "▤" },
-  { label: "Plans", href: "/dashboard/plans", icon: "◈" },
+  { label: "Usage & extensions", href: "/dashboard/plans", icon: "◈" },
 ];
 
 const workspaceNavigation = [
@@ -460,7 +460,7 @@ function NavSymbol({ name }: { name: string }) {
     Library: <><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M8 8h8M8 12h8M8 16h5" /></>,
     Brands: <><path d="M12 2 3 6v12l9 4 9-4V6zM3 6l9 5 9-5M12 11v11" /></>,
     "AI Agents": <><rect x="5" y="8" width="14" height="12" rx="3" /><path d="M12 3v5M9 14h.01M15 14h.01M9 18h6" /></>,
-    Plans: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18M7 15h4" /></>,
+    "Usage & extensions": <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18M7 15h4" /></>,
     Settings: <><circle cx="12" cy="12" r="3" /><path d="M12 2v2M12 20v2M22 12h-2M4 12H2m17.1-7.1-1.4 1.4M6.3 17.7l-1.4 1.4m14.2 0-1.4-1.4M6.3 6.3 4.9 4.9" /></>,
     "Plan Studio": <><path d="M9 18h6M10 22h4" /><path d="M8 15a7 7 0 1 1 8 0l-1 3H9z" /></>,
   };
