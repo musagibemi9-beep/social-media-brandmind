@@ -35,8 +35,7 @@ export default async function CrmPage({searchParams}:{searchParams:Promise<{bran
  const searchResults=selected&&isContactView?await Promise.all((query?["contact_name","company","email","phone"]:[null]).map(async field=>{
    let request=client.from("brandmind_crm_leads").select("id,brand_id,contact_name,company,email,phone,source,stage,notes,created_at").eq("brand_id",selected.id);
    if(view==="customers")request=request.eq("stage","won");
-   if(field)request=request.ilike(field,"%"+query.replace(/[\\%_]/g,"\\ const filtered=leads.filter(l=>!query||[l.contact_name,l.company,l.email,l.phone].some(value=>value?.toLowerCase().includes(query.toLowerCase())));
- const contactRows=view==="customers"?filtered.filter(l=>l.stage==="won"):filtered;")+"%");
+   if(field)request=request.ilike(field,"%"+query.replace(/[\\%_]/g, character=>"\\"+character)+"%");
    return await request.order("created_at",{ascending:false}).order("id",{ascending:false}).limit(101);
  })):null;
  const contactError=searchResults?.some(r=>Boolean(r.error))??false;
