@@ -183,3 +183,18 @@ body .bm-app.arstar-dashboard[data-theme] :is(.bm-agent-open-link,.bm-agent-endp
 body .bm-app.arstar-dashboard[data-theme] .ar-plans-compact section[aria-label="Subscription options"]>div{grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))!important;gap:9px!important}
 body .bm-app.arstar-dashboard[data-theme] .ar-plans-compact{min-width:0!important;overflow-x:hidden}
 body .bm-app.arstar-dashboard[data-theme] .ar-plans-compact article{min-width:0!important}
+
+/* Plan canvas navigation and direct card edit. */
+body .arstar-plan-studio .ar-card-jump{min-width:100px;max-width:165px}
+body .arstar-plan-studio .ar-card-jump select{width:100%;text-overflow:ellipsis;background:#fff;color:var(--ar-sapphire);border:1px solid var(--ar-line)}
+body .arstar-plan-studio .ar-plan-viewport{touch-action:pan-x pan-y;overscroll-behavior:contain;scrollbar-width:auto}
+body .arstar-plan-studio .ar-note-overlay{position:fixed;inset:0;background:#11111170;z-index:250;display:grid;place-items:center;padding:14px}
+body .arstar-plan-studio .ar-note-dialog{width:min(100%,480px);max-height:90dvh;overflow:auto;background:#fff;color:#111;border:1px solid var(--ar-line);border-radius:10px;padding:14px;box-shadow:0 16px 50px #11111130}
+body .arstar-plan-studio .ar-note-dialog header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;color:var(--ar-sapphire)}
+body .arstar-plan-studio .ar-note-dialog form{display:grid;gap:10px}
+body .arstar-plan-studio .ar-note-dialog label{display:grid;gap:4px;font-size:12px;font-weight:650;color:#111}
+body .arstar-plan-studio .ar-note-dialog :is(input,textarea){border:1px solid var(--ar-line);background:#fff;color:#111;padding:8px;border-radius:6px;width:100%;font-size:14px}
+body .arstar-plan-studio .ar-note-actions{display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap}
+body .arstar-plan-studio .ar-note-dialog button{border:1px solid var(--ar-line);padding:6px 10px;border-radius:5px;color:var(--ar-sapphire)}
+body .arstar-plan-studio .ar-note-dialog button[type="submit"]{background:var(--ar-sapphire);color:#fff;border-color:var(--ar-sapphire)}
+body .arstar-plan-studio .ar-plan-footer{padding:6px 12px;font-size:12px;color:var(--ar-sapphire)}
