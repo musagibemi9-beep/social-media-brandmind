@@ -81,3 +81,6 @@ Previous 03a661e READY. Applied additive migration 20261125065409, RLS confirmed
 
 ## Session — Unified inbox increment
 Previous 4a70ad0 READY. New canonical CRM inbox with compact responsive conversation list, filters, pagination, direct selected conversation retrieval, read-only thread and linked lead/contact panel. Legacy inbox redirects. Uses existing verified WhatsApp records and brand-scoped RLS. No live provider activation, sends or invented channel connections; no new schema. Authentication, interaction and receipt testing remain pending. CRM roadmap updated.
+
+## Session — Messenger read-only pilot
+Previous eb75065 READY. Added Messenger account access screen, permission policy, server-only bounded reader and explicit admin action API/client. Uses existing Facebook page connection, no token exposed; provider permission evidence remains unverified. Gate defaults off, no external account activation or calls made, no new paid services, no database writes. Unit tests added, not executed. Next actual provider approval, pilot access verification and Instagram adapter. See CRM roadmap.
