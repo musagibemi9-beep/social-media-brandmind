@@ -239,6 +239,7 @@ export default function DashboardShell({
 
   return (
     <div className="bm-app arstar-dashboard min-h-screen" data-theme={theme} data-design-system="publishing-workspace" data-canvas-workspace={pathname==="/dashboard/design-studio"?"true":"false"}>
+      <a href="#workspace-content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:text-[#0f52ba]">Skip to workspace</a>
       <div className="flex min-h-screen">
         <aside aria-label="ARSTARCOM primary navigation" className="bm-sidebar bm-control-dock hidden w-[184px] shrink-0 border-r border-white/[0.07] bg-[#0a0b0f]/95 lg:flex lg:flex-col">
           <div className="bm-dock-brand px-3 py-3">
@@ -372,7 +373,7 @@ export default function DashboardShell({
             </div>
           </header>
 
-          <main className="min-h-[calc(100vh-4.25rem)]">{children}</main>
+          <main id="workspace-content" tabIndex={-1} className="min-h-[calc(100vh-4.25rem)]">{children}</main>
         </div>
       </div>
 
