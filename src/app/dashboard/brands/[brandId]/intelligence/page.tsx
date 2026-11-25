@@ -57,7 +57,7 @@ export default async function WebsiteIntelligencePage({ params, searchParams }: 
           <Stat label="Mode" value={latest?.crawlMode === "full" ? "Full" : latest ? "Controlled" : "—"} />
         </section>
 
-        {latest?.errorSummary && <p className="mt-4 text-sm text-amber-700">{latest.errorSummary}</p>}
+        {latest?.errorSummary && <p className="mt-4 text-sm text-amber-700">Some pages could not be scanned.</p>}
 
         <div className="mt-6 grid gap-5 lg:grid-cols-3">
           <FindingGroup title="Website pages" items={grouped.page} brandId={brandId} />
@@ -113,10 +113,10 @@ function FindingCard({ item, brandId }: { item: Awaited<ReturnType<typeof listBr
         <p className="mt-2 break-words text-sm leading-5 text-white/50">{item.content.slice(0, isSocial ? 300 : 700)}{item.content.length > (isSocial ? 300 : 700) ? "…" : ""}</p>
         <a href={item.sourceUrl} target="_blank" rel="noreferrer" className="mt-2 block truncate text-xs text-white/25 transition hover:text-white/50">Source: {item.sourceUrl}</a>
         <div className="mt-3 flex flex-wrap gap-2">
-          {item.findingType === "page" && (
+          {item.findingType === "page" && item.reviewStatus === "approved" && (
             <>
-              <Link href={`/dashboard/content-studio?prefill=post&sourceUrl=${encodeURIComponent(item.sourceUrl)}&sourceTitle=${encodeURIComponent(item.title ?? "Website insight")}&sourceText=${encodeURIComponent(item.content.slice(0, 1200))}&returnTo=${encodeURIComponent(`/dashboard/brands/${brandId}/intelligence`)}`} className="rounded-lg bg-violet-600 px-3 py-2 text-xs font-bold text-white shadow-sm hover:bg-violet-700">Turn into post ↗</Link>
-              <Link href={`/dashboard/content-studio?prefill=template&sourceUrl=${encodeURIComponent(item.sourceUrl)}&sourceTitle=${encodeURIComponent(item.title ?? "Website insight")}&sourceText=${encodeURIComponent(item.content.slice(0, 1200))}&returnTo=${encodeURIComponent(`/dashboard/brands/${brandId}/intelligence`)}`} className="rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-xs font-bold text-violet-800 hover:bg-violet-100">Use template</Link>
+              <Link href={`/dashboard/content-studio?brandId=${encodeURIComponent(brandId)}&prefill=post&sourceUrl=${encodeURIComponent(item.sourceUrl)}&sourceTitle=${encodeURIComponent(item.title ?? "Website insight")}&sourceText=${encodeURIComponent(item.content.slice(0, 1200))}&returnTo=${encodeURIComponent(`/dashboard/brands/${brandId}/intelligence`)}`} className="rounded-lg bg-violet-600 px-3 py-2 text-xs font-bold text-white shadow-sm hover:bg-violet-700">Turn into post</Link>
+              <Link href={`/dashboard/content-studio?brandId=${encodeURIComponent(brandId)}&prefill=template&sourceUrl=${encodeURIComponent(item.sourceUrl)}&sourceTitle=${encodeURIComponent(item.title ?? "Website insight")}&sourceText=${encodeURIComponent(item.content.slice(0, 1200))}&returnTo=${encodeURIComponent(`/dashboard/brands/${brandId}/intelligence`)}`} className="rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-xs font-bold text-violet-800 hover:bg-violet-100">Use template</Link>
             </>
           )}
           {item.reviewStatus !== "approved" && <form action={reviewFindingAction.bind(null, brandId, item.id, "approved")}><button className="rounded-lg border border-white/[0.09] bg-white/[0.03] px-2.5 py-1.5 text-xs font-semibold text-white/55 transition hover:bg-white/[0.08] hover:text-white">Approve</button></form>}
@@ -135,4 +135,4 @@ function SocialIcon({ platform }: { platform: string }) {
 }
 
 function Stat({ label, value }: { label: string; value: string }) { return <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-4 shadow-[0_18px_50px_rgba(0,0,0,.12)]"><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/30">{label}</p><p className="mt-2 text-xl font-bold capitalize text-white/85">{value}</p></div>; }
-function Banner({ text, error = false }: { text: string; error?: boolean }) { return <div className={`mt-5 rounded-xl border px-4 py-3 text-sm ${error ? "border-red-300/15 bg-red-400/[0.07] text-red-200" : "border-white/[0.08] bg-white/[0.025] text-white/55"}`}>{text}</div>; }
+function Banner({ text, error = false }: { text: string; error?: boolean }) { return <div role={error ? "alert" : "status"} className={`mt-5 rounded-xl border px-4 py-3 text-sm ${error ? "border-red-300/15 bg-red-400/[0.07] text-red-200" : "border-white/[0.08] bg-white/[0.025] text-white/55"}`}>{text}</div>; }
