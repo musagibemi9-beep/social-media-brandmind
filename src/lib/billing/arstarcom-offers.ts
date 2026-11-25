@@ -30,3 +30,78 @@ export function proposedFeatureAllowed(tier:Tier,feature:string,customGrants:rea
  const minimum=FEATURES[feature as Feature];
  return tier==="custom" ? customGrants.includes(feature) : order[tier]>=order[minimum];
 }
+
+/** Customer-facing commercial catalogue. Availability is not implied by a listed capability. */
+export const CORE_MODULES=[
+ {name:"Content Studio",included:"Write, edit and save posts",extra:"AI content strategies and generation"},
+ {name:"Design Studio",included:"Manual graphics and editing",extra:"AI and bulk design generation"},
+ {name:"Plan Studio",included:"Individual post planning and ideas",extra:"Campaign development and management"},
+ {name:"Calendar",included:"Manual scheduling",extra:"Recurring and bulk scheduling"},
+ {name:"Brand Intelligence",included:"Brand identity, audience and guidelines",extra:"Advanced research and brand templates"},
+ {name:"Analytics",included:"Basic social performance",extra:"Advanced reporting and growth insights"},
+ {name:"Integrations",included:"Supported connections and manual transfers",extra:"Automated synchronization"},
+ {name:"AI assistance",included:"Initial external AI allowance",extra:"Additional AI capacity and advanced workflows"},
+ {name:"Library",included:"Store and organize content",extra:"Additional storage and automation"},
+ {name:"Customers",included:"Basic customer awareness through social activity",extra:"Dedicated CRM and conversion tools"},
+] as const;
+
+export const EXTENSION_CATEGORIES=[
+ {key:"capacity",name:"Capacity",benefit:"Do more",items:[
+  {name:"Storage",description:"Additional file capacity"},
+  {name:"Brands",description:"Manage more brands"},
+  {name:"Social accounts",description:"Additional account slots"},
+  {name:"Publications",description:"More monthly publications"},
+  {name:"Team members",description:"Additional collaboration capacity"},
+ ]},
+ {key:"intelligence",name:"Intelligence",benefit:"Make better decisions",items:[
+  {name:"AI actions",description:"Additional external AI capacity"},
+  {name:"Advanced research",description:"Brand, competitor and audience insights"},
+  {name:"Advanced analytics",description:"Detailed reports and recommendations"},
+ ]},
+ {key:"automation",name:"Automation",benefit:"Save time",items:[
+  {name:"Campaigns",description:"Create and manage campaigns"},
+  {name:"Recurring workflows",description:"Approved recurring tasks and scheduling"},
+  {name:"Bulk design",description:"Generate and manage designs at scale"},
+  {name:"Automated reporting",description:"Recurring reports and summaries"},
+ ]},
+ {key:"conversion",name:"Conversion",benefit:"Generate business",items:[
+  {name:"CRM",description:"Dedicated lead and customer management"},
+  {name:"Customer communication",description:"Email and messaging workflows"},
+  {name:"Conversion analytics",description:"Track customer and business outcomes"},
+ ]},
+] as const;
+
+export const STANDALONE_FEATURE_GROUPS={
+ advancedBrand:["advancedBrand","brandTemplates"],
+ advancedAnalytics:["detailedSocialAnalytics","websiteAnalytics","limitedAdAnalytics"],
+ campaigns:["campaignCreate","campaignManage","advancedPlanning"],
+ recurringWorkflows:["recurringWorkflow"],
+ multiBrandCampaigns:["multiBrandCampaign"],
+ bulkDesign:["bulkDesign"],
+ teamWorkflows:["teamWorkflow"],
+ crm:["crm"],
+ customerEmailDraft:["customerEmailDraft"],
+ customerEmailSend:["customerEmailSend"],
+ customerMessaging:["customerMessaging"],
+ conversionAnalytics:["conversionAnalytics"],
+} as const satisfies Record<string,readonly Feature[]>;
+
+export type StandaloneFeatureGroup=keyof typeof STANDALONE_FEATURE_GROUPS;
+export type VerifiedExtensionGrant={workspaceId:string;group:StandaloneFeatureGroup;startsAt:number;expiresAt:number;revoked:boolean};
+/**
+ * Shadow commercial policy only. Pass grants obtained from a trusted server-side
+ * entitlement store, NEVER from user metadata or a request body. This function
+ * neither authorizes a resource/action nor reserves capacity. No checkout or
+ * grant issuance is implemented. Capacity-only passes grant no features.
+ */
+export function proposedValueFeatureAllowed(input:{workspaceId:string;feature:string;packageTier:Tier;now:number;verifiedGrants?:readonly VerifiedExtensionGrant[];customGrants?:readonly string[]}):boolean {
+ if(!Object.prototype.hasOwnProperty.call(FEATURES,input.feature))return false;
+ if(FEATURES[input.feature as Feature]==="free")return true;
+ if(!input.workspaceId||!Number.isFinite(input.now))return false;
+ if(proposedFeatureAllowed(input.packageTier,input.feature,input.customGrants??[]))return true;
+ return (input.verifiedGrants??[]).some(grant=>{
+  if(grant.workspaceId!==input.workspaceId||grant.revoked||!Number.isFinite(grant.startsAt)||!Number.isFinite(grant.expiresAt)||grant.startsAt>input.now||grant.expiresAt<=input.now)return false;
+  if(!Object.prototype.hasOwnProperty.call(STANDALONE_FEATURE_GROUPS,grant.group))return false;
+  return (STANDALONE_FEATURE_GROUPS[grant.group] as readonly string[]).includes(input.feature);
+ });
+}
