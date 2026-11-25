@@ -1,3 +1,4 @@
+import CrmNav,{crmHref,type CrmView} from "./crm-nav";
 import AppIcon from "@/components/app-icon";
 import Link from "next/link";
 import {createClient} from "@/lib/supabase/server";
@@ -8,18 +9,26 @@ export const dynamic="force-dynamic";
 const stages=["new","contacted","qualified","proposal","won","lost"] as const;
 type Lead={id:string;brand_id:string;contact_name:string;company:string|null;email:string|null;phone:string|null;source:string;stage:string;notes:string|null;created_at:string};
 
-export default async function CrmPage({searchParams}:{searchParams:Promise<{brand?:string;status?:string}>}){
+export default async function CrmPage({searchParams}:{searchParams:Promise<{brand?:string;status?:string;view?:string;q?:string}>}){
  const params=await searchParams;
  const client=await createClient();
  const {data:auth,error:authError}=await client.auth.getClaims();
  if(authError||!auth?.claims?.sub)return <main className="p-8 text-sm">Please sign in.</main>;
  const workspace=await getActiveWorkspace(await listMyWorkspacesAndBrands());
  const brands=workspace?.brands??[];
- const selected=brands.find(b=>b.id===params.brand)??brands[0]??null;
+ const selected=params.brand?brands.find(b=>b.id===params.brand)??null:brands[0]??null;
+ const view:CrmView=params.view==="leads"||params.view==="contacts"||params.view==="customers"?params.view:"overview";
+ const query=(params.q??"").trim().slice(0,100);
  const {data,error}=selected?await client.from("brandmind_crm_leads")
    .select("id,brand_id,contact_name,company,email,phone,source,stage,notes,created_at")
    .eq("brand_id",selected.id).order("created_at",{ascending:false}).limit(100):{data:[],error:null};
  const leads=(data??[]) as Lead[];
+ const counts=selected?await Promise.all(stages.map(async stage=>{const result=await client.from("brandmind_crm_leads").select("id",{count:"exact",head:true}).eq("brand_id",selected.id).eq("stage",stage);return {stage,count:result.error?null:result.count};})):[];
+ const count=(stage:string)=>counts.find(c=>c.stage===stage)?.count??null;
+ const total=counts.length===6&&counts.every(c=>c.count!==null)?counts.reduce((sum,c)=>sum+(c.count??0),0):null;
+ const active=total!==null&&count("won")!==null&&count("lost")!==null?total-(count("won")??0)-(count("lost")??0):null;
+ const filtered=leads.filter(l=>!query||[l.contact_name,l.company,l.email,l.phone].some(value=>value?.toLowerCase().includes(query.toLowerCase())));
+ const contactRows=view==="customers"?filtered.filter(l=>l.stage==="won"):filtered;
  const statusText:{[key:string]:string}={
    created:"Lead added.",updated:"Lead stage updated.",invalid:"Check the form. Enter a name and email or phone.",failed:"Could not save the lead. Try again."
  };
@@ -27,18 +36,21 @@ export default async function CrmPage({searchParams}:{searchParams:Promise<{bran
    <div className="mx-auto max-w-6xl space-y-5">
      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-5">
        <div>
-         <h1 className="mt-2 text-2xl font-semibold tracking-tight">Leads</h1>
-         <p className="mt-1 text-sm text-slate-600"></p></div>
+         <h1 className="mt-2 text-2xl font-semibold tracking-tight">CRM</h1>
+         </div>
        <Link className="ar-support-link" href="/support"><AppIcon name="headset"/> Support</Link>
      </header>
+     <CrmNav view={view} brandId={selected?.id}/>
      {brands.length>1&&<nav aria-label="Choose CRM brand" className="flex flex-wrap gap-2">
-       {brands.map(brand=><Link key={brand.id} href={"/dashboard/crm?brand="+encodeURIComponent(brand.id)}
+       {brands.map(brand=><Link key={brand.id} href={crmHref(view,brand.id)}
          aria-current={selected?.id===brand.id?"page":undefined}
          className={"rounded-md border px-3 py-2 text-xs font-semibold "+(selected?.id===brand.id?"border-blue-300 bg-blue-50 text-blue-900":"border-slate-200 bg-white text-slate-700")}>{brand.name}</Link>)}
      </nav>}
-     {!selected?<section className="rounded-md border border-slate-200 bg-white p-6"><h2 className="font-semibold">Create a brand first</h2><Link className="mt-2 inline-block text-sm text-blue-700" href="/dashboard/brands">Manage brands</Link></section>:<>
+     {!selected?<section className="rounded-md border border-slate-200 bg-white p-6"><h2 className="font-semibold">{params.brand?"Brand unavailable":"Create a brand first"}</h2><Link className="mt-2 inline-block text-sm text-blue-700" href="/dashboard/brands">Manage brands</Link></section>:<>
        {params.status&&statusText[params.status]&&<p role="status" className={"rounded-md border bg-white p-3 text-sm "+(params.status==="failed"||params.status==="invalid"?"border-amber-300 text-amber-900":"border-slate-200 text-slate-700")}>{statusText[params.status]}</p>}
-       <section className="ar-crm-pipeline" aria-label="Lead pipeline"><div className="ar-simple-header"><h2>Lead pipeline</h2><small>{leads.length} leads</small></div>{error?<p role="alert">Could not load leads. <Link href="/support">Contact support</Link></p>:<div className="ar-crm-columns">{stages.map(stage=>{const entries=leads.filter(lead=>lead.stage===stage);return <section className="ar-crm-column" key={stage}><h3>{stage.charAt(0).toUpperCase()+stage.slice(1)} <span>{entries.length}</span></h3>{entries.length?entries.map(lead=><article className="ar-lead-card" key={lead.id}><strong>{lead.contact_name}</strong><small>{lead.company||lead.source}</small>{lead.email&&<span>{lead.email}</span>}{lead.phone&&<span>{lead.phone}</span>}{lead.notes&&<details><summary>Notes</summary><p>{lead.notes}</p></details>}<small>{new Date(lead.created_at).toLocaleDateString("en-UG")}</small><form action={updateCrmLeadStage}><input type="hidden" name="leadId" value={lead.id}/><input type="hidden" name="brandId" value={selected.id}/><select aria-label={"Stage for "+lead.contact_name} name="stage" defaultValue={lead.stage}>{stages.map(s=><option key={s} value={s}>{s.charAt(0).toUpperCase()+s.slice(1)}</option>)}</select><button type="submit">Save</button></form></article>):<p className="ar-empty-column">No leads</p>}</section>})}</div>}</section>
+       {view==="overview"&&<><div className="ar-crm-metrics">{[{label:"Total leads",value:total,view:"leads"},{label:"Open leads",value:active,view:"leads"},{label:"Customers",value:count("won"),view:"customers"},{label:"New inquiries",value:count("new"),view:"leads"}].map(item=><Link key={item.label} href={crmHref(item.view as CrmView,selected.id)}><small>{item.label}</small><strong>{item.value??"—"}</strong></Link>)}</div><div className="ar-crm-overview-grid"><section><h2>Open leads</h2>{error?<p role="alert">Unable to load leads.</p>:leads.filter(l=>l.stage!=="won"&&l.stage!=="lost").slice(0,8).map(l=><div className="ar-crm-recent" key={l.id}><strong>{l.contact_name}</strong><span className="capitalize">{l.stage}</span></div>)}{!error&&!leads.some(l=>l.stage!=="won"&&l.stage!=="lost")&&<p>No open leads</p>}<Link href={crmHref("leads",selected.id)}>View pipeline</Link></section><section><h2>Customer inbox</h2><Link className="ar-crm-link-row" href={crmHref("inbox",selected.id)}><AppIcon name="message-circle"/> WhatsApp inbox</Link><Link className="ar-crm-link-row" href={"/dashboard/crm/whatsapp?brand="+encodeURIComponent(selected.id)}>Connect WhatsApp</Link><Link className="ar-crm-link-row" href="/support"><AppIcon name="headset"/> Support</Link></section></div></>}
+       {(view==="contacts"||view==="customers")&&<section><div className="ar-simple-header"><h2>{view==="customers"?"Customers":"Lead contacts"}</h2><form method="get" className="ar-crm-search"><input type="hidden" name="brand" value={selected.id}/><input type="hidden" name="view" value={view}/><input name="q" defaultValue={query} placeholder="Find contact" aria-label="Find contact"/><button>Search</button></form></div>{error?<p role="alert">Unable to load contacts.</p>:contactRows.length?<div className="ar-crm-contact-grid">{contactRows.map(l=><article className="ar-lead-card" key={l.id}><strong>{l.contact_name}</strong>{l.company&&<span>{l.company}</span>}{l.email&&<span>{l.email}</span>}{l.phone&&<span>{l.phone}</span>}<small className="capitalize">{l.stage} · {l.source}</small>{l.notes&&<details><summary>Notes</summary><p>{l.notes}</p></details>}</article>)}</div>:<p>No {view==="customers"?"customers":"contacts"} found.</p>}{total!==null&&total>100&&<p className="text-xs">Showing records from the latest 100 leads.</p>}</section>}
+       {view==="leads"&&<><section className="ar-crm-pipeline" aria-label="Lead pipeline"><div className="ar-simple-header"><h2>Lead pipeline</h2><small>{total??leads.length} leads{total!==null&&total>100?" · latest 100 shown":""}</small></div>{error?<p role="alert">Could not load leads. <Link href="/support">Contact support</Link></p>:<div className="ar-crm-columns">{stages.map(stage=>{const entries=leads.filter(lead=>lead.stage===stage);return <section className="ar-crm-column" key={stage}><h3>{stage.charAt(0).toUpperCase()+stage.slice(1)} <span>{count(stage)??entries.length}</span></h3>{entries.length?entries.map(lead=><article className="ar-lead-card" key={lead.id}><strong>{lead.contact_name}</strong><small>{lead.company||lead.source}</small>{lead.email&&<span>{lead.email}</span>}{lead.phone&&<span>{lead.phone}</span>}{lead.notes&&<details><summary>Notes</summary><p>{lead.notes}</p></details>}<small>{new Date(lead.created_at).toLocaleDateString("en-UG")}</small><form action={updateCrmLeadStage}><input type="hidden" name="leadId" value={lead.id}/><input type="hidden" name="brandId" value={selected.id}/><select aria-label={"Stage for "+lead.contact_name} name="stage" defaultValue={lead.stage}>{stages.map(s=><option key={s} value={s}>{s.charAt(0).toUpperCase()+s.slice(1)}</option>)}</select><button type="submit">Save</button></form></article>):<p className="ar-empty-column">No leads</p>}</section>})}</div>}</section>
        <details className="ar-lead-add">
          <summary><AppIcon name="plus"/> Add lead</summary>
          <p className="mt-1 text-xs text-slate-500">Use authorized contacts only. Avoid sensitive notes.</p>
@@ -64,7 +76,7 @@ export default async function CrmPage({searchParams}:{searchParams:Promise<{bran
            </label>
            <div className="sm:col-span-2"><button type="submit" className="rounded-md bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800">Add lead</button></div>
          </form>
-       </details>
+       </details></>}
      </>}
    </div>
  </main>;

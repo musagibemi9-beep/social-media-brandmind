@@ -205,3 +205,21 @@ body .bm-app.arstar-dashboard[data-theme] .ar-crm-columns{grid-template-columns:
 body .bm-app.arstar-dashboard[data-theme] .ar-crm-column{min-width:0!important}
 body .bm-app.arstar-dashboard[data-theme] .ar-crm-column select{min-width:0!important;max-width:100%!important}
 body .bm-app.arstar-dashboard[data-theme] .ar-agent-instructions summary{padding-block:5px}
+
+/* CRM customer area: compact sub-navigation, recorded metrics and contact cards. */
+body .bm-app.arstar-dashboard[data-theme] .ar-crm-nav{display:flex;flex-wrap:wrap;gap:5px;border-bottom:1px solid var(--p1-border);padding-bottom:7px}
+body .bm-app.arstar-dashboard[data-theme] .ar-crm-nav a{display:inline-flex;align-items:center;gap:5px;padding:7px 10px;border-radius:6px;color:var(--p1-blue)!important;font-size:12px;font-weight:650;text-decoration:none}
+body .bm-app.arstar-dashboard[data-theme] .ar-crm-nav a[aria-current="page"]{background:var(--ar-sapphire)!important;color:#fff!important;border-bottom:2px solid var(--ar-gold)}
+body .bm-app.arstar-dashboard[data-theme] .ar-crm-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:9px}
+body .bm-app.arstar-dashboard[data-theme] .ar-crm-metrics>a{display:flex;flex-direction:column;gap:5px;border:1px solid var(--p1-border);border-radius:9px;padding:11px;background:var(--p1-surface);color:var(--p1-text)!important;box-shadow:var(--ar-card-shadow);text-decoration:none}
+body .bm-app.arstar-dashboard[data-theme] .ar-crm-metrics strong{font-size:24px;color:var(--p1-blue)!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-crm-metrics small{font-size:12px;color:var(--p1-copy)!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-crm-overview-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px}
+body .bm-app.arstar-dashboard[data-theme] .ar-crm-overview-grid h2{color:var(--p1-blue)!important;font-size:15px;margin-bottom:9px;font-weight:700}
+body .bm-app.arstar-dashboard[data-theme] .ar-crm-overview-grid a{color:var(--p1-blue)!important;font-weight:650;font-size:12px}
+body .bm-app.arstar-dashboard[data-theme] .ar-crm-recent{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--p1-border);padding:7px 0;font-size:12px;color:var(--p1-text)}
+body .bm-app.arstar-dashboard[data-theme] .ar-crm-link-row{display:flex;align-items:center;gap:6px;padding:9px;border:1px solid var(--p1-border);border-radius:6px;margin:5px 0}
+body .bm-app.arstar-dashboard[data-theme] .ar-crm-contact-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:8px}
+body .bm-app.arstar-dashboard[data-theme] .ar-crm-search{display:flex;gap:5px;flex-wrap:wrap}
+body .bm-app.arstar-dashboard[data-theme] .ar-crm-search input{border:1px solid var(--p1-border);border-radius:6px;max-width:100%}
+body .bm-app.arstar-dashboard[data-theme] .ar-crm-search button{background:var(--ar-sapphire)!important;color:#fff!important;border-radius:6px}

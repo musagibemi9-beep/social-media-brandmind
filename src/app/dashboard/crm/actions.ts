@@ -24,7 +24,7 @@ function textField(data:FormData,key:string,max:number){
   return typeof value==="string"?value.trim().slice(0,max):"";
 }
 function back(brandId:string,status:string):never{
-  redirect("/dashboard/crm?brand="+encodeURIComponent(brandId)+"&status="+encodeURIComponent(status));
+  redirect("/dashboard/crm?view=leads&brand="+encodeURIComponent(brandId)+"&status="+encodeURIComponent(status));
 }
 
 export async function createCrmLead(form:FormData){
