@@ -15,7 +15,8 @@ export default async function PlansPage(){
  ]);
  const used=(accounts.data??[]).filter(a=>{const m=a.metadata&&typeof a.metadata==="object"&&!Array.isArray(a.metadata)?a.metadata as Record<string,unknown>:null;return m?.brandmindArchived!==true}).length;
  const now=new Date();const monthStart=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),1)).toISOString();
- const monthly=workspace ? await supabase.from("arstar_publication_usage").select("target_id",{count:"exact",head:true}).eq("workspace_id",workspace.id).gte("published_at",monthStart) : {count:0,error:null};
+ const monthEnd=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+1,1)).toISOString();
+ const monthly=workspace ? await supabase.from("arstar_publication_usage").select("target_id",{count:"exact",head:true}).eq("workspace_id",workspace.id).gte("published_at",monthStart).lt("published_at",monthEnd) : {count:0,error:null};
  const quota=connectionSlots({planKey:subs.data?.plan_key,accountLimit:subs.data?.account_limit,used});
  return <main className="ar-plans-compact min-h-screen bg-white px-5 py-10 text-slate-900 sm:px-8">
  <div className="mx-auto max-w-6xl space-y-9">
@@ -23,10 +24,10 @@ export default async function PlansPage(){
  <section className="rounded-xl border border-slate-200 p-5" aria-label="Current usage">
  <h2 className="text-xl font-bold">Current usage</h2>
  
- {workspace&&!subs.error&&!accounts.error?<><div className="mt-5 flex justify-between text-sm"><span>Connected social accounts</span><span>{quota.used} / {quota.limit}</span></div><div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Connected accounts" aria-valuemin={0} aria-valuemax={quota.limit} aria-valuenow={Math.min(quota.used,quota.limit)}><div className="h-full bg-[#0F52BA]" style={{width:Math.min(100,100*quota.used/quota.limit)+"%"}}/></div><p className="mt-3 text-sm">Brands: {brandIds.length}</p><p className="mt-2 text-sm">Published this month (UTC): {monthly.error||monthly.count===null?"—":monthly.count}</p></>:<p className="mt-3 text-sm text-slate-600">Current usage unavailable.</p>}
+ {workspace&&!subs.error&&!accounts.error?<><div className="mt-5 flex justify-between text-sm"><span>Social account slots used</span><span>{quota.used} / {quota.limit}</span></div><div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Social account slots used" aria-valuemin={0} aria-valuemax={quota.limit} aria-valuenow={Math.min(quota.used,quota.limit)}><div className="h-full bg-[#0F52BA]" style={{width:Math.min(100,100*quota.used/quota.limit)+"%"}}/></div><p className="mt-3 text-sm">Brands: {brandIds.length}</p><p className="mt-2 text-sm">Published this month (UTC): {monthly.error||monthly.count===null?"Unavailable":monthly.count}</p></>:<p className="mt-3 text-sm text-slate-600">Current usage unavailable.</p>}
  <Link className="mt-4 inline-block text-sm font-semibold text-[#0F52BA]" href="/dashboard/social-accounts">Manage accounts</Link>
  </section>
- <section aria-label="Subscription options"><h2 className="text-2xl font-bold">Subscriptions</h2><p className="mt-2 text-xs text-slate-600">Purchases unavailable.</p>
+ <section aria-label="Subscription options"><h2 className="text-2xl font-bold">Subscriptions</h2><p className="mt-2 text-xs text-slate-600">New plans are not active yet. Your current limits remain unchanged.</p>
  <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
  {OFFERS.map(p=><article key={p.key} className="flex flex-col rounded-xl border border-slate-200 p-5"><p className="text-sm font-semibold text-[#0F52BA]">{p.name}</p><p className="mt-3 text-2xl font-extrabold">{p.monthlyCents===null?"Let's talk":p.monthlyCents===0?"Free":"$"+(p.monthlyCents/100).toFixed(2)}</p>{!!p.monthlyCents&&<p className="text-xs text-slate-500">per month</p>}<div className="mt-5 space-y-2 border-t border-slate-200 pt-4 text-sm"><p>{p.brands===null?"Negotiable brands":p.brands+" brand"+(p.brands===1?"":"s")}</p><p>{p.storageMB===null?"Negotiable storage":p.storageMB>=1000?p.storageMB/1000+" GB storage":p.storageMB+" MB storage"}</p><p>{p.permissions} AI permissions</p></div></article>)}
  </div>
