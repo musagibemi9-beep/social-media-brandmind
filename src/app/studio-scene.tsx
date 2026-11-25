@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import OrbitGlobe from "./orbit-globe";
 import styles from "./home.module.css";
 
 const views = ["Create", "Schedule", "Measure"] as const;
@@ -17,6 +18,7 @@ export default function StudioScene() {
       const box = event.currentTarget.getBoundingClientRect();
       aim(10 * ((event.clientX - box.left) / box.width - .5), -8 * ((event.clientY - box.top) / box.height - .5));
     }} onPointerLeave={() => aim(0, 0)}>
+      <OrbitGlobe/>
       <div className={styles.world} data-view={view}>
         <div className={styles.display}>
           <div className={styles.screen}>
