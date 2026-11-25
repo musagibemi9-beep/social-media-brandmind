@@ -1,3 +1,4 @@
+import { getInstagramDirectProviderConfig } from "@/lib/social/social-oauth";
 import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -34,6 +35,8 @@ export default async function SocialAccountsPage({ searchParams }: { searchParam
         <header className="ar-simple-header"><h1>Your connected accounts</h1><div className="ar-header-actions"><Link href="/dashboard/publishing/visibility">Published posts</Link><Link href="/dashboard/publishing/certification">Media check</Link><Link href="/dashboard/brands">Brands</Link></div></header>
 
         <SocialAccountsControl
+          instagramDirectReady={Boolean(getInstagramDirectProviderConfig().clientId && getInstagramDirectProviderConfig().clientSecret)}
+          linkedInPagesReady={process.env.LINKEDIN_PAGE_CONNECTIONS_ENABLED === "true"}
           brands={brands.map((brand) => ({ id: brand.id, name: brand.name }))}
           activeBrandId={activeBrandId ?? ""}
           accounts={(accounts ?? [])
