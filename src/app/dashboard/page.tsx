@@ -1,3 +1,4 @@
+import PostCardMedia from "@/components/post-card-media";
 import { groupPostsByDay } from "@/lib/content/group-posts-by-day";
 import Link from "next/link";
 import SocialPlatformIcon from "@/components/social-platform-icon";
@@ -70,21 +71,21 @@ export default async function DashboardPage() {
         </div>
         {(recoveryUnavailable||uncertainDestinations>0||failedDestinations>0)&&<div className="bm-oh-alert" role="status"><span>{recoveryUnavailable?"Publishing recovery counts unavailable.":`${uncertainDestinations} to check · ${failedDestinations} failed`}</span><Link href="/dashboard/publishing/recovery">Review posts</Link></div>}
         <div className="bm-oh-grid">
-          <section className="bm-oh-panel">
+          <section className="bm-oh-panel ar-overview-posts">
             <div className="bm-oh-section-title"><h2>Recent posts</h2><Link href="/dashboard/content">All posts</Link></div>
-            {items.length?<div className="ar-post-groups">{groupPostsByDay(items.slice(0,12),item=>item.updated_at).map(group=><section key={group.key} className="ar-post-day"><h3>{group.label}</h3><div className="ar-post-grid">{group.items.map(item=><Link key={item.id} href={`/dashboard/content-studio?contentId=${encodeURIComponent(item.id)}`} className="ar-post-summary"><div className="ar-post-meta"><span>{brandById.get(item.brand_id)?.name??"Brand"}</span><span className="bm-oh-status" data-status={item.status}>{item.status}</span></div><strong>{item.title||"Untitled post"}</strong><p>{item.caption||"No caption"}</p><small>{formatDate(item.updated_at)}</small></Link>)}</div></section>)}</div>:<div className="bm-oh-empty"><p>No posts yet.</p><Link href="/dashboard/content-studio">Create a post</Link></div>}
+            {items.length?<div className="ar-post-groups">{groupPostsByDay(items.slice(0,18),item=>item.updated_at).map(group=><section key={group.key} className="ar-post-day"><h3>{group.label}</h3><div className="ar-post-grid">{group.items.map(item=><Link key={item.id} href={`/dashboard/content-studio?contentId=${encodeURIComponent(item.id)}`} className="ar-post-summary"><PostCardMedia media={item.media_urls}/><div className="ar-post-meta"><span>{brandById.get(item.brand_id)?.name??"Brand"}</span><span className="bm-oh-status" data-status={item.status}>{item.status}</span></div><strong>{item.title||"Untitled post"}</strong><p>{item.caption||"No caption"}</p><small>{formatDate(item.updated_at)}</small></Link>)}</div></section>)}</div>:<div className="bm-oh-empty"><p>No posts yet.</p><Link href="/dashboard/content-studio">Create a post</Link></div>}
           </section>
-          <div className="bm-oh-right">
+          <div className="bm-oh-right ar-overview-secondary">
             <section className="bm-oh-panel">
               <div className="bm-oh-section-title"><h2>Upcoming posts</h2><Link href="/dashboard/calendar">Calendar</Link></div>
               {upcoming.length?<div className="bm-oh-queue">{upcoming.map(target=>{
                 const item=contentById.get(target.content_id);const account=accountById.get(target.social_account_id);
-                return <div className="bm-oh-channel" key={target.id}><SocialPlatformIcon platform={account?.platform||""} size={20}/><div><strong>{item?.title||"Untitled post"}</strong><small>{formatDate(target.scheduled_at)} · {platformNames[account?.platform||""]||account?.platform||"Channel"}</small></div></div>;
+                return <div className="bm-oh-channel" key={target.id}><SocialPlatformIcon platform={account?.platform||""} size={18}/><div><strong>{item?.title||"Untitled post"}</strong><small>{formatDate(target.scheduled_at)} · {platformNames[account?.platform||""]||account?.platform||"Channel"}</small></div></div>;
               })}</div>:<div className="bm-oh-empty"><p>No upcoming posts.</p><Link href="/dashboard/calendar">Open calendar</Link></div>}
             </section>
             <section className="bm-oh-panel">
               <div className="bm-oh-section-title"><h2>Connected channels <span>({connectedAccounts.length})</span></h2><Link href="/dashboard/social-accounts">Manage</Link></div>
-              {connectedAccounts.length?connectedAccounts.slice(0,8).map(account=><div className="bm-oh-channel" key={account.id}><SocialPlatformIcon platform={account.platform} size={22}/><div><strong>{account.account_name||account.username||platformNames[account.platform]||account.platform}</strong><small>{brandById.get(account.brand_id)?.name??"Brand"} · {platformNames[account.platform]||account.platform}</small></div><span className="bm-oh-connected" title="Connected" aria-label="Connected"/></div>):<div className="bm-oh-empty"><p>No connected channels.</p><Link href="/dashboard/social-accounts">Connect a channel</Link></div>}
+              {connectedAccounts.length?connectedAccounts.slice(0,8).map(account=><div className="bm-oh-channel" key={account.id}><SocialPlatformIcon platform={account.platform} size={18}/><div><strong>{account.account_name||account.username||platformNames[account.platform]||account.platform}</strong><small>{brandById.get(account.brand_id)?.name??"Brand"} · {platformNames[account.platform]||account.platform}</small></div><span className="bm-oh-connected" title="Connected" aria-label="Connected"/></div>):<div className="bm-oh-empty"><p>No connected channels.</p><Link href="/dashboard/social-accounts">Connect a channel</Link></div>}
             </section>
           </div>
         </div>

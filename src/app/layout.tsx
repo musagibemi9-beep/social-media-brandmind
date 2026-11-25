@@ -41,6 +41,7 @@ import "./brandmind-cinema-home.css";
 import "./arstarcom-auth.css";
 import "./arstarcom-workspace.css";
 import "./arstarcom-brand-system.css";
+import "./arstarcom-card-workspaces.css";
 import PublicMotion from "@/components/marketing/public-motion";
 
 const geistSans = Geist({

@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import SocialPlatformIcon from "@/components/social-platform-icon";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { resolveAccountScope, visibleSocialAccounts } from "@/lib/social/brand-account-scope";
@@ -32,7 +31,7 @@ const mainNavigation = [
   { label: "Library", href: "/dashboard/content", icon: "▣" },
   { label: "Social history", href: "/dashboard/social-history", icon: "▤" },
   { label: "Calendar", href: "/dashboard/calendar", icon: "◷" },
-  { label: "Accounts", href: "/dashboard/social-accounts", icon: "◎" },
+  { label: "Social accounts", href: "/dashboard/social-accounts", icon: "◎" },
   { label: "Analytics", href: "/dashboard/analytics", icon: "◒" },
 ];
 const advancedNavigation = [
@@ -121,7 +120,7 @@ export default function DashboardShell({
   const visibleAccounts = visibleSocialAccounts(accounts, accountScope);
   const accountsUrl = accountScope.accountsHref;
   const contextNavigation = mainNavigation.map((item) =>
-    item.label === "Accounts" ? { ...item, href: accountsUrl } : item
+    item.label === "Social accounts" ? { ...item, href: accountsUrl } : item
   );
 
   // Keep the containing navigation group discoverable on direct links and
@@ -230,7 +229,7 @@ export default function DashboardShell({
   ).slice(0, 18);
 
   return (
-    <div className="bm-app arstar-dashboard min-h-screen" data-theme={theme} data-design-system="publishing-workspace">
+    <div className="bm-app arstar-dashboard min-h-screen" data-theme={theme} data-design-system="publishing-workspace" data-canvas-workspace={pathname==="/dashboard/design-studio"?"true":"false"}>
       <div className="flex min-h-screen">
         <aside aria-label="ARSTARCOM primary navigation" className="bm-sidebar bm-control-dock hidden w-[184px] shrink-0 border-r border-white/[0.07] bg-[#0a0b0f]/95 lg:flex lg:flex-col">
           <div className="bm-dock-brand px-3 py-3">
@@ -277,28 +276,6 @@ export default function DashboardShell({
                 <div className="mt-1">{advancedNavigation.map(item=><NavItem key={item.href} {...item} active={isActive(pathname,item.href)} />)}</div>
               </details>
             </NavGroup>
-
-            <div className="bm-dock-channels mt-3">
-              <div className="flex items-center justify-between px-2">
-                <SectionLabel>Social accounts</SectionLabel>
-                <Link href={accountsUrl} className="bm-dock-manage text-[10px] font-semibold text-white/35 hover:text-white/70">Manage</Link>
-              </div>
-              <div className="mt-2 space-y-1">
-                {visibleAccounts.length ? visibleAccounts.slice(0, 5).map((account) => (
-                  <Link key={account.id} href={accountsUrl} title={`${account.account_name || account.username || platformLabel(account.platform)} · ${platformLabel(account.platform)}`} data-platform={account.platform} className="bm-connected-account group flex items-center gap-2.5 rounded-xl border border-transparent px-2.5 py-2 text-sm text-white/55 transition hover:border-white/[0.06] hover:bg-white/[0.045] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80">
-                    <span className="bm-connected-icon flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.035] text-[10px] font-bold text-white/80 transition group-hover:border-white/15"><SocialPlatformIcon platform={account.platform} size={16} /></span>
-                    <span className="min-w-0">
-                      <span className="bm-connected-name block truncate text-xs font-medium">{account.account_name || account.username || platformLabel(account.platform)}</span>
-                      <span className="bm-connected-platform block truncate text-[10px] text-white/30">{platformLabel(account.platform)}</span>
-                    </span>
-                    <span className="bm-linked-dot ml-auto" aria-label="Connected" />
-                  </Link>
-                )) : (
-                  <div className="bm-no-channels rounded-xl border border-dashed border-white/10 px-3 py-3 text-xs leading-5 text-white/35">No channels linked yet.</div>
-                )}
-              </div>
-              <Link href={accountsUrl} className="bm-add-channel">Connect account</Link>
-            </div>
 
             <div className="mt-7">
               <SectionLabel>Workspace</SectionLabel>
@@ -427,7 +404,7 @@ export default function DashboardShell({
       )}
 
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden">
+        <div className="ar-nav-drawer fixed inset-0 z-50 lg:hidden">
           <button aria-label="Close navigation" onClick={closeMobile} className="absolute inset-0 bg-black/75 backdrop-blur-md" />
           <aside className="bm-app-mobile-drawer relative flex h-full w-[min(88vw,340px)] flex-col border-r border-white/10 bg-[#0a0b0f] shadow-2xl">
             <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-5">
@@ -442,7 +419,7 @@ export default function DashboardShell({
             </div>
             <nav className="bm-scrollbar flex-1 overflow-y-auto px-4 py-5">
               <NavGroup>{contextNavigation.map((item) => <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} onClick={closeMobile} />)}</NavGroup><details className="mt-3 px-2" open={moreOpen} onToggle={(event)=>setMoreOpen(event.currentTarget.open)}><summary className="cursor-pointer rounded-xl px-3 py-2 text-xs text-white/70">Studios & tools</summary><div className="mt-2">{advancedNavigation.map(item=><NavItem key={item.href} {...item} active={isActive(pathname,item.href)} onClick={closeMobile}/>)}</div></details>
-              <div className="mt-7"><SectionLabel>Connected</SectionLabel><div className="mt-2 space-y-1">{visibleAccounts.slice(0,5).map((account) => <Link key={account.id} href={accountsUrl} onClick={closeMobile} className="bm-mobile-channel flex items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-sm text-white/55 hover:bg-white/[0.05]"><span className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 text-[10px] font-bold"><SocialPlatformIcon platform={account.platform} size={15} /></span><span className="truncate">{account.account_name || account.username || platformLabel(account.platform)}</span></Link>)}{!visibleAccounts.length && <Link href={accountsUrl} onClick={closeMobile} className="block rounded-xl border border-dashed border-white/10 px-3 py-3 text-xs text-white/35">Connect your first channel.</Link>}</div></div>
+              <div className="ar-mobile-account-summary"><span>Connected accounts: {visibleAccounts.length}</span></div>
               <div className="mt-7"><SectionLabel>Workspace</SectionLabel><div className="mt-2 space-y-1">{workspaceNavigation.map((item) => <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} compact onClick={closeMobile} />)}</div></div>
             </nav>
             <div className="border-t border-white/[0.07] p-4"><p className="truncate text-xs text-white/45">{email}</p><form action="/auth/signout" method="post" className="mt-3"><button type="submit" className="w-full rounded-xl border border-white/10 px-3 py-2 text-sm font-semibold text-white/70">Sign out</button></form></div>
@@ -466,7 +443,7 @@ function NavSymbol({ name }: { name: string }) {
     "Design Studio": <><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M6 18 11 8l4 7 3-4 3 5M7 6h.01"/></>,
     Create: <><path d="M12 20h9" /><path d="m16 4 4 4-12 12-5 1 1-5z" /></>,
     Calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M7 3v4M17 3v4M3 10h18" /></>,
-    Accounts: <><circle cx="9" cy="8" r="3" /><path d="M3 20v-2a6 6 0 0 1 12 0v2M17 6h4M19 4v4" /></>,
+    "Social accounts": <><circle cx="9" cy="8" r="3" /><path d="M3 20v-2a6 6 0 0 1 12 0v2M17 6h4M19 4v4" /></>,
     Analytics: <><path d="M4 20V11M10 20V6M16 20v-9M22 20V3" /><path d="M2 21h21" /></>,
     Library: <><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M8 8h8M8 12h8M8 16h5" /></>,
     Brands: <><path d="M12 2 3 6v12l9 4 9-4V6zM3 6l9 5 9-5M12 11v11" /></>,

@@ -1,3 +1,4 @@
+import PostCardMedia from "@/components/post-card-media";
 import { groupPostsByDay } from "@/lib/content/group-posts-by-day";
 import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
@@ -345,7 +346,7 @@ export default async function ContentLibraryPage({
               return (
                 <article key={item.id} className="bm-library-post-card flex min-w-0 flex-col rounded-2xl border border-white/[0.08] bg-white/[0.025] p-3 transition hover:border-violet-200/70">
                   <div className="bm-library-row-layout min-w-0">
-
+                    <PostCardMedia media={item.media_urls}/>
                     <div className="bm-library-row-content min-w-0">
                       <div className="flex flex-wrap items-center gap-2 bm-library-card-tags">
                         <span className="rounded-lg bg-white/[0.05] px-2.5 py-1 text-[10px] font-semibold text-white/45">{item.brands?.name ?? "Brand"}</span>
@@ -389,13 +390,13 @@ export default async function ContentLibraryPage({
                       })}
                       <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-white/35">
                         <span>{media.length} attachment{media.length === 1 ? "" : "s"}</span>
-                        <span>Updated {new Date(item.updated_at).toLocaleDateString()}</span>
+                        <span>{new Date(item.updated_at).toLocaleDateString("en-UG",{timeZone:"Africa/Kampala",day:"numeric",month:"short"})}</span>
                         {item.scheduled_at && <span>Scheduled {new Date(item.scheduled_at).toLocaleString()}</span>}
                       </div>
-                      <div className="bm-library-row-actions mt-3 flex flex-wrap gap-2">
+                      <div className="bm-library-row-actions ar-post-actions mt-3 flex flex-wrap gap-2">
                         <Link href={`/dashboard/content-studio?contentId=${item.id}`} className="rounded-xl border border-white/[0.09] bg-white/[0.025] px-3.5 py-2.5 text-xs font-semibold text-white/65 hover:bg-white/[0.06]">Edit</Link>
-                        {item.status === "draft" && <Link href={`/dashboard/content-studio?contentId=${item.id}&action=publish`} className="rounded-xl bg-white px-3.5 py-2.5 text-xs font-bold text-zinc-950">Publish now</Link>}
-                        <Link href={`/dashboard/content-studio?duplicateFrom=${encodeURIComponent(item.id)}`} className="bm-library-reuse rounded-xl border border-white/[0.09] bg-white/[0.025] px-3.5 py-2.5 text-xs font-semibold text-white/65 hover:bg-white/[0.06]" title="Make a new draft for this brand without reusing scheduled times or channels">Reuse as draft</Link>
+                        {item.status === "draft" && <Link href={`/dashboard/content-studio?contentId=${item.id}&action=publish`} className="rounded-xl bg-white px-3.5 py-2.5 text-xs font-bold text-zinc-950">Publish</Link>}
+                        <Link href={`/dashboard/content-studio?duplicateFrom=${encodeURIComponent(item.id)}`} className="bm-library-reuse rounded-xl border border-white/[0.09] bg-white/[0.025] px-3.5 py-2.5 text-xs font-semibold text-white/65 hover:bg-white/[0.06]" title="Make a new draft for this brand without reusing scheduled times or channels">Reuse</Link>
                         <ContentLibraryActions contentId={item.id} />
                       </div>
                     </div>

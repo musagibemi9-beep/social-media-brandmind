@@ -257,8 +257,8 @@ export default function SocialAccountsControl({
     <>
       <section className="bm-channel-launchpad" aria-label="Connect social networks">
         <div className="bm-channel-launchpad-heading">
-          <div><span className="bm-channel-launchpad-kicker">ADD CHANNELS</span><h2>Connect your networks</h2><p>Choose a network, confirm your brand, and approve access securely. BrandMind handles the connection setup.</p></div>
-          <button type="button" onClick={() => setPickerOpen(true)} className="bm-launchpad-browse">All networks ↗</button>
+          <div><h2>Connect your networks</h2><p></p></div>
+          <button type="button" onClick={() => setPickerOpen(true)} className="bm-launchpad-browse">All networks</button>
         </div>
         <div className="bm-connect-platform-grid">
           {quickConnectNetworks.map((network) => (
@@ -299,7 +299,7 @@ export default function SocialAccountsControl({
             aria-pressed={accountFilter === option.value} onClick={() => setAccountFilter(option.value)}
             className="bm-account-filter-button">{option.text}<span>{option.count}</span></button>)}
         </div>
-        <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3 sm:p-5">
+        <div className="ar-social-card-grid grid gap-2 p-3">
           {!accounts.length ? (
             <div className="p-6 sm:p-8">
               <div className="relative overflow-hidden rounded-[22px] border border-dashed border-white/10 bg-[linear-gradient(135deg,rgba(124,58,237,.07),rgba(255,255,255,.02))] p-9 text-center">
@@ -341,8 +341,8 @@ export default function SocialAccountsControl({
                 </div>
               </div>
               <ProviderIdentityCheck accountId={account.id}/>
-              <Link href={`/dashboard/brands/${account.brand_id}/social-accounts`} className="mt-4 inline-flex w-full items-center justify-center rounded-xl border border-white/[0.09] bg-white/[0.025] px-4 py-2.5 text-xs font-semibold text-white/60 hover:border-white/[0.16] hover:bg-white/[0.07] hover:text-white">
-                {account.status === "connected" ? "Manage" : "Manage & reconnect"} <span className="ml-2">→</span>
+              <Link href={`/dashboard/brands/${account.brand_id}/social-accounts`} className="ar-social-manage mt-2 inline-flex items-center justify-center rounded-lg border px-3 py-1.5 text-xs font-semibold">
+                {account.status === "connected" ? "Manage" : "Manage & reconnect"}
               </Link>
             </article>
           )})}
