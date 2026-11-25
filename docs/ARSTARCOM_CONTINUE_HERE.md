@@ -132,3 +132,10 @@ Removed the fixed viewport overlay. Network artwork is painted on page surfaces,
 
 ## S01 — recovery advice matches retry eligibility
 Connector attention items now read publication evidence and classify ambiguous failed records for inspection using the same recorded-retry guard as the execution endpoint. Five direct decision checks passed. No provider calls or publishing-state changes. Outstanding historical deliveries still require evidence.
+
+## Release through S05 — compact workspace, 25 November 2026
+- S01: fresh DB snapshot 14 unconfirmed and 17 failed destinations, 50 timestamped publications. Overview connected count now excludes archived records. Historical reconciliation stays open.
+- S02: OAuth dispatch rejects unclassified actions for every scope. All advertised actions inventoried against classification; system health retains the existing manage requirement in discovery. Ten direct checks passed. Central plan/action enforcement across every UI/API/MCP entry remains pending; all six subscription rows currently use legacy terms.
+- S03: applied two additive migrations. Destination usage is keyed by target, independent of content deletion, backfilled 50, protected by workspace membership RLS. Plans reads the ledger. Service-only period/pass windows support atomic reserve, replay, release and commit; seven database assertions passed in a rolled-back transaction with zero QA windows persisted. Shadow foundation only. Multi-session concurrency QA, pass issuance and integration of other meters remain open.
+- S04: keyboard skip link routes past navigation to the active workspace. Existing compact spacing and deep links retained. Signed-in mobile and keyboard acceptance pending.
+- S05: first dashboard visit with no brands and no selection opens Personal/Business setup. Existing brands bypass the prompt. Preference is per user, editable under Settings, used for setup only. First brand creation passes that brand directly to Connect socials. Signed-in clean-account acceptance pending.
