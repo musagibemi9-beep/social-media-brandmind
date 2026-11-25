@@ -15,10 +15,10 @@ export default async function SocialHistoryPage({searchParams}:{searchParams:Pro
  const workspaces=await listMyWorkspacesAndBrands(),workspace=await getActiveWorkspace(workspaces);
  const brandIds=(workspace?.brands??[]).map(b=>b.id);
  const brandId=params.brand&&brandIds.includes(params.brand)?params.brand:"";
- const ids=brandId?[brandId]:brandIds;const page=Math.max(1,Math.min(100,Number(params.page)||1));const size=24;
+ const ids=brandId?[brandId]:brandIds;const page=Math.max(1,Math.min(100,Number(params.page)||1));const size=36;
  const [{data:accounts,error:accountError},{data:posts,error:postError,count}]=await Promise.all([
   brandIds.length?supabase.from("social_accounts").select("id,brand_id,platform,account_name,username,status,metadata").in("brand_id",brandIds).order("created_at",{ascending:true}):Promise.resolve({data:[],error:null}),
-  ids.length?supabase.from("social_post_archive").select("id,caption,permalink,media_url,platform,published_at,metrics,social_account_id",{count:"exact"}).in("brand_id",ids).order("published_at",{ascending:false}).range((page-1)*size,page*size-1):Promise.resolve({data:[],error:null,count:0})
+  ids.length?supabase.from("social_post_archive").select("id,caption,permalink,media_url,platform,published_at,metrics,social_account_id",{count:"exact"}).in("brand_id",ids).order("published_at",{ascending:false,nullsFirst:false}).order("id",{ascending:false}).range((page-1)*size,page*size-1):Promise.resolve({data:[],error:null,count:0})
  ]);
  const connected=(accounts??[]).filter(a=>a.status==="connected"&&!((a.metadata??{}) as Record<string,unknown>).brandmindArchived);
  const supported=connected.filter(a=>["facebook","instagram","bluesky","youtube"].includes(a.platform));

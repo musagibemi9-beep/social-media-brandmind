@@ -191,6 +191,13 @@ export default function DashboardShell({
   }
 
   const closeMobile = () => setMobileOpen(false);
+  useEffect(() => { setMobileOpen(false); }, [pathname]);
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const handleEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setMobileOpen(false); };
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
+  }, [mobileOpen]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -306,7 +313,7 @@ export default function DashboardShell({
         <div className="min-w-0 flex-1">
           <header className="bm-topbar sticky top-0 z-30 border-b border-white/[0.07] bg-[#08090c]/78 shadow-[0_8px_32px_rgba(0,0,0,.16)] backdrop-blur-2xl">
             <div className="bm-topbar-inner flex h-[48px] items-center gap-3 px-4 sm:px-5 lg:px-7">
-              <button type="button" onClick={() => setMobileOpen(true)} className="bm-mobile-menu rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-sm text-white/70 transition hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80 lg:hidden">☰</button>
+              <button type="button" onClick={() => setMobileOpen(true)} aria-label="Open navigation" aria-expanded={mobileOpen} className="bm-mobile-menu rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-sm text-white/70 transition hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80 lg:hidden">☰</button>
               <button type="button" onClick={() => setSearchOpen(true)} className="bm-mobile-search lg:hidden" aria-label="Search pages and channels"><NavSymbol name="Search" /></button>
               <div className="bm-topbar-context hidden min-w-0 items-center gap-3 lg:flex">
                 <span className="bm-topbar-breadcrumb text-xs text-white/30">Workspace</span>
@@ -406,7 +413,7 @@ export default function DashboardShell({
       {mobileOpen && (
         <div className="ar-nav-drawer fixed inset-0 z-50 lg:hidden">
           <button aria-label="Close navigation" onClick={closeMobile} className="absolute inset-0 bg-black/75 backdrop-blur-md" />
-          <aside className="bm-app-mobile-drawer relative flex h-full w-[min(88vw,340px)] flex-col border-r border-white/10 bg-[#0a0b0f] shadow-2xl">
+          <aside aria-label="Workspace navigation" className="bm-app-mobile-drawer relative flex h-full w-[min(88vw,340px)] flex-col border-r border-white/10 bg-[#0a0b0f] shadow-2xl">
             <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-5">
               <div>
                 <div className="flex items-center gap-2.5"><span className="arstar-dashboard-mark" aria-hidden="true">A</span><p className="text-lg font-bold">ARSTARCOM</p></div>
@@ -415,7 +422,7 @@ export default function DashboardShell({
                 </select>
                 {switchError && <p role="alert" className="bm-switch-error">{switchError}</p>}
               </div>
-              <button type="button" onClick={closeMobile} className="rounded-xl border border-white/10 px-3 py-2 text-white/60">×</button>
+              <button type="button" onClick={closeMobile} aria-label="Close navigation" className="rounded-xl border border-white/10 px-3 py-2 text-white/60">×</button>
             </div>
             <nav className="bm-scrollbar flex-1 overflow-y-auto px-4 py-5">
               <NavGroup>{contextNavigation.map((item) => <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} onClick={closeMobile} />)}</NavGroup><details className="mt-3 px-2" open={moreOpen} onToggle={(event)=>setMoreOpen(event.currentTarget.open)}><summary className="cursor-pointer rounded-xl px-3 py-2 text-xs text-white/70">Studios & tools</summary><div className="mt-2">{advancedNavigation.map(item=><NavItem key={item.href} {...item} active={isActive(pathname,item.href)} onClick={closeMobile}/>)}</div></details>

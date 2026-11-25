@@ -160,7 +160,7 @@ export default async function ContentLibraryPage({
   const platformFilter = params.platform ?? "";
   const requestedPage = Number(params.page);
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? Math.min(requestedPage, 10000) : 1;
-  const pageSize = 24;
+  const pageSize = 36;
   const offset = (page - 1) * pageSize;
   function hrefFor(pageNumber: number, statusFilter: string | null = status) {
     const next = new URLSearchParams();
@@ -216,6 +216,7 @@ export default async function ContentLibraryPage({
       { count: "exact" },
     )
     .order("updated_at", { ascending: false })
+    .order("id", { ascending: false })
     .range(offset, offset + pageSize - 1);
 
   if (activeBrandIds.length) contentQuery = contentQuery.in("brand_id", activeBrandIds);
