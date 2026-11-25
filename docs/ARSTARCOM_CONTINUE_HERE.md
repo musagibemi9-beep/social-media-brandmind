@@ -129,3 +129,6 @@ Public homepage and login review revealed opaque panels could cover the backgrou
 
 ## Background paint correction
 Removed the fixed viewport overlay. Network artwork is painted on page surfaces, including the authentication columns. Foreground elements are painted afterwards.
+
+## S01 — recovery advice matches retry eligibility
+Connector attention items now read publication evidence and classify ambiguous failed records for inspection using the same recorded-retry guard as the execution endpoint. Five direct decision checks passed. No provider calls or publishing-state changes. Outstanding historical deliveries still require evidence.
