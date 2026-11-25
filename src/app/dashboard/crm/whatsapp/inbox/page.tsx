@@ -6,7 +6,7 @@ import {getActiveWorkspace,listMyWorkspacesAndBrands} from "@/lib/workspaces/wor
 export const dynamic="force-dynamic";
 type InboxConversation={id:string;brand_id:string;customer_wa_id:string;customer_display_name:string|null;
  state:string;last_message_at:string|null;assigned_to:string|null};
-export default async function WhatsAppInboxPage({searchParams}:{searchParams:Promise<{brand?:string}>}){
+export default async function WhatsAppInboxPage({searchParams}:{searchParams:Promise<{brand?:string;conversation?:string}>}){
  const db=await createClient();
  const {data:auth,error:authError}=await db.auth.getClaims();
  if(authError||!auth?.claims?.sub)return <main className="p-6 text-slate-900">Sign in to see the WhatsApp inbox.</main>;
@@ -21,6 +21,9 @@ export default async function WhatsAppInboxPage({searchParams}:{searchParams:Pro
   .eq("brand_id",brand.id).order("last_message_at",{ascending:false,nullsFirst:false})
   .limit(50):{data:[],error:null};
  const rows=(data??[]) as InboxConversation[];
+ const requestedConversation=(await searchParams).conversation;
+ const selected=requestedConversation?rows.find(row=>row.id===requestedConversation)??null:rows[0]??null;
+ const messages=brand&&selected?await db.from("brandmind_whatsapp_messages").select("id,direction,media_type,body,provider_status,provider_timestamp,created_at").eq("brand_id",brand.id).eq("conversation_id",selected.id).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(100):{data:[],error:null};
  return <main className="ar-crm-compact min-h-screen bg-[#f7f8fa] px-4 py-7 text-slate-900 sm:px-7">
   <div className="mx-auto max-w-5xl space-y-5">
    <header className="border-b border-slate-200 pb-4">
@@ -45,14 +48,14 @@ export default async function WhatsAppInboxPage({searchParams}:{searchParams:Pro
       </p>:rows.length===0?<p className="mt-3 text-sm text-slate-700">
        No conversations.
       </p>:<div className="mt-4 divide-y divide-slate-200">{rows.map(row=>
-       <article key={row.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+       <Link key={row.id} href={"/dashboard/crm/whatsapp/inbox?brand="+encodeURIComponent(brand.id)+"&conversation="+encodeURIComponent(row.id)} aria-current={selected?.id===row.id?"page":undefined} className="ar-inbox-conversation flex flex-wrap items-center justify-between gap-3 py-3">
         <div><h3 className="text-sm font-semibold">{row.customer_display_name||"WhatsApp customer"}</h3>
          <p className="mt-1 text-xs text-slate-700">{row.customer_wa_id}</p></div>
         <div className="text-right"><span className="text-xs font-semibold text-slate-800">{row.state}</span>
          <p className="mt-1 text-xs text-slate-600">{row.last_message_at?new Date(row.last_message_at).toLocaleDateString("en-UG"):"No messages"}</p></div>
-       </article>
+       </Link>
       )}</div>}
-      <p className="mt-4 text-xs text-slate-600">Replies unavailable.</p>
+      <div className="ar-inbox-thread"><h3>{selected?.customer_display_name??"Conversation"}</h3>{requestedConversation&&!selected?<p>Conversation unavailable.</p>:!selected?<p>Select a conversation.</p>:messages.error?<p role="alert">Messages unavailable.</p>:!(messages.data??[]).length?<p>No messages.</p>:<div className="ar-message-list">{[...(messages.data??[])].reverse().map(m=><article className="ar-message" data-direction={m.direction} key={m.id}><small>{m.direction==="inbound"?"Customer":"Business"} · {new Date(m.provider_timestamp??m.created_at).toLocaleString("en-UG",{timeZone:"Africa/Kampala"})}</small><p>{m.body??m.media_type}</p></article>)}</div>}<small>Read only · replies unavailable</small></div>
      </section>
     </>}
   </div>

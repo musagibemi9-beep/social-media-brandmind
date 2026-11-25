@@ -1,6 +1,16 @@
 /** Selected Lucide vector icons (ISC), locally embedded. */
 import type {ReactNode} from "react";
 const shapes:Record<string,ReactNode>={
+"chart-no-axes-column":<><path d="M5 21v-6" />
+  <path d="M12 21V3" />
+  <path d="M19 21V9" />
+</>,
+"calendar-check":<><path d="M8 2v3" />
+  <path d="M16 2v3" />
+  <rect x="3" y="3" width="18" height="18" rx="2" />
+  <path d="M3 9h18" />
+  <path d="m9 15 2 2 4-4" />
+</>,
 bot:<><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2M20 14h2M15 13v2M9 13v2"/></>,
 "message-circle":<path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/>,
 terminal:<><path d="M12 19h8"/><path d="m4 17 6-6-6-6"/></>,

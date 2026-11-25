@@ -223,3 +223,22 @@ body .bm-app.arstar-dashboard[data-theme] .ar-crm-contact-grid{display:grid;grid
 body .bm-app.arstar-dashboard[data-theme] .ar-crm-search{display:flex;gap:5px;flex-wrap:wrap}
 body .bm-app.arstar-dashboard[data-theme] .ar-crm-search input{border:1px solid var(--p1-border);border-radius:6px;max-width:100%}
 body .bm-app.arstar-dashboard[data-theme] .ar-crm-search button{background:var(--ar-sapphire)!important;color:#fff!important;border-radius:6px}
+
+/* CRM task and reporting cards */
+body .bm-app.arstar-dashboard[data-theme] .ar-followup-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:8px;margin-top:10px}
+body .bm-app.arstar-dashboard[data-theme] .ar-followup-column{padding:8px;border:1px solid var(--p1-border);border-top:3px solid var(--ar-sapphire);border-radius:8px;min-height:130px;background:var(--p1-surface)}
+body .bm-app.arstar-dashboard[data-theme] .ar-followup-column h3{display:flex;justify-content:space-between;gap:5px;color:var(--p1-blue)!important;font-size:13px;font-weight:700;margin-bottom:8px}
+body .bm-app.arstar-dashboard[data-theme] .ar-followup-form{display:flex;align-items:end;flex-wrap:wrap;gap:8px;margin-top:9px}
+body .bm-app.arstar-dashboard[data-theme] .ar-followup-form label{display:grid;gap:4px;min-width:130px;flex:1;font-size:12px}
+body .bm-app.arstar-dashboard[data-theme] .ar-followup-form :is(input,select){width:100%;border:1px solid var(--p1-border);border-radius:5px;background:var(--p1-surface);color:var(--p1-text)}
+body .bm-app.arstar-dashboard[data-theme] .ar-crm-report-metric{display:grid;gap:5px;padding:10px;border:1px solid var(--p1-border);border-radius:8px;background:var(--p1-surface)}
+body .bm-app.arstar-dashboard[data-theme] .ar-crm-report-table{overflow:auto;margin:12px 0}
+body .bm-app.arstar-dashboard[data-theme] .ar-crm-report-table table{width:100%;font-size:12px;text-align:left}
+body .bm-app.arstar-dashboard[data-theme] .ar-crm-report-table :is(th,td){padding:7px;border-bottom:1px solid var(--p1-border)}
+body .bm-app.arstar-dashboard[data-theme] .ar-inbox-conversation{padding:8px;border-radius:6px;color:var(--p1-text)!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-inbox-conversation[aria-current="page"]{background:var(--p1-soft);border-left:3px solid var(--ar-sapphire)}
+body .bm-app.arstar-dashboard[data-theme] .ar-inbox-thread{border-top:1px solid var(--p1-border);margin-top:12px;padding-top:10px}
+body .bm-app.arstar-dashboard[data-theme] .ar-message-list{display:grid;gap:8px;max-height:460px;overflow:auto;margin:8px 0}
+body .bm-app.arstar-dashboard[data-theme] .ar-message{max-width:85%;padding:8px;border-radius:8px;background:var(--p1-soft);border:1px solid var(--p1-border)}
+body .bm-app.arstar-dashboard[data-theme] .ar-message[data-direction="outbound"]{justify-self:end;border-left:3px solid var(--ar-sapphire)}
+body .bm-app.arstar-dashboard[data-theme] .ar-message p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:var(--p1-text)!important}

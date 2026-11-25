@@ -8,3 +8,6 @@ Source: original master strategy sections 03, 07, 08; reconfirmed 2026-11-25.
 6. Conversion analytics: actual lead/order data, attribution limitations and source reports. AI assistance gated by membership, permissions, entitlements, approval and opt-out. 
 7. Custom entitlement rollout after verified tests and approved commercial mapping. Do not enable paid services or claim working connectors before testing.
 UI: compact task-first tabs, readable real icons, support on demand, no unnecessary explanations. Add only operational modules to nav. Existing read-only WhatsApp connection is not a unified multi-channel inbox. 
+
+## Increment 2026-11-25
+Overview release 30b309e READY. Production additive migration 20261125063507 arstarcom_crm_followups succeeded and RLS confirmed enabled. Follow-ups: self-assigned private tasks with due dates, Today/Overdue/Upcoming/Completed, complete/reopen; composite brand/lead foreign key and restricted column grants; no outbound work. Added source-based lead reporting (not verified sales) and read-only existing WhatsApp conversation messages, same brand scope. UI and authenticated security tests pending. Assignment to others, contact consent/history/export/delete, real order/lead integrations, email and AI execution remain incomplete. No paid branch or providers activated. No fake modules. 

@@ -1,5 +1,6 @@
 "use server";
 
+import { validFollowupDate } from "@/lib/crm/followup-date";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -16,7 +17,7 @@ async function authorizedBrand(raw:FormDataEntryValue|null) {
   const {data,error}=await client.auth.getClaims();
   if(error||!data?.claims?.sub)throw new Error("Sign in required.");
   const workspace=await getActiveWorkspace(await listMyWorkspacesAndBrands());
-  if(!workspace?.brands.some(b=>b.id===brandId))throw new Error("This brand is not part of the selected workspace.");
+  if(!workspace?.brands.some(b=>b.id===brandId&&b.status!=="archived"))throw new Error("This brand is not part of the selected workspace.");
   return {client,userId:data.claims.sub,brandId};
 }
 function textField(data:FormData,key:string,max:number){
@@ -59,4 +60,26 @@ export async function updateCrmLeadStage(form:FormData){
   if(error||!data)back(brandId,"failed");
   revalidatePath("/dashboard/crm");
   back(brandId,"updated");
+}
+
+function followupBack(brandId:string,status:string):never{
+ redirect("/dashboard/crm?view=followups&brand="+encodeURIComponent(brandId)+"&status="+encodeURIComponent(status));
+}
+export async function createCrmFollowup(form:FormData){
+ const {client,userId,brandId}=await authorizedBrand(form.get("brandId"));
+ const leadId=textField(form,"leadId",36),title=textField(form,"title",160),due=textField(form,"dueOn",10);
+ if(!UUID.test(leadId)||!title||!validFollowupDate(due))followupBack(brandId,"task_invalid");
+ const {data:lead,error:leadError}=await client.from("brandmind_crm_leads").select("id").eq("brand_id",brandId).eq("id",leadId).maybeSingle();
+ if(leadError||!lead)followupBack(brandId,"task_invalid");
+ const {error}=await client.from("brandmind_crm_followups").insert({brand_id:brandId,lead_id:leadId,title,due_on:due,assigned_to:userId,created_by:userId});
+ if(error)followupBack(brandId,"task_failed");
+ revalidatePath("/dashboard/crm");followupBack(brandId,"task_created");
+}
+export async function updateCrmFollowup(form:FormData){
+ const {client,userId,brandId}=await authorizedBrand(form.get("brandId"));
+ const id=textField(form,"taskId",36),next=textField(form,"next",10);
+ if(!UUID.test(id)||(next!=="open"&&next!=="done"))followupBack(brandId,"task_invalid");
+ const {data,error}=await client.from("brandmind_crm_followups").update({status:next,completed_at:next==="done"?new Date().toISOString():null}).eq("brand_id",brandId).eq("id",id).eq("assigned_to",userId).eq("status",next==="done"?"open":"done").select("id").maybeSingle();
+ if(error||!data)followupBack(brandId,"task_failed");
+ revalidatePath("/dashboard/crm");followupBack(brandId,"task_updated");
 }
