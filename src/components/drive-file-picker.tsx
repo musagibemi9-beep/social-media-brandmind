@@ -50,6 +50,8 @@ async function selectedFile(doc:PickerDoc,token:string,types:readonly string[],m
 }
 export default function DriveFilePicker({config,types,maxBytes,onFile,disabled=false,className}:{config:DrivePickerConfig;types:readonly string[];maxBytes:number;onFile:(file:File)=>void|Promise<void>;disabled?:boolean;className?:string}){
  const [ready,setReady]=useState(false);const [busy,setBusy]=useState(false);const [status,setStatus]=useState("");
+ const latestFileHandler=useRef(onFile);const latestDisabled=useRef(disabled);
+ useEffect(()=>{latestFileHandler.current=onFile;latestDisabled.current=disabled;},[onFile,disabled]);
  const mounted=useRef(false);const active=useRef(false);const controller=useRef<AbortController|null>(null);const pickerRef=useRef<PickerInstance|null>(null);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;active.current=false;controller.current?.abort();pickerRef.current?.setVisible(false);};},[]);
  async function prepare(){setBusy(true);setStatus("Loading Google Drive…");try{await loadPicker();if(mounted.current){setReady(true);setStatus("Ready. Select a file.");}}catch{if(mounted.current)setStatus("Google Drive is unavailable. Upload a file manually.");}finally{if(mounted.current)setBusy(false);}}
@@ -71,7 +73,7 @@ export default function DriveFilePicker({config,types,maxBytes,onFile,disabled=f
       const doc=data.docs?.[0];if(!doc){finish("No file selected.");return;}
       const abort=new AbortController();controller.current=abort;const timeout=window.setTimeout(()=>abort.abort(),30000);
       setStatus("Importing selected file…");
-      try{const file=await selectedFile(doc,token,types,maxBytes,abort.signal);if(!mounted.current||abort.signal.aborted)return;await onFile(file);finish("Selected file transferred to the editor.");}catch{finish("Could not import this file. Check its type, size and permission, or upload manually.");}finally{clearTimeout(timeout);}
+      try{const file=await selectedFile(doc,token,types,maxBytes,abort.signal);if(!mounted.current||abort.signal.aborted)return;if(latestDisabled.current){finish("Editor is busy. Select the file again when ready.");return;}await latestFileHandler.current(file);finish("File handed to the editor. Check the editor status.");}catch{finish("Could not import this file. Check its type, size and permission, or upload manually.");}finally{clearTimeout(timeout);}
      }).build();pickerRef.current.setVisible(true);setStatus("Select one file from Drive.");
     }catch{finish("Google Picker could not open.");}
    }});client.requestAccessToken({prompt:""});
