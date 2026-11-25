@@ -50,6 +50,9 @@ async function requireUser() {
 
 export async function listBrandKnowledge(brandId: string) {
   const supabase = await requireUser();
+  const {data:brand,error:brandError}=await supabase.from("brands").select("id").eq("id",brandId).maybeSingle();
+  if(brandError)throw new Error("Unable to load brand.");
+  if(!brand)throw new Error("Brand not found.");
   const { data, error } = await supabase
     .from("brand_knowledge")
     .select("id, title, knowledge_type, content, source_url, source_type, review_status, metadata, created_at, updated_at")
