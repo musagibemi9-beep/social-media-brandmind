@@ -25,3 +25,21 @@
 .scenePicker{display:flex;justify-content:center;gap:5px;position:relative;margin:0 auto 12px}.scenePicker button{cursor:pointer;border:1px solid #acbacd;background:white;color:#0f4291;padding:8px 14px;border-radius:20px;min-height:42px;font-size:14px;font-weight:600;line-height:1.2;font-family:inherit}.scenePicker button[aria-pressed=true]{background:#0f52ba;color:white;border-color:#0f52ba}.scenePicker button:focus-visible{outline:3px solid #111;outline-offset:3px}
 .demoCalendar,.demoChart{padding:5%;flex:1;min-height:0;color:#111;font-family:Arial,sans-serif;font-size:clamp(11px,1.6vw,24px)}.demoCalendar>div,.demoChart>div{display:flex;gap:3%;height:65%;margin-top:4%}.demoCalendar span{flex:1;background:#edf3fb;padding:3% 1%;text-align:center;font-size:.58em}.demoCalendar b,.demoCalendar em{display:block;margin-top:14%;font-style:normal}.demoCalendar em{background:#d4a63a;color:#111;border-radius:3px}.demoChart>div{align-items:flex-end;border-bottom:1px solid #8996a8}.demoChart i{flex:1;background:#0f52ba;border-radius:3px 3px 0 0}.demoChart i:last-child{background:#d4a63a}.demoChart small{font-size:.55em}
 @media(prefers-reduced-motion:reduce){.world,.world[data-view]{transition:none;transform:translateY(-9%) rotateY(-8deg)}}
+
+.page { background-color:#fff; background-image:var(--ar-globe); background-position:right -20vw top 9vh; background-size:clamp(480px,82vw,1420px); background-repeat:no-repeat; background-attachment:fixed; }
+.heroBackground,.closingBackground { opacity:.13; }
+.closing { background-color:transparent; }
+.chapter,.networkChapter { perspective:1250px; }
+.featureArt,.calendar,.audienceScene,.companyRow img { box-shadow:0 3px 0 #0f52ba22,0 14px 42px #0d305917; }
+.featureArt,.audienceScene,.publishVisual { transform-style:preserve-3d; }
+@media(min-width:761px) and (prefers-reduced-motion:no-preference) {
+  .chapter .featureArt { transform:perspective(1100px) translateY(var(--scene-shift,0px)) rotateY(calc(-8deg + var(--scene-progress,.5)*12deg)); }
+  .publishVisual .calendar { transform:perspective(1000px) rotateX(calc(8deg - var(--scene-progress,.5)*10deg)) rotateY(-4deg); }
+  .networkChapter .hubLaptop { translate:0 var(--scene-shift,0px) 18px; }
+  .networkChapter .hubPhone { translate:0 calc(var(--scene-shift,0px)*-.55) 38px; }
+  .companyRow img:nth-child(2) { transform:perspective(950px) translateZ(14px); }
+  .closing h2 { text-shadow:1px 2px #fff,2px 4px #0f52ba27; }
+}
+@media(max-width:760px), (prefers-reduced-motion:reduce) {
+  .page { background-attachment:scroll; background-repeat:repeat-y; background-size:clamp(360px,96vw,640px); }
+}

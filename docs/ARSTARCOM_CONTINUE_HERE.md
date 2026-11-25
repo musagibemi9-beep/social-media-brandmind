@@ -111,3 +111,6 @@ Reviewed the full visible Posts timeline for the affected profile through its En
 
 ## Public homepage — interactive 3D studio
 Added a CSS perspective laptop with pointer-directed rotation, keyboard-accessible Create/Schedule/Measure views, illustrative data and reduced-motion support. Uses approved hero artwork. Verify production rendering across devices; S01 remains open.
+
+## Spatial design across the product
+Projected globe background under homepage, authentication, shared public information and dashboard main surfaces. Existing product journey retained. Scroll-linked chapter tilt, layered audience imagery, elevated calendar and workspace cards; mobile and reduced-motion treatments. Signed-in visual acceptance remains open.
