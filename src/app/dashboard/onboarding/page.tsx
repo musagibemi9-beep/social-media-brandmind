@@ -22,7 +22,7 @@ async function savePreferences(form:FormData){
  "use server";
  const supabase=await createClient();const {data:session}=await supabase.auth.getUser();if(!session.user)redirect("/login");
  const {error}=await supabase.auth.updateUser({data:profilePreferences(form)});if(error)redirect("/dashboard/onboarding?step=preferences&error=1");
- const existing=(await listMyWorkspacesAndBrands()).some(w=>w.brands.length>0);redirect(existing?"/dashboard/settings":"/dashboard/brands?setup=1");
+ const existing=(await listMyWorkspacesAndBrands()).some(w=>w.brands.length>0);redirect(existing?"/dashboard/settings":"/dashboard");
 }
 export default async function OnboardingPage({searchParams}:{searchParams:Promise<{step?:string;mode?:string;error?:string}>}){
  const params=await searchParams;
@@ -47,7 +47,7 @@ export default async function OnboardingPage({searchParams}:{searchParams:Promis
     <fieldset><legend>What tools do you already use?</legend><div className="ar-preference-grid">{PROFILE_TOOLS.map(item=><label key={item.key}><input type="checkbox" name="tools" value={item.key} defaultChecked={chosenTools.includes(item.key)}/><span>{item.label}</span></label>)}</div></fieldset>
     <fieldset><legend>How many social accounts do you manage?</legend><div className="ar-preference-grid">{PROFILE_COUNTS.map(item=><label key={item}><input type="radio" name="count" value={item} defaultChecked={meta.arstar_profile_count===item}/><span>{item}</span></label>)}</div></fieldset>
     <fieldset><legend>Which channels matter to you?</legend><p>Selections are preferences, not connected accounts or supported-provider promises.</p><div className="ar-preference-grid">{PROFILE_CHANNELS.map(item=><label key={item}><input type="checkbox" name="channels" value={item} defaultChecked={chosenChannels.includes(item)}/><span>{item}</span></label>)}</div></fieldset>
-    <div className="ar-preference-actions"><button type="submit">Save and continue</button><Link href={existing?"/dashboard/settings":"/dashboard/brands?setup=1"}>{existing?"Cancel":"Skip"}</Link></div>
+    <div className="ar-preference-actions"><button type="submit">Save and continue</button><Link href={existing?"/dashboard/settings":"/dashboard"}>{existing?"Cancel":"Skip"}</Link></div>
    </form>
   </section>;
  }
