@@ -1,5 +1,6 @@
 "use client";
 import AppIcon from "@/components/app-icon";
+import SocialPlatformIcon from "@/components/social-platform-icon";
 
 
 import Link from "next/link";
@@ -293,7 +294,7 @@ export default function DashboardShell({
                 <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} />
               ))}
               </div>
-              <ChannelLinks accounts={visibleAccounts} accountsUrl={accountsUrl}/>
+              <ChannelLinks key={activeWorkspaceId+":"+accountsUrl} accounts={visibleAccounts} accountsUrl={accountsUrl} brands={accountScope.workspace?.brands??[]}/>
               <details className="bm-more-navigation bm-nav-more group mt-3 px-1" open={moreOpen} onToggle={(event)=>setMoreOpen(event.currentTarget.open)}>
                 <summary className="cursor-pointer rounded-xl px-3 py-2.5 text-xs font-semibold text-white/65 transition hover:bg-white/10"><span className="bm-more-title">Studios & tools</span><span className="bm-more-chevron" aria-hidden="true">⌄</span></summary>
                 <div className="ar-dock-tool-groups">{toolGroups.map(group=><details key={group.name} className="ar-dock-tool-group" open={group.items.some(item=>isActive(pathname,item.href))||undefined}><summary>{group.name}</summary>{group.items.map(item=><NavItem key={item.href} {...item} active={isActive(pathname,item.href)} />)}</details>)}</div>
@@ -442,7 +443,7 @@ export default function DashboardShell({
             </div>
             <nav className="bm-scrollbar flex-1 overflow-y-auto px-4 py-5">
               <NewActions key={pathname+activeWorkspaceId} accountsUrl={accountsUrl} onNavigate={closeMobile}/><NavGroup>{contextNavigation.map((item) => <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} onClick={closeMobile} />)}</NavGroup><details className="mt-3 px-2" open={moreOpen} onToggle={(event)=>setMoreOpen(event.currentTarget.open)}><summary className="cursor-pointer rounded-xl px-3 py-2 text-xs text-white/70">Studios & tools</summary><div className="ar-dock-tool-groups">{toolGroups.map(group=><details key={group.name} className="ar-dock-tool-group" open={group.items.some(item=>isActive(pathname,item.href))||undefined}><summary>{group.name}</summary>{group.items.map(item=><NavItem key={item.href} {...item} active={isActive(pathname,item.href)} onClick={closeMobile}/>)}</details>)}</div></details>
-              <ChannelLinks accounts={visibleAccounts} accountsUrl={accountsUrl} onNavigate={closeMobile}/>
+              <ChannelLinks key={activeWorkspaceId+":"+accountsUrl} accounts={visibleAccounts} accountsUrl={accountsUrl} brands={accountScope.workspace?.brands??[]} onNavigate={closeMobile}/>
               <div className="mt-7"><SectionLabel>Settings</SectionLabel><div className="mt-2 space-y-1">{workspaceNavigation.filter(item=>!primaryLabels.has(item.label)).map((item) => <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} compact onClick={closeMobile} />)}</div></div>
             </nav>
             <div className="border-t border-white/[0.07] p-4"><p className="truncate text-xs text-white/45">{email}</p><form action="/auth/signout" method="post" className="mt-3"><button type="submit" className="w-full rounded-xl border border-white/10 px-3 py-2 text-sm font-semibold text-white/70">Sign out</button></form></div>
@@ -529,6 +530,13 @@ function NewActions({accountsUrl,onNavigate}:{accountsUrl:string;onNavigate?:()=
  const menu=useRef<HTMLDetailsElement>(null);
  return <details ref={menu} className="ar-new-actions"><summary><AppIcon name="plus" size={16}/> New</summary><div>{actions.map(action=><Link key={action.href} href={action.href} onClick={()=>{if(menu.current)menu.current.open=false;onNavigate?.();}}><NavSymbol name={action.icon}/><span>{action.name}</span></Link>)}</div></details>;
 }
-function ChannelLinks({accounts,accountsUrl,onNavigate}:{accounts:Account[];accountsUrl:string;onNavigate?:()=>void}){
- return <section className="ar-channel-links" aria-label="Connected channels"><div><SectionLabel>Channels</SectionLabel><Link href={accountsUrl} onClick={onNavigate} aria-label="Manage or connect channels" title="Manage or connect channels"><AppIcon name="plus" size={16}/></Link></div>{accounts.length?accounts.map(account=><Link key={account.id} href={"/dashboard/brands/"+encodeURIComponent(account.brand_id)+"/social-accounts"} onClick={onNavigate} title={platformLabel(account.platform)+" · "+(account.account_name||account.username||"Connected account")}><span className="ar-channel-platform">{platformLabel(account.platform)}</span><span className="ar-channel-name">{account.account_name||account.username||"Connected account"}</span></Link>):<Link href={accountsUrl} onClick={onNavigate}>Connect your first channel</Link>}</section>;
+function ChannelLinks({accounts,accountsUrl,brands,onNavigate}:{accounts:Account[];accountsUrl:string;brands:{id:string;name:string}[];onNavigate?:()=>void}){
+ const [expanded,setExpanded]=useState(false);
+ const brandNames=new Map(brands.map(b=>[b.id,b.name]));
+ const shown=expanded?accounts:accounts.slice(0,5);
+ return <section className="ar-channel-links ar-channel-compact" aria-label="Connected channels">
+  <div className="ar-channel-heading"><SectionLabel>Channels ({accounts.length})</SectionLabel><Link href={accountsUrl} onClick={onNavigate} aria-label="Manage or connect channels" title="Manage or connect channels"><AppIcon name="plus" size={14}/></Link></div>
+  {shown.length?<div className="ar-channel-list">{shown.map(account=>{const name=account.account_name||account.username||platformLabel(account.platform),brand=brandNames.get(account.brand_id),platform=platformLabel(account.platform);return <Link key={account.id} className="ar-channel-row" href={"/dashboard/brands/"+encodeURIComponent(account.brand_id)+"/social-accounts"} onClick={onNavigate} title={[name,platform,brand,"Recorded as connected"].filter(Boolean).join(" · ")}><span className="ar-channel-icon" data-platform={account.platform}><SocialPlatformIcon platform={account.platform} size={16}/></span><span className="ar-channel-copy"><strong>{name}</strong><small>{platform}{brand?" · "+brand:""}</small></span><span className="ar-channel-connected-dot" aria-label="Recorded as connected"/></Link>})}</div>:<Link href={accountsUrl} onClick={onNavigate} className="ar-channel-empty">Connect your first channel</Link>}
+  <div className="ar-channel-footer">{accounts.length>5&&<button type="button" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?"Show fewer":"Show all "+accounts.length}</button>}<Link href={accountsUrl} onClick={onNavigate}>Manage</Link></div>
+ </section>;
 }
