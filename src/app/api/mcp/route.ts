@@ -64,7 +64,7 @@ const tools = [
   {
     name: "brandmind_get_brand_context",
     title: "Get BrandMind brand intelligence",
-    description: "Read the approved BrandMind profile, identity, colors, fonts, voice, audience, content pillars, vocabulary rules, and approved brand knowledge for one accessible brand. Use this before creating tailored content or campaign ideas.",
+    description: "Read approved brand profile, identity, voice, audience, knowledge and available 30-day performance summaries for one accessible active brand. Use these sources before recommending or drafting campaigns. Missing measurements are null; imported and provider snapshot values must not be added together.",
     inputSchema: {
       type: "object",
       required: ["brandId"],
