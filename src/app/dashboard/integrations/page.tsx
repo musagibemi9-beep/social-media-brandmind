@@ -1,8 +1,6 @@
 import AppIcon from "@/components/app-icon";
 import MediaSourceIcon from "@/components/media-source-icon";
-import SocialPlatformIcon from "@/components/social-platform-icon";
-import {createClient} from "@/lib/supabase/server";
-import {PROFILE_CHANNELS,PROFILE_TOOLS,profileGoals} from "@/lib/workspaces/experience-profile";
+import {CLOUD_PROVIDERS} from "@/lib/integrations/cloud-providers";
 import Link from "next/link";
 import {drivePickerConfig} from "@/lib/integrations/drive-picker-config";
 import {dropboxPickerConfig} from "@/lib/integrations/dropbox-picker-config";
@@ -10,33 +8,19 @@ import {oneDrivePickerConfig} from "@/lib/integrations/onedrive-config";
 import {listMyWorkspacesAndBrands,getActiveWorkspace} from "@/lib/workspaces/workspace-service";
 export default async function IntegrationsPage({searchParams}:{searchParams:Promise<{brandId?:string}>}){
  const params=await searchParams;
- const db=await createClient();const {data:auth}=await db.auth.getUser();
- const prefs=auth.user?.user_metadata??{};
- const priority=PROFILE_CHANNELS.filter(p=>Array.isArray(prefs.arstar_profile_channels)&&prefs.arstar_profile_channels.includes(p));
- const existingTools=PROFILE_TOOLS.filter(t=>Array.isArray(prefs.arstar_profile_tools)&&prefs.arstar_profile_tools.includes(t.key)).map(t=>t.key);
- const preferredGoals=profileGoals(prefs.arstar_profile_goals);
  const workspaces=await listMyWorkspacesAndBrands();
  const brands=workspaces.flatMap(w=>w.brands).filter(b=>b.status!=="archived");
  const active=await getActiveWorkspace(workspaces);
  const selected=params.brandId?brands.find(b=>b.id===params.brandId):active?.brands.find(b=>b.status!=="archived");
  const selectedWorkspace=workspaces.find(w=>w.brands.some(b=>b.id===selected?.id));
- const cloud=[
- {key:"drive",name:"Drive",ready:Boolean(drivePickerConfig(selectedWorkspace?.id))},
- {key:"dropbox",name:"Dropbox",ready:Boolean(dropboxPickerConfig(selectedWorkspace?.id))},
- {key:"onedrive",name:"OneDrive",ready:Boolean(oneDrivePickerConfig(selectedWorkspace?.id))}
- ];
- const {data:connected,error:connectionError}=selected?await db.from("social_accounts").select("platform,metadata").eq("brand_id",selected.id).eq("status","connected"):{data:[],error:null};
- const recorded=new Set((connected??[]).filter(a=>!((a.metadata??{}) as Record<string,unknown>).brandmindArchived).map(a=>a.platform.toLowerCase()));
+ const ready:Record<string,boolean>={drive:Boolean(drivePickerConfig(selectedWorkspace?.id)),dropbox:Boolean(dropboxPickerConfig(selectedWorkspace?.id)),onedrive:Boolean(oneDrivePickerConfig(selectedWorkspace?.id))};
  const accountsHref=selected?"/dashboard/brands/"+encodeURIComponent(selected.id)+"/social-accounts":"/dashboard/brands?setup=1";
  const suffix=selected?"?brandId="+encodeURIComponent(selected.id):"";
- return <main className="ar-workspace-directory ar-integrations-v2"><header className="ar-directory-heading"><h1>Integrations</h1><Link href="/dashboard/tools" title="All tools" aria-label="All tools"><AppIcon name="layout-grid"/></Link></header>
- <form method="get" className="ar-integrations-brand"><label htmlFor="import-brand">Brand</label><select id="import-brand" name="brandId" required defaultValue={selected?.id??""}><option value="">Choose brand</option>{brands.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select><button className="ar-media-provider-button" type="submit">Select</button></form>
- <section className="ar-directory-group"><h2>Cloud storage</h2><div className="ar-icon-tile-grid">{cloud.map(provider=>provider.ready&&selected?<Link key={provider.key} className="ar-icon-tile" href={"/dashboard/content-studio"+suffix+"&importProvider="+provider.key} aria-label={"Connect "+provider.name+" and import a file in ARSTARCOM"} title={"Connect "+provider.name+" and import"}><MediaSourceIcon name={provider.key} size={32}/><strong>{provider.name}</strong><small>Connect</small></Link>:<button key={provider.key} type="button" className="ar-icon-tile" disabled title={provider.name+" connection is not configured"}><MediaSourceIcon name={provider.key} size={32}/><strong>{provider.name}</strong><small>Setup required</small></button>)}</div></section>
- <section className="ar-directory-group"><h2>Channels</h2><div className="ar-icon-tile-grid">{(priority.length?priority:["Facebook","Instagram","LinkedIn","YouTube","Bluesky","TikTok","Threads","X"]).map(p=><Link key={p} className="ar-icon-tile" href={accountsHref} title={"Manage "+p+" accounts"}><SocialPlatformIcon platform={p.toLowerCase()} size={26}/><strong>{p}</strong><small>{connectionError?"Unavailable":recorded.has(p.toLowerCase())?"Connected":"Connect"}</small></Link>)}</div></section>
- <section className="ar-directory-group"><h2>Tools</h2><div className="ar-icon-tile-grid">
- <Link className="ar-icon-tile" href="/dashboard/agents"><AppIcon name="bot" size={28}/><strong>AI</strong><small>Connect</small></Link>
- <Link className="ar-icon-tile" href="/dashboard/settings?view=developer"><AppIcon name="terminal" size={28}/><strong>API &amp; MCP</strong><small>Manage</small></Link>
- {(existingTools.some(t=>t==="management"||t==="specific")||preferredGoals.includes("connect"))&&<Link className="ar-icon-tile" href="/dashboard/social-history"><AppIcon name="calendar-check" size={28}/><strong>History</strong><small>Import</small></Link>}
- </div></section>
+ return <main className="ar-workspace-directory ar-integrations-v2 ar-integrations-icons"><header className="ar-directory-heading"><div><h1>Integrations</h1><p>Connect your accounts to import files, media and creative assets.</p></div><Link href="/dashboard/tools" title="All tools" aria-label="All tools"><AppIcon name="layout-grid"/></Link></header>
+ <nav className="ar-integration-shortcuts" aria-label="Connection shortcuts"><Link href={accountsHref}><AppIcon name="users" size={15}/>Social accounts</Link><Link href="/dashboard/agents"><AppIcon name="bot" size={15}/>External AI &amp; agents</Link></nav>
+ <section className="ar-integration-icon-section"><div className="ar-integration-section-head"><h2>Cloud &amp; creative imports</h2><form method="get" className="ar-integrations-brand"><label htmlFor="import-brand" className="sr-only">Brand</label><select id="import-brand" name="brandId" required defaultValue={selected?.id??""}><option value="">Choose brand</option>{brands.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select><button className="ar-media-provider-button" type="submit" aria-label="Select brand" title="Select brand">Select</button></form></div>
+ <div className="ar-provider-icon-grid">{CLOUD_PROVIDERS.map(provider=>{const available=Boolean(ready[provider.key]&&selected);const label=available?"Connect "+provider.name:provider.name+" — "+(["drive","dropbox","onedrive"].includes(provider.key)?"setup required":"direct integration not available");return available?<Link key={provider.key} className="ar-provider-icon" href={"/dashboard/content-studio"+suffix+"&importProvider="+provider.key} aria-label={label} title={label}><MediaSourceIcon name={provider.key} size={40}/></Link>:<span key={provider.key} className="ar-provider-icon ar-provider-unavailable" tabIndex={0} role="img" aria-label={label} title={label}><MediaSourceIcon name={provider.key} size={40}/><span className="ar-provider-lock" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="3.5" y="7" width="9" height="7" rx="1.5"/><path d="M5 7V4a3 3 0 0 1 6 0v3"/></svg></span></span>})}</div>
+ <p className="ar-integration-legend"><span aria-hidden="true">🔒</span> Connection setup required or not yet available.</p></section>
+ <section className="ar-integration-icon-section"><h2>More integrations</h2><div className="ar-more-integrations">{[{name:"Social accounts",href:accountsHref,icon:"users"},{name:"External AI & agents",href:"/dashboard/agents",icon:"bot"},{name:"Integration settings",href:"/dashboard/settings?view=developer",icon:"terminal"}].map(item=><Link key={item.name} href={item.href}><span><AppIcon name={item.icon} size={20}/></span><strong>{item.name}</strong></Link>)}</div></section>
  </main>;
 }
