@@ -39,6 +39,7 @@ const mainNavigation = [
   { label: "All tools", href: "/dashboard/tools", icon: "tools" },
 ];
 const advancedNavigation = [
+  { label: "Community", href: "/dashboard/community", icon: "inbox" },
   { label: "Plan Studio", href: "/ideation-studio", icon: "plan", newTab: true },
   { label: "Design Studio", href: "/dashboard/design-studio", icon: "design" },
   { label: "Library", href: "/dashboard/content", icon: "library" },
@@ -134,7 +135,7 @@ export default function DashboardShell({
   const contextNavigation = profileRole(preferenceRole)||profileGoals(preferenceGoals).length?focusedNavigation(navigationCatalog,preferenceRole,preferenceGoals):mainNavigation;
   const primaryLabels=new Set(contextNavigation.map(item=>item.label));
   const orderedTools=prioritizeTools([...mainNavigation.filter(item=>!primaryLabels.has(item.label)),...advancedNavigation.filter(item=>!primaryLabels.has(item.label)),developerNavigation].filter(item=>!primaryLabels.has(item.label)),preferenceRole);
-  const toolGroups=[{name:"Creative studios",labels:["Create","Plan Studio","Design Studio","Library"]},{name:"Brand & customers",labels:["Brands","Brand Intelligence","CRM","Inbox"]},{name:"Publishing & insights",labels:["Publish","Insights","Social history","Publishing recovery"]},{name:"Intelligence & access",labels:["AI Agents","Usage & extensions","Developer settings"]}].map(group=>({name:group.name,items:orderedTools.filter(item=>group.labels.includes(item.label))})).filter(group=>group.items.length);
+  const toolGroups=[{name:"Creative studios",labels:["Create","Plan Studio","Design Studio","Library"]},{name:"Brand & customers",labels:["Brands","Brand Intelligence","CRM","Inbox","Community"]},{name:"Publishing & insights",labels:["Publish","Insights","Social history","Publishing recovery"]},{name:"Intelligence & access",labels:["AI Agents","Usage & extensions","Developer settings"]}].map(group=>({name:group.name,items:orderedTools.filter(item=>group.labels.includes(item.label))})).filter(group=>group.items.length);
   const channelNavigation={label:"Social accounts",href:accountsUrl,icon:"accounts"};
 
   // Keep the containing navigation group discoverable on direct links and
@@ -455,7 +456,7 @@ export default function DashboardShell({
 }
 
 function NavSymbol({ name }: { name: string }) {
-  if(name==="Home")name="Overview";if(name==="Publish")name="Calendar";if(name==="Insights")name="Analytics";if(name==="Publishing recovery")name="Publishing";if(name==="Inbox")return <AppIcon name="message-circle"/>;
+  if(name==="Home")name="Overview";if(name==="Publish")name="Calendar";if(name==="Insights")name="Analytics";if(name==="Publishing recovery")name="Publishing";if(name==="Inbox"||name==="Community")return <AppIcon name="message-circle"/>;
   if(name==="Developer settings")name="Settings";
   if(name==="CRM")return <AppIcon name="users"/>;
   if(name==="Social history")return <AppIcon name="layout-grid"/>;
