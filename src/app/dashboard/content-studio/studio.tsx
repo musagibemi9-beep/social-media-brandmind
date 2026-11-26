@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import CloudFilePicker from "@/components/cloud-file-picker";
+import {POST_TEMPLATES} from "@/lib/content/create-hub";
 import type {DrivePickerConfig} from "@/components/drive-file-picker";
 import type {DropboxPickerConfig} from "@/components/dropbox-file-picker";
 import type {OneDriveConfig} from "@/components/onedrive-file-picker";
@@ -85,7 +86,9 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
   const [savedScheduleAt, setSavedScheduleAt] = useState("");
   const [isScheduled, setIsScheduled] = useState(false);
   const [objective, setObjective] = useState("Educate and build trust");
-  const [aiOpen, setAiOpen] = useState(false);
+  const [sidePanel,setSidePanel]=useState<"preview"|"ai"|"templates">("preview");
+  const [templateQuery,setTemplateQuery]=useState("");
+  const [rewriteIntent,setRewriteIntent]=useState("");
   const [aiPlatform, setAiPlatform] = useState<(typeof platforms)[number]>("linkedin");
   const [aiTask, setAiTask] = useState<"ideas" | "draft" | "rewrite" | "campaign">("draft");
   const [aiIdeas, setAiIdeas] = useState<string[]>([]);
@@ -279,7 +282,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
     }, {}),
     [brandAccounts],
   );
-  const previewAccount = brandAccounts.find((account) => account.platform === previewPlatform) ?? brandAccounts[0];
+  const previewAccount = brandAccounts.find((account) => account.platform === previewPlatform && selectedAccounts.includes(account.id)) ?? brandAccounts.find((account) => account.platform === previewPlatform);
   const previewMedia = media.find((item) => item.previewUrl || item.url);
   const previewRatio: Record<string, { ratio: string; label: string }> = {
     instagram: { ratio: "4 / 5", label: "Portrait · 4:5" },
@@ -368,7 +371,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
   }
 
   async function generate() {
-    if (loading || localGeneration.current) return;
+    if (loading || localGeneration.current || publicationSubmitted.current) return;
     if (!sourceContent.trim() && !(aiTask === "rewrite" && caption.trim())) {setStatus("Describe the topic or idea to generate.");return;}
     if (!brandId) {setStatus("Create or select a brand before generating content.");return;}
     if (isScheduled) {setStatus("This post is already scheduled. Create a separate draft for AI revisions so its scheduled content is not changed.");return;}
@@ -377,7 +380,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
     localGeneration.current=controller;
     setLoading(true);setStatus(writer==="cloud"?"Requesting Cloudflare AI…":"Loading approved brand context for local AI…");setAiIdeas([]);
     try {
-      const input={brandId,task:aiTask,prompt:sourceContent.trim(),existingDraft:caption,platform:aiPlatform,objective,sourceUrl};
+      const input={brandId,task:aiTask,prompt:[sourceContent.trim(),aiTask==="rewrite"?rewriteIntent:""].filter(Boolean).join("\n\n"),existingDraft:caption,platform:aiPlatform,objective,sourceUrl};
       const result=writer==="local"?await generateLocalStudioContent(input,message=>{if(!controller.signal.aborted)setStatus(message)},controller.signal):await (async()=>{const response=await fetch("/api/ai/cloudflare",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...input,kind:"content"}),signal:controller.signal});const data=await response.json();if(!response.ok||!data.generated)throw Error(data.error||"Cloud AI unavailable.");return data.generated as Awaited<ReturnType<typeof generateLocalStudioContent>>})();
       if(controller.signal.aborted)return;
       setAiIdeas(result.ideas.length?result.ideas:result.creativeDirections);
@@ -428,6 +431,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
   }
 
   async function publishEverywhere() {
+    if(loading||publicationSubmitted.current){setStatus("Check Publishing before submitting again.");return;}
     if (blueskyCaptionTooLong) {
       setStatus(blueskyValidation.error ?? "Shorten the Bluesky post before publishing.");
       return;
@@ -507,6 +511,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
   }
 
   async function scheduleContent() {
+    if(publicationSubmitted.current){setStatus("Check Publishing before scheduling this submitted post.");return;}
     if (blueskyCaptionTooLong) {
       setStatus(blueskyValidation.error ?? "Shorten the Bluesky post before scheduling.");
       return;
@@ -593,6 +598,12 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
     }
   }
 
+  function applyTemplate(t:typeof POST_TEMPLATES[number]){
+    if(loading||isScheduled||publicationSubmitted.current)return;
+    if((caption.trim()||title.trim())&&!window.confirm("Replace the current draft title and caption with this template? Media and selected accounts stay unchanged."))return;
+    setTitle(t.name);setCaption(t.body);setRationale("");setDraftFeedback(null);setFeedbackStatus("");setSidePanel("preview");setStatus("Template applied. Replace the placeholders before publishing.");
+  }
+
   function changeBrandSafely(nextBrand: string) {
     if (nextBrand === brandId || !brands.some((brand) => brand.id === nextBrand) || loading) return;
     const hasWork = Boolean(draftId || caption.trim() || title.trim() || hashtags.trim() || sourceContent.trim() || media.length);
@@ -605,7 +616,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
     setScheduleAt(""); setSavedScheduleAt(""); setIsScheduled(false);
     setPublishingResults(null); setFlowStep("compose");
     setAutoSaveState("idle"); setStatus("");
-    setPreviewPlatform("instagram");
+    setPreviewPlatform("instagram");setSidePanel("preview");setRewriteIntent("");setTemplateQuery("");
     publishRequestKey.current = null;
     publicationSubmitted.current=false;
     savedSnapshot.current=null;
@@ -626,7 +637,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
   }
 
   return (
-    <main className={`bm-content-studio bm-create-modal bm-studio-phase2 bm-publishing-composer min-w-0 overflow-x-hidden overflow-y-auto px-3 py-4 sm:px-6 sm:py-6 lg:px-8 ${onClose ? "fixed inset-0 z-[100] max-h-[100dvh] bg-slate-950/65 backdrop-blur-md" : "relative z-0 min-h-[calc(100dvh-6rem)] w-full bg-[#f3f5fb]"}`}> 
+    <main className={`bm-content-studio bm-create-modal bm-studio-phase2 bm-publishing-composer ar-focused-composer min-w-0 overflow-x-hidden overflow-y-auto px-3 py-4 sm:px-6 sm:py-6 lg:px-8 ${onClose ? "fixed inset-0 z-[100] max-h-[100dvh] bg-slate-950/65 backdrop-blur-md" : "relative z-0 min-h-[calc(100dvh-6rem)] w-full bg-[#f3f5fb]"}`}> 
       <div className="bm-studio-phase2-frame mx-auto max-w-[1360px]">
         <header className="bm-studio-phase2-header flex items-center justify-between gap-4 border-b border-white/[0.07] pb-5">
           <div>
@@ -641,7 +652,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
                 {brands.map((brand) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}
               </select>
             </label>
-            <a href="/plan-studio" target="_blank" rel="noopener noreferrer" aria-label="Open Plan Studio in a new tab" className="rounded-xl border border-violet-200 bg-violet-50 px-3.5 py-2.5 text-xs font-semibold text-violet-800 transition duration-200 hover:-translate-y-0.5 hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600">Plan Studio</a>
+            <a href="/ideation-studio" target="_blank" rel="noopener noreferrer" aria-label="Open Plan Studio in a new tab" className="rounded-xl border border-violet-200 bg-violet-50 px-3.5 py-2.5 text-xs font-semibold text-violet-800 transition duration-200 hover:-translate-y-0.5 hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600">Plan Studio</a>
             <Link href="/dashboard/content" className="rounded-xl border border-violet-100 bg-white px-3.5 py-2.5 text-xs font-semibold text-violet-700 hover:bg-violet-50">Library</Link>
           </div>
         </header>
@@ -656,56 +667,19 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
                 
               </div>
               <div className="flex items-center gap-3">
-                <span className="text-[10px] text-white/25">{autoSaveState === "saving" ? "Saving…" : autoSaveState === "saved" ? "Saved" : ""}</span>
-                <button type="button" onClick={() => setAiOpen((open) => !open)} aria-expanded={aiOpen} className="rounded-xl border border-violet-300/20 bg-violet-300/[0.07] px-3 py-2 text-xs font-semibold text-violet-100/80 hover:bg-violet-300/[0.12]">{aiOpen ? "Close AI helper" : "Write with AI"}</button>
+                <span role="status" className="ar-composer-save-state">{autoSaveState === "saving" ? "Saving…" : autoSaveState === "saved" ? "Saved" : autoSaveState==="error"?"Save failed — try Save draft": "Draft"}</span>
+                <button type="button" onClick={() => setSidePanel("ai")} aria-pressed={sidePanel==="ai"} className="ar-composer-secondary">Write with AI</button>
               </div>
             </div>
             <div className="bm-compose-connected-channels" aria-label="Networks connected to this brand">
               {brandAccounts.length ? <>
-                <span className="bm-channel-heading">Connected channels</span>
+                <span className="bm-channel-heading">Destinations · {selectedAccounts.length} selected</span>
                 <div className="bm-compose-channel-icons">
-                  {[...new Set(brandAccounts.map((account) => account.platform))].map((platform) => (
-                    <span key={platform} title={platformLabel[platform] || platform} className="bm-compose-channel-icon" data-platform={platform}>
-                      <SocialPlatformIcon platform={platform} size={18}/>
-                    </span>
-                  ))}
+                  {brandAccounts.map(account=><button type="button" key={account.id} title={(platformLabel[account.platform]||account.platform)+" · "+(account.account_name||account.username||"Account")} aria-label={(platformLabel[account.platform]||account.platform)+" "+(account.account_name||account.username||"Account")} aria-pressed={selectedAccounts.includes(account.id)} disabled={loading||publicationSubmitted.current||!availableAccounts.some(a=>a.id===account.id)} className="ar-composer-channel" onClick={()=>{toggleAccount(account.id);setPreviewPlatform(account.platform);}}><SocialPlatformIcon platform={account.platform} size={18}/><span>{account.account_name||account.username||platformLabel[account.platform]||account.platform}</span>{selectedAccounts.includes(account.id)&&<span aria-hidden="true">✓</span>}</button>)}
                   <Link href={`/dashboard/social-accounts?brandId=${encodeURIComponent(brandId)}`} className="bm-compose-add-channel">+ Connect</Link>
                 </div>
               </> : <Link href={`/dashboard/social-accounts?brandId=${encodeURIComponent(brandId)}`} className="bm-compose-no-channel">+ Connect a social account for this brand</Link>}
             </div>
-            {aiOpen && (
-              <div className="mt-5 rounded-2xl border border-violet-300/[0.14] bg-violet-300/[0.035] p-4 sm:p-5">
-                <label className="block text-xs font-semibold text-white/65" htmlFor="ai-source-content">Your idea</label>
-                <textarea id="ai-source-content" value={sourceContent} onChange={(e) => setSourceContent(e.target.value)} placeholder="What should the post say?" className="mt-2 min-h-24 w-full rounded-xl border border-white/[0.08] bg-black/10 p-3 text-sm leading-6 text-white outline-none placeholder:text-white/20" />
-                <label className="mt-3 block text-[11px] text-white/40">Creative task
-                  <select value={aiTask} onChange={(e) => setAiTask(e.target.value as typeof aiTask)} className="mt-1 block w-full rounded-xl border border-white/[0.08] bg-[#11131a] px-3 py-3 text-xs text-white outline-none">
-                    <option value="draft">Draft a post</option>
-                    <option value="ideas">Generate content ideas</option>
-                    <option value="rewrite">Improve my current draft</option>
-                  </select>
-                </label>
-                <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                  <label className="text-[11px] text-white/40">Write for
-                    <select value={aiPlatform} onChange={(e) => setAiPlatform(e.target.value as typeof aiPlatform)} className="mt-1 block w-full rounded-xl border border-white/[0.08] bg-[#11131a] px-3 py-3 text-xs text-white outline-none">
-                      {platforms.map((platform) => <option key={platform} value={platform}>{platformLabel[platform] || platform}</option>)}
-                    </select>
-                  </label>
-                  <label className="text-[11px] text-white/40">Reference link (optional)
-                    <input value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} placeholder="https://…" className="mt-1 block w-full rounded-xl border border-white/[0.08] bg-black/10 px-3 py-3 text-xs text-white outline-none placeholder:text-white/20" />
-                  </label>
-                </div>
-                <label className="mt-3 block text-xs">AI engine<select disabled={loading} value={writer} onChange={e=>setWriter(e.target.value as "cloud"|"local")} className="mt-1 block w-full rounded-xl border px-3 py-2"><option value="cloud">Cloudflare AI (administrator-approved pilot)</option><option value="local">Browser-local AI</option></select></label><button type="button" onClick={generate} disabled={loading || (!sourceContent.trim() && !(aiTask === "rewrite" && caption.trim()))} className="bm-action-primary mt-3 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-zinc-950 disabled:opacity-40">{loading ? "AI is working…" : aiTask === "ideas" ? "Generate ideas" : aiTask === "campaign" ? "Plan content series" : aiTask === "rewrite" ? "Improve draft" : "Generate a post"}</button>
-                {loading&&localGeneration.current&&<button type="button" onClick={()=>localGeneration.current?.abort()} className="ml-2 rounded-xl border border-white/15 px-3 py-2 text-xs text-white/70">Stop AI</button>}<details className="mt-2 text-[11px] text-white/55"><summary className="cursor-pointer">AI details</summary><p className="mt-1">Cloudflare mode requires approved pilot access; local mode uses a model download. No automatic paid or local fallback. Review every output.</p></details>
-                {aiIdeas.length > 0 && <div className="mt-3 space-y-2"><p className="text-[10px] font-bold uppercase tracking-wider text-violet-100/60">Suggested concepts</p>{aiIdeas.map((idea, index) => <button key={index} type="button" onClick={() => { setSourceContent(idea); setAiTask("draft"); }} className="block w-full rounded-xl border border-white/[0.08] bg-black/10 p-3 text-left text-xs leading-5 text-white/75 hover:border-violet-300/30">{idea}<span className="mt-1 block text-[10px] text-violet-200/50">Use this idea →</span></button>)}</div>}
-                {rationale && <p className="mt-3 rounded-xl border border-violet-300/10 bg-violet-300/[0.04] p-3 text-xs leading-5 text-violet-100/60"><span className="font-semibold text-violet-100/80">Why this draft:</span> {rationale}</p>}
-                {caption.trim() && <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <span className="mr-1 text-[10px] text-white/35">Draft quality</span>
-                  <button type="button" onClick={() => sendDraftFeedback("positive")} disabled={loading || draftFeedback === "positive"} className="rounded-lg border border-emerald-300/15 bg-emerald-300/[0.06] px-3 py-2 text-[10px] font-semibold text-emerald-100/75 disabled:opacity-40">{draftFeedback === "positive" ? "✓ Useful" : "👍 Useful"}</button>
-                  <button type="button" onClick={() => sendDraftFeedback("negative")} disabled={loading || draftFeedback === "negative"} className="rounded-lg border border-white/[0.09] bg-white/[0.03] px-3 py-2 text-[10px] font-semibold text-white/55 disabled:opacity-40">{draftFeedback === "negative" ? "✓ Needs work" : "Needs improvement"}</button>
-                  {feedbackStatus && <span aria-live="polite" className="text-[10px] text-white/40">{feedbackStatus}</span>}
-                </div>}
-              </div>
-            )}
             <textarea
               value={caption}
               onChange={(e) => {
@@ -756,15 +730,50 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
               )}
             </div>
             <div className="bm-composer-actions mt-4 flex flex-wrap gap-2 border-t border-violet-100 pt-4">
-              <button type="button" onClick={() => setFlowStep("accounts")} className="bm-action-primary rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-zinc-950">Publish now →</button>
-              <button type="button" onClick={() => setFlowStep("schedule")} className="rounded-xl border border-violet-200 bg-violet-50 px-4 py-2.5 text-xs font-bold text-violet-800">Schedule ◷</button>
-              <button type="button" onClick={saveDraft} disabled={loading} className="rounded-xl border border-violet-100 bg-white px-4 py-2.5 text-xs font-semibold text-[#6f6d86] disabled:opacity-50">Save draft</button>
+              <button type="button" onClick={() => setFlowStep("accounts")} disabled={loading||publicationSubmitted.current} className="bm-action-primary rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-zinc-950">Publish now →</button>
+              <button type="button" onClick={() => setFlowStep("schedule")} disabled={loading||publicationSubmitted.current} className="rounded-xl border border-violet-200 bg-violet-50 px-4 py-2.5 text-xs font-bold text-violet-800">Schedule ◷</button>
+              <button type="button" onClick={saveDraft} disabled={loading||isScheduled||publicationSubmitted.current} className="rounded-xl border border-violet-100 bg-white px-4 py-2.5 text-xs font-semibold text-[#6f6d86] disabled:opacity-50">Save draft</button>
             </div>
           </section>
 
-          <details open className="bm-compose-preview rounded-2xl border border-violet-100 bg-white px-4 py-3">
-            <summary className="cursor-pointer text-sm font-semibold text-violet-800">Post preview</summary>
-          <section className="mt-3 rounded-[20px] border border-white/[0.08] bg-white/[0.025] p-4 shadow-[0_8px_24px_rgba(0,0,0,.06)] sm:p-5">
+          <aside className="bm-compose-preview ar-composer-side rounded-2xl border border-violet-100 bg-white px-4 py-3" aria-label="Post tools">
+            <div className="ar-composer-tabs" role="group" aria-label="Composer panel">{(["templates","ai","preview"] as const).map(panel=><button key={panel} type="button" aria-pressed={sidePanel===panel} onClick={()=>setSidePanel(panel)}>{panel==="ai"?"AI Assistant":panel==="templates"?"Templates":"Preview"}</button>)}</div>
+            {sidePanel==="templates"&&<div className="ar-composer-template-panel"><h2>Explore templates</h2><input value={templateQuery} onChange={e=>setTemplateQuery(e.target.value)} aria-label="Search templates" placeholder="Search templates" maxLength={100}/>{POST_TEMPLATES.filter(t=>(t.name+" "+t.category).toLowerCase().includes(templateQuery.toLowerCase())).map(t=><article key={t.id}><small>{t.category}</small><h3>{t.name}</h3><p>{t.body}</p><button type="button" disabled={loading||isScheduled||publicationSubmitted.current} onClick={()=>applyTemplate(t)}>Use template</button></article>)}<Link href="/dashboard/create?tab=templates">Explore all templates</Link></div>}
+            {sidePanel==="ai" && (
+              <div className="ar-composer-assistant">
+                <h2>AI Assistant</h2><div className="ar-composer-intents">{[{name:"Write more",prompt:"Continue the existing draft with useful relevant detail."},{name:"Rephrase",prompt:"Rephrase the existing draft without changing its meaning."},{name:"Shorten",prompt:"Make the existing draft shorter and retain key facts."},{name:"Expand",prompt:"Expand the existing draft with relevant detail, without inventing facts."},{name:"Improve CTA",prompt:"Improve the call to action while preserving factual claims."}].map(action=><button type="button" key={action.name} disabled={loading||!caption.trim()||isScheduled||publicationSubmitted.current} aria-pressed={rewriteIntent===action.prompt&&aiTask==="rewrite"} onClick={()=>{setAiTask("rewrite");setRewriteIntent(action.prompt);}}>{action.name}</button>)}</div>{rewriteIntent&&aiTask==="rewrite"&&<p className="ar-composer-hint">{rewriteIntent}</p>}
+                <label className="block text-xs font-semibold text-white/65" htmlFor="ai-source-content">Your idea</label>
+                <textarea id="ai-source-content" value={sourceContent} onChange={(e) => setSourceContent(e.target.value)} placeholder="What should the post say?" className="mt-2 min-h-24 w-full rounded-xl border border-white/[0.08] bg-black/10 p-3 text-sm leading-6 text-white outline-none placeholder:text-white/20" />
+                <label className="mt-3 block text-[11px] text-white/40">Creative task
+                  <select value={aiTask} onChange={(e) => {setAiTask(e.target.value as typeof aiTask);setRewriteIntent("");}} className="mt-1 block w-full rounded-xl border border-white/[0.08] bg-[#11131a] px-3 py-3 text-xs text-white outline-none">
+                    <option value="draft">Draft a post</option>
+                    <option value="ideas">Generate content ideas</option>
+                    <option value="rewrite">Improve my current draft</option>
+                  </select>
+                </label>
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  <label className="text-[11px] text-white/40">Write for
+                    <select value={aiPlatform} onChange={(e) => setAiPlatform(e.target.value as typeof aiPlatform)} className="mt-1 block w-full rounded-xl border border-white/[0.08] bg-[#11131a] px-3 py-3 text-xs text-white outline-none">
+                      {platforms.map((platform) => <option key={platform} value={platform}>{platformLabel[platform] || platform}</option>)}
+                    </select>
+                  </label>
+                  <label className="text-[11px] text-white/40">Reference link (optional)
+                    <input value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} placeholder="https://…" className="mt-1 block w-full rounded-xl border border-white/[0.08] bg-black/10 px-3 py-3 text-xs text-white outline-none placeholder:text-white/20" />
+                  </label>
+                </div>
+                <label className="mt-3 block text-xs">AI engine<select disabled={loading} value={writer} onChange={e=>setWriter(e.target.value as "cloud"|"local")} className="mt-1 block w-full rounded-xl border px-3 py-2"><option value="cloud">Cloudflare AI (administrator-approved pilot)</option><option value="local">Browser-local AI</option></select></label><button type="button" onClick={generate} disabled={loading || (!sourceContent.trim() && !(aiTask === "rewrite" && caption.trim()))} className="bm-action-primary mt-3 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-zinc-950 disabled:opacity-40">{loading ? "AI is working…" : aiTask === "ideas" ? "Generate ideas" : aiTask === "campaign" ? "Plan content series" : aiTask === "rewrite" ? "Improve draft" : "Generate a post"}</button>
+                {loading&&localGeneration.current&&<button type="button" onClick={()=>localGeneration.current?.abort()} className="ml-2 rounded-xl border border-white/15 px-3 py-2 text-xs text-white/70">Stop AI</button>}<details className="mt-2 text-[11px] text-white/55"><summary className="cursor-pointer">AI details</summary><p className="mt-1">Cloudflare mode requires approved pilot access; local mode uses a model download. No automatic paid or local fallback. Review every output.</p></details>
+                {aiIdeas.length > 0 && <div className="mt-3 space-y-2"><p className="text-[10px] font-bold uppercase tracking-wider text-violet-100/60">Suggested concepts</p>{aiIdeas.map((idea, index) => <button key={index} type="button" onClick={() => { setSourceContent(idea); setAiTask("draft"); }} className="block w-full rounded-xl border border-white/[0.08] bg-black/10 p-3 text-left text-xs leading-5 text-white/75 hover:border-violet-300/30">{idea}<span className="mt-1 block text-[10px] text-violet-200/50">Use this idea →</span></button>)}</div>}
+                {rationale && <p className="mt-3 rounded-xl border border-violet-300/10 bg-violet-300/[0.04] p-3 text-xs leading-5 text-violet-100/60"><span className="font-semibold text-violet-100/80">Why this draft:</span> {rationale}</p>}
+                {caption.trim() && <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <span className="mr-1 text-[10px] text-white/35">Draft quality</span>
+                  <button type="button" onClick={() => sendDraftFeedback("positive")} disabled={loading || draftFeedback === "positive"} className="rounded-lg border border-emerald-300/15 bg-emerald-300/[0.06] px-3 py-2 text-[10px] font-semibold text-emerald-100/75 disabled:opacity-40">{draftFeedback === "positive" ? "✓ Useful" : "👍 Useful"}</button>
+                  <button type="button" onClick={() => sendDraftFeedback("negative")} disabled={loading || draftFeedback === "negative"} className="rounded-lg border border-white/[0.09] bg-white/[0.03] px-3 py-2 text-[10px] font-semibold text-white/55 disabled:opacity-40">{draftFeedback === "negative" ? "✓ Needs work" : "Needs improvement"}</button>
+                  {feedbackStatus && <span aria-live="polite" className="text-[10px] text-white/40">{feedbackStatus}</span>}
+                </div>}
+              </div>
+            )}
+          {sidePanel==="preview"&&<section className="mt-3 rounded-[20px] border border-white/[0.08] bg-white/[0.025] p-4 shadow-[0_8px_24px_rgba(0,0,0,.06)] sm:p-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 
@@ -800,7 +809,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
                   </div>
                 )}
                 <div className="p-4">
-                  <div className="flex items-center gap-4 text-lg text-white/65"><span>♡</span><span>◯</span><span>↗</span><span className="ml-auto">♧</span></div>
+                  <p className="ar-composer-hint">Illustrative network preview · actual platform layout may vary</p>
                   <p className="mt-3 whitespace-pre-wrap break-words text-xs leading-5 text-white/75">{caption.trim() || "Your caption will appear here as you write it."}</p>
                   {hashtags.trim() && <p className="mt-2 break-words text-xs leading-5 text-sky-300">{hashtags.split(/[\s,]+/).filter(Boolean).map((tag) => tag.startsWith("#") ? tag : `#${tag}`).join(" ")}</p>}
                 </div>
@@ -815,8 +824,8 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
                 </div>
               </div>
             </div>
-          </section>
-          </details>
+          </section>}
+          </aside>
           </div>
 
           {flowStep !== "compose" && (
