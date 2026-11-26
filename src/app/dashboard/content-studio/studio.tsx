@@ -640,10 +640,10 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
     <main className={`bm-content-studio bm-create-modal bm-studio-phase2 bm-publishing-composer ar-focused-composer min-w-0 overflow-x-hidden overflow-y-auto px-3 py-4 sm:px-6 sm:py-6 lg:px-8 ${onClose ? "fixed inset-0 z-[100] max-h-[100dvh] bg-slate-950/65 backdrop-blur-md" : "relative z-0 min-h-[calc(100dvh-6rem)] w-full bg-[#f3f5fb]"}`}> 
       <div className="bm-studio-phase2-frame mx-auto max-w-[1360px]">
         <header className="bm-studio-phase2-header flex items-center justify-between gap-4 border-b border-white/[0.07] pb-5">
-          <div>
+          <div className="ar-composer-heading">
             {onClose ? <button type="button" onClick={onClose} className="inline-flex items-center gap-1 rounded-lg border border-violet-100 px-2.5 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-50">× Close</button> : <Link href={returnTo} className="inline-flex items-center gap-1 rounded-lg border border-violet-100 px-2.5 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-50">× Close</Link>}
-            <h1 className="mt-2 text-2xl font-semibold tracking-tight text-[#25213f]">{draftId ? "Edit post" : "New post"}</h1>
-            <p className="bm-studio-brand-note">For <strong>{brands.find((brand) => brand.id === brandId)?.name ?? "your brand"}</strong> · {brandAccounts.length} connected account{brandAccounts.length === 1 ? "" : "s"}</p>
+            <h1 className="text-lg font-semibold tracking-tight">{draftId ? "Edit post" : "New post"}</h1>
+            <span className="bm-studio-brand-note">{brandAccounts.length} connected</span>
             
           </div>
           <div className="flex items-center gap-2">
@@ -662,7 +662,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
           <section className="bm-compose-editor rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-5 shadow-[0_18px_55px_rgba(0,0,0,.14)] sm:p-7">
             <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-violet-200/50">Compose</p>
+                
                 <h2 className="mt-1.5 text-xl font-semibold">Post content</h2>
                 
               </div>
@@ -797,15 +797,15 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
                   <span className="text-lg leading-none text-white/35">···</span>
                 </div>
                 {previewMedia ? (
-                  <div className="relative mx-auto w-full overflow-hidden bg-black/20" style={{ aspectRatio: previewRatio[previewPlatform]?.ratio || "4 / 5", maxHeight: previewPlatform === "tiktok" || previewPlatform === "youtube" ? "430px" : "360px" }}>
+                  <div className="ar-composer-preview-media relative mx-auto w-full overflow-hidden" style={{ aspectRatio: previewRatio[previewPlatform]?.ratio || "4 / 5" }}>
                     {isVideoMedia(previewMedia)
                        ? <video src={previewMedia.previewUrl || previewMedia.url} controls playsInline preload="metadata" aria-label="Preview of post video" className="h-full w-full object-contain" />
                        : <img src={previewMedia.previewUrl || previewMedia.url} alt="Preview of the post media" className="h-full w-full object-contain" />}
                     {previewMedia.status === "uploading" && <div className="absolute inset-0 flex items-center justify-center bg-black/55 text-xs font-semibold text-white">Uploading media…</div>}
                   </div>
                 ) : (
-                  <div className="flex items-center justify-center bg-gradient-to-br from-white/[0.04] to-violet-300/[0.04] px-6 text-center" style={{ aspectRatio: previewRatio[previewPlatform]?.ratio || "4 / 5", maxHeight: "300px" }}>
-                    <div><span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-white/[0.09] bg-white/[0.04] text-xl text-white/45">＋</span><p className="mt-3 text-xs font-semibold text-white/60">Add media</p></div>
+                  <div className="ar-composer-preview-empty flex items-center justify-center px-3 text-center">
+                    <div><span className="mx-auto flex h-7 w-7 items-center justify-center rounded-md border text-base">＋</span><p className="mt-1 text-xs">No media selected</p></div>
                   </div>
                 )}
                 <div className="p-4">
@@ -814,15 +814,15 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
                   {hashtags.trim() && <p className="mt-2 break-words text-xs leading-5 text-sky-300">{hashtags.split(/[\s,]+/).filter(Boolean).map((tag) => tag.startsWith("#") ? tag : `#${tag}`).join(" ")}</p>}
                 </div>
               </div>
-              <div className="rounded-2xl border border-white/[0.07] bg-black/10 p-4">
-                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/35">Recommended canvas</p>
+              <details className="ar-composer-preview-tips"><summary>Canvas & publishing checklist</summary>
+                <p className="text-[11px]">Recommended canvas</p>
                 <p className="mt-2 text-sm font-semibold text-white/80">{previewRatio[previewPlatform]?.label || "Portrait · 4:5"}</p>
                 <details className="mt-2 text-[11px] text-white/45"><summary className="cursor-pointer">Image tips</summary><p className="mt-1">Keep important text away from edges. Platforms may crop previews.</p></details>
                 <div className="mt-4 border-t border-white/[0.07] pt-3">
                   <p className="text-[10px] font-semibold text-white/45">Checklist</p>
                   <p className="mt-2 text-[11px] leading-5 text-white/35">{caption.trim() ? "✓ Caption added" : "○ Add a caption"}<br />{previewMedia ? "✓ Media selected" : "○ Add media if needed"}<br />{selectedAccounts.some((id) => accounts.find((account) => account.id === id)?.platform === previewPlatform) ? "✓ This channel is selected" : "○ Select this channel to publish there"}</p>
                 </div>
-              </div>
+              </details>
             </div>
           </section>}
           </aside>
@@ -891,8 +891,8 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
           </section>
           )}
 
-          <details className="rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-5 sm:p-7">
-            <summary className="cursor-pointer list-none text-sm font-semibold text-white/75">More options</summary>
+          <details className="ar-composer-more-options">
+            <summary className="cursor-pointer text-xs font-semibold">More options</summary>
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
               <input value={publishedLink} onChange={(e) => setPublishedLink(e.target.value)} placeholder="Link to share (optional)" className="rounded-xl border border-white/[0.08] bg-black/10 px-3 py-3 text-xs text-white outline-none" />
               <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Internal title (optional)" className="rounded-xl border border-white/[0.08] bg-black/10 px-3 py-3 text-xs text-white outline-none" />
