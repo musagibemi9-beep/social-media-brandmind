@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import AppIcon from "@/components/app-icon";
 import SocialPlatformIcon from "@/components/social-platform-icon";
 import ProviderIdentityCheck from "./provider-identity-check";
 import { connectorDisclosure } from "@/lib/social/platforms-catalog";
@@ -261,16 +262,16 @@ export default function SocialAccountsControl({
     <>
       <section className="bm-channel-launchpad" aria-label="Connect social networks">
         <div className="bm-channel-launchpad-heading">
-          <div><h2>Connect your networks</h2><p></p></div>
+          <div><h2>Connect social media</h2></div>
           <button type="button" onClick={() => setPickerOpen(true)} className="bm-launchpad-browse">All networks</button>
         </div>
         <div className="bm-connect-platform-grid">
           {quickConnectNetworks.map((network) => (
             <button key={network.id} type="button" onClick={() => openConnect(network.id)}
               className="bm-connect-platform-button" data-platform={network.id}
-              aria-label={`Connect ${network.name} to ${activeBrandName}`}>
-              <span className="bm-connect-platform-mark"><SocialPlatformIcon platform={network.id} size={22} /></span>
-              <strong>{network.name}</strong><small>{network.id === "whatsapp_business" ? "Connect" : network.id === "youtube" ? (platformPresence.has("youtube") ? "Add channel" : "Setup") : platformPresence.has(network.id) ? "Add another" : "Connect"}</small>
+              aria-label={`Connect ${network.name} to ${activeBrandName}`} title={`Connect ${network.name}`}>
+              <span className="bm-connect-platform-mark"><SocialPlatformIcon platform={network.id} size={30} /></span>
+              <small>Connect</small>
             </button>
           ))}
         </div>
@@ -303,7 +304,7 @@ export default function SocialAccountsControl({
             aria-pressed={accountFilter === option.value} onClick={() => setAccountFilter(option.value)}
             className="bm-account-filter-button">{option.text}<span>{option.count}</span></button>)}
         </div>
-        <div className="ar-social-card-grid grid gap-2 p-3">
+        <div className="ar-social-card-grid ar-social-list-v2 grid gap-2 p-3">
           {!accounts.length ? (
             <div className="p-6 sm:p-8">
               <div className="relative overflow-hidden rounded-[22px] border border-dashed border-white/10 bg-[linear-gradient(135deg,rgba(124,58,237,.07),rgba(255,255,255,.02))] p-9 text-center">
@@ -345,8 +346,8 @@ export default function SocialAccountsControl({
                 </div>
               </div>
               <ProviderIdentityCheck accountId={account.id}/>
-              <Link href={`/dashboard/brands/${account.brand_id}/social-accounts`} className="ar-social-manage mt-2 inline-flex items-center justify-center rounded-lg border px-3 py-1.5 text-xs font-semibold">
-                {account.status === "connected" ? "Manage" : "Manage & reconnect"}
+              <Link href={`/dashboard/brands/${account.brand_id}/social-accounts`} className="ar-social-manage mt-2 inline-flex items-center justify-center rounded-lg border px-3 py-1.5 text-xs font-semibold" title="Manage account" aria-label="Manage account">
+                <AppIcon name="users" size={17}/>
               </Link>
             </article>
           )})}
@@ -361,7 +362,7 @@ export default function SocialAccountsControl({
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-violet-600">Connect destination</p>
                 <h3 id="add-social-title" className="mt-1 text-xl font-semibold text-[#25213f]">Choose a network</h3>
-                <p className="mt-2 text-xs text-[#52627e]">Select a network. BrandMind handles the technical setup; you only approve access with the provider.</p>{integrationNotice&&<p role="status" className="mt-3 rounded-xl bg-[#FFF3E2] p-3 text-xs font-semibold text-[#1B3764]">{integrationNotice}</p>}
+                <p className="mt-2 text-xs text-[#52627e]">Select a network. Authorize access with the provider.</p>{integrationNotice&&<p role="status" className="mt-3 rounded-xl bg-[#FFF3E2] p-3 text-xs font-semibold text-[#1B3764]">{integrationNotice}</p>}
               </div>
               <button type="button" onClick={() => setPickerOpen(false)} className="rounded-xl border border-violet-100 px-3 py-2 text-[#77768f] hover:bg-violet-50">×</button>
             </div>
@@ -388,7 +389,7 @@ export default function SocialAccountsControl({
           <div role="dialog" aria-modal="true" className="bm-connect-context-dialog relative max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[24px] border border-white/10 bg-[#0c0e13] p-6 shadow-[0_30px_100px_rgba(0,0,0,.45)]">
             
             <h3 className="mt-2 text-xl font-semibold">Connect {label(selectedPlatform)}</h3>
-            <p className="mt-2 text-sm text-white/70">Choose your brand, then approve access in the secure provider window. Your password is never entered into BrandMind.</p>
+            <p className="mt-2 text-sm text-white/70">Choose your brand, then approve access in the secure provider window. Your password is never entered into ARSTARCOM.</p>
             
             <details className="mt-3 rounded-xl border border-white/10 p-3 text-xs leading-5 text-white/70"><summary className="cursor-pointer font-semibold">How it works</summary><p className="mt-2">{connectorDisclosure(selectedPlatform)} Provider approval may be required before publishing.</p></details>
             {selectedPlatform === "linkedin" ? (
