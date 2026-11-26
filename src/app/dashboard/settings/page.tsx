@@ -1,12 +1,37 @@
-import AppIcon from "@/components/app-icon";
 import Link from "next/link";
+import {redirect} from "next/navigation";
+import {createClient} from "@/lib/supabase/server";
 import AccountSecurityPanel from "./security-panel";
 const groups=[
- {name:"Account",items:[{href:"/dashboard/onboarding?mode=account",label:"Account use",icon:"users",detail:"Personal or business"},{href:"/dashboard/onboarding?step=preferences",label:"Preferences",icon:"layout-grid",detail:"Role, tools and priority channels"}]},
- {name:"Organization",items:[{href:"/dashboard/brands",label:"Brands",icon:"layout-grid",detail:"Brand profiles"},{href:"/dashboard/social-accounts",label:"Channels",icon:"users",detail:"Connected profiles"},{href:"/dashboard/plans",label:"Usage & extensions",icon:"layout-grid",detail:"Current access and optional additions"}]},
- {name:"Features",items:[{href:"/dashboard/intelligence",label:"Brand intelligence",icon:"layout-grid",detail:"Identity and approved knowledge"},{href:"/dashboard/crm",label:"Customers",icon:"users",detail:"Customer management"}]},
- {name:"Connectivity",items:[{href:"/dashboard/integrations",label:"Integrations",icon:"layout-grid",detail:"Connected tools and cloud imports"},{href:"/dashboard/agents",label:"AI Agents",icon:"bot",detail:"Connected assistants"}]}
+ {name:"Account",items:[{id:"profile",label:"Profile"},{id:"preferences",label:"Preferences"},{id:"security",label:"Security"}]},
+ {name:"Organization",items:[{id:"organization",label:"General"},{id:"brands",label:"Brands"},{id:"channels",label:"Channels"},{id:"usage",label:"Usage & extensions"}]},
+ {name:"Features",items:[{id:"identity",label:"Brand identity"},{id:"customers",label:"Customers"}]},
+ {name:"Connectivity",items:[{id:"developer",label:"API & MCP"},{id:"integrations",label:"Apps & cloud"},{id:"agents",label:"AI Agents"}]}
 ] as const;
-export default function SettingsPage(){return <main className="bm-saas-settings-page ar-settings-compact min-h-[calc(100vh-4.25rem)] px-4 py-5 sm:px-6">
- <div className="mx-auto max-w-6xl"><header className="bm-settings-hero mb-4"><h1>Settings</h1></header><div className="bm-settings-layout"><section className="bm-settings-security"><AccountSecurityPanel/></section><aside className="bm-settings-shortcuts" aria-label="Account settings shortcuts"><h2>Settings directory</h2>{groups.map(group=><section key={group.name} className="ar-setting-group"><h3>{group.name}</h3>{group.items.map(item=><Link key={item.href} href={item.href} className="bm-settings-shortcut"><span className="bm-settings-shortcut-icon" aria-hidden="true"><AppIcon name={item.icon}/></span><span><strong>{item.label}</strong><small>{item.detail}</small></span></Link>)}</section>)}</aside></div></div>
- </main>;}
+const pages={
+ preferences:{title:"Preferences",rows:[["Account type","Personal or business","/dashboard/onboarding?mode=account"],["Work preferences","Role, current tools and priority channels","/dashboard/onboarding?step=preferences"]]},
+ organization:{title:"Organization",rows:[["Brands","Manage brand profiles and their settings","/dashboard/brands"],["Channels","Manage connected social profiles","/dashboard/social-accounts"]]},
+ brands:{title:"Brands",rows:[["Your brands","Create and manage brand profiles","/dashboard/brands"]]},
+ channels:{title:"Channels",rows:[["Social accounts","Connect and manage authorized channels","/dashboard/social-accounts"]]},
+ usage:{title:"Usage & extensions",rows:[["Current access","View usage and optional extensions","/dashboard/plans"]]},
+ identity:{title:"Brand identity",rows:[["Brand Intelligence","Manage approved brand knowledge","/dashboard/intelligence"]]},
+ customers:{title:"Customers",rows:[["CRM","Manage customer opportunities","/dashboard/crm"],["Inbox","Review connected conversations","/dashboard/crm/inbox"]]},
+ integrations:{title:"Apps & cloud",rows:[["Integrations","Review available apps and file imports","/dashboard/integrations"]]},
+ agents:{title:"AI Agents",rows:[["Connection setup","Choose an authorized external assistant","/dashboard/agents"]]}
+} as const;
+type View="profile"|"security"|"developer"|keyof typeof pages;
+export default async function SettingsPage({searchParams}:{searchParams:Promise<{view?:string}>}){
+ const params=await searchParams;
+ const supabase=await createClient();const {data,error}=await supabase.auth.getUser();
+ if(error||!data.user)redirect("/login");
+ const user=data.user,verified=Boolean(user.email_confirmed_at);
+ const allowed=groups.flatMap(group=>group.items.map(item=>item.id));
+ const view:View=allowed.some(id=>id===params.view)?params.view as View:"profile";
+ const prefs=user.user_metadata;
+ return <main className="bm-saas-settings-page ar-settings-compact ar-settings-directory"><header className="ar-directory-heading"><h1>Settings</h1><Link href="/dashboard">Back to Home</Link></header>
+ <div className="ar-settings-directory-layout">
+ <aside className="ar-settings-nav" aria-label="Settings categories">{groups.map(group=><nav key={group.name} aria-label={group.name}><h2>{group.name}</h2>{group.items.map(item=><Link key={item.id} href={"/dashboard/settings?view="+item.id} aria-current={view===item.id?"page":undefined}>{item.label}</Link>)}</nav>)}</aside>
+ <section className="ar-settings-content" aria-label="Selected settings">
+ {view==="profile"?<><h2>Profile</h2><dl className="ar-settings-facts"><div><dt>Email</dt><dd>{user.email??"Unavailable"}</dd></div><div><dt>Email verification</dt><dd>{verified?"Verified":"Verification required"}</dd></div><div><dt>Account type</dt><dd>{prefs.arstar_onboarding_segment==="business"?"Business":prefs.arstar_onboarding_segment==="personal"?"Personal":"Not selected"}</dd></div></dl><Link href="/dashboard/settings?view=preferences">Edit preferences</Link><Link href="/dashboard/settings?view=security">Sign-in security</Link></>:view==="security"?<AccountSecurityPanel/>:view==="developer"?<><h2>Developer connections</h2><p>Connect authorized tools without sharing account passwords.</p><dl className="ar-settings-facts"><div><dt>Email verification</dt><dd>{verified?"Verified":"Required before developer setup"}</dd></div><div><dt>MCP</dt><dd>OAuth connection setup</dd></div><div><dt>Personal API keys</dt><dd>Not available in Settings</dd></div><div><dt>Application clients and usage</dt><dd>Management interface pending</dd></div><div><dt>Webhook management</dt><dd>Not available in Settings</dd></div></dl>{verified?<Link className="ar-settings-action" href="/dashboard/agents">MCP connection guide</Link>:<p role="status">Verify your email using the confirmation sent during registration, then revisit this page. This screen does not grant developer access.</p>}<details><summary>Connection permissions</summary><p>External applications must be separately authorized. Existing server-side OAuth scopes, account permissions and publishing approvals still apply.</p></details><Link href="/support">Developer support</Link></>:<><h2>{pages[view].title}</h2><div className="ar-settings-rows">{pages[view].rows.map(([title,description,href])=><Link key={href} href={href}><span><strong>{title}</strong><small>{description}</small></span><span aria-hidden="true">›</span></Link>)}</div></>}
+ </section></div></main>;
+}
