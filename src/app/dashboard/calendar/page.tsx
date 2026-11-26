@@ -48,14 +48,14 @@ export default async function CalendarPage() {
     ? await supabase.from("social_accounts").select("id,brand_id,platform,account_name,username,status,provider_account_id,metadata").in("brand_id", brandIds).order("created_at", { ascending: false })
     : { data: [] as CalendarAccount[],error:null };
 
-  const { data: targets, error } = brandIds.length ? await supabase
+  const { data: targets, error,count:targetCount } = brandIds.length ? await supabase
     .from("content_targets")
     .select(
-      "id,content_id,scheduled_at,status,published_at,provider_post_id,last_error,social_accounts(id,platform,account_name,username),content_items!inner(id,brand_id,title,caption,status,media_urls,brands(id,name))",
+      "id,content_id,scheduled_at,status,published_at,provider_post_id,last_error,social_accounts(id,platform,account_name,username),content_items!inner(id,brand_id,title,caption,status,media_urls,brands(id,name))", {count:"exact"}
     )
     .in("content_items.brand_id",brandIds)
     .not("scheduled_at", "is", null)
-    .order("scheduled_at", { ascending: true }) : {data:[],error:null};
+    .order("scheduled_at", { ascending: false }).order("id",{ascending:false}).limit(1000) : {data:[],error:null,count:0};
 
   const draftResult=brandIds.length?await supabase.from("content_items").select("id,title,brand_id",{count:"exact"}).in("brand_id",brandIds).eq("status","draft").order("updated_at",{ascending:false}).limit(6):{data:[],error:null,count:0};
   const activeTargets = (targets ?? []).filter((target) => {
@@ -109,6 +109,7 @@ export default async function CalendarPage() {
             <Link href="/dashboard/content-studio" className="bm-calendar-create rounded-xl px-4 py-2.5 text-sm font-bold text-white transition">+ New post</Link>
           </div>
         </div>
+        {targetCount!==null&&targetCount>1000&&<p className="text-xs" role="status">Showing the latest 1,000 scheduled destination records of {targetCount}. Older records may be absent. <Link href="/dashboard/content">Browse library</Link></p>}
         <div aria-label="Publishing overview for loaded destinations" className="bm-calendar-stats bm-calendar-summary mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
           <div className="bm-calendar-stat"><span>Scheduled</span><strong>{new Set(items.filter((item) => item.status === "queued").map((item) => item.content_id)).size}</strong></div>
           <div className="bm-calendar-stat"><span>Published</span><strong>{new Set(items.filter((item) => item.status === "published").map((item) => item.content_id)).size}</strong></div>
@@ -119,7 +120,7 @@ export default async function CalendarPage() {
         {error||accountError ? (
           <div className="mt-6 rounded-2xl border border-red-300/15 bg-red-300/[0.05] p-5 text-sm text-red-200">Unable to load the publishing calendar.</div>
         ) : (
-          <CalendarView items={items} brands={(activeWorkspace?.brands ?? []).filter(brand=>brand.status!=="archived").map((brand) => ({ id: brand.id, name: brand.name, websiteUrl: brand.website_url }))} accounts={(socialAccounts ?? []) as CalendarAccount[]} />
+          <CalendarView items={items.sort((a,b)=>(a.scheduled_at??"").localeCompare(b.scheduled_at??""))} brands={(activeWorkspace?.brands ?? []).filter(brand=>brand.status!=="archived").map((brand) => ({ id: brand.id, name: brand.name, websiteUrl: brand.website_url }))} accounts={(socialAccounts ?? []) as CalendarAccount[]} />
         )}
       </div>
     </main>
