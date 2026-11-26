@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import AppIcon from "@/components/app-icon";
 import { usePathname } from "next/navigation";
 
 type BrandTab = {
@@ -11,15 +12,15 @@ type BrandTab = {
 };
 
 const tabs: BrandTab[] = [
-  { segment: "", label: "Overview", description: "Your brand at a glance", icon: "◈" },
-  { segment: "/profile", label: "Profile", description: "Purpose and audience", icon: "▤" },
-  { segment: "/identity", label: "Identity", description: "Visual direction", icon: "◐" },
-  { segment: "/intelligence", label: "Website", description: "Public discovery", icon: "◎" },
-  { segment: "/knowledge", label: "Knowledge", description: "Approved facts", icon: "▦" },
-  { segment: "/brain-setup", label: "Brain setup", description: "Review AI analysis", icon: "✦" },
-  { segment: "/brand-status", label: "Status", description: "Publishing reliability", icon: "◷" },
-  { segment: "/social-accounts", label: "Accounts", description: "Connected channels", icon: "◉" },
-  { segment: "/content-studio", label: "Content", description: "Brand-safe drafts", icon: "✎" },
+  { segment: "", label: "Overview", description: "Your brand at a glance", icon: "layout-grid" },
+  { segment: "/profile", label: "Profile", description: "Purpose and audience", icon: "user-round" },
+  { segment: "/identity", label: "Identity", description: "Visual direction", icon: "palette" },
+  { segment: "/intelligence", label: "Website", description: "Public discovery", icon: "globe" },
+  { segment: "/knowledge", label: "Knowledge", description: "Approved facts", icon: "book-open" },
+  { segment: "/brain-setup", label: "Brain setup", description: "Review AI analysis", icon: "brain" },
+  { segment: "/brand-status", label: "Status", description: "Publishing reliability", icon: "shield" },
+  { segment: "/social-accounts", label: "Accounts", description: "Connected channels", icon: "users" },
+  { segment: "/content-studio", label: "Content", description: "Brand-safe drafts", icon: "pencil" },
 ];
 
 export default function BrandWorkspaceNav({ brandId }: { brandId: string }) {
@@ -28,8 +29,8 @@ export default function BrandWorkspaceNav({ brandId }: { brandId: string }) {
   return (
     <div className="bm-brand-workspace-nav-container">
       <nav className="bm-brand-workspace-nav" aria-label="Brand workspace sections">
-        <Link href="/dashboard/brands" className="bm-brand-workspace-return">
-          <span>All brands</span>
+        <Link href="/dashboard/brands" className="bm-brand-workspace-return ar-brand-icon-link" title="All brands" aria-label="All brands">
+          <AppIcon name="layout-grid" size={19}/>
         </Link>
         <span className="bm-brand-nav-divider" aria-hidden="true" />
         <div className="bm-brand-tabs" role="list">
@@ -39,9 +40,8 @@ export default function BrandWorkspaceNav({ brandId }: { brandId: string }) {
             return (
               <div key={tab.label} role="listitem">
                 <Link href={href} aria-current={active ? "page" : undefined}
-                  title={tab.description} className="bm-brand-tab">
-                  <span className="bm-brand-tab-icon" aria-hidden="true">{tab.icon}</span>
-                  <span>{tab.label}</span>
+                  title={tab.label+" — "+tab.description} aria-label={tab.label} className="bm-brand-tab ar-brand-icon-link">
+                  <AppIcon name={tab.icon} size={19}/>
                 </Link>
               </div>
             );
