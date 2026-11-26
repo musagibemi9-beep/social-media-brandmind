@@ -37,6 +37,7 @@ export default async function DashboardLayout({
       workspaces={workspaces.map((workspace) => ({ id: workspace.id, name: workspace.name, brandIds: workspace.brands.map((brand) => brand.id), brands: workspace.brands.map((brand) => ({ id: brand.id, name: brand.name })) }))}
       email={email}
       preferenceRole={data.claims.user_metadata?.arstar_profile_role}
+      preferenceGoals={data.claims.user_metadata?.arstar_profile_goals}
       accounts={(accounts ?? []).map((account) => ({
         id: account.id,
         brand_id: account.brand_id,
