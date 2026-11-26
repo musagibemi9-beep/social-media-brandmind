@@ -4,7 +4,7 @@ import { getActiveWorkspace, listMyWorkspacesAndBrands } from "@/lib/workspaces/
 import CalendarView, { type CalendarItem } from "./calendar-view";
 
 type CalendarBrand = { id: string; name: string; website_url?: string | null };
-type CalendarAccount = { id: string; brand_id: string; platform: string; account_name: string | null; username: string | null; status: string; provider_account_id: string };
+type CalendarAccount = { metadata?:unknown; id: string; brand_id: string; platform: string; account_name: string | null; username: string | null; status: string; provider_account_id: string };
 type CalendarContent = {
   id: string;
   title: string;
@@ -44,9 +44,9 @@ export default async function CalendarPage() {
   const activeWorkspace = await getActiveWorkspace(workspaces);
   const brandIds = (activeWorkspace?.brands ?? []).filter(brand=>brand.status!=="archived").map((brand) => brand.id);
 
-  const { data: socialAccounts } = brandIds.length
-    ? await supabase.from("social_accounts").select("id,brand_id,platform,account_name,username,status,provider_account_id").in("brand_id", brandIds).eq("status", "connected").order("created_at", { ascending: false })
-    : { data: [] as CalendarAccount[] };
+  const { data: socialAccounts,error:accountError } = brandIds.length
+    ? await supabase.from("social_accounts").select("id,brand_id,platform,account_name,username,status,provider_account_id,metadata").in("brand_id", brandIds).order("created_at", { ascending: false })
+    : { data: [] as CalendarAccount[],error:null };
 
   const { data: targets, error } = brandIds.length ? await supabase
     .from("content_targets")
@@ -57,6 +57,7 @@ export default async function CalendarPage() {
     .not("scheduled_at", "is", null)
     .order("scheduled_at", { ascending: true }) : {data:[],error:null};
 
+  const draftResult=brandIds.length?await supabase.from("content_items").select("id,title,brand_id",{count:"exact"}).in("brand_id",brandIds).eq("status","draft").order("updated_at",{ascending:false}).limit(6):{data:[],error:null,count:0};
   const activeTargets = (targets ?? []).filter((target) => {
     const typedTarget = target as CalendarTarget;
     const content = one(typedTarget.content_items);
@@ -100,7 +101,7 @@ export default async function CalendarPage() {
           <div>
             
             <h1 className="text-2xl font-semibold tracking-tight">Calendar</h1>
-            <p className="bm-calendar-description">Publishing schedule · local time</p>
+            <p className="bm-calendar-description">Publishing schedule · local time · loaded destination records</p>
             
           </div>
           <div className="flex flex-wrap gap-2">
@@ -108,14 +109,15 @@ export default async function CalendarPage() {
             <Link href="/dashboard/content-studio" className="bm-calendar-create rounded-xl px-4 py-2.5 text-sm font-bold text-white transition">+ New post</Link>
           </div>
         </div>
-        <div aria-label="Publishing overview for this brand" className="bm-calendar-stats bm-calendar-summary mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div aria-label="Publishing overview for loaded destinations" className="bm-calendar-stats bm-calendar-summary mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
           <div className="bm-calendar-stat"><span>Scheduled</span><strong>{new Set(items.filter((item) => item.status === "queued").map((item) => item.content_id)).size}</strong></div>
           <div className="bm-calendar-stat"><span>Published</span><strong>{new Set(items.filter((item) => item.status === "published").map((item) => item.content_id)).size}</strong></div>
           <div className="bm-calendar-stat"><span>Failed</span><strong>{new Set(items.filter((item) => item.status === "failed").map((item) => item.content_id)).size}</strong></div>
           <div className="bm-calendar-stat"><span>Scheduled days</span><strong>{new Set(items.filter((item) => item.scheduled_at && item.status === "queued").map((item) => new Date(item.scheduled_at!).toLocaleDateString("en-CA"))).size}</strong></div>
         </div>
-        {error ? (
-          <div className="mt-6 rounded-2xl border border-red-300/15 bg-red-300/[0.05] p-5 text-sm text-red-200">Unable to load the publishing calendar: {error.message}</div>
+        <details className="ar-settings-content my-2"><summary>Unscheduled drafts ({draftResult.error?"Unavailable":draftResult.count??"—"})</summary>{draftResult.error?<p>Could not load drafts.</p>:draftResult.data?.length?<div className="ar-settings-rows">{draftResult.data.map(d=><Link key={d.id} href={"/dashboard/content-studio?contentId="+encodeURIComponent(d.id)}><span><strong>{d.title||"Untitled draft"}</strong><small>{activeWorkspace?.brands.find(b=>b.id===d.brand_id)?.name??"Brand"}</small></span><span>Open</span></Link>)}</div>:<p>No drafts.</p>}<Link href="/dashboard/content?status=draft">All drafts</Link></details>
+        {error||accountError ? (
+          <div className="mt-6 rounded-2xl border border-red-300/15 bg-red-300/[0.05] p-5 text-sm text-red-200">Unable to load the publishing calendar.</div>
         ) : (
           <CalendarView items={items} brands={(activeWorkspace?.brands ?? []).filter(brand=>brand.status!=="archived").map((brand) => ({ id: brand.id, name: brand.name, websiteUrl: brand.website_url }))} accounts={(socialAccounts ?? []) as CalendarAccount[]} />
         )}
