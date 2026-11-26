@@ -2,10 +2,10 @@ import Link from "next/link";
 import {redirect} from "next/navigation";
 import {createClient} from "@/lib/supabase/server";
 import {listMyWorkspacesAndBrands} from "@/lib/workspaces/workspace-service";
-import {PROFILE_ROLES,PROFILE_TOOLS,PROFILE_COUNTS,PROFILE_CHANNELS,profilePreferences} from "@/lib/workspaces/experience-profile";
+import {PROFILE_ROLES,PROFILE_TOOLS,PROFILE_COUNTS,PROFILE_CHANNELS,PROFILE_GOALS,profileGoals,profilePreferences} from "@/lib/workspaces/experience-profile";
 
 const validSegment=(value:unknown):value is "personal"|"business"=>value==="personal"||value==="business";
-const preferenceSteps=["role","tools","count","channels"] as const;
+const preferenceSteps=["role","tools","count","channels","goals"] as const;
 type PreferenceStep=typeof preferenceSteps[number];
 const stepOf=(v:unknown):PreferenceStep|null=>preferenceSteps.find(step=>step===v)??null;
 const setupUrl=(step:string)=>"/dashboard/onboarding?step="+step;
@@ -29,7 +29,7 @@ async function saveStep(form:FormData){
  const existing=(await listMyWorkspacesAndBrands()).some(w=>w.brands.some(b=>b.status!=="archived"));
  if(!existing&&!validSegment(session.user.user_metadata.arstar_onboarding_segment))redirect(setupUrl("account"));
  const values=profilePreferences(form);
- const patch=step==="role"?{arstar_profile_role:values.arstar_profile_role}:step==="tools"?{arstar_profile_tools:values.arstar_profile_tools}:step==="count"?{arstar_profile_count:values.arstar_profile_count}:{arstar_profile_channels:values.arstar_profile_channels};
+ const patch=step==="role"?{arstar_profile_role:values.arstar_profile_role}:step==="tools"?{arstar_profile_tools:values.arstar_profile_tools}:step==="count"?{arstar_profile_count:values.arstar_profile_count}:step==="channels"?{arstar_profile_channels:values.arstar_profile_channels}:{arstar_profile_goals:profileGoals(form.getAll("goals"))};
  const {error}=await supabase.auth.updateUser({data:patch});
  if(error)redirect(setupUrl(step)+"&error=1");
  const next=preferenceSteps[preferenceSteps.indexOf(step)+1];
@@ -48,10 +48,11 @@ export default async function OnboardingPage({searchParams}:{searchParams:Promis
  const step=requested??(params.mode==="account"||params.step==="account"||existing?"account":params.step==="welcome"||!validSegment(current)?"welcome":"role");
  const active=preferenceSteps.indexOf(step as PreferenceStep);
  const chosenTools=Array.isArray(meta.arstar_profile_tools)?meta.arstar_profile_tools:[],chosenChannels=Array.isArray(meta.arstar_profile_channels)?meta.arstar_profile_channels:[];
+ const chosenGoals=profileGoals(meta.arstar_profile_goals);
  const next=active>=0?preferenceSteps[active+1]:undefined;
  const skip=next?setupUrl(next):exit;
  const back=active>0?setupUrl(preferenceSteps[active-1]):setupUrl("account");
- const titles={role:"How would you describe yourself?",tools:"Which tools do you already use?",count:"How many social accounts do you manage?",channels:"Which channels matter to you?"};
+ const titles={role:"How would you describe yourself?",tools:"Which tools do you already use?",count:"How many social accounts do you manage?",channels:"Which channels matter to you?",goals:"What would you like to achieve?"};
  return <div className="ar-onboarding-stage">
   {step==="welcome"?<section className="ar-onboarding-preferences ar-onboarding-welcome"><header><span className="ar-onboarding-wordmark">ARSTARCOM</span><h1>Welcome to ARSTARCOM</h1><p>Create, connect and grow. Set up your experience in a few optional steps.</p></header><div className="ar-preference-actions"><Link className="ar-onboarding-primary" href={setupUrl("account")}>Get started</Link></div></section>:step==="account"?<section className="ar-onboarding-preferences"><header><span className="ar-onboarding-wordmark">Account type</span><h1>Who are you managing?</h1><p>{existing?"Update your account preference.":"Start free. No payment or channel connection required."}</p></header>{params.error&&<p role="alert">Your choice could not be saved. Try again.</p>}<form action={chooseSegment}><fieldset><legend className="sr-only">Account type</legend><div className="ar-preference-grid">{([{key:"personal",title:"Personal",description:"Your own profile and audience."},{key:"business",title:"Business",description:"A company, organisation or client brands."}] as const).map(item=><label key={item.key}><input type="radio" required name="segment" value={item.key} defaultChecked={current===item.key}/><span><strong className="block">{item.title}</strong><small className="block">{item.description}</small></span></label>)}</div></fieldset><div className="ar-preference-actions"><button type="submit">{existing?"Save":"Continue"}</button><Link href={existing?exit:setupUrl("welcome")}>{existing?"Cancel":"Back"}</Link></div></form></section>:<section className="ar-onboarding-preferences">
    <nav className="ar-onboarding-progress" aria-label="Optional setup progress">{preferenceSteps.map((item,i)=><span key={item} aria-current={item===step?"step":undefined} data-complete={i<active}>{i+1}</span>)}<small>Step {active+1} of {preferenceSteps.length}</small></nav>
@@ -62,6 +63,7 @@ export default async function OnboardingPage({searchParams}:{searchParams:Promis
     {step==="tools"&&<fieldset><legend className="sr-only">Existing tools</legend><div className="ar-preference-grid">{PROFILE_TOOLS.map(item=><label key={item.key}><input type="checkbox" name="tools" value={item.key} defaultChecked={chosenTools.includes(item.key)}/><span>{item.label}</span></label>)}</div></fieldset>}
     {step==="count"&&<fieldset><legend className="sr-only">Social account count</legend><div className="ar-preference-grid">{PROFILE_COUNTS.map(item=><label key={item}><input type="radio" name="count" value={item} defaultChecked={meta.arstar_profile_count===item}/><span>{item}</span></label>)}</div></fieldset>}
     {step==="channels"&&<fieldset><legend className="sr-only">Priority channels</legend><div className="ar-preference-grid">{PROFILE_CHANNELS.map(item=><label key={item}><input type="checkbox" name="channels" value={item} defaultChecked={chosenChannels.includes(item)}/><span>{item}</span></label>)}</div><p>Preferences only. No channels are connected by selecting them.</p></fieldset>}
+    {step==="goals"&&<fieldset><legend className="sr-only">Your objectives</legend><div className="ar-preference-grid">{PROFILE_GOALS.map(item=><label key={item.key}><input type="checkbox" name="goals" value={item.key} defaultChecked={chosenGoals.includes(item.key)}/><span>{item.label}</span></label>)}</div><p>Choose what matters to you. You can change this later in Settings.</p></fieldset>}
     <div className="ar-preference-actions"><button type="submit">{next?"Continue":"Finish"}</button><Link href={back}>Back</Link><Link href={skip}>Skip</Link><Link href={exit}>{existing?"Exit":"Skip remaining setup"}</Link></div>
    </form>
   </section>}
