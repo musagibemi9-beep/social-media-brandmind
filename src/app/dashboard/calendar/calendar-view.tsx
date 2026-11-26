@@ -71,9 +71,10 @@ function formatTime(value: string) {
 
 export default function CalendarView({ items, brands, accounts }: { items: CalendarItem[]; brands: { id: string; name: string; websiteUrl: string | null }[]; accounts: { id: string; brand_id: string; platform: string; account_name: string | null; username: string | null; status: string; provider_account_id: string }[] }) {
   const [month, setMonth] = useState(() => new Date());
-  const [viewMode, setViewMode] = useState<"month" | "week" | "agenda">("month");
-  const [statusFilter, setStatusFilter] = useState<"all" | "queued" | "published" | "failed">("all");
+  const [viewMode, setViewMode] = useState<"month" | "week" | "day" | "agenda">("month");
+  const [statusFilter, setStatusFilter] = useState<"all" | "queued" | "published" | "failed" | "publishing">("all");
   const [channelFilter, setChannelFilter] = useState("all");
+  const [brandFilter,setBrandFilter]=useState("all");
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [busyId, setBusyId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState("");
@@ -111,8 +112,8 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
   }
 
   const filteredItems = useMemo(() => items.filter((item) =>
-    (statusFilter === "all" || item.status === statusFilter) && (channelFilter === "all" || item.account?.id === channelFilter),
-  ), [items, statusFilter, channelFilter]);
+    (statusFilter === "all" || item.status === statusFilter) && (channelFilter === "all" || item.account?.id === channelFilter) && (brandFilter==="all"||accounts.some(a=>a.id===item.account?.id&&a.brand_id===brandFilter)),
+  ), [items, statusFilter, channelFilter,brandFilter,accounts]);
 
   const days = useMemo(() => {
     const first = new Date(month.getFullYear(), month.getMonth(), 1);
@@ -167,7 +168,7 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
   const moveMonth = (offset: number) => {
     if (viewMode !== "month") {
       const next = new Date(selectedDate);
-      next.setDate(selectedDate.getDate() + offset * 7);
+      next.setDate(selectedDate.getDate() + offset * (viewMode==="day"?1:7));
       setSelectedDate(next);
       setMonth(new Date(next.getFullYear(), next.getMonth(), 1));
       return;
@@ -189,33 +190,35 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
     <div className="bm-calendar-experience bm-publishing-calendar mt-4" data-view={viewMode}>
       <div className="bm-calendar-toolbar" aria-label="Calendar display controls">
         <div className="bm-calendar-views" role="group" aria-label="Calendar view">
-          {(["month", "week", "agenda"] as const).map((mode) => (
+          {(["month", "week", "day", "agenda"] as const).map((mode) => (
             <button key={mode} type="button" aria-pressed={viewMode === mode} onClick={() => setViewMode(mode)}>
               {mode[0].toUpperCase() + mode.slice(1)}
             </button>
           ))}
         </div>
-        {viewMode === "agenda" && (
-          <div className="bm-agenda-navigation" role="group" aria-label="Browse weeks">
-            <button type="button" onClick={() => moveMonth(-1)} aria-label="Previous seven days">←</button>
+        {(viewMode === "agenda"||viewMode==="day") && (
+          <div className="bm-agenda-navigation" role="group" aria-label="Browse schedule">
+            <button type="button" onClick={() => moveMonth(-1)} aria-label={viewMode==="day"?"Previous day":"Previous seven days"}>←</button>
             <button type="button" onClick={goToday}>Today</button>
-            <button type="button" onClick={() => moveMonth(1)} aria-label="Next seven days">→</button>
+            <button type="button" onClick={() => moveMonth(1)} aria-label={viewMode==="day"?"Next day":"Next seven days"}>→</button>
           </div>
         )}
+        <label className="bm-calendar-status-filter">Brand<select value={brandFilter} onChange={event=>{setBrandFilter(event.target.value);setChannelFilter("all");}} aria-label="Filter calendar by brand"><option value="all">All brands</option>{brands.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
         <label className="bm-calendar-status-filter">Channel
           <select value={channelFilter} onChange={(event) => setChannelFilter(event.target.value)} aria-label="Filter calendar by social account">
-            <option value="all">All channels</option>{accounts.map(account=><option key={account.id} value={account.id}>{account.account_name || account.username || account.platform} · {account.platform}</option>)}
+            <option value="all">All channels</option>{accounts.filter(a=>brandFilter==="all"||a.brand_id===brandFilter).map(account=><option key={account.id} value={account.id}>{account.account_name || account.username || account.platform} · {account.platform}</option>)}
           </select>
         </label>
         <label className="bm-calendar-status-filter">Status
           <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)} aria-label="Filter calendar by publishing status">
             <option value="all">All posts</option><option value="queued">Scheduled</option>
-            <option value="published">Published</option><option value="failed">Failed</option>
+            <option value="published">Published</option><option value="failed">Failed</option><option value="publishing">Publishing</option>
           </select>
         </label>
+        <button type="button" className="bm-calendar-reset" onClick={()=>{setBrandFilter("all");setChannelFilter("all");setStatusFilter("all");}}>Clear filters</button><small className="bm-calendar-local-time">Local time · {Intl.DateTimeFormat().resolvedOptions().timeZone}</small>
       </div>
     <div className="bm-calendar-layout mt-4 grid gap-5 xl:grid-cols-[minmax(0,1fr)_370px]">
-      {viewMode !== "agenda" && <section className="bm-calendar-panel bm-calendar-month-panel bm-reveal overflow-hidden rounded-[26px] border border-white/[0.08] bg-white/[0.025] shadow-[0_24px_70px_rgba(0,0,0,.18)]">
+      {viewMode !== "agenda" && viewMode!=="day" && <section className="bm-calendar-panel bm-calendar-month-panel bm-reveal overflow-hidden rounded-[26px] border border-white/[0.08] bg-white/[0.025] shadow-[0_24px_70px_rgba(0,0,0,.18)]">
         <div className="bm-calendar-month-heading flex flex-col justify-between gap-4 border-b border-white/[0.07] p-5 sm:flex-row sm:items-center sm:p-6">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-blue-600">Publishing schedule</p>
