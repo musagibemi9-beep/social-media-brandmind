@@ -137,10 +137,6 @@ export default function DashboardShell({
   const toolGroups=[{name:"Creative studios",labels:["Create","Plan Studio","Design Studio","Library"]},{name:"Brand & customers",labels:["Brands","Brand Intelligence","CRM","Inbox","Community"]},{name:"Publishing & insights",labels:["Publish","Insights","Social history","Publishing recovery"]},{name:"Intelligence & access",labels:["AI Agents","Usage & extensions","Developer settings"]}].map(group=>({name:group.name,items:orderedTools.filter(item=>group.labels.includes(item.label))})).filter(group=>group.items.length);
   const channelNavigation={label:"Social accounts",href:accountsUrl,icon:"accounts"};
 
-  // Keep the containing navigation group discoverable on direct links and
-  // after returning from the standalone Ideation Studio.
-  useEffect(() => {
-  }, [pathname]);
 
   useEffect(() => {
     const saved = window.localStorage.getItem("brandmind-theme");
@@ -439,7 +435,7 @@ export default function DashboardShell({
               <button type="button" onClick={closeMobile} aria-label="Close navigation" className="rounded-xl border border-white/10 px-3 py-2 text-white/60">×</button>
             </div>
             <nav className="bm-scrollbar flex-1 overflow-y-auto px-4 py-5">
-              <NewActions key={pathname+activeWorkspaceId} accountsUrl={accountsUrl} onNavigate={closeMobile}/><NavGroup>{contextNavigation.map((item) => <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} onClick={closeMobile} />)}</NavGroup><section className="ar-expanded-tools mt-3 px-2"><SectionLabel>Studios &amp; tools</SectionLabel><div className="ar-dock-tool-groups">{toolGroups.map(group=><details key={group.name} className="ar-dock-tool-group" open={group.items.some(item=>isActive(pathname,item.href))||undefined}><summary>{group.name}</summary>{group.items.map(item=><NavItem key={item.href} {...item} active={isActive(pathname,item.href)} onClick={closeMobile}/> )}</div>)}</div></details>
+              <NewActions key={pathname+activeWorkspaceId} accountsUrl={accountsUrl} onNavigate={closeMobile}/><NavGroup>{contextNavigation.map((item) => <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} onClick={closeMobile} />)}</NavGroup><section className="ar-expanded-tools mt-3 px-2"><SectionLabel>Studios &amp; tools</SectionLabel><div className="ar-dock-tool-groups">{toolGroups.map(group=><div key={group.name} className="ar-dock-tool-group"><span className="ar-dock-group-label">{group.name}</span>{group.items.map(item=><NavItem key={item.href} {...item} active={isActive(pathname,item.href)} onClick={closeMobile}/> )}</div>)}</div></section>
               <ChannelLinks key={activeWorkspaceId+":"+accountsUrl} accounts={visibleAccounts} accountsUrl={accountsUrl} brands={workspaces.find(w=>w.id===activeWorkspaceId)?.brands??[]} onNavigate={closeMobile}/>
               <div className="mt-7"><SectionLabel>Settings</SectionLabel><div className="mt-2 space-y-1">{workspaceNavigation.filter(item=>!primaryLabels.has(item.label)).map((item) => <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} compact onClick={closeMobile} />)}</div></div>
             </nav>
