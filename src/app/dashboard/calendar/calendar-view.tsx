@@ -69,7 +69,7 @@ function formatTime(value: string) {
   return new Intl.DateTimeFormat("en-UG", { hour: "numeric", minute: "2-digit" }).format(new Date(value));
 }
 
-export default function CalendarView({ items, brands, accounts }: { items: CalendarItem[]; brands: { id: string; name: string; websiteUrl: string | null }[]; accounts: { id: string; brand_id: string; platform: string; account_name: string | null; username: string | null; status: string; provider_account_id: string }[] }) {
+export default function CalendarView({ items, brands, accounts }: { items: CalendarItem[]; brands: { id: string; name: string; websiteUrl: string | null }[]; accounts: { id: string; brand_id: string; platform: string; account_name: string | null; username: string | null; status: string; provider_account_id: string;metadata?:unknown }[] }) {
   const [month, setMonth] = useState(() => new Date());
   const [viewMode, setViewMode] = useState<"month" | "week" | "day" | "agenda">("month");
   const [statusFilter, setStatusFilter] = useState<"all" | "queued" | "published" | "failed" | "publishing">("all");
@@ -80,9 +80,11 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
   const [feedback, setFeedback] = useState("");
   const [createAt, setCreateAt] = useState<string | null>(null);
   const router = useRouter();
+  const connectedAccounts=accounts.filter(a=>a.status==="connected"&&!(a.metadata&&typeof a.metadata==="object"&&!Array.isArray(a.metadata)&&(a.metadata as Record<string,unknown>).brandmindArchived===true));
 
   async function movePost(item: CalendarItem, date: Date) {
-    if (!item.account?.id || item.status !== "queued") return;
+    if (!item.account?.id || item.status !== "queued" || busyId) return;
+    if(!connectedAccounts.some(a=>a.id===item.account?.id)){setFeedback("Reconnect this destination before rescheduling.");return;}
     const current = item.scheduled_at ? new Date(item.scheduled_at) : new Date();
     const target = new Date(date);
     target.setHours(current.getHours(), current.getMinutes(), 0, 0);
@@ -360,7 +362,7 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
         </div>
       </aside>
       </div>
-      {createAt && <ContentStudio brands={brands} accounts={accounts} initialScheduledAt={createAt} onClose={() => { setCreateAt(null); router.refresh(); }} />}
+      {createAt && <ContentStudio brands={brands} accounts={connectedAccounts} initialBrandId={brandFilter==="all"?undefined:brandFilter} initialScheduledAt={createAt} onClose={() => { setCreateAt(null); router.refresh(); }} />}
     </div>
   );
 }
