@@ -49,7 +49,7 @@ export default function SiteShell({
       <main id="main-content">{children}</main>
       <footer className="bm-site-footer">
         <div className="bm-site-container">
-          <div className="bm-simple-footer"><Link href="/" className="bm-site-logo-link"><BrandMark /></Link><p>© {new Date().getFullYear()} ARSTARCOM</p><nav aria-label="Footer"><Link href="/support">Support</Link><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link></nav></div>
+          <div className="bm-simple-footer"><Link href="/" className="bm-site-logo-link"><BrandMark /></Link><p>© {new Date().getFullYear()} ARSTARCOM</p><nav aria-label="Footer"><Link href="/support">Support</Link><Link href="/privacy-policy">Privacy Policy</Link><Link href="/terms-of-service">Terms of Service</Link></nav></div>
           
         </div>
       </footer>
