@@ -418,3 +418,33 @@ body .bm-app.arstar-dashboard[data-theme] .ar-link-image-button{display:inline-f
 .ar-link-image-button:disabled{opacity:.5;cursor:not-allowed}.ar-link-host{font-size:11px;color:var(--ar-ui-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:180px}
 .ar-link-title{display:block;font-size:12px;margin-top:7px}.ar-link-preview-image{max-height:126px;max-width:100%;object-fit:contain;border-radius:5px}.ar-link-media [role=status]{margin-top:5px;color:var(--ar-ui-muted);font-size:11px}
 @media(max-width:640px){.ar-icon-tile-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.ar-media-source-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ar-link-media-actions button{min-height:40px!important}}
+
+/* Approved icon-only integration grid. Provider availability stays accessible. */
+body .bm-app.arstar-dashboard[data-theme] .ar-integrations-icons{max-width:1180px!important;margin:0 auto!important;padding:20px 24px!important}
+.ar-integrations-icons .ar-directory-heading{margin-bottom:12px}
+.ar-integrations-icons .ar-directory-heading h1{font-size:22px!important;line-height:1.25}
+.ar-integrations-icons .ar-directory-heading p{font-size:13px;color:var(--ar-ui-muted);margin:3px 0 0}
+.ar-integration-shortcuts{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:22px}
+.ar-integration-shortcuts a{display:flex;align-items:center;gap:6px;border:1px solid var(--ar-ui-line);border-radius:6px;padding:8px 12px;background:var(--ar-ui-panel);color:var(--ar-ui-ink);font-size:12px;font-weight:600}
+.ar-integration-icon-section{margin:0 0 25px;display:grid;gap:10px}
+.ar-integration-icon-section h2{font-size:16px!important;font-weight:650;margin:0!important;color:var(--ar-ui-ink)}
+.ar-integration-section-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.ar-integration-section-head .ar-integrations-brand{margin:0}
+.ar-provider-icon-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:10px;max-width:960px}
+body .bm-app.arstar-dashboard[data-theme] .ar-provider-icon{position:relative;display:grid;place-items:center;aspect-ratio:1;min-width:0;max-width:112px;border:1px solid var(--ar-ui-line);border-radius:10px;background:var(--ar-ui-panel);box-shadow:none;text-decoration:none;transition:border-color .15s,background .15s}
+.ar-provider-icon>svg{width:clamp(26px,3.8vw,52px);height:clamp(26px,3.8vw,52px)}
+.ar-provider-icon:hover,.ar-provider-icon:focus-visible{border-color:var(--p1-focus)!important;outline-offset:2px}
+.ar-provider-unavailable{cursor:help}
+.ar-provider-lock{position:absolute;right:5px;bottom:5px;color:var(--ar-ui-muted);display:grid;place-items:center;width:17px;height:17px;background:var(--ar-ui-soft);border-radius:4px}
+.ar-integration-legend{font-size:11px;color:var(--ar-ui-muted);margin:0}
+.ar-more-integrations{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ar-more-integrations a{display:flex;align-items:center;gap:10px;min-width:0;padding:11px;border:1px solid var(--ar-ui-line);background:var(--ar-ui-panel);border-radius:7px;color:var(--ar-ui-ink)!important;box-shadow:none}
+.ar-more-integrations a>span{display:grid;place-items:center;width:32px;height:32px;flex:none;border-radius:6px;background:var(--ar-ui-soft);color:var(--ar-ui-ink)}
+.ar-more-integrations strong{font-size:12px;font-weight:600}
+body .bm-app.arstar-dashboard[data-theme] .ar-expanded-tools{margin-top:8px!important;padding:0!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-dock-group-label{display:block;font-size:10px;font-weight:600;color:var(--ar-ui-muted);padding:5px 6px 2px}
+body .bm-app.arstar-dashboard[data-theme] .ar-expanded-tools .ar-dock-tool-groups{padding:0!important;gap:1px}
+body .bm-app.arstar-dashboard[data-theme] .ar-expanded-tools .bm-nav-link{min-height:27px!important;padding-top:4px!important;padding-bottom:4px!important}
+@media(max-width:900px){.ar-provider-icon-grid{grid-template-columns:repeat(4,minmax(0,1fr));max-width:480px}.ar-more-integrations{grid-template-columns:1fr}}
+@media(max-width:640px){body .bm-app.arstar-dashboard[data-theme] .ar-integrations-icons{padding:12px!important}.ar-provider-icon>svg{width:32px;height:32px}.ar-expanded-tools .bm-nav-link{min-height:40px!important}}
+@media(prefers-reduced-motion:reduce){.ar-provider-icon{transition:none!important}}
