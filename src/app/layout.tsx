@@ -43,6 +43,7 @@ import "./arstarcom-workspace.css";
 import "./arstarcom-brand-system.css";
 import "./arstarcom-card-workspaces.css";
 import "./spatial-surfaces.css";
+import "./arstarcom-product-foundation.css";
 import PublicMotion from "@/components/marketing/public-motion";
 
 const geistSans = Geist({
