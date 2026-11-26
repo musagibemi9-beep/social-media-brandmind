@@ -55,6 +55,7 @@ export default async function DashboardPage(){
   {label:"Create",href:"/dashboard/create",description:"Develop content ideas"},
   {label:"Publish",href:"/dashboard/calendar",description:"Manage publishing schedules"},
   {label:"Inbox",href:"/dashboard/crm/inbox",description:"Review connected conversations"},
+  {label:"Community",href:"/dashboard/community",description:"Review engagement and prepare replies"},
   {label:"Insights",href:"/dashboard/analytics",description:"Review available performance data"},
   {label:"Integrations",href:"/dashboard/integrations",description:"Connect available tools"},
   {label:"Developer settings",href:"/dashboard/settings?view=developer",description:"Review developer connection options"},
