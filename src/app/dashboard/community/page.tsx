@@ -1,4 +1,6 @@
 import Link from "next/link";
+import CommunityReplyDraft from "@/components/community-reply-draft";
+import {normalizeReplies,DEFAULT_REPLIES} from "@/lib/community/reply-templates";
 import SocialPlatformIcon from "@/components/social-platform-icon";
 import {createClient} from "@/lib/supabase/server";
 import {getActiveWorkspace,listMyWorkspacesAndBrands} from "@/lib/workspaces/workspace-service";
@@ -10,6 +12,8 @@ export default async function CommunityPage({searchParams}:{searchParams:Promise
  const p=await searchParams,db=await createClient();
  const {data:auth,error}=await db.auth.getClaims();
  if(error||!auth?.claims?.sub)return <main>Sign in to view community activity.</main>;
+ const {data:profile}=await db.auth.getUser();
+ const templates=[...DEFAULT_REPLIES,...normalizeReplies(profile.user?.user_metadata.arstar_saved_replies).filter(t=>!DEFAULT_REPLIES.some(d=>d.id===t.id))];
  const workspace=await getActiveWorkspace(await listMyWorkspacesAndBrands()),brands=(workspace?.brands??[]).filter(b=>b.status!=="archived");
  const selected=p.brand?brands.find(b=>b.id===p.brand):brands[0];
  if(!selected)return <main className="ar-workspace-directory"><h1>Community</h1><p>{p.brand?"Brand unavailable.":"Create a brand to review community activity."}</p><Link href="/dashboard/brands">Manage brands</Link></main>;
@@ -28,6 +32,7 @@ export default async function CommunityPage({searchParams}:{searchParams:Promise
  {accountError&&<p role="alert">Channel list unavailable.</p>}
  {postError?<p role="alert">Engagement records unavailable.</p>:!posts?.length?<div className="ar-create-empty"><h2>No imported posts</h2><p>Import supported social history before reviewing engagement.</p><Link href="/dashboard/social-history">Open social history</Link></div>:<div className="ar-community-table"><table><thead><tr><th>Post</th><th>Likes</th><th>Comments</th><th>Shares</th><th>Review</th></tr></thead><tbody>{posts.map(post=>{const m=post.metrics&&typeof post.metrics==="object"?post.metrics as Record<string,unknown>:{};const url=publicSourceUrl(post.permalink);return <tr key={post.id}><td><div className="ar-community-post"><SocialPlatformIcon platform={post.platform} size={17}/><div><strong>{post.caption||"Media post"}</strong><small>{accountNames.get(post.social_account_id)??post.platform} · {post.published_at?new Date(post.published_at).toLocaleDateString("en-UG",{timeZone:"Africa/Kampala"}):"Date unavailable"}</small></div></div></td><td>{metric(m.likes)}</td><td>{metric(m.comments)}</td><td>{metric(m.shares)}</td><td>{url?<a href={url} target="_blank" rel="noopener noreferrer">Open post</a>:"—"}</td></tr>})}</tbody></table></div>}
  {count!==null&&count>size&&<nav className="ar-create-toolbar" aria-label="Engagement pages">{page>1&&<Link href={href(page-1)}>Previous</Link>}<span>{page} / {Math.ceil(count/size)}</span>{page*size<count&&page<1000&&<Link href={href(page+1)}>Next</Link>}</nav>}
- <details className="ar-settings-content"><summary>Comments and mentions availability</summary><p>Individual comment and mention retrieval, replies, saved replies and provider synchronization require separate permissions and implementation. The customer inbox currently shows stored WhatsApp conversations.</p></details>
+ <CommunityReplyDraft templates={templates}/>
+ <details className="ar-settings-content"><summary>Comments and mentions availability</summary><p>Individual comment and mention retrieval, direct replies and provider synchronization require separate permissions and implementation. The customer inbox currently shows stored WhatsApp conversations.</p></details>
  </main>;
 }
