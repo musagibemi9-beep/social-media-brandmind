@@ -315,7 +315,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
 
           <section className="bm-analytics-bottom-grid">
             <article className="bm-analytics-panel bm-channels-panel">
-              <div className="bm-panel-heading"><div><h2>Channel performance</h2><p>Results by platform</p></div><span className="bm-count-pill">{platforms.length} channels</span></div>
+              <div className="bm-panel-heading"><div><h2>Publishing distribution</h2><p>Loaded publishing records by platform</p></div><span className="bm-count-pill">{platforms.length} channels</span></div>
               {platforms.length ? <div className="bm-channel-list">{platforms.map((platform, index) => {
                 const platformAccounts = accounts.filter((account) => account.platform === platform);
                 const platformTargets = targets.filter((target) => platformAccounts.some((account) => account.id === target.social_account_id));
