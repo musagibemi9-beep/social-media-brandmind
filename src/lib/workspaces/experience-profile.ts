@@ -19,3 +19,41 @@ export function prioritizeTools<T extends {label:string}>(items:readonly T[],rol
  const rank=(label:string)=>{const i=order.indexOf(label);return i<0?order.length:i};
  return [...items].sort((a,b)=>rank(a.label)-rank(b.label));
 }
+
+/** Goals are optional presentation preferences; no permission or entitlement decisions. */
+export const PROFILE_GOALS=[
+ {key:"audience",label:"Increase my following",tools:["Insights","Publish","Create"],action:"Review audience performance",href:"/dashboard/analytics"},
+ {key:"engagement",label:"Increase engagement",tools:["Inbox","Insights","Create"],action:"Review engagement insights",href:"/dashboard/analytics"},
+ {key:"sales",label:"Generate leads and sales",tools:["CRM","Inbox","Brand Intelligence"],action:"Review customer opportunities",href:"/dashboard/crm"},
+ {key:"brands",label:"Manage multiple brands",tools:["Brands","Plan Studio","Publish"],action:"Organize brands",href:"/dashboard/brands"},
+ {key:"creative",label:"Create better content",tools:["Design Studio","Create","Plan Studio"],action:"Explore content ideas",href:"/dashboard/create"},
+ {key:"automation",label:"Save time through automation",tools:["AI Agents","Publish","Integrations"],action:"Review authorized AI connections",href:"/dashboard/agents"},
+ {key:"visibility",label:"Improve brand visibility",tools:["Brand Intelligence","Create","Insights"],action:"Review brand knowledge",href:"/dashboard/intelligence"},
+ {key:"connect",label:"Connect apps and AI tools",tools:["Integrations","AI Agents","Developer settings"],action:"Explore integrations",href:"/dashboard/integrations"}
+] as const;
+export function profileGoals(value:unknown){
+ const values=Array.isArray(value)?value:[];
+ return PROFILE_GOALS.filter(g=>values.includes(g.key)).map(g=>g.key);
+}
+const roleNavigation:Record<ProfileRole,readonly string[]>={
+ creator:["Create","Design Studio","Publish","Insights","Inbox"],
+ owner:["Create","Publish","Inbox","CRM","Insights"],
+ team:["Plan Studio","Create","Publish","Insights","Brand Intelligence"],
+ freelancer:["Create","Design Studio","Plan Studio","Publish","Brands"],
+ agency:["Brands","Plan Studio","Publish","Insights","CRM"],
+ nonprofit:["Create","Plan Studio","Publish","Inbox","Insights"],
+ developer:["Integrations","Developer settings","AI Agents","Usage & extensions","Brands"],
+ other:["Create","Publish","Inbox","Insights"]
+};
+export function focusLabels(role:unknown,goals:unknown):string[]{
+ const selected=profileGoals(goals);
+ const baseline=roleNavigation[profileRole(role)??"other"];
+ // Give each chosen objective its first relevant tool before adding secondary suggestions.
+ const selectedGoals=PROFILE_GOALS.filter(g=>selected.includes(g.key));
+ return [...new Set([...selectedGoals.map(g=>g.tools[0]),...baseline,...selectedGoals.flatMap(g=>g.tools)])].slice(0,5);
+}
+export function focusedNavigation<T extends {label:string}>(items:readonly T[],role:unknown,goals:unknown):T[]{
+ const byLabel=new Map(items.map(item=>[item.label,item]));
+ return ["Home",...focusLabels(role,goals),"All tools"].flatMap(label=>{const item=byLabel.get(label);return item?[item]:[]});
+}
+export function goalRecommendations(goals:unknown){const selected=profileGoals(goals);return PROFILE_GOALS.filter(g=>selected.includes(g.key));}
