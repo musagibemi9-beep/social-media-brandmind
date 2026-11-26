@@ -3,6 +3,7 @@ import SiteShell from "@/components/marketing/site-shell";
 export const metadata = {
   title: "Privacy Policy | ARSTARCOM",
   description: "Privacy Policy for ARSTARCOM.",
+  alternates: { canonical: "/privacy-policy" },
 };
 
 export default function PrivacyPage() {
@@ -14,12 +15,13 @@ export default function PrivacyPage() {
         <article className="space-y-8">
           <header>
             <p className="text-sm font-semibold uppercase tracking-wider text-blue-600">Legal</p>
-            <h1 className="mt-2 text-4xl font-bold tracking-tight">Privacy Policy</h1>
-            <p className="mt-3 text-sm text-zinc-500">Last updated: October 1, 2026</p>
+            <h1 className="mt-2 text-4xl font-bold tracking-tight">ARSTARCOM Privacy Policy</h1>
+            <p className="mt-3 text-sm text-zinc-500">Last updated: November 26, 2026</p>
           </header>
 
           <section className="space-y-3">
-            <h2 className="text-2xl font-bold">1. What this policy covers</h2>
+            <h2 className="text-2xl font-bold">1. ARSTARCOM and this policy</h2>
+            <p className="leading-7 text-zinc-700">ARSTARCOM is the social media management service available at <a className="underline" href="https://arstarcom.vercel.app/">https://arstarcom.vercel.app</a>. In this document, “ARSTARCOM”, “we”, “us” and “our” refer to the operator of the ARSTARCOM platform. “You” refers to the person or organization using the service. You can contact the operator through <a className="underline" href="/support">ARSTARCOM Support</a>.</p>
             <p className="leading-7 text-zinc-700">
               This Privacy Policy explains how ARSTARCOM handles information when you use the ARSTARCOM service,
               connect social accounts, create or upload content, schedule or publish content, and use related
@@ -40,8 +42,7 @@ export default function PrivacyPage() {
             <h2 className="text-2xl font-bold">3. Connected social accounts</h2>
             <p className="leading-7 text-zinc-700">
               When you connect a social platform, ARSTARCOM receives the information and permissions made available
-              through that platform's authorization flow. For example, a TikTok connection can provide basic account
-              information and authorization to publish content when the relevant permissions have been granted.
+              through that platform's authorization flow. TikTok connection information may include the authorized account identifier, profile information, access and refresh credentials, and granted permissions. If you request publishing, ARSTARCOM may transmit the selected media, caption and publishing settings to TikTok and receive publishing status information. Available data and actions depend on the scopes and approvals granted by TikTok.
             </p>
             <p className="leading-7 text-zinc-700">
               ARSTARCOM uses connected-account information to provide the social management features you request.
@@ -109,8 +110,7 @@ export default function PrivacyPage() {
 
           <section className="border-t border-zinc-200 pt-8">
             <p className="leading-7 text-zinc-600">
-              If you have a privacy question or request, please use the support or contact channel provided by
-              ARSTARCOM.
+              If you have a privacy question or request, please use <a className="underline" href="/support">ARSTARCOM Support</a>.
             </p>
           </section>
         </article>
