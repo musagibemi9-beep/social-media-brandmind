@@ -109,7 +109,7 @@ export default function DashboardShell({
   accounts,
   preferenceRole,
   preferenceGoals,
-}: DashboardShellProps {
+}: DashboardShellProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
