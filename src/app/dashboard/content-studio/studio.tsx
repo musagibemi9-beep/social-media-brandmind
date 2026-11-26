@@ -70,7 +70,7 @@ const platformLabel: Record<string, string> = {
   snapchat: "Snapchat",
 };
 
-export default function ContentStudio({ brands, accounts, initialScheduledAt, onClose, initialBrandId, driveConfig, dropboxConfig, oneDriveConfig, youtubePublishingEnabled = false }: { brands: Brand[]; accounts: Account[]; initialScheduledAt?: string; onClose?: () => void; initialBrandId?:string; driveConfig?:DrivePickerConfig|null; dropboxConfig?:DropboxPickerConfig|null; oneDriveConfig?:OneDriveConfig|null; youtubePublishingEnabled?: boolean }) {
+export default function ContentStudio({ brands, accounts, initialScheduledAt, onClose, initialBrandId, initialCopy, driveConfig, dropboxConfig, oneDriveConfig, youtubePublishingEnabled = false }: { brands: Brand[]; accounts: Account[]; initialScheduledAt?: string; onClose?: () => void; initialBrandId?:string; initialCopy?:{title:string;caption:string;sourceUrl?:string}; driveConfig?:DrivePickerConfig|null; dropboxConfig?:DropboxPickerConfig|null; oneDriveConfig?:OneDriveConfig|null; youtubePublishingEnabled?: boolean }) {
   const [brandId, setBrandId] = useState(brands.find(brand=>brand.id===initialBrandId)?.id??brands[0]?.id??"");
   const [flowStep, setFlowStep] = useState<"compose" | "accounts" | "schedule" | "legacy">("compose");
   const [returnTo, setReturnTo] = useState("/dashboard");
@@ -158,6 +158,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
         setStatus("Template loaded. Replace the prompts with your brand's message.");
       }
     }
+    if (!sourceId&&initialCopy&&validLinkedBrand){setTitle(initialCopy.title);setCaption(initialCopy.caption);setSourceUrl(initialCopy.sourceUrl??"");setStatus("Source copied into a new draft. Review and edit before publishing.");}
     if (!sourceId) {
       hydrated.current = true;
       return;
