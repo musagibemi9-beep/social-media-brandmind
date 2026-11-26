@@ -80,9 +80,11 @@ export default function SocialAccountsControl({
   activeBrandId,
   instagramDirectReady,
   linkedInPagesReady,
+  connectOnly=false,
 }: {
   instagramDirectReady: boolean;
   linkedInPagesReady: boolean;
+  connectOnly?:boolean;
   brands: Brand[];
   accounts: Account[];
   activeBrandId: string;
@@ -260,7 +262,7 @@ export default function SocialAccountsControl({
 
   return (
     <>
-      <section className="bm-channel-launchpad" aria-label="Connect social networks">
+      <section className="bm-channel-launchpad ar-connect-social-launchpad" aria-label="Connect social networks">
         <div className="bm-channel-launchpad-heading">
           <div><h2>Connect social media</h2></div>
           <button type="button" onClick={() => setPickerOpen(true)} className="bm-launchpad-browse">All networks</button>
@@ -276,6 +278,7 @@ export default function SocialAccountsControl({
           ))}
         </div>
       </section>
+      {!connectOnly&&<>
       <section className="mt-6 overflow-hidden rounded-[26px] border border-white/[0.08] bg-white/[0.025] shadow-[0_22px_70px_rgba(0,0,0,.16)]">
         <div className="flex flex-col justify-between gap-4 border-b border-white/[0.07] px-5 py-5 sm:flex-row sm:items-center sm:px-6">
           <div>
@@ -354,6 +357,7 @@ export default function SocialAccountsControl({
         </div>
       </section>
 
+      </>}
       {pickerOpen && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
           <button aria-label="Close add social account dialog" className="absolute inset-0 bg-slate-950/35 backdrop-blur-md" onClick={() => setPickerOpen(false)} />
