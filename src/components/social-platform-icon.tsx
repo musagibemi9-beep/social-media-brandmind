@@ -21,6 +21,10 @@ export default function SocialPlatformIcon({ platform, size = 20, className = ""
       return <svg {...common}><rect x="2.2" y="5" width="19.6" height="14" rx="4" fill="currentColor"/><path d="m10 9 5.2 3-5.2 3z" fill="#fff"/></svg>;
     case "threads":
       return <svg {...common} fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M18.2 9.3c-.5-3.7-2.7-5.8-6.3-5.8-4.4 0-7 3.2-7 8.5s2.7 8.5 7.1 8.5c3.7 0 6-2 6-5.1 0-2.7-1.8-4.2-4.8-4.2-2.1 0-3.5 1.1-3.5 2.8 0 1.4 1 2.3 2.4 2.3 2.2 0 3.7-2.3 3.4-5.1-.2-2.2-1.4-3.4-3.4-3.4"/></svg>;
+    case "google_business":
+      return <svg {...common}><path fill="#4285F4" d="M4 9h16v12H4z"/><path fill="#fff" d="M8 14h4v7H8z"/><path fill="#1A73E8" d="M3 3h18l2 6H1z"/><path fill="#8AB4F8" d="M7 3h5v6H5zm10 0h4l2 6h-6z"/><path fill="#fff" d="M19 14a3 3 0 1 0 0 4v-2h-2v-1h3v4a4.5 4.5 0 1 1-.2-6z"/></svg>;
+    case "whatsapp_business":
+      return <svg {...common} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 19l1.3-4A9 9 0 1 1 9 20.1L4 21z"/><path d="M9 7c-1-1-3 1-2 3 1 3 3 5 6 6 2 1 4-1 3-2l-2-1-1 1c-2-1-3-2-4-4l1-1z"/></svg>;
     case "reddit":
       return <svg {...common} fill="currentColor"><path d="M21.5 12.4a2.3 2.3 0 0 0-3.9-1.6 9.2 9.2 0 0 0-4.5-1.4l.8-3.7 2.6.6a1.7 1.7 0 1 0 .2-1.2l-3.3-.8a.6.6 0 0 0-.7.5l-1 4.6a9.3 9.3 0 0 0-4.7 1.4 2.3 2.3 0 1 0-2.7 3.7 4.5 4.5 0 0 0-.1.9c0 3.2 3.5 5.8 7.8 5.8s7.8-2.6 7.8-5.8l-.1-.9a2.3 2.3 0 0 0 1.8-2.1ZM9 15.2a1.2 1.2 0 1 1 0-2.4 1.2 1.2 0 0 1 0 2.4Zm6.2 2.7a5.2 5.2 0 0 1-6.4 0 .5.5 0 0 1 .7-.7 4.1 4.1 0 0 0 5 0 .5.5 0 1 1 .7.7Zm-.2-2.7a1.2 1.2 0 1 1 0-2.4 1.2 1.2 0 0 1 0 2.4Z"/></svg>;
     case "bluesky":
