@@ -30,7 +30,7 @@ type DashboardShellProps = {
 
 const mainNavigation = [
   { label: "Home", href: "/dashboard", icon: "home" },
-  { label: "Create", href: "/dashboard/content-studio", icon: "create" },
+  { label: "Create", href: "/dashboard/create", icon: "create" },
   { label: "Publish", href: "/dashboard/calendar", icon: "calendar" },
   { label: "Inbox", href: "/dashboard/crm/inbox", icon: "inbox" },
   { label: "Insights", href: "/dashboard/analytics", icon: "analytics" },
@@ -80,7 +80,7 @@ function navigationCategory(href: string): string {
   if (href.startsWith("/dashboard/calendar")) return "calendar";
   if (href.includes("social-accounts")) return "accounts";
   if (href.includes("design-studio")) return "design";
-  if (href.includes("content-studio")) return "create";
+  if (href.includes("content-studio")||href==="/dashboard/create") return "create";
   if (href.includes("publishing")) return "publishing";
   if (href.includes("plans")) return "plans";
   if (href.includes("settings")) return "settings";
@@ -93,6 +93,7 @@ function navigationCategory(href: string): string {
 }
 
 function isActive(pathname: string, href: string) {
+  if(href==="/dashboard/create")return pathname===href||pathname.startsWith("/dashboard/content-studio");
   if (href === "/dashboard"||href==="/dashboard/crm") return pathname === href;
   return pathname === href || pathname.startsWith(`${href}/`);
 }
@@ -517,7 +518,7 @@ function NavItem({
 }
 
 function NewActions({accountsUrl,onNavigate}:{accountsUrl:string;onNavigate?:()=>void}){
- const actions=[{name:"Post",href:"/dashboard/content-studio",icon:"Create"},{name:"Plan ideas",href:"/ideation-studio",icon:"Plan Studio"},{name:"Design",href:"/dashboard/design-studio",icon:"Design Studio"},{name:"Connect channel",href:accountsUrl,icon:"Social accounts"},{name:"Connect cloud",href:"/dashboard/integrations",icon:"Integrations"}];
+ const actions=[{name:"Post",href:"/dashboard/content-studio",icon:"Create"},{name:"Ideas",href:"/dashboard/create",icon:"Plan Studio"},{name:"Design",href:"/dashboard/design-studio",icon:"Design Studio"},{name:"Connect channel",href:accountsUrl,icon:"Social accounts"},{name:"Connect cloud",href:"/dashboard/integrations",icon:"Integrations"}];
  const menu=useRef<HTMLDetailsElement>(null);
  return <details ref={menu} className="ar-new-actions"><summary><AppIcon name="plus" size={16}/> New</summary><div>{actions.map(action=><Link key={action.href} href={action.href} onClick={()=>{if(menu.current)menu.current.open=false;onNavigate?.();}}><NavSymbol name={action.icon}/><span>{action.name}</span></Link>)}</div></details>;
 }
