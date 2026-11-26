@@ -3,6 +3,7 @@ import Link from "next/link";
 import { createBrandAction } from "./actions";
 import { listMyWorkspacesAndBrands } from "@/lib/workspaces/workspace-service";
 import { createClient } from "@/lib/supabase/server";
+import AppIcon from "@/components/app-icon";
 import SocialPlatformIcon from "@/components/social-platform-icon";
 
 export default async function BrandsPage({searchParams}:{searchParams:Promise<{setup?:string;error?:string;created?:string}>}) {
@@ -21,7 +22,7 @@ export default async function BrandsPage({searchParams}:{searchParams:Promise<{s
   const activity = new Set((await Promise.all(brandIds.map(async id=>{const result=await supabase.from("content_items").select("id").eq("brand_id",id).limit(1);return !result.error&&result.data?.length?id:null;}))).filter((id):id is string=>id!==null));
 
   return (
-    <main className="bm-brands-page bm-brand-directory min-h-[calc(100vh-4.25rem)] bg-[radial-gradient(circle_at_80%_0%,rgba(124,58,237,.13),transparent_30rem),radial-gradient(circle_at_8%_25%,rgba(34,211,238,.06),transparent_25rem)] px-4 py-6 text-white sm:px-6 lg:px-8 lg:py-8">
+    <main className="bm-brands-page bm-brand-directory ar-brand-portfolio-visual min-h-[calc(100vh-4.25rem)] bg-[radial-gradient(circle_at_80%_0%,rgba(124,58,237,.13),transparent_30rem),radial-gradient(circle_at_8%_25%,rgba(34,211,238,.06),transparent_25rem)] px-4 py-6 text-white sm:px-6 lg:px-8 lg:py-8">
       <div className="mx-auto max-w-[1700px]">
         <header className="bm-directory-heading"><div>
             
@@ -37,9 +38,9 @@ export default async function BrandsPage({searchParams}:{searchParams:Promise<{s
           </div>
         </header>
 
-        <div className="bm-brand-management-grid mt-4 grid gap-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(360px,.95fr)]">
+        <div className="bm-brand-management-grid mt-4 grid gap-6 ">
           <details open={setup||brandIds.length===0||Boolean(creationError)} className="bm-brand-create-panel rounded-[26px] border border-white/[0.08] bg-white/[0.025] p-5 shadow-[0_22px_70px_rgba(0,0,0,.14)] sm:p-6">
-            <summary className="ar-brand-create-summary">Create a brand</summary>
+            <summary className="ar-brand-create-summary"><AppIcon name="plus" size={18}/> Create brand</summary>
 
             <form action={createBrandAction} className="mt-6 grid gap-4">
               {creationError && <p role="alert" className="text-sm font-semibold">{creationError}</p>}
@@ -82,7 +83,7 @@ export default async function BrandsPage({searchParams}:{searchParams:Promise<{s
               </span>
             </div>
 
-            <div className="ar-brand-card-grid mt-4 grid gap-4">
+            <div className="ar-brand-card-grid ar-portfolio-grid mt-4 grid gap-2">
               {brandIds.length === 0 ? (
                 <div className="rounded-[24px] border border-dashed border-white/10 bg-white/[0.02] p-8 text-center text-sm text-white/35">
                   No brands yet.
@@ -120,12 +121,7 @@ export default async function BrandsPage({searchParams}:{searchParams:Promise<{s
                             </span>
                           )) : <span className="bm-brand-no-platforms">No channels connected</span>}
                         </div>
-                        <div className="bm-brand-action-row mt-4 grid gap-2 sm:grid-cols-2">
-                          <Link href={`/dashboard/brands/${brand.id}`} className="bm-brand-primary-action rounded-xl bg-white px-4 py-2.5 text-center text-xs font-bold text-zinc-950 transition">Open brand</Link>
-                          <Link href={`/dashboard/content-studio?brandId=${encodeURIComponent(brand.id)}`} className="bm-brand-cta rounded-xl border border-white/[0.09] bg-white/[0.04] px-4 py-2.5 text-center text-xs font-semibold text-white/65 transition">Create post</Link>
-                          <Link href={`/dashboard/social-accounts?brandId=${encodeURIComponent(brand.id)}`} className="bm-brand-cta rounded-xl border border-white/[0.08] px-4 py-2.5 text-center text-xs font-semibold text-white/65 transition">Accounts</Link>
-                          <Link href={`/dashboard/brands/${brand.id}/identity`} className="bm-brand-cta rounded-xl border border-white/[0.08] px-4 py-2.5 text-center text-xs font-semibold text-white/65 transition">Identity</Link>
-                        </div>
+                        <div className="ar-portfolio-actions">{[{href:"/dashboard/brands/"+brand.id,icon:"layout-grid",label:"Open brand"},{href:"/dashboard/content-studio?brandId="+encodeURIComponent(brand.id),icon:"pencil",label:"Create post"},{href:"/dashboard/brands/"+brand.id+"/social-accounts",icon:"users",label:"Accounts"},{href:"/dashboard/brands/"+brand.id+"/identity",icon:"palette",label:"Identity"}].map(item=><Link href={item.href} key={item.label} title={item.label} aria-label={item.label}><AppIcon name={item.icon} size={19}/></Link>)}</div>
                       </div>
                     </article>
                   );
