@@ -5,8 +5,9 @@ import {drivePickerConfig} from "@/lib/integrations/drive-picker-config";
 import {dropboxPickerConfig} from "@/lib/integrations/dropbox-picker-config";
 import {oneDrivePickerConfig} from "@/lib/integrations/onedrive-config";
 import Link from "next/link";
+import {POST_TEMPLATES,findHubIdea,publicSourceUrl} from "@/lib/content/create-hub";
 
-export default async function ContentStudioPage({searchParams}:{searchParams:Promise<{brandId?:string;contentId?:string;duplicateFrom?:string}>}) {
+export default async function ContentStudioPage({searchParams}:{searchParams:Promise<{brandId?:string;contentId?:string;duplicateFrom?:string;templateId?:string;boardId?:string;ideaId?:string;findingId?:string}>}) {
   const params=await searchParams;
   const supabase = await createClient();
   const workspaces = await listMyWorkspacesAndBrands();
@@ -17,5 +18,12 @@ export default async function ContentStudioPage({searchParams}:{searchParams:Pro
   const { data: accounts } = brandIds.length
     ? await supabase.from("social_accounts").select("id,brand_id,platform,account_name,username,status,provider_account_id,metadata").in("brand_id", brandIds).eq("status", "connected").order("created_at", { ascending: false })
     : { data: [] };
-  return <ContentStudio key={[params.brandId,params.contentId,params.duplicateFrom,activeWorkspace?.id].join(":")} initialBrandId={params.brandId} driveConfig={drivePickerConfig(activeWorkspace?.id)} dropboxConfig={dropboxPickerConfig(activeWorkspace?.id)} oneDriveConfig={oneDrivePickerConfig(activeWorkspace?.id)} brands={brands} accounts={(accounts??[]).filter(account=>!(account.metadata&&typeof account.metadata==="object"&&!Array.isArray(account.metadata)&&(account.metadata as Record<string,unknown>).brandmindArchived===true))} youtubePublishingEnabled={process.env.YOUTUBE_PUBLISHING_ENABLED === "true"} />;
+  let initialCopy:{title:string;caption:string;sourceUrl?:string}|undefined;
+  if(!params.contentId&&!params.duplicateFrom&&(params.templateId||params.ideaId||params.findingId)){
+    if(params.templateId){const t=POST_TEMPLATES.find(t=>t.id===params.templateId);if(t)initialCopy={title:t.name,caption:t.body};}
+    else if(params.ideaId&&params.boardId&&activeWorkspace){const {data,error}=await supabase.from("planning_workspace_canvas_states").select("boards").eq("workspace_id",activeWorkspace.id).maybeSingle();const idea=error?null:findHubIdea(data?.boards,params.boardId,params.ideaId);if(idea)initialCopy={title:idea.title,caption:idea.body};}
+    else if(params.findingId&&brandIds.length){const {data,error}=await supabase.from("brand_discovery_findings").select("title,content,source_url").eq("id",params.findingId).in("brand_id",params.brandId?[params.brandId]:brandIds).eq("review_status","approved").eq("finding_type","page").maybeSingle();if(!error&&data){const url=publicSourceUrl(data.source_url);initialCopy={title:String(data.title??"Website source").slice(0,180),caption:[String(data.title??"").slice(0,180),String(data.content??"").slice(0,520),url?"Read more: "+url:""].filter(Boolean).join("\n\n"),sourceUrl:url??undefined};}}
+    if(!initialCopy||!brands.length)return <section className="bm-oh-panel p-5"><h1>Source unavailable</h1><p>Select an available brand and source before creating a post.</p><Link href="/dashboard/create">Back to Create</Link></section>;
+  }
+  return <ContentStudio key={[params.brandId,params.contentId,params.duplicateFrom,params.templateId,params.boardId,params.ideaId,params.findingId,activeWorkspace?.id].join(":")} initialCopy={initialCopy} initialBrandId={params.brandId} driveConfig={drivePickerConfig(activeWorkspace?.id)} dropboxConfig={dropboxPickerConfig(activeWorkspace?.id)} oneDriveConfig={oneDrivePickerConfig(activeWorkspace?.id)} brands={brands} accounts={(accounts??[]).filter(account=>!(account.metadata&&typeof account.metadata==="object"&&!Array.isArray(account.metadata)&&(account.metadata as Record<string,unknown>).brandmindArchived===true))} youtubePublishingEnabled={process.env.YOUTUBE_PUBLISHING_ENABLED === "true"} />;
 }
