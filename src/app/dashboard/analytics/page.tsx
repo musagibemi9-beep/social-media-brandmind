@@ -152,7 +152,9 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   });
   const maxActivity = Math.max(1, ...weeklyActivity.map((day) => day.created + day.sent));
   const performanceEngagements = performance.totals.likes + performance.totals.comments + performance.totals.shares + performance.totals.saves + performance.totals.clicks;
-  const measuredField=(field:string)=>performance.latest.some(row=>typeof row[field]==="number"&&Number.isFinite(row[field])&&Number(row[field])>=0);
+  const fieldCount=(field:string)=>performance.latest.filter(row=>typeof row[field]==="number"&&Number.isFinite(row[field])&&Number(row[field])>=0).length;
+  const measuredField=(field:string)=>fieldCount(field)>0;
+  const coverage=(field:string)=>measuredField(field)?`${fieldCount(field)} of ${performance.postsWithMetrics} measured posts`:"No supported synced data";
   const compactNumber = (value: number) => new Intl.NumberFormat("en", { notation: value >= 10000 ? "compact" : "standard", maximumFractionDigits: 1 }).format(value);
 
   return (
@@ -194,10 +196,10 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
           </section>
 
           <section className="bm-analytics-metrics" aria-label="Real social performance">
-            <MetricCard label="Reach" value={measuredField("reach") ? compactNumber(performance.totals.reach) : "N/A"} detail={performance.postsWithMetrics ? `${performance.postsWithMetrics} posts measured` : "No supported synced data"} tone="cyan" icon="◎" />
-            <MetricCard label="Impressions" value={measuredField("impressions") ? compactNumber(performance.totals.impressions) : "N/A"} detail={performance.lastSyncedAt ? `Updated ${new Date(performance.lastSyncedAt).toLocaleDateString("en-UG")}` : "Unavailable until provider sync"} tone="violet" icon="◉" />
-            <MetricCard label="Engagements" value={["likes","comments","shares","saves","clicks"].some(measuredField) ? compactNumber(performanceEngagements) : "N/A"} detail={performance.engagementRate !== null ? `${performance.engagementRate}% engagement rate` : "Awaiting supported metrics"} tone="orange" icon="↗" />
-            <MetricCard label="Video views" value={measuredField("video_views") ? compactNumber(performance.totals.videoViews) : "N/A"} detail="Supported published media only" tone="green" icon="▶" />
+            <MetricCard label="Reach" value={measuredField("reach") ? compactNumber(performance.totals.reach) : "N/A"} detail={coverage("reach")} tone="cyan" icon="◎" />
+            <MetricCard label="Impressions" value={measuredField("impressions") ? compactNumber(performance.totals.impressions) : "N/A"} detail={coverage("impressions")} tone="violet" icon="◉" />
+            <MetricCard label="Engagements" value={["likes","comments","shares","saves","clicks"].some(measuredField) ? compactNumber(performanceEngagements) : "N/A"} detail={["likes","comments","shares","saves","clicks"].every(field=>fieldCount(field)===performance.postsWithMetrics)&&performance.engagementRate!==null?`${performance.engagementRate}% estimated aggregate rate`:"Available interaction fields only"} tone="orange" icon="↗" />
+            <MetricCard label="Video views" value={measuredField("video_views") ? compactNumber(performance.totals.videoViews) : "N/A"} detail={coverage("video_views")} tone="green" icon="▶" />
           </section>
 
           <section className="bm-analytics-panel mt-5" aria-label="Imported social performance">
