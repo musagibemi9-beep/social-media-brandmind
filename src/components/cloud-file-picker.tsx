@@ -2,21 +2,21 @@
 import Link from "next/link";
 import LinkMediaPicker from "./link-media-picker";
 import MediaLibraryPicker from "./media-library-picker";
+import MediaSourceIcon from "./media-source-icon";
 import type {LibraryAsset} from "@/lib/media/library-assets";
 import DriveFilePicker,{type DrivePickerConfig} from "./drive-file-picker";
 import DropboxFilePicker,{type DropboxPickerConfig} from "./dropbox-file-picker";
 import OneDriveFilePicker,{type OneDriveConfig} from "./onedrive-file-picker";
-import {CLOUD_PROVIDERS} from "@/lib/integrations/cloud-providers";
-export default function CloudFilePicker({driveConfig,dropboxConfig,oneDriveConfig,brandId,types,maxBytes,onFile,onAsset,onLocal,linkUrl,allowLink=false,disabled=false,className}:{driveConfig?:DrivePickerConfig|null;dropboxConfig?:DropboxPickerConfig|null;oneDriveConfig?:OneDriveConfig|null;brandId:string;types:readonly string[];maxBytes:number;onFile:(file:File)=>void|Promise<void>;onAsset?:(asset:LibraryAsset)=>void;onLocal?:()=>void;linkUrl?:string;allowLink?:boolean;disabled?:boolean;className?:string}){
- return <details className="min-w-0 rounded-md border border-current/10 p-2"><summary className="cursor-pointer text-sm font-semibold">Upload media</summary><div className="mt-2 space-y-2">
- {onLocal&&<button type="button" className={className??"rounded-md border px-3 py-2 text-sm font-semibold"} disabled={disabled} onClick={onLocal}>From device · Free</button>}
+export default function CloudFilePicker({driveConfig,dropboxConfig,oneDriveConfig,brandId,types,maxBytes,onFile,onAsset,onLocal,linkUrl,allowLink=false,disabled=false,className,initialProvider}:{driveConfig?:DrivePickerConfig|null;dropboxConfig?:DropboxPickerConfig|null;oneDriveConfig?:OneDriveConfig|null;brandId:string;types:readonly string[];maxBytes:number;onFile:(file:File)=>void|Promise<void>;onAsset?:(asset:LibraryAsset)=>void;onLocal?:()=>void;linkUrl?:string;allowLink?:boolean;disabled?:boolean;className?:string;initialProvider?:string}){
+ return <details className="ar-media-source-menu min-w-0" open={initialProvider?true:undefined}><summary><MediaSourceIcon name="images" size={18}/> Media</summary><div className="ar-media-source-grid">
+ {onLocal&&<button type="button" className="ar-media-provider-button" disabled={disabled} onClick={onLocal} title="Upload from device" aria-label="Upload from device"><MediaSourceIcon name="device" size={22}/><span>Device</span></button>}
+ {driveConfig?<DriveFilePicker key={"drive-"+brandId} config={driveConfig} types={types} maxBytes={maxBytes} onFile={onFile} disabled={disabled} className={className}/>:<button type="button" className="ar-media-provider-button" disabled title="Drive connection not configured"><MediaSourceIcon name="drive"/><span>Drive</span></button>}
+ {dropboxConfig?<DropboxFilePicker key={"dropbox-"+brandId} config={dropboxConfig} types={types} maxBytes={maxBytes} onFile={onFile} disabled={disabled} className={className}/>:<button type="button" className="ar-media-provider-button" disabled title="Dropbox connection not configured"><MediaSourceIcon name="dropbox"/><span>Dropbox</span></button>}
+ {oneDriveConfig?<OneDriveFilePicker key={"onedrive-"+brandId} config={oneDriveConfig} types={types} maxBytes={maxBytes} onFile={onFile} disabled={disabled} className={className}/>:<button type="button" className="ar-media-provider-button" disabled title="OneDrive connection not configured"><MediaSourceIcon name="onedrive"/><span>OneDrive</span></button>}
+ </div>
+ {(!driveConfig||!dropboxConfig||!oneDriveConfig)&&<p className="ar-media-note">Dimmed providers require configuration.</p>}
  {brandId&&<MediaLibraryPicker key={"library-"+brandId} brandId={brandId} types={types} maxBytes={maxBytes} onFile={onFile} onAsset={onAsset} disabled={disabled}/>}
- <p className="text-xs font-semibold">From cloud</p>
- {driveConfig&&<DriveFilePicker key={"drive-"+brandId} config={driveConfig} types={types} maxBytes={maxBytes} onFile={onFile} disabled={disabled} className={className}/>}
- {dropboxConfig&&<DropboxFilePicker key={"dropbox-"+brandId} config={dropboxConfig} types={types} maxBytes={maxBytes} onFile={onFile} disabled={disabled} className={className}/>}
- {oneDriveConfig&&<OneDriveFilePicker key={"onedrive-"+brandId} config={oneDriveConfig} types={types} maxBytes={maxBytes} onFile={onFile} disabled={disabled} className={className}/>}
- {CLOUD_PROVIDERS.filter(p=>!(p.key==="drive"&&driveConfig)&&!(p.key==="dropbox"&&dropboxConfig)&&!(p.key==="onedrive"&&oneDriveConfig)).map(p=><div key={p.key} className="flex flex-wrap items-center justify-between gap-2 text-xs"><span>{p.name}</span><a href={p.url} target="_blank" rel="noopener noreferrer" className="underline">Open provider</a><small className="basis-full opacity-80">Manual transfer available</small></div>)}
  {allowLink&&<LinkMediaPicker key={"link-"+brandId} brandId={brandId} suggestedUrl={linkUrl} onFile={onFile} disabled={disabled}/>}
- <p className="text-xs">Four complimentary direct imports are planned across cloud providers; additional use requires an extension once metering and billing are enabled. Manual upload stays free.</p><Link className="text-xs underline" href={"/dashboard/integrations?brandId="+encodeURIComponent(brandId)}>Connection settings</Link>
- </div></details>;
+ <Link className="ar-media-settings" title="Connection settings" aria-label="Connection settings" href={"/dashboard/integrations?brandId="+encodeURIComponent(brandId)}>Connections</Link>
+ </details>;
 }
