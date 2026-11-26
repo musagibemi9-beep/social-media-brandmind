@@ -2,6 +2,9 @@
 
 import { use, useEffect, useState } from "react";
 import type { SocialAccountSummary, SocialPlatform } from "@/lib/social/social-account-types";
+import Link from "next/link";
+import AppIcon from "@/components/app-icon";
+import SocialPlatformIcon from "@/components/social-platform-icon";
 import PinterestBoardPicker from "./pinterest-board-picker";
 
 const platforms: Array<{ id: SocialPlatform; name: string; description: string }> = [
@@ -139,6 +142,7 @@ export default function SocialAccountsPage({ params }: { params: Promise<{ brand
   }
 
   async function disconnect(accountId: string) {
+    if(busy||!window.confirm("Disconnect this account from ARSTARCOM?"))return;
     setBusy(accountId);
     setError("");
     try {
@@ -178,15 +182,10 @@ export default function SocialAccountsPage({ params }: { params: Promise<{ brand
     }
   }
 
-  const metaAccounts = accounts.filter((account) => account.platform === "facebook" || account.platform === "instagram");
-
+  const connectHref="/dashboard/social-accounts?brandId="+encodeURIComponent(brandId);
   return (
-    <main className="bm-brand-detail-page min-h-[calc(100vh-4.25rem)] bg-[radial-gradient(circle_at_78%_0%,rgba(124,58,237,.12),transparent_30rem),radial-gradient(circle_at_10%_20%,rgba(34,211,238,.05),transparent_25rem)] px-4 py-6 text-white sm:px-6 lg:px-8 lg:py-8">
-      <div>
-        <h1 className="text-2xl font-semibold">Social Accounts</h1>
-        <p className="mt-3 max-w-3xl text-sm leading-6 text-white/40">Connect your social platforms. For Facebook and Instagram, one Meta connection brings your business Pages and Instagram accounts into BrandMind.</p>
-      </div>
-
+    <main className="bm-brand-detail-page ar-social-center">
+      <header className="ar-directory-heading"><h1>Connected accounts</h1><Link className="ar-connect-action" href={connectHref}><AppIcon name="plus" size={16}/> Connect social media</Link></header>
       {message && <div className="mt-5 rounded-xl border border-emerald-300/15 bg-emerald-400/[0.07] p-4 text-sm text-emerald-200">{message}</div>}
       {error && <div className="mt-5 rounded-xl border border-red-300/15 bg-red-400/[0.07] p-4 text-sm text-red-200">{error}</div>}
 
@@ -194,8 +193,8 @@ export default function SocialAccountsPage({ params }: { params: Promise<{ brand
         <section className="mt-6 rounded-[24px] border border-violet-300/15 bg-violet-400/[0.04] p-5 shadow-[0_20px_60px_rgba(0,0,0,.13)]">
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
             <div>
-              <h2 className="font-semibold text-white/90">Choose your Meta accounts</h2>
-              <p className="mt-2 text-sm leading-6 text-white/35">Select the Facebook Pages and Instagram accounts you want BrandMind to manage.</p>
+              <h2 className="font-semibold text-white/90">Choose accounts</h2>
+              <p className="mt-2 text-sm leading-6 text-white/35">Select the authorized accounts you want ARSTARCOM to manage.</p>
             </div>
             <button onClick={confirmCandidates} disabled={selecting || !selectedCandidates.length} className="rounded-xl bg-white px-4 py-2 text-sm font-bold text-zinc-950 transition hover:bg-zinc-100 disabled:opacity-50">{selecting ? "Connecting…" : "Connect selected"}</button>
           </div>
@@ -213,81 +212,17 @@ export default function SocialAccountsPage({ params }: { params: Promise<{ brand
         </section>
       )}
 
-      <section className="mt-6 grid gap-4 md:grid-cols-2">
-        <article className="rounded-[24px] border border-violet-300/15 bg-violet-400/[0.04] p-5 shadow-[0_20px_60px_rgba(0,0,0,.13)] md:col-span-2">
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-            <div>
-              <h2 className="font-semibold text-white/90">Meta Business</h2>
-              <p className="mt-1 text-sm text-white/40">Connect once to bring your Facebook Pages and Instagram accounts into BrandMind.</p>
-            </div>
-            <button onClick={() => connect("facebook")} className="rounded-xl bg-white px-5 py-2.5 text-sm font-bold text-zinc-950 transition hover:bg-zinc-100">Connect Meta Business</button>
-          </div>
-          <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            {loading ? <p className="text-sm text-white/30">Loading…</p> : metaAccounts.length === 0 ? <p className="text-sm text-white/30">No Meta accounts connected.</p> : metaAccounts.map((account) => (
-              <div key={account.id} className={`rounded-xl border ${account.status === "connected" ? "border-white/[0.08]" : "border-rose-300/20"} bg-white/[0.02] p-3`}>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-white/75">{account.accountName ?? account.username ?? account.providerAccountId}</p>
-                    <p className={`mt-1 text-xs ${accountStateTone(account.status)}`}>{account.platform === "facebook" ? "Facebook Page" : "Instagram account"} · {account.status}</p>
-                    <p className={`mt-1 text-[11px] font-semibold ${analyticsStateTone(account.analyticsStatus)}`}>{analyticsStateLabel(account.analyticsStatus)}</p>
-                    {account.analyticsStatus === "permission_required" ? <p className="mt-2 text-[11px] leading-4 text-amber-100/60">Publishing is connected. Performance metrics need additional provider permission or app review.</p> : null}
-                    {account.analyticsStatus === "unsupported" && account.analyticsMessage ? <p className="mt-2 text-[11px] leading-4 text-white/40">{account.analyticsMessage}</p> : null}
-                    {account.analyticsStatus === "error" && account.analyticsMessage ? <p className="mt-2 text-[11px] leading-4 text-rose-200/55">{account.analyticsMessage}</p> : null}
-                    {account.lastError ? <p className="mt-2 text-[11px] leading-4 text-rose-200/55">{account.lastError}</p> : null}
-                  </div>
-                  <div className="flex shrink-0 gap-2">
-                    <button disabled={checking === account.id} onClick={() => checkConnection(account.id)} className="rounded-lg border border-white/[0.09] bg-white/[0.03] px-3 py-1.5 text-xs text-white/55 transition hover:bg-white/[0.08] hover:text-white disabled:opacity-50">{checking === account.id ? "Checking…" : "Check"}</button>
-                    {account.status !== "connected" ? <button onClick={() => connect("facebook")} className="rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-zinc-950">Reconnect</button> : null}
-                    <button disabled={busy === account.id} onClick={() => disconnect(account.id)} className="rounded-lg border border-white/[0.09] bg-white/[0.03] px-3 py-1.5 text-xs text-white/50 transition hover:bg-white/[0.08] hover:text-white disabled:opacity-50">{busy === account.id ? "Disconnecting…" : "Disconnect"}</button>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </article>
-
-        {platforms.map((platform) => {
-          const connected = accounts.filter((account) => account.platform === platform.id);
-          return (
-            <article key={platform.id} className="rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-5 shadow-[0_20px_60px_rgba(0,0,0,.13)]">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <h2 className="font-semibold text-white/90">{platform.name}</h2>
-                  <p className="mt-1 text-sm text-white/40">{platform.description}</p>
-                </div>
-                {platform.id === "bluesky" ? <button onClick={() => setBlueskyOpen((v) => !v)} className="rounded-xl bg-white px-4 py-2 text-sm font-bold text-zinc-950 transition hover:bg-zinc-100">{blueskyOpen ? "Close" : "Connect"}</button> : <button onClick={() => connect(platform.id)} className="rounded-xl bg-white px-4 py-2 text-sm font-bold text-zinc-950 transition hover:bg-zinc-100">{platform.id === "threads" && connected.some((account) => account.status === "connected") ? "Connect another" : platform.id === "threads" ? "Continue with Threads" : "Connect"}</button>}
-              </div>
-              {platform.id==="linkedin"&&<a className="mt-2 inline-block text-xs font-semibold underline" href={"/dashboard/linkedin-pages?brand="+encodeURIComponent(brandId)}>Company Pages</a>}
-              {platform.id === "threads" ? <p className="mt-3 rounded-xl border border-sky-300/15 bg-sky-300/5 p-3 text-xs leading-5 text-white/65">On mobile, approval opens in the browser. If you are already signed in to Threads there, Meta may recognize your session. Connected accounts remain available without signing in for each post.</p> : null}
-              {platform.id === "bluesky" && blueskyOpen && <div className="mt-5 rounded-xl border border-white/[0.08] bg-white/[0.03] p-4"><p className="text-xs text-white/40">Enter your Bluesky handle. BrandMind will send you to Bluesky to authorize access.</p><input value={blueskyIdentifier} onChange={(e) => setBlueskyIdentifier(e.target.value)} placeholder="yourname.bsky.social" className="mt-3 w-full rounded-lg border border-white/[0.1] bg-black/20 px-3 py-2 text-sm text-white outline-none" /><button onClick={connectBluesky} disabled={!blueskyIdentifier.trim()} className="mt-3 rounded-lg bg-white px-4 py-2 text-sm font-bold text-zinc-950 disabled:opacity-50">Continue to Bluesky</button></div>}
-              <div className="mt-5 space-y-3">
-                {loading ? <p className="text-sm text-white/30">Loading…</p> : connected.length === 0 ? <p className="text-sm text-white/30">Not connected.</p> : connected.map((account) => (
-                  <div key={account.id} className={`rounded-xl border ${account.status === "connected" ? "border-white/[0.08]" : "border-rose-300/20"} bg-white/[0.02] p-3`}>
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-white/75">{account.accountName ?? account.username ?? account.providerAccountId}</p>
-                        <p className={`mt-1 text-xs ${accountStateTone(account.status)}`}>{account.status}</p>
-                        <p className={`mt-1 text-[11px] font-semibold ${analyticsStateTone(account.analyticsStatus)}`}>{analyticsStateLabel(account.analyticsStatus)}</p>
-                        {account.analyticsStatus === "permission_required" ? <p className="mt-2 text-[11px] leading-4 text-amber-100/60">Publishing is connected, but analytics needs an additional provider permission.</p> : null}
-                        {account.analyticsStatus === "unsupported" && account.analyticsMessage ? <p className="mt-2 text-[11px] leading-4 text-white/40">{account.analyticsMessage}</p> : null}
-                        {account.analyticsStatus === "error" && account.analyticsMessage ? <p className="mt-2 text-[11px] leading-4 text-rose-200/55">{account.analyticsMessage}</p> : null}
-                        {account.lastError ? <p className="mt-2 text-[11px] leading-4 text-rose-200/55">{account.lastError}</p> : null}
-                      </div>
-                      <div className="flex shrink-0 gap-2">
-                        <button disabled={checking === account.id} onClick={() => checkConnection(account.id)} className="rounded-lg border border-white/[0.09] bg-white/[0.03] px-3 py-1.5 text-xs text-white/55 transition hover:bg-white/[0.08] hover:text-white disabled:opacity-50">{checking === account.id ? "Checking…" : "Check"}</button>
-                        {account.status !== "connected" ? <button onClick={() => reconnect(account)} className="rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-zinc-950">Reconnect</button> : null}
-                        <button disabled={busy === account.id} onClick={() => disconnect(account.id)} className="rounded-lg border border-white/[0.09] bg-white/[0.03] px-3 py-1.5 text-xs text-white/50 transition hover:bg-white/[0.08] hover:text-white disabled:opacity-50">{busy === account.id ? "Disconnecting…" : "Disconnect"}</button>
-                      </div>
-                    </div>
-                    {account.platform === "pinterest" && account.status === "connected" ? (
-                      <PinterestBoardPicker brandId={brandId} accountId={account.id} />
-                    ) : null}
-                  </div>
-                ))}
-              </div>
-            </article>
-          );
-        })}
+      {blueskyOpen&&<section className="ar-social-panel"><label className="text-xs">Bluesky handle<input value={blueskyIdentifier} onChange={e=>setBlueskyIdentifier(e.target.value)} placeholder="yourname.bsky.social" className="block rounded border p-2"/></label><button disabled={!blueskyIdentifier.trim()} onClick={connectBluesky}>Continue</button><button onClick={()=>setBlueskyOpen(false)}>Cancel</button></section>}
+      <section className="ar-social-panel"><h2>Accounts ({accounts.length})</h2>
+        {loading?<p role="status">Loading…</p>:accounts.length===0?<p>No linked accounts.</p>:<div className="ar-social-account-list">{accounts.map(account=><article className="ar-social-account-row" key={account.id} data-platform={account.platform}>
+        <span className="ar-social-logo" data-platform={account.platform}><SocialPlatformIcon platform={account.platform} size={24}/></span>
+        <div className="ar-social-name"><strong>{account.accountName??account.username??account.providerAccountId}</strong><small>{account.platform==="google_business"?"Google Business Profile":account.platform}</small></div>
+        <span className="ar-social-state" data-state={account.status}>{account.status}</span>
+        <span className="ar-social-state" data-state={account.analyticsStatus}>{analyticsStateLabel(account.analyticsStatus)}</span>
+        <div className="ar-social-actions"><button type="button" disabled={checking!==null||busy!==null} onClick={()=>void checkConnection(account.id)} title="Check connection" aria-label="Check connection"><AppIcon name="refresh-cw" size={16}/></button>{account.status!=="connected"&&<button type="button" onClick={()=>account.platform==="instagram"||account.platform==="facebook"?connect("facebook"):reconnect(account)} title="Reconnect" aria-label="Reconnect"><AppIcon name="plus" size={16}/></button>}<button type="button" disabled={busy!==null||checking!==null} onClick={()=>void disconnect(account.id)} title="Disconnect account" aria-label="Disconnect account"><AppIcon name="unlink" size={16}/></button></div>
+        {(account.lastError||account.analyticsMessage||account.analyticsStatus==="permission_required")&&<details className="ar-social-details"><summary>Connection details</summary>{account.analyticsStatus==="permission_required"&&<p>Additional provider permission is required for analytics.</p>}{account.analyticsMessage&&<p>{account.analyticsMessage}</p>}{account.lastError&&<p>{account.lastError}</p>}</details>}
+        {account.platform==="pinterest"&&account.status==="connected"&&<div className="ar-social-details"><PinterestBoardPicker brandId={brandId} accountId={account.id}/></div>}
+        </article>)}</div>}
       </section>
     </main>
   );
