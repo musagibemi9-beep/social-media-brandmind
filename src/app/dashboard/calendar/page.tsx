@@ -42,19 +42,20 @@ export default async function CalendarPage() {
 
   const workspaces = await listMyWorkspacesAndBrands();
   const activeWorkspace = await getActiveWorkspace(workspaces);
-  const brandIds = (activeWorkspace?.brands ?? []).map((brand) => brand.id);
+  const brandIds = (activeWorkspace?.brands ?? []).filter(brand=>brand.status!=="archived").map((brand) => brand.id);
 
   const { data: socialAccounts } = brandIds.length
     ? await supabase.from("social_accounts").select("id,brand_id,platform,account_name,username,status,provider_account_id").in("brand_id", brandIds).eq("status", "connected").order("created_at", { ascending: false })
     : { data: [] as CalendarAccount[] };
 
-  const { data: targets, error } = await supabase
+  const { data: targets, error } = brandIds.length ? await supabase
     .from("content_targets")
     .select(
-      "id,content_id,scheduled_at,status,published_at,provider_post_id,last_error,social_accounts(id,platform,account_name,username),content_items(id,title,caption,status,media_urls,brands(id,name))",
+      "id,content_id,scheduled_at,status,published_at,provider_post_id,last_error,social_accounts(id,platform,account_name,username),content_items!inner(id,brand_id,title,caption,status,media_urls,brands(id,name))",
     )
+    .in("content_items.brand_id",brandIds)
     .not("scheduled_at", "is", null)
-    .order("scheduled_at", { ascending: true });
+    .order("scheduled_at", { ascending: true }) : {data:[],error:null};
 
   const activeTargets = (targets ?? []).filter((target) => {
     const typedTarget = target as CalendarTarget;
@@ -116,7 +117,7 @@ export default async function CalendarPage() {
         {error ? (
           <div className="mt-6 rounded-2xl border border-red-300/15 bg-red-300/[0.05] p-5 text-sm text-red-200">Unable to load the publishing calendar: {error.message}</div>
         ) : (
-          <CalendarView items={items} brands={(activeWorkspace?.brands ?? []).map((brand) => ({ id: brand.id, name: brand.name, websiteUrl: brand.website_url }))} accounts={(socialAccounts ?? []) as CalendarAccount[]} />
+          <CalendarView items={items} brands={(activeWorkspace?.brands ?? []).filter(brand=>brand.status!=="archived").map((brand) => ({ id: brand.id, name: brand.name, websiteUrl: brand.website_url }))} accounts={(socialAccounts ?? []) as CalendarAccount[]} />
         )}
       </div>
     </main>
