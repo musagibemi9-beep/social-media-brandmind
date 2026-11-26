@@ -10,7 +10,7 @@ export default async function BrandDetailLayout({
 }) {
   const { brandId } = await params;
   return (
-    <div className="bm-brand-workspace-shell">
+    <div className="bm-brand-workspace-shell ar-brand-visual-shell">
       <BrandWorkspaceNav brandId={brandId} />
       {children}
     </div>
