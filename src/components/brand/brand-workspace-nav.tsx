@@ -12,14 +12,14 @@ type BrandTab = {
 };
 
 const tabs: BrandTab[] = [
-  { segment: "", label: "Overview", description: "Your brand at a glance", icon: "layout-grid" },
+  { segment: "", label: "Overview", description: "Brand profile and performance", icon: "chart-no-axes-column" },
   { segment: "/profile", label: "Profile", description: "Purpose and audience", icon: "user-round" },
   { segment: "/identity", label: "Identity", description: "Visual direction", icon: "palette" },
   { segment: "/intelligence", label: "Website", description: "Public discovery", icon: "globe" },
   { segment: "/knowledge", label: "Knowledge", description: "Approved facts", icon: "book-open" },
   { segment: "/brain-setup", label: "Brain setup", description: "Review AI analysis", icon: "brain" },
   { segment: "/brand-status", label: "Status", description: "Publishing reliability", icon: "shield" },
-  { segment: "/social-accounts", label: "Accounts", description: "Connected channels", icon: "users" },
+  { segment: "/social-accounts", label: "Social accounts", description: "Connect and manage channels", icon: "users" },
   { segment: "/content-studio", label: "Content", description: "Brand-safe drafts", icon: "pencil" },
 ];
 
@@ -30,7 +30,7 @@ export default function BrandWorkspaceNav({ brandId }: { brandId: string }) {
     <div className="bm-brand-workspace-nav-container">
       <nav className="bm-brand-workspace-nav" aria-label="Brand workspace sections">
         <Link href="/dashboard/brands" className="bm-brand-workspace-return ar-brand-icon-link" title="All brands" aria-label="All brands">
-          <AppIcon name="layout-grid" size={19}/>
+          <AppIcon name="layout-grid" size={21}/>
         </Link>
         <span className="bm-brand-nav-divider" aria-hidden="true" />
         <div className="bm-brand-tabs" role="list">
