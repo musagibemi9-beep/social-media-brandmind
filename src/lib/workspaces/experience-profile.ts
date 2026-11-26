@@ -23,7 +23,7 @@ export function prioritizeTools<T extends {label:string}>(items:readonly T[],rol
 /** Goals are optional presentation preferences; no permission or entitlement decisions. */
 export const PROFILE_GOALS=[
  {key:"audience",label:"Increase my following",tools:["Insights","Publish","Create"],action:"Review audience performance",href:"/dashboard/analytics"},
- {key:"engagement",label:"Increase engagement",tools:["Inbox","Insights","Create"],action:"Review engagement insights",href:"/dashboard/analytics"},
+ {key:"engagement",label:"Increase engagement",tools:["Community","Insights","Create"],action:"Review post engagement",href:"/dashboard/community"},
  {key:"sales",label:"Generate leads and sales",tools:["CRM","Inbox","Brand Intelligence"],action:"Review customer opportunities",href:"/dashboard/crm"},
  {key:"brands",label:"Manage multiple brands",tools:["Brands","Plan Studio","Publish"],action:"Organize brands",href:"/dashboard/brands"},
  {key:"creative",label:"Create better content",tools:["Design Studio","Create","Plan Studio"],action:"Explore content ideas",href:"/dashboard/create"},
@@ -36,12 +36,12 @@ export function profileGoals(value:unknown){
  return PROFILE_GOALS.filter(g=>values.includes(g.key)).map(g=>g.key);
 }
 const roleNavigation:Record<ProfileRole,readonly string[]>={
- creator:["Create","Design Studio","Publish","Insights","Inbox"],
+ creator:["Create","Design Studio","Publish","Insights","Community"],
  owner:["Create","Publish","Inbox","CRM","Insights"],
  team:["Plan Studio","Create","Publish","Insights","Brand Intelligence"],
  freelancer:["Create","Design Studio","Plan Studio","Publish","Brands"],
  agency:["Brands","Plan Studio","Publish","Insights","CRM"],
- nonprofit:["Create","Plan Studio","Publish","Inbox","Insights"],
+ nonprofit:["Create","Plan Studio","Publish","Community","Insights"],
  developer:["Integrations","Developer settings","AI Agents","Usage & extensions","Brands"],
  other:["Create","Publish","Inbox","Insights"]
 };
