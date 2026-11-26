@@ -13,16 +13,25 @@ function publicUrl(raw:unknown,base?:URL){
  if(typeof raw!=="string"||raw.length>2048)return null;
  try{const u=new URL(raw,base);u.hash="";return isDiscoveryWebUrl(u)&&u.protocol==="https:"?u:null;}catch{return null;}
 }
+let activeImports=0,lastImportStarted=0;
+// Pilot safeguards are per runtime instance, not a durable commercial quota.
 export async function POST(request:Request){
+ let reserved=false;
  try{
   const supabase=await createClient();const {data:claims,error}=await supabase.auth.getClaims();
   if(error||!claims?.claims?.sub)return json({error:"Sign in first."},401);
-  const body=await request.json();
+  if(!request.body)return json({error:"Missing link."},400);
+  const reader=request.body.getReader();const decoder=new TextDecoder();let raw="",size=0;
+  try{while(true){const chunk=await reader.read();if(chunk.done)break;size+=chunk.value.byteLength;if(size>4096){await reader.cancel();return json({error:"Link request too large."},413);}raw+=decoder.decode(chunk.value,{stream:true});}raw+=decoder.decode();}finally{reader.releaseLock();}
+  const body=JSON.parse(raw);
   if(typeof body?.brandId!=="string"||body.brandId.length>80)return json({error:"Select a brand."},400);
   const {data:brand,error:brandError}=await supabase.from("brands").select("id,workspace_id,status").eq("id",body.brandId).maybeSingle();
   if(brandError||!brand||brand.status==="archived")return json({error:"Brand unavailable."},404);
-  if(process.env.ARSTAR_LINK_IMPORT_PILOT!=="true"||process.env.ARSTAR_LINK_IMPORT_WORKSPACE_ID!==brand.workspace_id)return json({error:"Link media import is not enabled for this brand yet."},503);
+  const approvedWorkspaces=(process.env.ARSTAR_LINK_IMPORT_WORKSPACE_ID??"").split(",").map(value=>value.trim()).filter(Boolean);
+  if(process.env.ARSTAR_LINK_IMPORT_PILOT!=="true"||!approvedWorkspaces.includes(brand.workspace_id)||process.env.ARSTAR_LINK_IMPORT_OPERATOR_ID!==claims.claims.sub)return json({error:"Link image import is not enabled for this workspace yet."},503);
   const url=publicUrl(body.url);if(!url)return json({error:"Use a public HTTPS website or image link."},400);
+  if(activeImports>0||Date.now()-lastImportStarted<3000)return json({error:"An image search is already running or recently completed. Try again shortly."},429);
+  activeImports++;lastImportStarted=Date.now();reserved=true;
   const source=await fetchPublicImportResource(url,1);if(!source)return json({error:"This link is unavailable, private or unsupported."},422);
   let title="",description="";
   let resources:(typeof source|null)[]=[source];
@@ -45,5 +54,5 @@ export async function POST(request:Request){
    images.push({mime:image.mime,name:"link-image-"+(images.length+1)+"."+extension,data:"data:"+image.mime+";base64,"+image.bytes.toString("base64"),width:dims.width,height:dims.height});
   }
   return json({title,description,images});
- }catch{return json({error:"Unable to read the link."},422);}
+ }catch{return json({error:"Unable to read the link."},422);}finally{if(reserved)activeImports--;}
 }
