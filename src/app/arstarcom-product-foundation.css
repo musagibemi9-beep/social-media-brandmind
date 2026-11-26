@@ -323,3 +323,20 @@ body .bm-app.arstar-dashboard[data-theme] .ar-channel-compact .ar-channel-footer
 body .bm-app.arstar-dashboard[data-theme] .ar-channel-compact .ar-channel-footer :is(button,a){min-height:22px!important;padding:2px 4px!important;font-size:10px!important;font-weight:600!important;color:var(--ar-ui-ink)!important;background:transparent!important;border:0!important;box-shadow:none!important}
 body .bm-app.arstar-dashboard[data-theme] .ar-channel-compact button:focus-visible{outline:2px solid var(--p1-focus);outline-offset:1px}
 @media(max-width:1023px){body .bm-app.arstar-dashboard[data-theme] .ar-channel-compact a.ar-channel-row{min-height:42px!important}body .bm-app.arstar-dashboard[data-theme] .ar-channel-compact .ar-channel-footer :is(button,a){min-height:38px!important}}
+
+/* Compact community review, media selection and contextual connections. */
+.ar-community-table{overflow:auto;background:var(--ar-ui-panel);border:1px solid var(--ar-ui-line);border-radius:6px;margin:8px 0}
+.ar-community-table table{width:100%;min-width:550px;border-collapse:collapse;font-size:12px;color:var(--ar-ui-ink)}
+.ar-community-table :is(th,td){text-align:left;padding:7px 9px;border-bottom:1px solid var(--ar-ui-line)}
+.ar-community-table th{background:var(--ar-ui-soft);font-size:11px;font-weight:600}
+.ar-community-post{display:flex;gap:7px;align-items:center;min-width:0;max-width:460px}
+.ar-community-post svg{flex:none}.ar-community-post>div{min-width:0}
+.ar-community-post strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;font-size:12px}
+.ar-community-post small{display:block;color:var(--ar-ui-muted);font-size:11px}
+.ar-community-table a{color:var(--p1-blue);white-space:nowrap}
+.ar-media-library{padding:6px;border:1px solid var(--ar-ui-line);border-radius:5px;color:var(--ar-ui-ink)}
+.ar-media-library summary{cursor:pointer;font-size:12px;font-weight:600}
+.ar-media-library-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,90px),1fr));gap:5px;max-height:250px;overflow:auto;margin:6px 0}
+.ar-media-library-grid button{display:grid;gap:3px;min-width:0;border:1px solid var(--ar-ui-line);border-radius:5px;padding:4px;background:var(--ar-ui-soft);color:var(--ar-ui-ink)}
+.ar-media-library-grid img{height:58px;width:100%;object-fit:contain}.ar-media-library-grid small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px}
+.ar-media-library-grid button:focus-visible{outline:2px solid var(--p1-focus)}
