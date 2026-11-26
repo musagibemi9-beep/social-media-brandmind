@@ -95,3 +95,47 @@ body .arstar-dashboard :is(.ar-new-actions a,.ar-new-actions summary,.ar-channel
 .ar-create-empty a{color:var(--p1-blue);text-decoration:underline}
 .ar-create-hub :is(a,button,input,select):focus-visible{outline:2px solid var(--p1-focus);outline-offset:2px}
 @media(max-width:640px){.ar-create-hub{padding:12px}.ar-create-toolbar form{width:100%}.ar-create-toolbar input{flex:1;min-width:100px}.ar-create-toolbar :is(button,input,select,nav a),.ar-create-primary,.ar-create-secondary{min-height:40px}}
+
+/* W06 focused composer: one writing surface, one contextual panel. */
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer{
+ background:transparent!important;color:var(--ar-ui-ink)!important;padding:12px!important
+}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer.bm-create-modal.fixed{background:rgba(15,23,42,.72)!important;padding:18px!important}
+body .ar-focused-composer .bm-studio-phase2-frame{max-width:1240px!important;margin:auto}
+body .ar-focused-composer .bm-studio-phase2-header{padding:9px 12px!important;gap:8px;border:1px solid var(--ar-ui-line)!important;border-radius:8px;background:var(--ar-ui-panel)!important;flex-wrap:wrap}
+body .ar-focused-composer .bm-studio-phase2-header h1{font-size:20px!important;line-height:1.3;color:var(--ar-ui-ink)!important}
+body .ar-focused-composer .bm-studio-flow{margin-top:10px!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-compose-grid{display:grid!important;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)!important;gap:10px!important;align-items:start}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer :is(.bm-compose-editor,.bm-compose-preview,.bm-compose-account-step){border-radius:8px!important;box-shadow:none!important;padding:12px!important;background:var(--ar-ui-panel)!important;color:var(--ar-ui-ink)!important}
+body .ar-focused-composer .bm-compose-editor h2{font-size:17px!important;margin:0!important;color:var(--ar-ui-ink)!important}
+body .ar-focused-composer .bm-composer-caption{min-height:230px!important;max-height:60vh;resize:vertical;border:1px solid var(--ar-ui-line)!important;background:var(--ar-ui-soft)!important;color:var(--ar-ui-ink)!important;border-radius:7px!important;padding:12px!important;line-height:1.55!important}
+body .ar-focused-composer :is(input,textarea,select){color:var(--ar-ui-ink)!important;background:var(--ar-ui-soft)!important;border-color:var(--ar-ui-line)!important}
+body .ar-focused-composer :is(input,textarea)::placeholder{color:var(--ar-ui-muted)!important}
+body .ar-focused-composer .bm-composer-actions{padding:9px 0 0!important;margin-top:12px!important;gap:6px!important}
+body .ar-focused-composer .bm-composer-actions button{min-height:34px;padding:6px 12px!important;border-radius:6px!important;font-size:12px!important}
+body .ar-focused-composer .bm-composer-actions .bm-action-primary{background:#0F52BA!important;color:white!important}
+body .ar-focused-composer .bm-compose-channel-icons{display:flex!important;flex-wrap:wrap;gap:6px}
+.ar-composer-channel{display:flex;align-items:center;gap:5px;min-width:0;max-width:170px;border:1px solid var(--ar-ui-line);border-radius:6px;padding:6px;background:var(--ar-ui-soft);font-size:11px;color:var(--ar-ui-ink)}
+.ar-composer-channel span:not([aria-hidden]){max-width:115px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ar-composer-channel[aria-pressed=true]{border-color:var(--p1-focus);background:var(--ar-ui-active)}
+.ar-composer-channel:disabled,.ar-composer-secondary:disabled{opacity:.5;cursor:not-allowed}
+.ar-composer-save-state,.ar-composer-hint{font-size:11px;color:var(--ar-ui-muted)!important;line-height:1.5}
+.ar-composer-secondary,.ar-composer-tabs button,.ar-composer-intents button{border:1px solid var(--ar-ui-line);border-radius:6px;padding:6px 9px;font-size:12px;min-height:32px;background:var(--ar-ui-soft);color:var(--ar-ui-ink)}
+.ar-composer-tabs{display:flex;gap:5px;flex-wrap:wrap;border-bottom:1px solid var(--ar-ui-line);padding-bottom:9px;margin-bottom:10px}
+.ar-composer-tabs button{flex:1;white-space:nowrap}
+.ar-composer-tabs button[aria-pressed=true],.ar-composer-intents button[aria-pressed=true]{border-color:var(--p1-focus);background:var(--ar-ui-active);font-weight:650}
+.ar-composer-assistant,.ar-composer-template-panel{display:grid;gap:8px;min-width:0}
+.ar-composer-assistant h2,.ar-composer-template-panel h2{font-size:15px;font-weight:650;color:var(--ar-ui-ink)}
+.ar-composer-intents{display:flex;gap:5px;flex-wrap:wrap}
+.ar-composer-template-panel>input{border:1px solid var(--ar-ui-line);border-radius:6px;padding:8px;width:100%;font-size:12px}
+.ar-composer-template-panel article{background:var(--ar-ui-soft);border:1px solid var(--ar-ui-line);border-radius:7px;padding:10px;display:grid;gap:5px}
+.ar-composer-template-panel article h3{font-size:13px;font-weight:650;color:var(--ar-ui-ink)}
+.ar-composer-template-panel article small,.ar-composer-template-panel article p{font-size:11px;color:var(--ar-ui-muted);white-space:pre-line}
+.ar-composer-template-panel article button{justify-self:start;color:var(--p1-blue);font-size:12px;font-weight:600}
+.ar-composer-template-panel>a{font-size:12px;color:var(--p1-blue)}
+body .ar-focused-composer .bm-compose-preview>section{padding:8px!important;box-shadow:none!important;border:0!important;background:transparent!important}
+body .ar-focused-composer .bm-social-feed-mockup{background:var(--ar-ui-panel)!important;border-color:var(--ar-ui-line)!important;border-radius:8px!important;box-shadow:none!important}
+body .ar-focused-composer .bm-social-feed-mockup p{color:var(--ar-ui-ink)!important}
+body .ar-focused-composer :is(button,a,input,select,textarea):focus-visible{outline:2px solid var(--p1-focus);outline-offset:2px}
+@media(max-width:900px){body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-compose-grid{grid-template-columns:minmax(0,1fr)!important}.ar-composer-tabs button{min-height:38px}}
+@media(max-width:640px){body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer{padding:6px!important}.ar-composer-channel,.ar-composer-secondary,.ar-composer-intents button{min-height:40px}}
