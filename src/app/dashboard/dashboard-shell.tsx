@@ -27,24 +27,24 @@ type DashboardShellProps = {
 };
 
 const mainNavigation = [
-  { label: "Overview", href: "/dashboard", icon: "⌂" },
-  { label: "All tools", href: "/dashboard/tools", icon: "▦" },
-  { label: "Create", href: "/dashboard/content-studio", icon: "✦" },
-  { label: "Library", href: "/dashboard/content", icon: "▣" },
-  { label: "Social history", href: "/dashboard/social-history", icon: "▤" },
-  { label: "Calendar", href: "/dashboard/calendar", icon: "◷" },
-  { label: "Social accounts", href: "/dashboard/social-accounts", icon: "◎" },
-  { label: "Analytics", href: "/dashboard/analytics", icon: "◒" },
+  { label: "Home", href: "/dashboard", icon: "home" },
+  { label: "Create", href: "/dashboard/content-studio", icon: "create" },
+  { label: "Publish", href: "/dashboard/calendar", icon: "calendar" },
+  { label: "Inbox", href: "/dashboard/crm/inbox", icon: "inbox" },
+  { label: "Insights", href: "/dashboard/analytics", icon: "analytics" },
+  { label: "All tools", href: "/dashboard/tools", icon: "tools" },
 ];
 const advancedNavigation = [
-  { label: "Plan Studio", href: "/ideation-studio", icon: "✳", newTab: true },
-  { label: "Design Studio", href: "/dashboard/design-studio", icon: "◇" },
-  { label: "CRM", href: "/dashboard/crm", icon: "▤" },
-  { label: "AI Agents", href: "/dashboard/agents", icon: "✧" },
-  { label: "Brands", href: "/dashboard/brands", icon: "◇" },
-  { label: "Brand Intelligence", href: "/dashboard/intelligence", icon: "◇" },
-  { label: "Publishing", href: "/dashboard/publishing/recovery", icon: "▤" },
-  { label: "Usage & extensions", href: "/dashboard/plans", icon: "◈" },
+  { label: "Plan Studio", href: "/ideation-studio", icon: "plan", newTab: true },
+  { label: "Design Studio", href: "/dashboard/design-studio", icon: "design" },
+  { label: "Library", href: "/dashboard/content", icon: "library" },
+  { label: "Social history", href: "/dashboard/social-history", icon: "history" },
+  { label: "CRM", href: "/dashboard/crm", icon: "crm" },
+  { label: "AI Agents", href: "/dashboard/agents", icon: "agents" },
+  { label: "Brands", href: "/dashboard/brands", icon: "brands" },
+  { label: "Brand Intelligence", href: "/dashboard/intelligence", icon: "intelligence" },
+  { label: "Publishing recovery", href: "/dashboard/publishing/recovery", icon: "recovery" },
+  { label: "Usage & extensions", href: "/dashboard/plans", icon: "usage" },
 ];
 
 const workspaceNavigation = [
@@ -82,6 +82,7 @@ function navigationCategory(href: string): string {
   if (href.includes("publishing")) return "publishing";
   if (href.includes("plans")) return "plans";
   if (href.includes("settings")) return "settings";
+  if (href.includes("/crm/inbox")) return "inbox";
   if (href.includes("/crm")) return "crm";
   if (href.includes("agents")) return "agents";
   if (href.includes("brands")) return "brands";
@@ -90,7 +91,7 @@ function navigationCategory(href: string): string {
 }
 
 function isActive(pathname: string, href: string) {
-  if (href === "/dashboard") return pathname === href;
+  if (href === "/dashboard"||href==="/dashboard/crm") return pathname === href;
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
@@ -121,9 +122,8 @@ export default function DashboardShell({
   const activeWorkspaceName = accountScope.workspace?.name ?? workspaceName;
   const visibleAccounts = visibleSocialAccounts(accounts, accountScope);
   const accountsUrl = accountScope.accountsHref;
-  const contextNavigation = mainNavigation.map((item) =>
-    item.label === "Social accounts" ? { ...item, href: accountsUrl } : item
-  );
+  const contextNavigation = mainNavigation;
+  const channelNavigation={label:"Social accounts",href:accountsUrl,icon:"accounts"};
 
   // Keep the containing navigation group discoverable on direct links and
   // after returning from the standalone Ideation Studio.
@@ -224,7 +224,7 @@ export default function DashboardShell({
     category: platformLabel(account.platform),
     keywords: `${account.platform} ${account.username ?? ""} ${account.account_name ?? ""} social account channel`,
   }));
-  const pageSearch = [...contextNavigation, ...advancedNavigation, ...workspaceNavigation].map((item) => ({
+  const pageSearch = [...contextNavigation, channelNavigation, ...advancedNavigation, ...workspaceNavigation].map((item) => ({
     label: item.label,
     href: item.href,
     icon: item.label,
@@ -274,8 +274,9 @@ export default function DashboardShell({
           </div>
 
           <nav className="bm-scrollbar bm-dock-navigation flex-1 overflow-y-auto px-2 pb-2">
+            <NewActions key={pathname+activeWorkspaceId} accountsUrl={accountsUrl}/>
             <NavGroup>
-              <SectionLabel>Settings</SectionLabel>
+              <SectionLabel>Manage</SectionLabel>
               <div className="mt-2">
               {contextNavigation.map((item) => (
                 <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} />
@@ -287,7 +288,8 @@ export default function DashboardShell({
               </details>
             </NavGroup>
 
-            <div className="mt-7">
+            <ChannelLinks accounts={visibleAccounts} accountsUrl={accountsUrl}/>
+            <div className="mt-4">
               <SectionLabel>Settings</SectionLabel>
               <div className="mt-2 space-y-1">
                 {workspaceNavigation.map((item) => (
@@ -304,7 +306,7 @@ export default function DashboardShell({
               </div>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[11px] font-medium text-white/75">{email}</p>
-                <p className="text-[10px] text-white/30">Personal account</p>
+                <Link href="/dashboard/settings" className="ar-account-settings">Account settings</Link>
               </div>
               <form action="/auth/signout" method="post">
                 <button type="submit" className="rounded-lg px-2 py-1 text-xs text-white/30 transition hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80" title="Sign out">↗</button>
@@ -428,8 +430,8 @@ export default function DashboardShell({
               <button type="button" onClick={closeMobile} aria-label="Close navigation" className="rounded-xl border border-white/10 px-3 py-2 text-white/60">×</button>
             </div>
             <nav className="bm-scrollbar flex-1 overflow-y-auto px-4 py-5">
-              <NavGroup>{contextNavigation.map((item) => <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} onClick={closeMobile} />)}</NavGroup><details className="mt-3 px-2" open={moreOpen} onToggle={(event)=>setMoreOpen(event.currentTarget.open)}><summary className="cursor-pointer rounded-xl px-3 py-2 text-xs text-white/70">Studios & tools</summary><div className="mt-2">{advancedNavigation.map(item=><NavItem key={item.href} {...item} active={isActive(pathname,item.href)} onClick={closeMobile}/>)}</div></details>
-              <div className="ar-mobile-account-summary"><span>Connected accounts: {visibleAccounts.length}</span></div>
+              <NewActions key={pathname+activeWorkspaceId} accountsUrl={accountsUrl} onNavigate={closeMobile}/><NavGroup>{contextNavigation.map((item) => <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} onClick={closeMobile} />)}</NavGroup><details className="mt-3 px-2" open={moreOpen} onToggle={(event)=>setMoreOpen(event.currentTarget.open)}><summary className="cursor-pointer rounded-xl px-3 py-2 text-xs text-white/70">Studios & tools</summary><div className="mt-2">{advancedNavigation.map(item=><NavItem key={item.href} {...item} active={isActive(pathname,item.href)} onClick={closeMobile}/>)}</div></details>
+              <ChannelLinks accounts={visibleAccounts} accountsUrl={accountsUrl} onNavigate={closeMobile}/>
               <div className="mt-7"><SectionLabel>Settings</SectionLabel><div className="mt-2 space-y-1">{workspaceNavigation.map((item) => <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} compact onClick={closeMobile} />)}</div></div>
             </nav>
             <div className="border-t border-white/[0.07] p-4"><p className="truncate text-xs text-white/45">{email}</p><form action="/auth/signout" method="post" className="mt-3"><button type="submit" className="w-full rounded-xl border border-white/10 px-3 py-2 text-sm font-semibold text-white/70">Sign out</button></form></div>
@@ -441,6 +443,7 @@ export default function DashboardShell({
 }
 
 function NavSymbol({ name }: { name: string }) {
+  if(name==="Home")name="Overview";if(name==="Publish")name="Calendar";if(name==="Insights")name="Analytics";if(name==="Publishing recovery")name="Publishing";if(name==="Inbox")return <AppIcon name="message-circle"/>;
   if(name==="CRM")return <AppIcon name="users"/>;
   if(name==="Social history")return <AppIcon name="layout-grid"/>;
   const common = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
@@ -507,4 +510,13 @@ function NavItem({
       {active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-violet-300 shadow-[0_0_10px_rgba(167,139,250,.9)]" />}
     </Link>
   );
+}
+
+function NewActions({accountsUrl,onNavigate}:{accountsUrl:string;onNavigate?:()=>void}){
+ const actions=[{name:"Post",href:"/dashboard/content-studio",icon:"Create"},{name:"Plan ideas",href:"/ideation-studio",icon:"Plan Studio"},{name:"Design",href:"/dashboard/design-studio",icon:"Design Studio"},{name:"Connect channel",href:accountsUrl,icon:"Social accounts"},{name:"Connect cloud",href:"/dashboard/integrations",icon:"Integrations"}];
+ const menu=useRef<HTMLDetailsElement>(null);
+ return <details ref={menu} className="ar-new-actions"><summary><AppIcon name="plus" size={16}/> New</summary><div>{actions.map(action=><Link key={action.href} href={action.href} onClick={()=>{if(menu.current)menu.current.open=false;onNavigate?.();}}><NavSymbol name={action.icon}/><span>{action.name}</span></Link>)}</div></details>;
+}
+function ChannelLinks({accounts,accountsUrl,onNavigate}:{accounts:Account[];accountsUrl:string;onNavigate?:()=>void}){
+ return <section className="ar-channel-links" aria-label="Connected channels"><div><SectionLabel>Channels</SectionLabel><Link href={accountsUrl} onClick={onNavigate} aria-label="Manage or connect channels" title="Manage or connect channels"><AppIcon name="plus" size={16}/></Link></div>{accounts.length?accounts.map(account=><Link key={account.id} href={"/dashboard/brands/"+encodeURIComponent(account.brand_id)+"/social-accounts"} onClick={onNavigate} title={platformLabel(account.platform)+" · "+(account.account_name||account.username||"Connected account")}><span className="ar-channel-platform">{platformLabel(account.platform)}</span><span className="ar-channel-name">{account.account_name||account.username||"Connected account"}</span></Link>):<Link href={accountsUrl} onClick={onNavigate}>Connect your first channel</Link>}</section>;
 }
