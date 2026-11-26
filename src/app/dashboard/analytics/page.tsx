@@ -7,6 +7,7 @@ import { getBlueskyFollowerTrends } from "@/lib/analytics/profile-stats";
 import { evaluatePublishingQueueHealth } from "@/lib/operations/publishing-queue-health";
 import { createAdminClient } from "@/lib/supabase/admin";
 import AnalyticsSyncButton from "./analytics-sync-button";
+import AnalyticsExport from "@/components/analytics-export";
 
 type ContentItem = { id: string; status: string; platform: string | null; created_at: string; published_at: string | null };
 type SocialAccount = { id: string; platform: string; account_name: string | null; username: string | null; status: string; metadata: Record<string, unknown> | null };
@@ -202,7 +203,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
           <section className="bm-analytics-panel mt-5" aria-label="Imported social performance">
             <div className="bm-panel-heading">
               <div><h2>Existing social posts</h2><p>Imported directly from connected accounts · {selectedBrand?.name ?? "No brand selected"}</p></div>
-              <Link href="/dashboard/social-history" className="bm-analytics-secondary">See posts</Link>
+              <div className="flex flex-wrap gap-2">{!archiveError&&archivedByPlatform.length>0&&<AnalyticsExport filename="arstarcom-imported-performance.csv" rows={[["Network","Imported posts (latest 1000)","Likes","Comments","Shares","Views"],...archivedByPlatform.map(row=>[row.platform,row.posts,row.likes.available?row.likes.total:null,row.comments.available?row.comments.total:null,row.shares.available?row.shares.total:null,row.views.available?row.views.total:null]) ]}/>}<Link href="/dashboard/social-history" className="bm-analytics-secondary">See posts</Link></div>
             </div>
             {archiveError ? <p className="mt-3 text-sm text-slate-600">Imported performance could not be loaded.</p> :
             !archivedByPlatform.length ? <p className="mt-3 text-sm text-slate-600">No imported posts for this brand yet.</p> :
