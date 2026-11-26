@@ -139,3 +139,66 @@ body .ar-focused-composer .bm-social-feed-mockup p{color:var(--ar-ui-ink)!import
 body .ar-focused-composer :is(button,a,input,select,textarea):focus-visible{outline:2px solid var(--p1-focus);outline-offset:2px}
 @media(max-width:900px){body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-compose-grid{grid-template-columns:minmax(0,1fr)!important}.ar-composer-tabs button{min-height:38px}}
 @media(max-width:640px){body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer{padding:6px!important}.ar-composer-channel,.ar-composer-secondary,.ar-composer-intents button{min-height:40px}}
+
+/* Compact workspace contract: maximize usable work area, not browser zoom. */
+body .bm-app.arstar-dashboard[data-theme] aside.bm-sidebar.bm-control-dock{width:184px!important;min-width:184px!important;max-width:184px!important;flex-basis:184px!important}
+body .bm-app.arstar-dashboard[data-theme] aside.bm-sidebar.bm-control-dock nav a.bm-nav-link{min-height:28px!important;padding:4px 6px!important;margin:1px 0!important;font-size:12px!important}
+body .bm-app.arstar-dashboard[data-theme] aside.bm-sidebar.bm-control-dock nav a.bm-nav-link .bm-nav-icon{color:var(--ar-ui-muted)!important;opacity:1!important}
+body .bm-app.arstar-dashboard[data-theme] aside.bm-sidebar.bm-control-dock nav a.bm-nav-link .bm-nav-icon svg{color:inherit!important;opacity:1!important;stroke:currentColor}
+body .bm-app.arstar-dashboard[data-theme] aside.bm-sidebar.bm-control-dock details.bm-nav-more>summary{min-height:27px!important;border-radius:5px!important;background:var(--ar-ui-soft)!important;color:var(--ar-ui-ink)!important;box-shadow:none!important}
+body .bm-app.arstar-dashboard[data-theme] .bm-topbar-inner{height:44px!important;min-height:44px!important;padding:0 10px!important}
+body .bm-app.arstar-dashboard[data-theme] .bm-topbar{min-height:44px!important}
+body .bm-app.arstar-dashboard[data-theme] :is(.bm-oh-panel,.bm-oh-summary,.bm-metric-card,.bm-analytics-panel,.ar-tool-tile,.ar-integration-card,.ar-post-summary,.bm-settings-shortcuts){padding:9px!important;border-radius:6px!important;box-shadow:none!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-create-hub{padding:10px 12px!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-create-gallery{grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:8px}
+body .bm-app.arstar-dashboard[data-theme] .ar-create-card{padding:9px;gap:6px;border-radius:6px}
+body .bm-app.arstar-dashboard[data-theme] .ar-create-heading{margin-bottom:6px}
+body .bm-app.arstar-dashboard[data-theme] .ar-create-heading h1{font-size:19px}
+body .bm-app.arstar-dashboard[data-theme] .ar-create-tabs{margin-bottom:6px}
+body .bm-app.arstar-dashboard[data-theme] .ar-create-empty{padding:22px 12px}
+body .bm-app.arstar-dashboard[data-theme] .ar-new-actions>summary{min-height:30px!important;border-radius:6px!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-channel-links a{min-height:27px;padding:3px 5px}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer{padding:8px!important;min-height:0!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-studio-phase2-frame{max-width:1020px!important;width:100%!important;margin:0 auto!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-studio-phase2-header{padding:6px 9px!important;gap:6px!important;min-height:0!important;flex-direction:row!important;align-items:center!important;background:var(--ar-ui-panel)!important;border-radius:6px!important;box-shadow:none!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .ar-composer-heading{display:flex!important;align-items:center;gap:8px;flex-wrap:wrap}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-studio-phase2-header h1{font-size:17px!important;margin:0!important;line-height:1.3!important;color:var(--ar-ui-ink)!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-studio-brand-note{font-size:11px!important;color:var(--ar-ui-muted)!important;margin:0!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-studio-phase2-header :is(a,button,select){min-height:27px!important;padding:4px 7px!important;font-size:11px!important;border-radius:5px!important;box-shadow:none!important;background:var(--ar-ui-soft)!important;color:var(--ar-ui-ink)!important;border:1px solid var(--ar-ui-line)!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-studio-brand-selector{display:flex!important;align-items:center!important;gap:4px!important;font-size:11px!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-studio-flow{margin-top:7px!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-compose-grid{grid-template-columns:minmax(0,1fr) minmax(250px,300px)!important;gap:7px!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer :is(.bm-compose-editor,.bm-compose-preview,.bm-compose-account-step){padding:8px!important;border-radius:6px!important;box-shadow:none!important;min-height:0!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-compose-editor h2{font-size:14px!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-composer-caption{min-height:154px!important;height:clamp(154px,26vh,230px)!important;max-height:60vh!important;padding:9px!important;font-size:13px!important;line-height:1.5!important;margin-top:6px!important;resize:vertical!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-compose-connected-channels{padding:6px!important;margin:6px 0!important;border-radius:5px!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-compose-channel-icons{gap:4px!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .ar-composer-channel{padding:4px 5px;min-height:26px;max-width:145px;border-radius:5px}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .ar-composer-channel span:not([aria-hidden]){max-width:87px}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-compose-editor input:not([type=file]){min-height:28px!important;padding:5px 8px!important;border-radius:5px!important;font-size:12px!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-compose-editor .mt-3{margin-top:6px!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-compose-editor .mt-4{margin-top:8px!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-compose-editor details{padding:6px!important;border-radius:6px!important;box-shadow:none!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-compose-editor details>summary{min-height:26px!important;padding:4px 6px!important;font-size:12px!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-composer-actions{padding-top:7px!important;margin-top:8px!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-composer-actions button{min-height:29px!important;padding:4px 9px!important;font-size:12px!important;box-shadow:none!important;border-radius:5px!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .ar-composer-tabs{gap:4px;padding-bottom:6px;margin-bottom:6px}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer :is(.ar-composer-tabs button,.ar-composer-secondary,.ar-composer-intents button){min-height:27px!important;padding:4px 6px!important;font-size:11px!important;border-radius:5px!important;box-shadow:none!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-compose-preview>section{margin:0!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-compose-preview select{min-width:0!important;min-height:27px!important;padding:4px 6px!important;font-size:11px!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-composer-preview-body{margin-top:6px!important;gap:6px!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-compose-preview .bm-social-feed-mockup{width:100%!important;max-width:260px!important;background:var(--ar-ui-panel)!important;color:var(--ar-ui-ink)!important;border:1px solid var(--ar-ui-line)!important;border-radius:6px!important;box-shadow:none!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-social-feed-mockup>div:first-child{padding:7px!important;gap:6px!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-social-feed-mockup>div:first-child>span:first-child{width:25px!important;height:25px!important;background:var(--ar-ui-soft)!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-social-feed-mockup :is(p,span,strong){color:var(--ar-ui-ink)!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-social-feed-mockup>div:last-child{padding:8px!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-social-feed-mockup>div:last-child p{margin-top:4px!important;font-size:12px!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .ar-composer-preview-empty{height:76px!important;min-height:76px!important;width:100%!important;max-width:none!important;background:var(--ar-ui-soft)!important;border-block:1px solid var(--ar-ui-line);color:var(--ar-ui-muted)!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .ar-composer-preview-media{width:100%!important;max-height:176px!important;background:var(--ar-ui-soft)!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .ar-composer-preview-media :is(img,video){width:100%!important;height:100%!important;max-height:176px!important;object-fit:contain!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .ar-composer-preview-tips,body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .ar-composer-more-options{padding:6px 8px!important;background:var(--ar-ui-panel)!important;border:1px solid var(--ar-ui-line)!important;border-radius:5px!important;box-shadow:none!important;font-size:12px!important;color:var(--ar-ui-ink)!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .ar-composer-preview-tips summary{cursor:pointer;font-size:11px;font-weight:600}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .ar-composer-preview-tips:not([open]){padding:5px 8px!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .ar-composer-template-panel article{padding:7px;gap:4px}
+@media(max-width:900px){body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-compose-grid{grid-template-columns:minmax(0,1fr)!important}}
+@media(max-width:640px){body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer :is(.ar-composer-channel,.ar-composer-tabs button,.ar-composer-secondary,.ar-composer-intents button,.bm-composer-actions button){min-height:40px!important}body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-studio-phase2-header :is(a,button,select){min-height:40px!important}}
