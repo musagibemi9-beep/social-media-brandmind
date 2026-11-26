@@ -1,11 +1,12 @@
 import AppIcon from "@/components/app-icon";
+import MediaSourceIcon from "@/components/media-source-icon";
+import SocialPlatformIcon from "@/components/social-platform-icon";
 import {createClient} from "@/lib/supabase/server";
 import {PROFILE_CHANNELS,PROFILE_TOOLS,profileGoals} from "@/lib/workspaces/experience-profile";
 import Link from "next/link";
 import {drivePickerConfig} from "@/lib/integrations/drive-picker-config";
 import {dropboxPickerConfig} from "@/lib/integrations/dropbox-picker-config";
 import {oneDrivePickerConfig} from "@/lib/integrations/onedrive-config";
-import {CLOUD_PROVIDERS} from "@/lib/integrations/cloud-providers";
 import {listMyWorkspacesAndBrands,getActiveWorkspace} from "@/lib/workspaces/workspace-service";
 export default async function IntegrationsPage({searchParams}:{searchParams:Promise<{brandId?:string}>}){
  const params=await searchParams;
@@ -19,19 +20,23 @@ export default async function IntegrationsPage({searchParams}:{searchParams:Prom
  const active=await getActiveWorkspace(workspaces);
  const selected=params.brandId?brands.find(b=>b.id===params.brandId):active?.brands.find(b=>b.status!=="archived");
  const selectedWorkspace=workspaces.find(w=>w.brands.some(b=>b.id===selected?.id));
- const driveReady=Boolean(drivePickerConfig(selectedWorkspace?.id));
- const dropboxReady=Boolean(dropboxPickerConfig(selectedWorkspace?.id));
- const oneDriveReady=Boolean(oneDrivePickerConfig(selectedWorkspace?.id));
+ const cloud=[
+ {key:"drive",name:"Drive",ready:Boolean(drivePickerConfig(selectedWorkspace?.id))},
+ {key:"dropbox",name:"Dropbox",ready:Boolean(dropboxPickerConfig(selectedWorkspace?.id))},
+ {key:"onedrive",name:"OneDrive",ready:Boolean(oneDrivePickerConfig(selectedWorkspace?.id))}
+ ];
  const {data:connected,error:connectionError}=selected?await db.from("social_accounts").select("platform,metadata").eq("brand_id",selected.id).eq("status","connected"):{data:[],error:null};
  const recorded=new Set((connected??[]).filter(a=>!((a.metadata??{}) as Record<string,unknown>).brandmindArchived).map(a=>a.platform.toLowerCase()));
+ const accountsHref=selected?"/dashboard/brands/"+encodeURIComponent(selected.id)+"/social-accounts":"/dashboard/brands?setup=1";
  const suffix=selected?"?brandId="+encodeURIComponent(selected.id):"";
- return <div className="ar-workspace-directory"><header className="ar-directory-heading"><h1>Integrations</h1><Link href="/dashboard/tools">All tools</Link></header>
- {priority.length>0&&<section className="ar-directory-group" aria-label="Preferred platforms"><div className="flex items-center justify-between gap-2"><h2>Priority platforms</h2><Link className="text-xs" href="/dashboard/onboarding?step=channels">Edit</Link></div><div className="ar-directory-grid">{priority.map(p=><Link key={p} href={selected?"/dashboard/brands/"+encodeURIComponent(selected.id)+"/social-accounts":"/dashboard/brands?setup=1"} className="ar-tool-tile"><strong>{p}</strong><small className="block px-2 pb-2 text-[11px]">{!selected?"Select a brand":connectionError?"Status unavailable":recorded.has(p.toLowerCase())?"Recorded connection":"Review support & connect"}</small></Link>)}</div></section>}
- {existingTools.some(t=>t==="meta"||t==="ai"||t==="management"||t==="specific")&&<section className="ar-directory-group"><h2>Bring your existing workflow</h2><div className="ar-directory-grid">{existingTools.includes("meta")&&<Link className="ar-tool-tile" href={selected?"/dashboard/brands/"+encodeURIComponent(selected.id)+"/social-accounts":"/dashboard/social-accounts"}><strong>Meta account connections</strong><small className="block p-2 text-xs">Review Facebook and Instagram authorization.</small></Link>}{existingTools.includes("ai")&&<Link className="ar-tool-tile" href="/dashboard/agents"><strong>Connect your AI assistant</strong><small className="block p-2 text-xs">Use existing authorized connection options.</small></Link>}{existingTools.some(t=>t==="management"||t==="specific")&&<Link className="ar-tool-tile" href="/dashboard/social-history"><strong>Import supported social history</strong><small className="block p-2 text-xs">Review available post imports, not third-party draft migration.</small></Link>}</div></section>}
- {preferredGoals.includes("connect")&&<section className="ar-directory-group"><h2>Developer connections</h2><div className="ar-directory-grid"><Link className="ar-tool-tile" href="/dashboard/settings?view=developer"><strong>API &amp; MCP setup</strong></Link><Link className="ar-tool-tile" href="/dashboard/agents"><strong>Authorized AI assistants</strong></Link></div></section>}
- <section className="ar-directory-group" aria-labelledby="connected-tools"><h2 id="connected-tools">Channels &amp; intelligence</h2><div className="ar-directory-grid"><Link href={"/dashboard/social-accounts"+suffix} className="ar-tool-tile"><strong>Social accounts</strong></Link><Link href="/dashboard/agents" className="ar-tool-tile"><strong>External AI &amp; agents</strong></Link></div></section>
- <section className="ar-directory-group" aria-labelledby="cloud-import-tools"><h2 id="cloud-import-tools">Cloud &amp; creative imports</h2><p className="mb-2 text-xs">Manual uploads are free. Direct selection is optional; see each provider’s status.</p>
- <form method="get" className="my-3 flex flex-wrap items-center gap-2"><label htmlFor="import-brand">Brand</label><select id="import-brand" name="brandId" required defaultValue={selected?.id??""} className="rounded border px-3 py-2"><option value="">Choose brand</option>{brands.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select><button className="rounded bg-[#0F52BA] px-3 py-2 text-sm text-white">Select</button></form>
- {!selected&&<p role="status">Select a brand to import files. <Link href="/dashboard/brands">Manage brands</Link></p>}
- <div className="ar-integration-grid">{CLOUD_PROVIDERS.map(s=><article className="ar-integration-card" key={s.name}><span aria-hidden="true" className="ar-integration-mark"><AppIcon name="layout-grid"/></span><h2>{s.name}</h2><small>{s.formats} · {(s.key==="drive"&&driveReady)||(s.key==="dropbox"&&dropboxReady)||(s.key==="onedrive"&&oneDriveReady)?"Selected-file pilot":"Manual import"}</small><details className="text-xs"><summary className="cursor-pointer">Import instructions</summary><p className="mt-1">{s.method}</p></details><a href={s.url} target="_blank" rel="noopener noreferrer">Open provider</a>{selected&&<div className="flex flex-wrap gap-2"><Link href={"/dashboard/design-studio"+suffix}>Edit design</Link><Link href={"/dashboard/content-studio"+suffix}>Create post</Link></div>}</article>)}</div></section></div>;
+ return <main className="ar-workspace-directory ar-integrations-v2"><header className="ar-directory-heading"><h1>Integrations</h1><Link href="/dashboard/tools" title="All tools" aria-label="All tools"><AppIcon name="layout-grid"/></Link></header>
+ <form method="get" className="ar-integrations-brand"><label htmlFor="import-brand">Brand</label><select id="import-brand" name="brandId" required defaultValue={selected?.id??""}><option value="">Choose brand</option>{brands.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select><button className="ar-media-provider-button" type="submit">Select</button></form>
+ <section className="ar-directory-group"><h2>Cloud storage</h2><div className="ar-icon-tile-grid">{cloud.map(provider=>provider.ready&&selected?<Link key={provider.key} className="ar-icon-tile" href={"/dashboard/content-studio"+suffix+"&importProvider="+provider.key} aria-label={"Connect "+provider.name+" and import a file in ARSTARCOM"} title={"Connect "+provider.name+" and import"}><MediaSourceIcon name={provider.key} size={32}/><strong>{provider.name}</strong><small>Connect</small></Link>:<button key={provider.key} type="button" className="ar-icon-tile" disabled title={provider.name+" connection is not configured"}><MediaSourceIcon name={provider.key} size={32}/><strong>{provider.name}</strong><small>Setup required</small></button>)}</div></section>
+ <section className="ar-directory-group"><h2>Channels</h2><div className="ar-icon-tile-grid">{(priority.length?priority:["Facebook","Instagram","LinkedIn","YouTube","Bluesky","TikTok","Threads","X"]).map(p=><Link key={p} className="ar-icon-tile" href={accountsHref} title={"Manage "+p+" accounts"}><SocialPlatformIcon platform={p.toLowerCase()} size={26}/><strong>{p}</strong><small>{connectionError?"Unavailable":recorded.has(p.toLowerCase())?"Connected":"Connect"}</small></Link>)}</div></section>
+ <section className="ar-directory-group"><h2>Tools</h2><div className="ar-icon-tile-grid">
+ <Link className="ar-icon-tile" href="/dashboard/agents"><AppIcon name="bot" size={28}/><strong>AI</strong><small>Connect</small></Link>
+ <Link className="ar-icon-tile" href="/dashboard/settings?view=developer"><AppIcon name="terminal" size={28}/><strong>API &amp; MCP</strong><small>Manage</small></Link>
+ {(existingTools.some(t=>t==="management"||t==="specific")||preferredGoals.includes("connect"))&&<Link className="ar-icon-tile" href="/dashboard/social-history"><AppIcon name="calendar-check" size={28}/><strong>History</strong><small>Import</small></Link>}
+ </div></section>
+ </main>;
 }
