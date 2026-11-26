@@ -45,3 +45,20 @@ body .arstar-dashboard .ar-account-settings{font-size:11px;color:var(--ar-ui-mut
 body .arstar-dashboard :is(.ar-new-actions a,.ar-new-actions summary,.ar-channel-links a,.ar-account-settings):focus-visible{outline:2px solid var(--p1-focus);outline-offset:2px}
 @media(max-width:1023px){body .arstar-dashboard .ar-new-actions a,body .arstar-dashboard .ar-channel-links a{min-height:40px}}
 @media(prefers-reduced-motion:reduce){body .arstar-dashboard :is(.ar-new-actions a,.ar-channel-links a,.bm-nav-link){transition:none!important;animation:none!important}}
+
+/* Optional preference collection: neutral responsive selection controls. */
+.ar-onboarding-preferences{color:var(--ar-ui-ink);background:var(--ar-ui-panel);border:1px solid var(--ar-ui-line);border-radius:8px;margin:16px auto}
+.ar-onboarding-preferences h1{font-size:22px;font-weight:650;margin-bottom:6px}
+.ar-onboarding-preferences p{font-size:13px;color:var(--ar-ui-muted);margin:6px 0}
+.ar-onboarding-preferences fieldset{border:0;margin:18px 0;padding:0}
+.ar-onboarding-preferences legend{font-size:15px;font-weight:600;margin-bottom:8px}
+.ar-preference-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:6px}
+.ar-preference-grid label{display:flex;align-items:center;gap:9px;min-height:40px;padding:8px;border:1px solid var(--ar-ui-line);background:var(--ar-ui-soft);border-radius:6px;font-size:13px;cursor:pointer}
+.ar-preference-grid label:has(input:checked){border-color:var(--p1-focus);background:var(--ar-ui-active)}
+.ar-preference-grid input{accent-color:#0F52BA}
+.ar-preference-grid label:focus-within{outline:2px solid var(--p1-focus);outline-offset:1px}
+.ar-preference-actions{display:flex;align-items:center;gap:16px;margin:18px 0 0}
+.ar-preference-actions button{background:#0F52BA;color:#fff;padding:9px 16px;border-radius:6px;font-size:13px;font-weight:600}
+.ar-preference-actions a{color:var(--p1-blue);font-size:13px;text-decoration:underline}
+.ar-setting-group{padding:8px 0 14px;border-bottom:1px solid var(--ar-ui-line)}
+.ar-setting-group h3{font-size:12px;font-weight:600;color:var(--ar-ui-muted);margin:6px 0}
