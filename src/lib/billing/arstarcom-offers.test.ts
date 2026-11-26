@@ -13,6 +13,7 @@ describe("approved ARSTARCOM offer design",()=>{
   expect(proposedFeatureAllowed("pro","websiteAnalytics")).toBe(false);
   expect(proposedFeatureAllowed("plus","customerEmailDraft")).toBe(false);
  });
+ it("makes performance reporting free at every proposed tier",()=>{for(const tier of ["free","pro","plus","custom"] as const){expect(proposedFeatureAllowed(tier,"basicAnalytics")).toBe(true);expect(proposedFeatureAllowed(tier,"detailedSocialAnalytics")).toBe(true)}});
  it("reserves campaigns for paid offers while keeping basic planning free",()=>{
   expect(OFFERS.map(p=>p.allowances?.campaigns??null)).toEqual([0,15,75,null]);
   expect(proposedFeatureAllowed("free","planBasic")).toBe(true);
