@@ -1,4 +1,5 @@
 "use client";
+import MediaSourceIcon from "./media-source-icon";
 import {useEffect,useRef,useState} from "react";
 export type DrivePickerConfig={clientId:string;apiKey:string;appId:string};
 type PickerDoc={id?:string;name?:string;mimeType?:string};
@@ -79,5 +80,5 @@ export default function DriveFilePicker({config,types,maxBytes,onFile,disabled=f
    }});client.requestAccessToken({prompt:""});
   }catch{finish("Google authorization could not start.");}
  }
- return <div className="min-w-0"><button type="button" className={className??"rounded-md border border-[#0F52BA] px-3 py-2 text-sm font-semibold text-[#0F52BA]"} disabled={disabled||busy} onClick={()=>ready?pick():void prepare()}>{busy?"Google Drive…":ready?"Select from Drive":"Connect Google Drive"}</button>{status&&<p role="status" className="mt-1 text-xs">{status}</p>}</div>;
+ return <div className="min-w-0"><button type="button" className={"ar-media-provider-button "+(className??"rounded-md border border-[#0F52BA] px-3 py-2 text-sm font-semibold text-[#0F52BA]")} disabled={disabled||busy} onClick={()=>ready?pick():void prepare()} title={ready?"Select file from Google Drive":"Connect Google Drive"} aria-label={ready?"Select file from Google Drive":"Connect Google Drive"}><MediaSourceIcon name="drive" size={22}/><span>{busy?"…":"Drive"}</span></button>{status&&<p role="status" className="mt-1 text-xs">{status}</p>}</div>;
 }
