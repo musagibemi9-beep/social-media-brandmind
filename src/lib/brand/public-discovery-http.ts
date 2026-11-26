@@ -118,9 +118,9 @@ export async function readPublicImportResource(url:URL):Promise<PublicImportReso
   request.on("error",()=>finish(null));timer=setTimeout(()=>{finish(null);request.destroy();},NETWORK_TIMEOUT);request.end();
  });
 }
-export async function fetchPublicImportResource(input:URL){
+export async function fetchPublicImportResource(input:URL,maxRedirects=2){
  let url=input;
- for(let hop=0;hop<=2;hop++){
+ for(let hop=0;hop<=Math.max(0,Math.min(2,maxRedirects));hop++){
   const result=await readPublicImportResource(url);
   if(!result)return null;
   if("bytes" in result)return {...result,url};
