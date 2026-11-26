@@ -44,6 +44,6 @@ export async function POST(request:Request){
    const extension=signature==="jpeg"?"jpg":signature;
    images.push({mime:image.mime,name:"link-image-"+(images.length+1)+"."+extension,data:"data:"+image.mime+";base64,"+image.bytes.toString("base64"),width:dims.width,height:dims.height});
   }
-  return json({title,description,images,image:images[0]??null});
+  return json({title,description,images});
  }catch{return json({error:"Unable to read the link."},422);}
 }
