@@ -59,7 +59,10 @@ export function verifyTikTokState(value: string) {
 }
 
 export function getTikTokRedirectUri(request: Request) {
-  const base = (process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin).replace(/\/$/, "");
+  const origin = new URL(request.url).origin;
+  // Preserve host-only OAuth session cookies on both verified production domains.
+  const approvedOrigins = ["https://arstarcom.vercel.app", "https://social-media-brandmind.vercel.app"];
+  const base = approvedOrigins.includes(origin) ? origin : (process.env.NEXT_PUBLIC_APP_URL || origin).replace(/\/$/, "");
   return base + "/api/social/oauth/tiktok/callback";
 }
 
