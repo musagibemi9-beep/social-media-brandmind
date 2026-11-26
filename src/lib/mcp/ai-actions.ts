@@ -1,4 +1,5 @@
 import "server-only";
+import {getVerifiedBrandPerformance} from "@/lib/brand/brand-performance-context";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 type WorkspaceRole = "owner" | "admin" | "member";
@@ -73,7 +74,7 @@ export async function getMcpBrandContext(userId: string, brandId: string) {
   const workspaces = await loadMcpWorkspaceScope(userId);
   const brands = workspaces.flatMap((workspace) => workspace.brands);
   const brand = brands.find((item) => item.id === brandId);
-  if (!brand) throw new Error("Brand is not in the connected BrandMind workspace.");
+  if (!brand||brand.status==="archived") throw new Error("Brand is not in the connected BrandMind workspace.");
 
   const admin = createAdminClient();
   const [{ data: profile, error: profileError }, { data: identity, error: identityError }, { data: knowledge, error: knowledgeError }] = await Promise.all([
@@ -131,6 +132,7 @@ export async function getMcpBrandContext(userId: string, brandId: string) {
       logoRules: identity.logo_rules,
     } : null,
     knowledge: knowledge ?? [],
+    performance: await getVerifiedBrandPerformance(brandId),
   };
 }
 
