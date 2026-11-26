@@ -7,6 +7,7 @@ import { getBlueskyFollowerTrends } from "@/lib/analytics/profile-stats";
 import { evaluatePublishingQueueHealth } from "@/lib/operations/publishing-queue-health";
 import { createAdminClient } from "@/lib/supabase/admin";
 import AnalyticsSyncButton from "./analytics-sync-button";
+import ImportedChannelReport from "@/components/imported-channel-report";
 import PostCardMedia from "@/components/post-card-media";
 import AnalyticsExport from "@/components/analytics-export";
 
@@ -87,6 +88,12 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   const performanceIntelligence = providerResults?.[2]?.status === "fulfilled" ? providerResults[2].value : blankIntelligence;
   const blueskyFollowerTrends = providerResults?.[3]?.status === "fulfilled" ? providerResults[3].value : [];
   const providerAnalyticsUnavailable = !providerResults || providerResults.some(result=>result.status==="rejected");
+  const accountNames=new Map(accounts.map(a=>[a.id,a.account_name||a.username||a.platform]));
+  const importedChannels=[...new Set(periodArchive.map(r=>r.social_account_id))].map(id=>{
+    const rows=periodArchive.filter(r=>r.social_account_id===id);
+    const sum=(field:string)=>{const values=rows.flatMap(r=>{const v=measurable(r.metrics?.[field]);return v===null?[]:[v]});return values.length?values.reduce((a,b)=>a+b,0):null};
+    return {id,name:accountNames.get(id)??rows[0].platform,platform:rows[0].platform,posts:rows.length,likes:sum("likes"),comments:sum("comments"),shares:sum("shares"),views:sum("views")};
+  });
   const contentIds = all.map((item) => item.id);
   const accountIds = accounts.map((account) => account.id);
   const { data: rawTargets } = contentIds.length && accountIds.length
@@ -203,6 +210,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
           </section>
           <section id="top-posts" className="ar-home-section"><div className="ar-home-section-heading"><h2>Top imported posts</h2><small>{period} days · latest available metrics</small><div className="ar-insights-rank">{["likes","comments"].map(rank=><Link key={rank} aria-current={rankMetric===rank?"page":undefined} href={"/dashboard/analytics?"+new URLSearchParams({period:String(period),rank,...(selectedBrand?{brand:selectedBrand.id}:{})}).toString()+"#top-posts"}>{rank==="likes"?"Likes":"Comments"}</Link>)}</div></div>
           {archiveError?<p role="alert">Imported posts unavailable.</p>:topImported.length?<div className="ar-insights-posts">{topImported.map((post,i)=><article className="ar-home-card ar-insights-post" key={post.id}><small>#{i+1} · {measurable(post.metrics?.[rankMetric])?.toLocaleString()} {rankMetric}</small><div className="ar-home-draft"><div><span className="ar-insights-platform"><SocialPlatformIcon platform={post.platform} size={14}/> {post.platform}</span><p>{post.caption||"Media post"}</p></div><div className="ar-home-thumb"><PostCardMedia media={post.media_url?[post.media_url]:[]}/></div></div><small>{post.published_at?new Date(post.published_at).toLocaleDateString("en-UG",{timeZone:"Africa/Kampala"}):"Date unavailable"}</small>{post.permalink&&/^https:\/\//i.test(post.permalink)&&<a href={post.permalink} target="_blank" rel="noopener noreferrer">View post</a>}</article>)}</div>:<div className="ar-home-card">No imported posts with measured {rankMetric} in this period.</div>}</section>
+          <ImportedChannelReport rows={importedChannels} period={period} unavailable={Boolean(archiveError)}/>
           <details className="ar-insights-diagnostics"><summary>Content workflow counts</summary>          <section className="bm-analytics-metrics" aria-label="Content overview">
             <MetricCard label="Posts" value={all.length} detail="For selected brand" tone="violet" icon="✳" />
             <MetricCard label="Drafts" value={count("draft")} detail="Unpublished drafts" tone="orange" icon="✎" />
