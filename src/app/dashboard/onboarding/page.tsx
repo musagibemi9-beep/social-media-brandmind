@@ -2,6 +2,7 @@ import Link from "next/link";
 import {redirect} from "next/navigation";
 import {createClient} from "@/lib/supabase/server";
 import {listMyWorkspacesAndBrands} from "@/lib/workspaces/workspace-service";
+import {PROFILE_ROLES,PROFILE_TOOLS,PROFILE_COUNTS,PROFILE_CHANNELS,profilePreferences} from "@/lib/workspaces/experience-profile";
 const validSegment=(value:unknown):value is "personal"|"business"=>value==="personal"||value==="business";
 
 async function chooseSegment(form:FormData){
@@ -15,7 +16,13 @@ async function chooseSegment(form:FormData){
  const {data,error}=await supabase.auth.updateUser({data:{arstar_onboarding_segment:segment}});
  if(error||!data.user)redirect(back);
  const existing=(await listMyWorkspacesAndBrands()).some(w=>w.brands.length>0);
- redirect(existing?"/dashboard/settings":"/dashboard/brands?setup=1");
+ redirect(existing?"/dashboard/settings":"/dashboard/onboarding?step=preferences");
+}
+async function savePreferences(form:FormData){
+ "use server";
+ const supabase=await createClient();const {data:session}=await supabase.auth.getUser();if(!session.user)redirect("/login");
+ const {error}=await supabase.auth.updateUser({data:profilePreferences(form)});if(error)redirect("/dashboard/onboarding?step=preferences&error=1");
+ const existing=(await listMyWorkspacesAndBrands()).some(w=>w.brands.length>0);redirect(existing?"/dashboard/settings":"/dashboard/brands?setup=1");
 }
 export default async function OnboardingPage({searchParams}:{searchParams:Promise<{step?:string;mode?:string;error?:string}>}){
  const params=await searchParams;
@@ -29,6 +36,20 @@ export default async function OnboardingPage({searchParams}:{searchParams:Promis
   if(existing)redirect("/dashboard/plans#extensions");
   if(validSegment(current))redirect("/dashboard/brands?setup=1");
   redirect("/dashboard/onboarding");
+ }
+ if(params.step==="preferences"){
+  const meta=data.user.user_metadata;
+  const chosenTools=Array.isArray(meta.arstar_profile_tools)?meta.arstar_profile_tools:[],chosenChannels=Array.isArray(meta.arstar_profile_channels)?meta.arstar_profile_channels:[];
+  return <section className="ar-onboarding-preferences mx-auto max-w-3xl px-4 py-6 sm:px-6"><header><h1>Make ARSTARCOM yours</h1><p>Tell us how you work. These optional choices personalize your shortcuts, not your access or fees.</p></header>
+   {params.error&&<p role="alert">Preferences could not be saved. Try again or skip.</p>}
+   <form action={savePreferences}>
+    <fieldset><legend>How would you describe yourself?</legend><div className="ar-preference-grid">{PROFILE_ROLES.map(item=><label key={item.key}><input type="radio" name="role" value={item.key} defaultChecked={meta.arstar_profile_role===item.key}/><span>{item.label}</span></label>)}</div></fieldset>
+    <fieldset><legend>What tools do you already use?</legend><div className="ar-preference-grid">{PROFILE_TOOLS.map(item=><label key={item.key}><input type="checkbox" name="tools" value={item.key} defaultChecked={chosenTools.includes(item.key)}/><span>{item.label}</span></label>)}</div></fieldset>
+    <fieldset><legend>How many social accounts do you manage?</legend><div className="ar-preference-grid">{PROFILE_COUNTS.map(item=><label key={item}><input type="radio" name="count" value={item} defaultChecked={meta.arstar_profile_count===item}/><span>{item}</span></label>)}</div></fieldset>
+    <fieldset><legend>Which channels matter to you?</legend><p>Selections are preferences, not connected accounts or supported-provider promises.</p><div className="ar-preference-grid">{PROFILE_CHANNELS.map(item=><label key={item}><input type="checkbox" name="channels" value={item} defaultChecked={chosenChannels.includes(item)}/><span>{item}</span></label>)}</div></fieldset>
+    <div className="ar-preference-actions"><button type="submit">Save and continue</button><Link href={existing?"/dashboard/settings":"/dashboard/brands?setup=1"}>{existing?"Cancel":"Skip"}</Link></div>
+   </form>
+  </section>;
  }
  return <main className="mx-auto max-w-3xl px-4 py-6 text-slate-900 sm:px-6">
   <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
