@@ -2,7 +2,6 @@ import {profileRole,profileGoals,type ProfileRole} from "../workspaces/experienc
 /** Optional value discovery only. Does not price, authorize, grant or charge anything. */
 export const VALUE_OPTIONS=[
  {key:"aiActions",name:"Additional AI actions",category:"Intelligence",benefit:"Create and revise more content when the included capacity is insufficient."},
- {key:"advancedAnalytics",name:"Advanced analytics",category:"Intelligence",benefit:"Explore deeper performance reports."},
  {key:"advancedBrand",name:"Advanced brand research",category:"Intelligence",benefit:"Develop more detailed audience and brand insights."},
  {key:"storageMB",name:"Additional storage",category:"Capacity",benefit:"Keep more media files available."},
  {key:"brands",name:"Additional brands",category:"Capacity",benefit:"Manage more client or organization brands."},
@@ -19,18 +18,18 @@ export const VALUE_OPTIONS=[
 ] as const;
 type OptionKey=typeof VALUE_OPTIONS[number]["key"];
 const byRole:Record<ProfileRole,readonly OptionKey[]>={
- creator:["aiActions","storageMB","advancedAnalytics","bulkDesign"],
+ creator:["aiActions","storageMB","recurringWorkflows","bulkDesign"],
  owner:["crm","customerMessaging","conversionAnalytics","campaigns"],
- team:["teamMembers","teamWorkflows","campaigns","advancedAnalytics"],
+ team:["teamMembers","teamWorkflows","campaigns","recurringWorkflows"],
  freelancer:["brands","storageMB","bulkDesign","teamWorkflows"],
- agency:["brands","socialAccounts","teamWorkflows","advancedAnalytics"],
- nonprofit:["campaigns","advancedAnalytics","advancedBrand","teamWorkflows"],
+ agency:["brands","socialAccounts","teamWorkflows","recurringWorkflows"],
+ nonprofit:["campaigns","recurringWorkflows","advancedBrand","teamWorkflows"],
  developer:["cloudImports","recurringWorkflows","aiActions"],
  other:[]
 };
 const byGoal:Record<ReturnType<typeof profileGoals>[number],readonly OptionKey[]>={
- audience:["advancedAnalytics","advancedBrand"],
- engagement:["advancedAnalytics","campaigns"],
+ audience:["recurringWorkflows","advancedBrand"],
+ engagement:["recurringWorkflows","campaigns"],
  sales:["crm","customerMessaging","conversionAnalytics"],
  brands:["brands","socialAccounts","teamWorkflows"],
  creative:["aiActions","bulkDesign","storageMB"],
