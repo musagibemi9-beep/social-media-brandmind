@@ -19,12 +19,12 @@ export default async function DashboardLayout({
   const workspaces = await listMyWorkspacesAndBrands();
   const activeWorkspace = await getActiveWorkspace(workspaces);
   // Only brands the authenticated user can access, with UI filtered by active brand.
-  const brandIds = workspaces.flatMap((workspace) => workspace.brands.map((brand) => brand.id));
+  const brandIds = workspaces.flatMap((workspace) => workspace.brands.filter(brand=>brand.status!=="archived").map((brand) => brand.id));
 
   const { data: accounts } = brandIds.length
     ? await supabase
         .from("social_accounts")
-        .select("id,brand_id,platform,account_name,username")
+        .select("id,brand_id,platform,account_name,username,metadata")
         .in("brand_id", brandIds)
         .eq("status", "connected")
         .order("created_at", { ascending: false })
@@ -38,7 +38,7 @@ export default async function DashboardLayout({
       email={email}
       preferenceRole={data.claims.user_metadata?.arstar_profile_role}
       preferenceGoals={data.claims.user_metadata?.arstar_profile_goals}
-      accounts={(accounts ?? []).map((account) => ({
+      accounts={(accounts ?? []).filter(account=>!(account.metadata&&typeof account.metadata==="object"&&!Array.isArray(account.metadata)&&(account.metadata as Record<string,unknown>).brandmindArchived===true)).map((account) => ({
         id: account.id,
         brand_id: account.brand_id,
         platform: account.platform,
