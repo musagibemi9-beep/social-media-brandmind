@@ -60,7 +60,7 @@ const manrope = Manrope({ subsets: ["latin"], variable: "--font-arstar-heading",
 const roboto = Roboto({ subsets: ["latin"], variable: "--font-arstar-body", display: "swap" });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://social-media-brandmind.vercel.app"),
+  metadataBase: new URL("https://arstarcom.vercel.app"),
   title: {
     default: "ARSTARCOM | All in one social media",
     template: "%s",
@@ -76,7 +76,7 @@ export const metadata: Metadata = {
     siteName: "ARSTARCOM",
     title: "ARSTARCOM | All in one social media",
     description: "Bring your brands, ideas, calendar and publishing into one organized workspace.",
-    url: "https://social-media-brandmind.vercel.app/",
+    url: "https://arstarcom.vercel.app/",
   },
 };
 
