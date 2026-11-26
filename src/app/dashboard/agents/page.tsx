@@ -1,18 +1,24 @@
 import Link from "next/link";
 import AgentSetupGuide from "@/components/agent-setup-guide";
-
-export default function AgentHubPage() {
-  return (
-    <main className="bm-saas-agents-page bm-agent-hub-v4 min-h-[calc(100vh-4.25rem)] bg-[#F3F6FA] px-5 py-8 text-[#1B3764] lg:px-8">
-      <div className="mx-auto max-w-6xl">
-        <header className="bm-agent-hub-hero relative overflow-hidden rounded-[24px] bg-[#1B3764] px-6 py-7 text-white sm:px-9">
-          
-          <h1 className="mt-2 text-3xl font-extrabold tracking-tight">AI Agents</h1>
-          
-        </header>
-        <AgentSetupGuide/>
-        <div className="ar-inline-actions"><Link href="/support">Contact support</Link></div>
-      </div>
-    </main>
-  );
+import {createClient} from "@/lib/supabase/server";
+import {focusLabels,profileGoals} from "@/lib/workspaces/experience-profile";
+const workflows=[
+ {id:"creative",title:"Creative assistant",tool:"Design Studio",description:"Prepare content concepts, design briefs and caption drafts.",href:"/dashboard/create",review:"Review copy and assets before scheduling."},
+ {id:"campaign",title:"Campaign planner",tool:"Plan Studio",description:"Organize campaign goals, ideas and publishing tasks.",href:"/ideation-studio",review:"Approve the plan and selected destinations."},
+ {id:"performance",title:"Performance analyst",tool:"Insights",description:"Review available results and propose next actions.",href:"/dashboard/analytics",review:"Check metric coverage and source dates."},
+ {id:"customers",title:"Customer follow-up",tool:"CRM",description:"Review recorded leads and prepare follow-up drafts.",href:"/dashboard/crm",review:"Approve any customer communication separately."},
+ {id:"connect",title:"Integration assistant",tool:"Integrations",description:"Review supported tools and connection requirements.",href:"/dashboard/integrations",review:"Authorize each connection and its permissions."},
+ {id:"publishing",title:"Publishing assistant",tool:"Publish",description:"Prepare drafts and review scheduled destinations.",href:"/dashboard/calendar",review:"Confirm each publishing action; never retry an uncertain result automatically."}
+] as const;
+export default async function AgentHubPage(){
+ const db=await createClient();const {data}=await db.auth.getUser();const meta=data.user?.user_metadata??{};
+ const focus=focusLabels(meta.arstar_profile_role,meta.arstar_profile_goals);
+ const goals=profileGoals(meta.arstar_profile_goals);
+ const rank=(tool:string)=>{const i=focus.indexOf(tool);return i<0?focus.length:i};
+ const ordered=[...workflows].sort((a,b)=>rank(a.tool)-rank(b.tool));
+ const relevant=ordered.slice(0,3);
+ return <main className="bm-saas-agents-page bm-agent-hub-v4 ar-workspace-directory"><header className="ar-directory-heading"><h1>AI Agents</h1><Link href="/dashboard/settings?view=developer">Connection settings</Link></header>
+ <section className="ar-directory-group"><div className="flex items-center justify-between gap-2"><h2>Suggested workflows</h2><Link className="text-xs" href="/dashboard/onboarding?step=goals">Edit objectives</Link></div><p className="text-xs mb-2">{goals.length?"Based on your selected objectives.":"Based on your workspace preferences."} These are guided activities, not running autonomous agents.</p><div className="ar-create-gallery">{relevant.map(w=><article className="ar-create-card" key={w.id}><h3>{w.title}</h3><p>{w.description}</p><small className="text-xs">{w.review}</small><div className="ar-create-card-actions"><Link href={w.href}>Open {w.tool}</Link></div></article>)}</div><details className="mt-2"><summary className="cursor-pointer text-xs">Other workflows</summary><div className="ar-directory-grid mt-2">{ordered.slice(3).map(w=><Link className="ar-tool-tile" key={w.id} href={w.href}><strong>{w.title}</strong></Link>)}</div></details></section>
+ <section className="ar-directory-group"><h2>Connect an external assistant</h2><AgentSetupGuide/></section>
+ <Link className="text-xs" href="/support">Contact support</Link></main>;
 }
