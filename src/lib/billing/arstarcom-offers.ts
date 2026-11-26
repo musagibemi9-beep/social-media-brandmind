@@ -2,7 +2,7 @@
 export const METER_LABELS = {
  aiActions:"External AI actions", publications:"Social publications", canvaImports:"Canva imports",
  driveImports:"Google Drive imports", adobeImports:"Adobe Express imports", designExports:"Design exports",
- campaigns:"Campaigns", reports:"Analytics reports", workflows:"Automated workflows"
+ campaigns:"Campaigns", reports:"Automated report runs", workflows:"Automated workflows"
 } as const;
 export type Meter = keyof typeof METER_LABELS;
 export type Tier = "free"|"pro"|"plus"|"custom";
@@ -18,7 +18,7 @@ export const AI_PASS={priceCents:99,days:30,additionalActions:200,headline:"Let 
 export const FEATURES={
  brandPull:"free",brandEdit:"free",planBasic:"free",designBasic:"free",manualImport:"free",manualExport:"free",
  connectExternal:"free",basicAnalytics:"free",draft:"free",publish:"free",
- advancedBrand:"pro",advancedPlanning:"pro",campaignCreate:"pro",campaignManage:"pro",brandTemplates:"pro",detailedSocialAnalytics:"pro",recurringWorkflow:"pro",
+ advancedBrand:"pro",advancedPlanning:"pro",campaignCreate:"pro",campaignManage:"pro",brandTemplates:"pro",detailedSocialAnalytics:"free",recurringWorkflow:"pro",
  multiBrandCampaign:"plus",bulkDesign:"plus",websiteAnalytics:"plus",limitedAdAnalytics:"plus",teamWorkflow:"plus",
  crm:"custom",customerEmailDraft:"custom",customerEmailSend:"custom",customerMessaging:"custom",conversionAnalytics:"custom"
 } as const satisfies Record<string,Tier>;
@@ -28,6 +28,7 @@ const order:Record<Tier,number>={free:0,pro:1,plus:2,custom:3};
 export function proposedFeatureAllowed(tier:Tier,feature:string,customGrants:readonly string[]=[]):boolean {
  if(!Object.prototype.hasOwnProperty.call(FEATURES,feature))return false;
  const minimum=FEATURES[feature as Feature];
+ if(minimum==="free")return true;
  return tier==="custom" ? customGrants.includes(feature) : order[tier]>=order[minimum];
 }
 
@@ -38,7 +39,7 @@ export const CORE_MODULES=[
  {name:"Plan Studio",included:"Individual post planning and ideas",extra:"Campaign development and management"},
  {name:"Calendar",included:"Manual scheduling",extra:"Recurring and bulk scheduling"},
  {name:"Brand Intelligence",included:"Brand identity, audience and guidelines",extra:"Advanced research and brand templates"},
- {name:"Analytics",included:"Basic social performance",extra:"Advanced reporting and growth insights"},
+ {name:"Analytics",included:"All available social performance metrics, history, comparisons, charts and manual exports",extra:"AI optimization and automated branded reports"},
  {name:"Integrations",included:"Supported connections and manual transfers",extra:"Direct cloud file selection, imports and automated synchronization"},
  {name:"AI assistance",included:"Initial external AI allowance",extra:"Additional AI capacity and advanced workflows"},
  {name:"Library",included:"Store and organize content",extra:"Additional storage and automation"},
@@ -56,7 +57,7 @@ export const EXTENSION_CATEGORIES=[
  {key:"intelligence",name:"Intelligence",benefit:"Make better decisions",items:[
   {name:"AI actions",description:"Additional external AI capacity"},
   {name:"Advanced research",description:"Brand, competitor and audience insights"},
-  {name:"Advanced analytics",description:"Detailed reports and recommendations"},
+  {name:"AI performance recommendations",description:"Additional AI-assisted interpretation and optimization, not access to performance data"},
  ]},
  {key:"automation",name:"Automation",benefit:"Save time",items:[
   {name:"Campaigns",description:"Create and manage campaigns"},
@@ -74,7 +75,7 @@ export const EXTENSION_CATEGORIES=[
 
 export const STANDALONE_FEATURE_GROUPS={
  advancedBrand:["advancedBrand","brandTemplates"],
- advancedAnalytics:["detailedSocialAnalytics","websiteAnalytics","limitedAdAnalytics"],
+ advancedAnalytics:["websiteAnalytics","limitedAdAnalytics"],
  campaigns:["campaignCreate","campaignManage","advancedPlanning"],
  recurringWorkflows:["recurringWorkflow"],
  multiBrandCampaigns:["multiBrandCampaign"],
