@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import CloudFilePicker from "@/components/cloud-file-picker";
+import LinkMediaPicker from "@/components/link-media-picker";
 import type {LibraryAsset} from "@/lib/media/library-assets";
 import {POST_TEMPLATES} from "@/lib/content/create-hub";
 import type {DrivePickerConfig} from "@/components/drive-file-picker";
@@ -72,7 +73,7 @@ const platformLabel: Record<string, string> = {
   snapchat: "Snapchat",
 };
 
-export default function ContentStudio({ brands, accounts, initialScheduledAt, onClose, initialBrandId, initialCopy, driveConfig, dropboxConfig, oneDriveConfig, youtubePublishingEnabled = false }: { brands: Brand[]; accounts: Account[]; initialScheduledAt?: string; onClose?: () => void; initialBrandId?:string; initialCopy?:{title:string;caption:string;sourceUrl?:string}; driveConfig?:DrivePickerConfig|null; dropboxConfig?:DropboxPickerConfig|null; oneDriveConfig?:OneDriveConfig|null; youtubePublishingEnabled?: boolean }) {
+export default function ContentStudio({ brands, accounts, initialScheduledAt, onClose, initialBrandId, initialCopy, initialProvider, driveConfig, dropboxConfig, oneDriveConfig, youtubePublishingEnabled = false }: { brands: Brand[]; accounts: Account[]; initialScheduledAt?: string; onClose?: () => void; initialBrandId?:string; initialCopy?:{title:string;caption:string;sourceUrl?:string}; initialProvider?:string; driveConfig?:DrivePickerConfig|null; dropboxConfig?:DropboxPickerConfig|null; oneDriveConfig?:OneDriveConfig|null; youtubePublishingEnabled?: boolean }) {
   const [brandId, setBrandId] = useState(brands.find(brand=>brand.id===initialBrandId)?.id??brands[0]?.id??"");
   const [flowStep, setFlowStep] = useState<"compose" | "accounts" | "schedule" | "legacy">("compose");
   const [returnTo, setReturnTo] = useState("/dashboard");
@@ -82,6 +83,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
   const [hashtags, setHashtags] = useState("");
   const [sourceContent, setSourceContent] = useState("");
   const [sourceUrl, setSourceUrl] = useState("");
+  const detectedLink=([caption.match(/https:\/\/[^\s<>"']+/i)?.[0],sourceUrl].filter(Boolean) as string[]).map(raw=>raw.replace(/[.,;!?\])}]+$/,"")).find(raw=>{try{const url=new URL(raw);return url.protocol==="https:"&&!url.username&&!url.password&&!url.port&&url.hostname.includes(".");}catch{return false;}})??"";
   const [publishedLink, setPublishedLink] = useState("");
   const [scheduleAt, setScheduleAt] = useState("");
   const [savedScheduleAt, setSavedScheduleAt] = useState("");
@@ -698,6 +700,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
               aria-label="Post caption" placeholder="Write your post…"
               className="bm-composer-caption mt-3 min-h-[140px] w-full resize-y rounded-2xl border border-white/[0.08] bg-black/10 p-5 text-sm leading-6 text-white outline-none placeholder:text-white/20 focus:border-violet-300/40 focus:ring-2 focus:ring-violet-300/10"
             />
+            {brandId&&detectedLink&&!isScheduled&&!historicalPost&&<LinkMediaPicker key={brandId+":"+detectedLink} brandId={brandId} suggestedUrl={detectedLink} inline disabled={loading||publicationSubmitted.current} onFile={file=>uploadFiles([file])}/>}
             <div className="mt-3">
               <label className="mb-1.5 block text-[11px] font-semibold text-white/45">Hashtags</label>
               <input value={hashtags} onChange={(e) => setHashtags(e.target.value)} placeholder="#yourbrand #campaign" className="w-full rounded-xl border border-white/[0.08] bg-black/10 px-3 py-2.5 text-xs text-white outline-none" />
@@ -713,7 +716,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
               )}
             </div>
             <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]">
-              {brandId&&<CloudFilePicker key={brandId} brandId={brandId} driveConfig={driveConfig} dropboxConfig={dropboxConfig} oneDriveConfig={oneDriveConfig} types={["image/jpeg","image/png","image/webp","video/mp4","video/quicktime","video/webm"]} maxBytes={3_900_000} disabled={loading||isScheduled||Boolean(historicalPost)||publicationSubmitted.current} onAsset={attachLibraryAsset} onFile={file=>uploadFiles([file])} onLocal={()=>fileInput.current?.click()} allowLink linkUrl={sourceUrl||caption.match(/https:\/\/[^\s<>"']+/)?.[0]||""}/>}
+              {brandId&&<CloudFilePicker key={brandId} initialProvider={initialProvider} brandId={brandId} driveConfig={driveConfig} dropboxConfig={dropboxConfig} oneDriveConfig={oneDriveConfig} types={["image/jpeg","image/png","image/webp","video/mp4","video/quicktime","video/webm"]} maxBytes={3_900_000} disabled={loading||isScheduled||Boolean(historicalPost)||publicationSubmitted.current} onAsset={attachLibraryAsset} onFile={file=>uploadFiles([file])} onLocal={()=>fileInput.current?.click()} allowLink={!detectedLink} linkUrl={detectedLink}/>}
               <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" multiple hidden onChange={(e) => uploadFiles(e.target.files)} />
               {media.length > 0 && (
                 <div className="flex gap-2 overflow-x-auto rounded-2xl border border-white/[0.08] bg-black/10 p-2">
