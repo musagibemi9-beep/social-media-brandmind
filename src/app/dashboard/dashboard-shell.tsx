@@ -6,7 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { resolveAccountScope, visibleSocialAccounts } from "@/lib/social/brand-account-scope";
-import {prioritizeTools} from "@/lib/workspaces/experience-profile";
+import {prioritizeTools,focusedNavigation,profileGoals,profileRole} from "@/lib/workspaces/experience-profile";
 
 type Account = {
   id: string;
@@ -26,6 +26,7 @@ type DashboardShellProps = {
   email: string;
   accounts: Account[];
   preferenceRole?:unknown;
+  preferenceGoals?:unknown;
 };
 
 const mainNavigation = [
@@ -106,7 +107,8 @@ export default function DashboardShell({
   email,
   accounts,
   preferenceRole,
-}: DashboardShellProps) {
+  preferenceGoals,
+}: DashboardShellProps {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -126,9 +128,12 @@ export default function DashboardShell({
   const activeWorkspaceName = accountScope.workspace?.name ?? workspaceName;
   const visibleAccounts = visibleSocialAccounts(accounts, accountScope);
   const accountsUrl = accountScope.accountsHref;
-  const contextNavigation = mainNavigation;
-  const orderedTools=prioritizeTools(advancedNavigation,preferenceRole);
-  const toolGroups=[{name:"Creative studios",labels:["Plan Studio","Design Studio","Library"]},{name:"Brand & customers",labels:["Brands","Brand Intelligence","CRM"]},{name:"Publishing records",labels:["Social history","Publishing recovery"]},{name:"Intelligence & access",labels:["AI Agents","Usage & extensions"]}].map(group=>({name:group.name,items:orderedTools.filter(item=>group.labels.includes(item.label))}));
+  const developerNavigation={label:"Developer settings",href:"/dashboard/settings?view=developer",icon:"settings"};
+  const navigationCatalog=[...mainNavigation,...advancedNavigation,...workspaceNavigation,developerNavigation];
+  const contextNavigation = profileRole(preferenceRole)||profileGoals(preferenceGoals).length?focusedNavigation(navigationCatalog,preferenceRole,preferenceGoals):mainNavigation;
+  const primaryLabels=new Set(contextNavigation.map(item=>item.label));
+  const orderedTools=prioritizeTools([...mainNavigation.filter(item=>!primaryLabels.has(item.label)),...advancedNavigation.filter(item=>!primaryLabels.has(item.label)),developerNavigation].filter(item=>!primaryLabels.has(item.label)),preferenceRole);
+  const toolGroups=[{name:"Creative studios",labels:["Create","Plan Studio","Design Studio","Library"]},{name:"Brand & customers",labels:["Brands","Brand Intelligence","CRM","Inbox"]},{name:"Publishing & insights",labels:["Publish","Insights","Social history","Publishing recovery"]},{name:"Intelligence & access",labels:["AI Agents","Usage & extensions","Developer settings"]}].map(group=>({name:group.name,items:orderedTools.filter(item=>group.labels.includes(item.label))})).filter(group=>group.items.length);
   const channelNavigation={label:"Social accounts",href:accountsUrl,icon:"accounts"};
 
   // Keep the containing navigation group discoverable on direct links and
@@ -230,7 +235,7 @@ export default function DashboardShell({
     category: platformLabel(account.platform),
     keywords: `${account.platform} ${account.username ?? ""} ${account.account_name ?? ""} social account channel`,
   }));
-  const pageSearch = [...contextNavigation, channelNavigation, ...advancedNavigation, ...workspaceNavigation].map((item) => ({
+  const pageSearch = [...navigationCatalog, channelNavigation].map((item) => ({
     label: item.label,
     href: item.href,
     icon: item.label,
@@ -298,7 +303,7 @@ export default function DashboardShell({
             <div className="mt-4">
               <SectionLabel>Settings</SectionLabel>
               <div className="mt-2 space-y-1">
-                {workspaceNavigation.map((item) => (
+                {workspaceNavigation.filter(item=>!primaryLabels.has(item.label)).map((item) => (
                   <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} compact />
                 ))}
               </div>
@@ -438,7 +443,7 @@ export default function DashboardShell({
             <nav className="bm-scrollbar flex-1 overflow-y-auto px-4 py-5">
               <NewActions key={pathname+activeWorkspaceId} accountsUrl={accountsUrl} onNavigate={closeMobile}/><NavGroup>{contextNavigation.map((item) => <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} onClick={closeMobile} />)}</NavGroup><details className="mt-3 px-2" open={moreOpen} onToggle={(event)=>setMoreOpen(event.currentTarget.open)}><summary className="cursor-pointer rounded-xl px-3 py-2 text-xs text-white/70">Studios & tools</summary><div className="ar-dock-tool-groups">{toolGroups.map(group=><details key={group.name} className="ar-dock-tool-group" open={group.items.some(item=>isActive(pathname,item.href))||undefined}><summary>{group.name}</summary>{group.items.map(item=><NavItem key={item.href} {...item} active={isActive(pathname,item.href)} onClick={closeMobile}/>)}</details>)}</div></details>
               <ChannelLinks accounts={visibleAccounts} accountsUrl={accountsUrl} onNavigate={closeMobile}/>
-              <div className="mt-7"><SectionLabel>Settings</SectionLabel><div className="mt-2 space-y-1">{workspaceNavigation.map((item) => <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} compact onClick={closeMobile} />)}</div></div>
+              <div className="mt-7"><SectionLabel>Settings</SectionLabel><div className="mt-2 space-y-1">{workspaceNavigation.filter(item=>!primaryLabels.has(item.label)).map((item) => <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} compact onClick={closeMobile} />)}</div></div>
             </nav>
             <div className="border-t border-white/[0.07] p-4"><p className="truncate text-xs text-white/45">{email}</p><form action="/auth/signout" method="post" className="mt-3"><button type="submit" className="w-full rounded-xl border border-white/10 px-3 py-2 text-sm font-semibold text-white/70">Sign out</button></form></div>
           </aside>
@@ -450,6 +455,7 @@ export default function DashboardShell({
 
 function NavSymbol({ name }: { name: string }) {
   if(name==="Home")name="Overview";if(name==="Publish")name="Calendar";if(name==="Insights")name="Analytics";if(name==="Publishing recovery")name="Publishing";if(name==="Inbox")return <AppIcon name="message-circle"/>;
+  if(name==="Developer settings")name="Settings";
   if(name==="CRM")return <AppIcon name="users"/>;
   if(name==="Social history")return <AppIcon name="layout-grid"/>;
   const common = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
