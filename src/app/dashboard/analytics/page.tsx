@@ -16,15 +16,16 @@ type LearningEvent = { event_type: string; feedback_text: string | null; metadat
 const platformMark = (platform: string) => ({ instagram: "◎", facebook: "f", linkedin: "in", tiktok: "♪", x: "𝕏", bluesky: "✦", pinterest: "P" }[platform] ?? "•");
 const palette = ["#8b5cf6", "#06b6d4", "#f97316", "#ec4899", "#84cc16", "#f59e0b", "#3b82f6"];
 
-export default async function AnalyticsPage({ searchParams }: { searchParams: Promise<{ brand?: string }> }) {
+export default async function AnalyticsPage({ searchParams }: { searchParams: Promise<{ brand?: string;period?:string }> }) {
   const params = await searchParams;
+  const period=params.period==="7"?7:params.period==="30"?30:90;
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   if (!claims?.claims?.sub) return <main className="p-8">Authentication required.</main>;
 
   const workspaces = await listMyWorkspacesAndBrands();
   const activeWorkspace = await getActiveWorkspace(workspaces);
-  const availableBrands = activeWorkspace?.brands ?? [];
+  const availableBrands = (activeWorkspace?.brands ?? []).filter(brand=>brand.status!=="archived");
   const selectedBrand = availableBrands.find((brand) => brand.id === params.brand) ?? availableBrands[0] ?? null;
   const brandIds = selectedBrand ? [selectedBrand.id] : [];
   const [{ data: items, error }, { data: rawAccounts }, { data: learningRows }] = await Promise.all([
@@ -59,9 +60,9 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   const providerBackendConfigured = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
   const providerResults = providerBackendConfigured
     ? await Promise.allSettled([
-        getLatestSocialPerformance({ brandIds, days: 90 }),
+        getLatestSocialPerformance({ brandIds, days: period }),
         getSocialAnalyticsHealth({ brandIds }),
-        getTopContentPerformance({ brandIds, days: 90, limit: 6 }),
+        getTopContentPerformance({ brandIds, days: period, limit: 6 }),
         getBlueskyFollowerTrends({ brandIds, days: 30 }),
       ] as const)
     : null;
@@ -73,7 +74,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
     summary:{ready:0,permissionRequired:0,error:0,unsupported:0,unchecked:0},accounts:[],
   };
   const blankIntelligence: Awaited<ReturnType<typeof getTopContentPerformance>> = {
-    periodDays:90,measuredPosts:0,topByEngagements:[],topByReach:[],topByVideoViews:[],
+    periodDays:period,measuredPosts:0,topByEngagements:[],topByReach:[],topByVideoViews:[],
   };
   const performance = providerResults?.[0]?.status === "fulfilled" ? providerResults[0].value : blankPerformance;
   const analyticsHealth = providerResults?.[1]?.status === "fulfilled" ? providerResults[1].value : blankHealth;
@@ -150,6 +151,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   });
   const maxActivity = Math.max(1, ...weeklyActivity.map((day) => day.created + day.sent));
   const performanceEngagements = performance.totals.likes + performance.totals.comments + performance.totals.shares + performance.totals.saves + performance.totals.clicks;
+  const measuredField=(field:string)=>performance.latest.some(row=>typeof row[field]==="number"&&Number.isFinite(row[field])&&Number(row[field])>=0);
   const compactNumber = (value: number) => new Intl.NumberFormat("en", { notation: value >= 10000 ? "compact" : "standard", maximumFractionDigits: 1 }).format(value);
 
   return (
@@ -166,13 +168,14 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         {availableBrands.length>1 && (
           <nav className="mt-3 flex flex-wrap items-center gap-2" aria-label="Select analytics brand">
             {availableBrands.map(brand=>(
-              <Link key={brand.id} href={"/dashboard/analytics?brand="+encodeURIComponent(brand.id)}
+              <Link key={brand.id} href={"/dashboard/analytics?brand="+encodeURIComponent(brand.id)+"&period="+period}
                 aria-current={brand.id===selectedBrand?.id?"page":undefined}
                 className={`rounded-md border px-3 py-1.5 text-xs font-medium ${brand.id===selectedBrand?.id?"border-blue-300 bg-blue-50 text-blue-900":"border-slate-200 bg-white text-slate-600 hover:border-slate-300"}`}>{brand.name}</Link>
             ))}
           </nav>
         )}
 
+        <nav className="flex flex-wrap items-center gap-2 my-2 text-xs" aria-label="Provider metric snapshot window"><span>Metric snapshots</span>{[7,30,90].map(days=><Link key={days} aria-current={period===days?"page":undefined} className={period===days?"rounded border border-[#0F52BA] bg-[#0F52BA] text-white px-2 py-1":"rounded border px-2 py-1"} href={"/dashboard/analytics?"+new URLSearchParams({period:String(days),...(selectedBrand?{brand:selectedBrand.id}:{})}).toString()}>{days} days</Link>)}<span>Latest measured values, not gains within the period.</span></nav>
         {providerAnalyticsUnavailable && (
           <div className="bm-analytics-service-status" role="status">
             <strong>Provider metrics temporarily unavailable</strong>
@@ -183,17 +186,17 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         {error && <div className="bm-analytics-error" role="alert">Some workspace content could not be loaded. Your other analytics remain accessible.</div>}
         <>
           <section className="bm-analytics-metrics" aria-label="Content overview">
-            <MetricCard label="Posts" value={all.length} detail="Across this workspace" tone="violet" icon="✳" />
+            <MetricCard label="Posts" value={all.length} detail="For selected brand" tone="violet" icon="✳" />
             <MetricCard label="Drafts" value={count("draft")} detail="Unpublished drafts" tone="orange" icon="✎" />
             <MetricCard label="Scheduled" value={count("scheduled")} detail="Waiting in the queue" tone="cyan" icon="◷" />
             <MetricCard label="Published" value={count("published")} detail={`${publishedThisMonth} published this month`} tone="green" icon="↗" />
           </section>
 
           <section className="bm-analytics-metrics" aria-label="Real social performance">
-            <MetricCard label="Reach" value={performance.postsWithMetrics ? compactNumber(performance.totals.reach) : "N/A"} detail={performance.postsWithMetrics ? `${performance.postsWithMetrics} posts measured` : "No supported synced data"} tone="cyan" icon="◎" />
-            <MetricCard label="Impressions" value={performance.postsWithMetrics ? compactNumber(performance.totals.impressions) : "N/A"} detail={performance.lastSyncedAt ? `Updated ${new Date(performance.lastSyncedAt).toLocaleDateString("en-UG")}` : "Unavailable until provider sync"} tone="violet" icon="◉" />
-            <MetricCard label="Engagements" value={performance.postsWithMetrics ? compactNumber(performanceEngagements) : "N/A"} detail={performance.engagementRate !== null ? `${performance.engagementRate}% engagement rate` : "Awaiting supported metrics"} tone="orange" icon="↗" />
-            <MetricCard label="Video views" value={performance.postsWithMetrics ? compactNumber(performance.totals.videoViews) : "N/A"} detail="Supported published media only" tone="green" icon="▶" />
+            <MetricCard label="Reach" value={measuredField("reach") ? compactNumber(performance.totals.reach) : "N/A"} detail={performance.postsWithMetrics ? `${performance.postsWithMetrics} posts measured` : "No supported synced data"} tone="cyan" icon="◎" />
+            <MetricCard label="Impressions" value={measuredField("impressions") ? compactNumber(performance.totals.impressions) : "N/A"} detail={performance.lastSyncedAt ? `Updated ${new Date(performance.lastSyncedAt).toLocaleDateString("en-UG")}` : "Unavailable until provider sync"} tone="violet" icon="◉" />
+            <MetricCard label="Engagements" value={["likes","comments","shares","saves","clicks"].some(measuredField) ? compactNumber(performanceEngagements) : "N/A"} detail={performance.engagementRate !== null ? `${performance.engagementRate}% engagement rate` : "Awaiting supported metrics"} tone="orange" icon="↗" />
+            <MetricCard label="Video views" value={measuredField("video_views") ? compactNumber(performance.totals.videoViews) : "N/A"} detail="Supported published media only" tone="green" icon="▶" />
           </section>
 
           <section className="bm-analytics-panel mt-5" aria-label="Imported social performance">
@@ -296,7 +299,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
               <div>
                 
                 <h2>Top content performance</h2>
-                <p>Ranked from real synced provider engagement—not guesses or placeholder scores.</p>
+                <p>Ranked from synced provider engagement within the selected snapshot window.</p>
               </div>
               <span className="bm-count-pill">{performanceIntelligence.measuredPosts} measured</span>
             </div>
