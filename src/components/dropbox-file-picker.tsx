@@ -1,4 +1,5 @@
 "use client";
+import MediaSourceIcon from "./media-source-icon";
 import {useEffect,useRef,useState} from "react";
 export type DropboxPickerConfig={appKey:string};
 type Chosen={name?:string;link?:string;bytes?:number};
@@ -50,5 +51,5 @@ export default function DropboxFilePicker({config,types,maxBytes,onFile,disabled
    try{const file=await receive(files[0],types,maxBytes,controller.signal);if(!mounted.current||controller.signal.aborted)return;if(blocked.current){finish("Editor is busy. Select the file again.");return;}await handler.current(file);finish("File handed to the editor. Check the editor status.");}catch{finish("Direct download unavailable. Download from Dropbox and upload manually.");}finally{clearTimeout(timer);}
   }});}catch{finish("Dropbox chooser could not open.");}
  }
- return <div><button type="button" className={className??"rounded-md border px-3 py-2 text-sm font-semibold"} disabled={disabled||busy} onClick={()=>ready?choose():void prepare()}>{busy?"Dropbox…":ready?"Select from Dropbox":"Connect Dropbox"}</button>{status&&<p role="status" className="mt-1 text-xs">{status}</p>}</div>;
+ return <div><button type="button" className={"ar-media-provider-button "+(className??"rounded-md border px-3 py-2 text-sm font-semibold")} disabled={disabled||busy} onClick={()=>ready?choose():void prepare()} title={ready?"Select file from Dropbox":"Connect Dropbox"} aria-label={ready?"Select file from Dropbox":"Connect Dropbox"}><MediaSourceIcon name="dropbox" size={22}/><span>{busy?"…":"Dropbox"}</span></button>{status&&<p role="status" className="mt-1 text-xs">{status}</p>}</div>;
 }
