@@ -16,7 +16,7 @@ const pages={
  channels:{title:"Channels",rows:[["Social accounts","Connect and manage authorized channels","/dashboard/social-accounts"]]},
  usage:{title:"Usage & extensions",rows:[["Current access","View usage and optional extensions","/dashboard/plans"]]},
  identity:{title:"Brand identity",rows:[["Brand Intelligence","Manage approved brand knowledge","/dashboard/intelligence"]]},
- customers:{title:"Customers",rows:[["CRM","Manage customer opportunities","/dashboard/crm"],["Inbox","Review connected conversations","/dashboard/crm/inbox"]]},
+ customers:{title:"Customers",rows:[["CRM","Manage customer opportunities","/dashboard/crm"],["Inbox","Review connected conversations","/dashboard/crm/inbox"],["Saved replies","Create and manage reusable personal reply drafts","/dashboard/settings/replies"]]},
  integrations:{title:"Apps & cloud",rows:[["Integrations","Review available apps and file imports","/dashboard/integrations"]]},
  agents:{title:"AI Agents",rows:[["Connection setup","Choose an authorized external assistant","/dashboard/agents"]]}
 } as const;
