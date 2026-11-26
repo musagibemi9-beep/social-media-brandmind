@@ -7,6 +7,8 @@ function attributes(tag:string){
  return result;
 }
 export function linkImageCandidates(html:string,base:URL,limit=6):URL[]{
+ const maximum=Number.isFinite(limit)?Math.max(0,Math.min(6,Math.trunc(limit))):0;
+ if(!maximum)return [];
  const metadata:string[]=[],images:string[]=[];
  const source=html.slice(0,2_000_000).replace(/<!--[\s\S]*?-->|<script\b[\s\S]*?<\/script\s*>|<style\b[\s\S]*?<\/style\s*>/gi,"");
  for(const m of source.matchAll(/<meta\b[^>]{0,4096}>|<img\b[^>]{0,4096}>/gi)){
@@ -22,7 +24,7 @@ export function linkImageCandidates(html:string,base:URL,limit=6):URL[]{
  const out:URL[]=[],seen=new Set<string>();
  for(const raw of [...metadata,...images]){
   if(raw.length>2048)continue;
-  try{const u=new URL(raw,base);u.hash="";if(u.protocol!=="https:"||u.username||u.password||u.port||!u.hostname.includes(".")||seen.has(u.href))continue;seen.add(u.href);out.push(u);if(out.length>=Math.max(0,Math.min(limit,6)))break;}catch{}
+  try{const u=new URL(raw,base);u.hash="";if(u.protocol!=="https:"||u.username||u.password||u.port||!u.hostname.includes(".")||seen.has(u.href))continue;seen.add(u.href);out.push(u);if(out.length>=maximum)break;}catch{}
  }
  return out;
 }
