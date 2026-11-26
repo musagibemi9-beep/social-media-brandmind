@@ -731,7 +731,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
               )}
             </div>
             <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]">
-              {brandId&&<CloudFilePicker key={brandId} brandId={brandId} driveConfig={driveConfig} dropboxConfig={dropboxConfig} oneDriveConfig={oneDriveConfig} types={["image/jpeg","image/png","image/webp","video/mp4","video/quicktime","video/webm"]} maxBytes={3_900_000} disabled={loading||historicalPost||publicationSubmitted.current} onFile={file=>uploadFiles([file])} onLocal={()=>fileInput.current?.click()} allowLink linkUrl={sourceUrl||caption.match(/https:\/\/[^\s<>"']+/)?.[0]||""}/>}
+              {brandId&&<CloudFilePicker key={brandId} brandId={brandId} driveConfig={driveConfig} dropboxConfig={dropboxConfig} oneDriveConfig={oneDriveConfig} types={["image/jpeg","image/png","image/webp","video/mp4","video/quicktime","video/webm"]} maxBytes={3_900_000} disabled={loading||Boolean(historicalPost)||publicationSubmitted.current} onFile={file=>uploadFiles([file])} onLocal={()=>fileInput.current?.click()} allowLink linkUrl={sourceUrl||caption.match(/https:\/\/[^\s<>"']+/)?.[0]||""}/>}
               <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" multiple hidden onChange={(e) => uploadFiles(e.target.files)} />
               {media.length > 0 && (
                 <div className="flex gap-2 overflow-x-auto rounded-2xl border border-white/[0.08] bg-black/10 p-2">
