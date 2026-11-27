@@ -1,5 +1,5 @@
 # ARSTARCOM continuation guide — start here
-Last updated 2026-11-25. This is the living execution record, not a claim of completed features.
+Last updated 2026-11-27. This is the living execution record, not a claim of completed features.
 
 ## How to resume
 Read this file, docs/ARSTARCOM_FREEMIUM_ENTITLEMENTS.md and the latest main commit. Check actual Vercel production and database state before edits. Continue the first unchecked milestone; update this file in the same commit as each completed increment. Preserve earlier decisions. Never mark a milestone complete solely because code exists. Use main/production, no preview-only changes. No new paid infrastructure, merchant activation, or automatic publishing of uncertain posts. Keep credentials, private content, account IDs and tokens out of docs.
@@ -198,3 +198,6 @@ Connector attention items now read publication evidence and classify ambiguous f
 
 ## Session 2026-11-26 — organized product redesign
 Canonical UX/product specification: [ARSTARCOM_PRODUCT_MASTER_PLAN.md](./ARSTARCOM_PRODUCT_MASTER_PLAN.md). Consolidates all 43 user-supplied Buffer screenshots and approved ARSTARCOM strategic direction, preserves free-first model, prior release gates and motion identity, defines W01–W15 build and separate acceptance/refinement passes. Started W01/W02/W03/W13 (shared neutral tokens, compact sidebar/New menu and scoped channels, optional profile/preferences and role-based tool ordering, grouped settings); W03 regression cases added but not run. Existing provider and billing gates remain; no external actions or new expenses. Production READY on 885b690 at last check, new batch queued. Next implementation: verify full latest build; refine shell/onboarding/settings with authenticated screenshots; then W04 home, W05 create, W06 composer, W07 media, W08 publish and remaining streams in canonical order. Do not call incomplete work complete.
+
+## 2026-11-27 — onboarding connection entry
+Verified Vercel reported READY for S01–S05 merge d63f65e and subsequent production commit 43e9884. Supabase reported ACTIVE_HEALTHY and row-level security enabled on arstar_usage_reservations. Added a compact Connect social accounts link to the welcome screen in d56c0a7, pointing to the same channel manager as the dashboard. Authenticated first-run navigation, empty-brand recovery, Instagram authorization and LinkedIn Page selection still need end-to-end verification. Continue W01–W03 acceptance before advancing W04.
