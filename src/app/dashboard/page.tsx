@@ -1,5 +1,6 @@
 import {redirect} from "next/navigation";
 import Link from "next/link";
+import PlanUsageMeter from "@/components/billing/plan-usage-meter";
 import PostCardMedia from "@/components/post-card-media";
 import {POST_TEMPLATES} from "@/lib/content/create-hub";
 import SocialPlatformIcon from "@/components/social-platform-icon";
@@ -36,6 +37,13 @@ export default async function DashboardPage(){
   supabase.from("content_targets").select("id,content_items!inner(brand_id)",{count:"exact",head:true}).in("content_items.brand_id",ids).eq("status","queued").lt("scheduled_at",iso)
  ]):[empty,empty,empty,zero,zero,zero,zero,zero,zero] as const;
  const accounts=accountsResult.data??[],connected=accounts.filter(a=>a.status==="connected"&&a.metadata?.brandmindArchived!==true);
+ const monthStart=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),1)).toISOString();
+ const monthEnd=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+1,1)).toISOString();
+ const [planRecord,publicationRecord]=activeWorkspace&&brands.length?await Promise.all([
+  supabase.from("brandmind_workspace_subscriptions").select("plan_key").eq("workspace_id",activeWorkspace.id).maybeSingle(),
+  supabase.from("arstar_publication_usage").select("target_id",{count:"exact",head:true}).eq("workspace_id",activeWorkspace.id).gte("published_at",monthStart).lt("published_at",monthEnd)
+ ]):[{data:null,error:null},{count:null,error:null}] as const;
+ const planName=planRecord.error?"Access unavailable":!planRecord.data||planRecord.data.plan_key==="free"?"Free access":planRecord.data.plan_key==="creator"?"Existing Creator access":planRecord.data.plan_key==="studio"?"Existing Studio access":"Existing access";
  const accountMap=new Map(accounts.map(a=>[a.id,a])),brandMap=new Map(brands.map(b=>[b.id,b.name]));
  const drafts=countValue(draftTotal),queued=countValue(queuedTotal),weekly=countValue(weeklyTotal),uncertain=countValue(uncertainResult),failed=countValue(failedResult),overdue=countValue(overdueResult);
  const recoveryUnknown=[uncertain,failed,overdue].some(v=>v===null);
@@ -73,6 +81,7 @@ export default async function DashboardPage(){
  <header className="bm-oh-heading"><div><h1>{brands.length?greeting:"Welcome to ARSTARCOM"}</h1><p>{day}{activeWorkspace&&brands.length?" · "+activeWorkspace.name:""}</p></div>{!brands.length&&<Link className="bm-oh-primary" href="/dashboard/brands?setup=1">Create brand</Link>}</header>
  {(!brands.length||(!accountsResult.error&&!connected.length))&&<section className="ar-home-section"><div className="ar-home-section-heading"><h2>First steps</h2><Link href="/dashboard/settings?view=preferences">Preferences</Link></div><div className="ar-home-tools">{steps.map(s=><Link className="ar-home-card" key={s.title} href={s.href}><strong>{s.title}{s.done===true?" ✓":""}</strong><small>{s.description}</small><span>{s.action}</span></Link>)}</div></section>}
  {brands.length>0&&<><section className="ar-home-action-strip" aria-label="Next actions"><Link href="/dashboard/onboarding?mode=edit&step=goals"><strong>Your objectives</strong><small>{recommendations.length?recommendations.length+" selected":"Choose your focus"}</small></Link><Link href="/dashboard/analytics"><strong>Performance</strong><small>Review your free insights</small></Link><Link href="/dashboard/calendar"><strong>Upcoming</strong><small>{queued===null?"Unavailable":queued+" destinations"}</small></Link></section>
+ <section className="ar-home-section" aria-label="Plan usage"><div className="ar-home-section-heading"><h2>Plan usage</h2><small>Monthly recorded activity</small><Link href="/dashboard/plans">Plans</Link></div><PlanUsageMeter state={{planName,usage:{publications:publicationRecord.error?null:publicationRecord.count,ai_actions:null}}} metrics={["publications","ai_actions"]}/></section>
  <section className="ar-home-section"><div className="ar-home-section-heading"><h2>Weekly pulse</h2><small>Publications: past 7 days · other counts: current</small><Link href="/dashboard/analytics">Insights</Link></div><div className="ar-home-metrics">{[{label:"Publications",value:weekly,href:"/dashboard/social-history"},{label:"Channels",value:accountsResult.error?null:connected.length,href:"/dashboard/social-accounts"},{label:"Drafts",value:drafts,href:"/dashboard/content?status=draft"},{label:"Scheduled",value:queued,href:"/dashboard/calendar"}].map(m=><Link className="ar-home-card" key={m.label} href={m.href}><small>{m.label}</small><strong className="ar-home-number">{m.value??"—"}</strong>{m.value===null&&<small>Unavailable</small>}</Link>)}</div></section>
  {needsRecovery&&<div className="ar-home-notice" role="status"><span>{recoveryUnknown?"Publishing status unavailable.":uncertain+" uncertain · "+failed+" failed · "+overdue+" overdue destinations"}</span><Link href="/dashboard/publishing/recovery">Review publishing</Link></div>}
  <section className="ar-home-section"><div className="ar-home-section-heading"><h2>Latest drafts <small>· {drafts??"—"} saved</small></h2><Link href="/dashboard/content?status=draft">All drafts</Link></div>{draftsResult.error?<p role="alert">Drafts unavailable.</p>:draftsResult.data?.length?<div className="ar-home-drafts">{draftsResult.data.map(item=><Link key={item.id} href={"/dashboard/content-studio?contentId="+encodeURIComponent(item.id)} className="ar-home-card ar-home-draft"><div><small>{brandMap.get(item.brand_id)??"Brand"} · {dateLabel(item.updated_at)}</small><strong>{item.title||"Untitled draft"}</strong><p>{item.caption||"No caption"}</p></div><div className="ar-home-thumb"><PostCardMedia media={item.media_urls}/></div></Link>)}</div>:<div className="ar-home-card"><p>No saved drafts yet.</p><Link href="/dashboard/content-studio">Create a post</Link></div>}</section>
