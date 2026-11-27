@@ -8,8 +8,8 @@ function Attachment({src}:{src:string}){
  return <img src={src} alt="Post attachment" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={()=>setFailed(true)}/>;
 }
 export default function PostCardMedia({media}:{media:unknown}){
- const files=Array.isArray(media)?media.filter((value):value is string=>typeof value==="string"&&/^https?:\\/\\//i.test(value)):[];
+ const files=Array.isArray(media)?media.filter((value):value is string=>typeof value==="string"&&(value.toLowerCase().startsWith("https://")||value.toLowerCase().startsWith("http://"))):[];
  if(!files.length)return null;
- const first=files[0];const video=/\\.(mp4|mov|webm)(?:[?#]|$)/i.test(first);
+ const first=files[0];const video=/\.(mp4|mov|webm)(?:[?#]|$)/i.test(first);
  return <div className="ar-post-card-media">{video?<div className="ar-video-label" aria-label="Video attachment">Video</div>:<Attachment key={first} src={first}/>}{files.length>1&&<span className="ar-post-media-count">+{files.length-1}</span>}</div>;
 }
