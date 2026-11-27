@@ -667,7 +667,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
         </header>
 
         <div className="bm-studio-flow mt-6 space-y-4">
-          <div className="bm-compose-grid">
+          <div className="bm-compose-grid ar-creative-compose-grid">
           <section className="bm-compose-editor rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-5 shadow-[0_18px_55px_rgba(0,0,0,.14)] sm:p-7">
             <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
               <div>
@@ -702,8 +702,8 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
             />
             {brandId&&detectedLink&&!isScheduled&&!historicalPost&&<LinkMediaPicker key={brandId+":"+detectedLink} brandId={brandId} suggestedUrl={detectedLink} inline disabled={loading||publicationSubmitted.current} onFile={file=>uploadFiles([file])}/>}
             <div className="mt-3">
-              <label className="mb-1.5 block text-[11px] font-semibold text-white/45">Hashtags</label>
-              <input value={hashtags} onChange={(e) => setHashtags(e.target.value)} placeholder="#yourbrand #campaign" className="w-full rounded-xl border border-white/[0.08] bg-black/10 px-3 py-2.5 text-xs text-white outline-none" />
+              <label htmlFor="composer-hashtags" className="mb-1.5 block text-[11px] font-semibold text-white/45">Hashtags</label>
+              <input id="composer-hashtags" value={hashtags} onChange={(e) => setHashtags(e.target.value)} placeholder="#yourbrand #campaign" className="w-full rounded-xl border border-white/[0.08] bg-black/10 px-3 py-2.5 text-xs text-white outline-none" />
             </div>
             <div className="mt-2 flex items-center justify-between gap-3 text-[11px]">
               <span className={blueskyCaptionTooLong ? "text-red-300" : "text-white/25"}>
@@ -739,15 +739,15 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
                   ))}                </div>
               )}
             </div>
-            <div className="bm-composer-actions mt-4 flex flex-wrap gap-2 border-t border-violet-100 pt-4">
-              <button type="button" onClick={() => setFlowStep("accounts")} disabled={loading||publicationSubmitted.current} className="bm-action-primary rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-zinc-950">Publish now →</button>
-              <button type="button" onClick={() => setFlowStep("schedule")} disabled={loading||publicationSubmitted.current} className="rounded-xl border border-violet-200 bg-violet-50 px-4 py-2.5 text-xs font-bold text-violet-800">Schedule ◷</button>
+            <div className="bm-composer-actions ar-creative-composer-actions mt-4 flex flex-wrap gap-2 border-t border-violet-100 pt-4">
+              <button type="button" onClick={() => setFlowStep("accounts")} disabled={loading||publicationSubmitted.current} className="bm-action-primary rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-zinc-950">Review &amp; publish</button>
+              <button type="button" onClick={() => setFlowStep("schedule")} disabled={loading||publicationSubmitted.current} className="rounded-xl border border-violet-200 bg-violet-50 px-4 py-2.5 text-xs font-bold text-violet-800">Schedule</button>
               <button type="button" onClick={saveDraft} disabled={loading||isScheduled||publicationSubmitted.current} className="rounded-xl border border-violet-100 bg-white px-4 py-2.5 text-xs font-semibold text-[#6f6d86] disabled:opacity-50">Save draft</button>
             </div>
           </section>
 
           <aside className="bm-compose-preview ar-composer-side rounded-2xl border border-violet-100 bg-white px-4 py-3" aria-label="Post tools">
-            <div className="ar-composer-tabs" role="group" aria-label="Composer panel">{(["templates","ai","preview"] as const).map(panel=><button key={panel} type="button" aria-pressed={sidePanel===panel} onClick={()=>setSidePanel(panel)}>{panel==="ai"?"AI Assistant":panel==="templates"?"Templates":"Preview"}</button>)}</div>
+            <div className="ar-composer-tabs" role="group" aria-label="Composer panel">{(["preview","templates","ai"] as const).map(panel=><button key={panel} type="button" aria-pressed={sidePanel===panel} onClick={()=>setSidePanel(panel)}>{panel==="ai"?"AI Assistant":panel==="templates"?"Templates":"Preview"}</button>)}</div>
             {sidePanel==="templates"&&<div className="ar-composer-template-panel"><h2>Explore templates</h2><input value={templateQuery} onChange={e=>setTemplateQuery(e.target.value)} aria-label="Search templates" placeholder="Search templates" maxLength={100}/>{POST_TEMPLATES.filter(t=>(t.name+" "+t.category).toLowerCase().includes(templateQuery.toLowerCase())).map(t=><article key={t.id}><small>{t.category}</small><h3>{t.name}</h3><p>{t.body}</p><button type="button" disabled={loading||isScheduled||publicationSubmitted.current} onClick={()=>applyTemplate(t)}>Use template</button></article>)}<Link href="/dashboard/create?tab=templates">Explore all templates</Link></div>}
             {sidePanel==="ai" && (
               <div className="ar-composer-assistant">
