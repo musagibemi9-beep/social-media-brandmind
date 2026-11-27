@@ -1,0 +1,28 @@
+/* Plan usage meter. Scoped to .ar-usage-*; uses workspace tokens with light fallbacks. */
+
+.ar-usage{--ar-line:var(--ar-ui-line,#E1E5EB);--ar-ink:var(--ar-ui-ink,#15171B);--ar-muted:var(--ar-ui-muted,#626B78);
+  --ar-panel:var(--ar-ui-panel,#fff);--ar-soft:var(--ar-ui-soft,#F8F9FB);--ar-action:var(--ar-ui-action,#0F52BA);
+  padding:14px 16px;border:1px solid var(--ar-line);border-radius:12px;background:var(--ar-panel);color:var(--ar-ink);display:grid;gap:11px}
+.ar-usage.is-compact{padding:11px 13px;gap:9px}
+
+.ar-usage-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.ar-usage-plan{margin:0;display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700}
+.ar-usage-plan em{font-style:normal;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 6px;border-radius:999px;border:1px solid var(--ar-line);color:var(--ar-muted)}
+.ar-usage-link{font-size:11.5px;font-weight:650;color:var(--ar-action);text-decoration:none;white-space:nowrap}
+.ar-usage-link:hover{text-decoration:underline}
+
+.ar-usage-rows{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.ar-usage-row{display:grid;gap:5px}
+.ar-usage-row-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.ar-usage-label{font-size:12px;color:var(--ar-muted)}
+.ar-usage-value{font-size:12px;font-weight:650;font-variant-numeric:tabular-nums}
+.ar-usage-bar{position:relative;height:6px;border-radius:999px;background:var(--ar-soft);overflow:hidden;border:1px solid color-mix(in srgb,var(--ar-line) 55%,transparent)}
+.ar-usage-bar>span{display:block;height:100%;border-radius:999px;background:var(--ar-action);transition:width .3s ease}
+.ar-usage-bar>span[data-over="true"]{background:#c0392b}
+.ar-usage-warn{margin:2px 0 0;font-size:11px;line-height:1.45;color:var(--ar-muted)}
+.ar-usage-warn a{color:var(--ar-action);font-weight:650;text-decoration:none}
+.ar-usage-warn a:hover{text-decoration:underline}
+.ar-usage[data-tone="near"] .ar-usage-bar>span{background:#c98a00}
+.ar-usage[data-tone="over"]{border-color:#f0c2c2}
+
+@media (prefers-reduced-motion:reduce){.ar-usage-bar>span{transition:none}}
