@@ -290,7 +290,7 @@ export default function DashboardShell({
               <details className="ar-expanded-tools ar-disclosure mt-3 px-1" open={advancedNavigation.some(item=>isActive(pathname,item.href)) || undefined}><summary>Studios &amp; tools</summary>
                 
                 <div className="ar-dock-tool-groups">{toolGroups.map(group=><div key={group.name} className="ar-dock-tool-group"><span className="ar-dock-group-label">{group.name}</span>{group.items.map(item=><NavItem key={item.href} {...item} active={isActive(pathname,item.href)} /> )}</div>)}</div>
-              </section>
+              </details>
             </NavGroup>
 
             <div className="mt-4">
