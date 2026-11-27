@@ -632,3 +632,50 @@ body .bm-app.arstar-dashboard[data-theme] :is(.ar-flow-page,.ar-launcher) :focus
 @media(max-width:900px){.ar-flow-columns{grid-template-columns:1fr}.ar-flow-page,.ar-launcher{padding:20px 16px 32px}}
 @media(max-width:600px){.ar-flow-stats,.ar-flow-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr))}.ar-flow-panel{padding:12px}.ar-flow-primary{min-height:44px}.ar-flow-task,.ar-flow-draft{padding-block:14px}.ar-flow-page,.ar-launcher{gap:16px;padding:16px 12px 28px}.ar-launcher-grid{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.ar-flow-page *,.ar-launcher *{animation:none!important;transition:none!important}}
+
+/* Workflow foundation v2 — publishing, insights, engagement and conversion. */
+body .bm-app.arstar-dashboard[data-theme] :is(.bm-calendar-compact,.ar-insights-v2,.ar-crm-compact,.ar-community-flow){color:var(--ar-ui-ink)!important;background:var(--ar-ui-canvas)!important;padding:24px 28px 40px!important}
+body .bm-app.arstar-dashboard[data-theme] :is(.bm-calendar-heading,.bm-report-heading,.ar-crm-compact>div>header){background:transparent!important;border:0!important;box-shadow:none!important;padding:0 0 16px!important;margin:0!important;gap:12px!important}
+body .bm-app.arstar-dashboard[data-theme] :is(.bm-calendar-heading,.bm-report-heading,.ar-crm-compact>div>header,.ar-community-flow .ar-flow-heading) h1{font-family:var(--font-arstar-heading),sans-serif;font-size:26px!important;font-weight:700!important;letter-spacing:-.035em;line-height:1.2!important;color:var(--ar-ui-ink)!important}
+body .bm-app.arstar-dashboard[data-theme] :is(.bm-calendar-heading,.bm-report-heading) p{font-size:13px!important;line-height:1.5!important;color:var(--ar-ui-muted)!important}
+body .bm-app.arstar-dashboard[data-theme] .bm-calendar-create{background:#6500D4!important;color:white!important;min-height:38px!important;border:0!important;border-radius:7px!important}
+body .bm-app.arstar-dashboard[data-theme] :is(.bm-calendar-toolbar,.ar-crm-nav,.ar-community-flow .ar-create-toolbar){display:flex;flex-wrap:wrap;align-items:center;gap:8px!important}
+body .bm-app.arstar-dashboard[data-theme] :is(.bm-calendar-toolbar,.ar-crm-nav,.ar-community-flow .ar-create-toolbar) :is(button,select,a){min-height:34px!important;font-size:13px!important}
+body .bm-app.arstar-dashboard[data-theme] .bm-calendar-views button[aria-pressed="true"],body .bm-app.arstar-dashboard[data-theme] .ar-crm-nav a[aria-current="page"]{background:var(--ar-ui-active)!important;color:var(--ar-ui-link)!important;border-color:transparent!important;box-shadow:none!important}
+body .bm-app.arstar-dashboard[data-theme] .bm-calendar-experience[data-view="agenda"] .bm-calendar-layout{grid-template-columns:minmax(0,1fr)!important;max-width:100%!important}
+body .bm-app.arstar-dashboard[data-theme] .bm-calendar-panel{box-shadow:none!important;border-radius:12px!important;background:var(--ar-ui-panel)!important;border-color:var(--ar-ui-line)!important}
+body .bm-app.arstar-dashboard[data-theme] .bm-calendar-panel h2{font-size:18px!important;line-height:1.3!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-calendar-overview{margin-block:8px}
+body .bm-app.arstar-dashboard[data-theme] .ar-insights-v2 .bm-analytics-inner{max-width:1160px!important;gap:20px!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-insights-v2 .ar-home-section-heading h2{font-size:16px!important;line-height:1.4}
+body .bm-app.arstar-dashboard[data-theme] .ar-insights-v2 .bm-analytics-metrics>div{border:1px solid var(--ar-ui-line)!important;background:var(--ar-ui-panel)!important;border-radius:10px!important;padding:14px!important;box-shadow:none!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-insights-v2 .ar-insights-posts{grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:12px}
+body .bm-app.arstar-dashboard[data-theme] .ar-insights-v2 .ar-insights-post{padding:12px!important;border-radius:10px!important;box-shadow:none!important;background:var(--ar-ui-panel)!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-insights-post p{font-size:13px!important;line-height:1.5}
+body .bm-app.arstar-dashboard[data-theme] .ar-insights-v2 .ar-insights-takeaways{background:transparent;border:0;padding:0;gap:10px}
+.ar-post-media-fallback{display:grid;place-items:center;width:100%;height:100%;min-height:30px;background:var(--ar-ui-soft,#f3f4f6);color:var(--ar-ui-muted,#64748b)}
+.ar-community-feed{padding:0 16px;display:grid;gap:0}
+.ar-community-feed-row{display:grid;grid-template-columns:64px minmax(0,1fr) auto;align-items:center;gap:14px;padding:16px 0;border-bottom:1px solid var(--ar-ui-line)}
+.ar-community-feed-row:last-child{border-bottom:0}
+.ar-community-feed-thumb{width:64px;height:64px;border-radius:8px;display:grid;place-items:center;overflow:hidden;background:var(--ar-ui-soft);color:var(--ar-ui-muted)}
+.ar-community-feed-thumb .ar-post-card-media,.ar-community-feed-thumb img{width:100%!important;height:100%!important;object-fit:cover}
+.ar-community-feed-copy{display:grid;gap:6px;min-width:0}
+.ar-community-feed-copy>small{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;color:var(--ar-ui-muted)}
+.ar-community-feed-copy>strong{font-size:14px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;font-weight:600}
+.ar-community-feed-metrics{display:flex;align-items:center;flex-wrap:wrap;gap:14px;color:var(--ar-ui-muted);font-size:12px}
+.ar-community-feed-metrics span{display:inline-flex;align-items:center;gap:5px}
+.ar-community-review{font-size:13px;font-weight:600;color:var(--ar-ui-link)!important;padding:8px 4px;white-space:nowrap}
+.ar-crm-stage-overview{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.ar-crm-stage-overview>a{display:grid;gap:8px;background:var(--ar-ui-soft);border-radius:7px;padding:12px;color:var(--ar-ui-ink)!important;text-decoration:none!important;min-width:0}
+.ar-crm-stage-overview>a:hover{background:var(--ar-ui-active)}
+.ar-crm-stage-overview small{font-size:12px;color:var(--ar-ui-muted)}
+.ar-crm-stage-overview strong{font-size:23px;font-weight:650;font-variant-numeric:tabular-nums}
+.ar-crm-stage-bar{height:4px;background:var(--ar-ui-line);border-radius:3px;overflow:hidden}
+.ar-crm-stage-bar span{display:block;height:100%;background:var(--ar-ui-link);border-radius:3px}
+body .bm-app.arstar-dashboard[data-theme] .ar-crm-compact .ar-flow-panel h2{font-size:16px!important;color:var(--ar-ui-ink)!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-crm-compact .ar-flow-task strong{font-size:14px!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-crm-compact .ar-crm-metrics>a{padding:14px!important;border-radius:10px!important;box-shadow:none!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-crm-compact .ar-crm-metrics strong{font-size:24px!important;color:var(--ar-ui-ink)!important}
+body .bm-app.arstar-dashboard[data-theme] :is(.bm-calendar-compact,.ar-insights-v2,.ar-crm-compact,.ar-community-flow) :focus-visible{outline:2px solid var(--p1-focus);outline-offset:3px}
+@media(max-width:900px){.ar-crm-stage-overview{grid-template-columns:repeat(3,minmax(0,1fr))}body .bm-app.arstar-dashboard[data-theme] :is(.bm-calendar-compact,.ar-insights-v2,.ar-crm-compact,.ar-community-flow){padding:16px!important}}
+@media(max-width:600px){.ar-community-feed-row{grid-template-columns:48px minmax(0,1fr);gap:10px}.ar-community-feed-thumb{width:48px;height:48px}.ar-community-review{grid-column:2}.ar-community-feed{padding:0 12px}.ar-crm-stage-overview{grid-template-columns:repeat(2,minmax(0,1fr))}}
