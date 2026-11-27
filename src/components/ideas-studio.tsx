@@ -167,7 +167,16 @@ export default function IdeasStudio({workspaceName,workspaceId,brands,standalone
  const redo=()=>{if(!redoStack.length)return;const next=redoStack[redoStack.length-1];setUndoStack(h=>[...h,boards]);setRedoStack(h=>h.slice(0,-1));setBoards(next)};
  const copyCardText=async(id:string)=>{const c=board.cards.find(x=>x.id===id);if(!c)return;try{await navigator.clipboard.writeText(c.title+"\n\n"+c.body)}catch{}};
  const exportMarkdown=()=>{const cardNotes=board.cards.map(c=>"## "+c.title+"\n\n"+c.body+"\n\n- Category: "+c.category+"\n- Field / medium: "+(c.platform||"Not set")+"\n- Date: "+(c.date||"Unscheduled")+"\n- Status: "+c.status+"\n- Priority: "+c.priority+"\n").join("\n");const connectionNotes=board.edges.length?board.edges.map(edge=>"- "+(board.cards.find(c=>c.id===edge.from)?.title||"Unknown card")+" → "+edge.label+" → "+(board.cards.find(c=>c.id===edge.to)?.title||"Unknown card")).join("\n"):"- No explicit connections.";const textBody="# "+board.name+"\n\n"+cardNotes+"\n## Connections between ideas\n\n"+connectionNotes+"\n";const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([textBody],{type:"text/markdown;charset=utf-8"}));a.download=board.name.toLowerCase().replace(/[^a-z0-9]+/g,"-")+".md";a.click();URL.revokeObjectURL(a.href)};
- const fitCanvas=()=>{const viewport=canvasViewportRef.current;const availableWidth=Math.max(320,(viewport?.clientWidth||window.innerWidth)-64);const availableHeight=Math.max(300,(viewport?.clientHeight||window.innerHeight)-64);setZoom(Math.max(20,Math.min(150,Math.floor(Math.min(availableWidth/canvasWidth,availableHeight/canvasHeight)*100))))};
+ const fitCanvas=()=>{
+  const viewport=canvasViewportRef.current;if(!viewport)return;
+  if(!board.cards.length){setZoom(100);viewport.scrollTo({left:0,top:0});return;}
+  const left=Math.min(...board.cards.map(c=>c.x)),top=Math.min(...board.cards.map(c=>c.y));
+  const right=Math.max(...board.cards.map(c=>c.x+objectWidth(c))),bottom=Math.max(...board.cards.map(c=>c.y+objectHeight(c)));
+  const width=Math.max(1,right-left),height=Math.max(1,bottom-top);
+  const next=Math.max(20,Math.min(150,Math.floor(Math.min(Math.max(1,viewport.clientWidth-64)/width,Math.max(1,viewport.clientHeight-64)/height)*100)));
+  setZoom(next);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{if(canvasViewportRef.current!==viewport)return;viewport.scrollTo({left:Math.max(0,(left+right)/2*next/100-viewport.clientWidth/2),top:Math.max(0,(top+bottom)/2*next/100-viewport.clientHeight/2),behavior:"auto"});}));
+ };
  const centerSelectedCard=()=>{if(!selected)return;document.getElementById("plan-card-"+selected)?.scrollIntoView({behavior:"smooth",block:"center",inline:"center"})};
  const toggleBrowserFullscreen=async()=>{try{if(document.fullscreenElement){await document.exitFullscreen()}else{await document.documentElement.requestFullscreen()}}catch{window.alert("Your browser did not allow fullscreen mode. Use the browser’s fullscreen control or try again from the button.")}};
  const toggleBranchCollapsed=(id:string)=>setCollapsedIds(previous=>previous.includes(id)?previous.filter(value=>value!==id):[...previous,id]);
@@ -223,7 +232,7 @@ return <main className={`bm-photex-ideation bm-plan-studio-v4 arstar-plan-studio
   <button onClick={redo} disabled={!redoStack.length} className="bm-plan-tool-button" title="Redo">↷</button>
   <div className="bm-plan-zoom" role="group" aria-label="Canvas zoom controls">
     <button onClick={()=>setZoom(v=>Math.max(20,v-10))} title="Zoom out">−</button>
-    <button onClick={fitCanvas} title="Fit all cards">{zoom}%</button>
+    <button onClick={fitCanvas} title="Fit all cards" aria-label="Fit all cards">Fit · {zoom}%</button>
     <button onClick={()=>setZoom(v=>Math.min(150,v+10))} title="Zoom in">＋</button>
   </div>
   <details className="bm-plan-tools">
@@ -265,7 +274,7 @@ return <main className={`bm-photex-ideation bm-plan-studio-v4 arstar-plan-studio
         <h3>Organize &amp; view</h3>
         <button onClick={autoArrange}>Auto-arrange</button>
         <button onClick={clusterByCategory}>Cluster themes</button>
-        <button onClick={fitCanvas}>Fit canvas</button>
+        <button onClick={fitCanvas}>Fit cards</button>
         <button onClick={centerSelectedCard} disabled={!selected}>Center selection</button>
         <button onClick={()=>setSnapToGrid(v=>!v)}>{snapToGrid?"Snap to grid: On":"Snap to grid: Off"}</button>
         <button onClick={()=>setGridOn(v=>!v)}>{gridOn?"Hide grid dots":"Show grid dots"}</button>
