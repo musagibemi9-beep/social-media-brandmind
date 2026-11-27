@@ -110,15 +110,16 @@ export default async function CalendarPage() {
           </div>
         </div>
         {targetCount!==null&&targetCount>1000&&<p className="text-xs" role="status">Showing the latest 1,000 scheduled destination records of {targetCount}. Older records may be absent. <Link href="/dashboard/content">Browse library</Link></p>}
-        <div aria-label="Publishing overview for loaded destinations" className="bm-calendar-stats bm-calendar-summary mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <details className="ar-settings-content my-2"><summary>Unscheduled drafts ({draftResult.error?"Unavailable":draftResult.count??"—"})</summary>{draftResult.error?<p>Could not load drafts.</p>:draftResult.data?.length?<div className="ar-settings-rows">{draftResult.data.map(d=><Link key={d.id} href={"/dashboard/content-studio?contentId="+encodeURIComponent(d.id)}><span><strong>{d.title||"Untitled draft"}</strong><small>{activeWorkspace?.brands.find(b=>b.id===d.brand_id)?.name??"Brand"}</small></span><span>Open</span></Link>)}</div>:<p>No drafts.</p>}<Link href="/dashboard/content?status=draft">All drafts</Link></details>
+        <details className="ar-flow-secondary ar-calendar-overview"><summary>Publishing overview</summary>        <div aria-label="Publishing overview for loaded destinations" className="bm-calendar-stats bm-calendar-summary mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
           <div className="bm-calendar-stat"><span>Scheduled</span><strong>{new Set(items.filter((item) => item.status === "queued").map((item) => item.content_id)).size}</strong></div>
           <div className="bm-calendar-stat"><span>Published</span><strong>{new Set(items.filter((item) => item.status === "published").map((item) => item.content_id)).size}</strong></div>
           <div className="bm-calendar-stat"><span>Failed</span><strong>{new Set(items.filter((item) => item.status === "failed").map((item) => item.content_id)).size}</strong></div>
           <div className="bm-calendar-stat"><span>Scheduled days</span><strong>{new Set(items.filter((item) => item.scheduled_at && item.status === "queued").map((item) => new Date(item.scheduled_at!).toLocaleDateString("en-CA"))).size}</strong></div>
         </div>
-        <details className="ar-settings-content my-2"><summary>Unscheduled drafts ({draftResult.error?"Unavailable":draftResult.count??"—"})</summary>{draftResult.error?<p>Could not load drafts.</p>:draftResult.data?.length?<div className="ar-settings-rows">{draftResult.data.map(d=><Link key={d.id} href={"/dashboard/content-studio?contentId="+encodeURIComponent(d.id)}><span><strong>{d.title||"Untitled draft"}</strong><small>{activeWorkspace?.brands.find(b=>b.id===d.brand_id)?.name??"Brand"}</small></span><span>Open</span></Link>)}</div>:<p>No drafts.</p>}<Link href="/dashboard/content?status=draft">All drafts</Link></details>
+        </details>
         {error||accountError ? (
-          <div className="mt-6 rounded-2xl border border-red-300/15 bg-red-300/[0.05] p-5 text-sm text-red-200">Unable to load the publishing calendar.</div>
+          <div className="mt-6 rounded-2xl border border-red-300/15 bg-red-300/[0.05] p-5 text-sm text-red-700" role="alert">Unable to load the publishing calendar.</div>
         ) : (
           <CalendarView items={items.sort((a,b)=>(a.scheduled_at??"").localeCompare(b.scheduled_at??""))} brands={(activeWorkspace?.brands ?? []).filter(brand=>brand.status!=="archived").map((brand) => ({ id: brand.id, name: brand.name, websiteUrl: brand.website_url }))} accounts={(socialAccounts ?? []) as CalendarAccount[]} />
         )}
