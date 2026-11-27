@@ -1,4 +1,5 @@
 import Link from "next/link";
+import RecordedPlanUsage from "@/components/recorded-plan-usage";
 import {createClient} from "@/lib/supabase/server";
 import {getActiveWorkspace,listMyWorkspacesAndBrands} from "@/lib/workspaces/workspace-service";
 import {connectionSlots} from "@/lib/billing/plans";
@@ -32,14 +33,15 @@ export default async function PlansPage(){
  <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5" aria-label="Your access">
  <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">Your ARSTARCOM account</h2><span className="rounded-md bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-900">{currentAccess}</span></div>
  <p className="mt-1 text-sm text-slate-600">Core software access does not require a new paid package. Existing allowances are preserved.</p>
- <div className="mt-4 grid gap-3 sm:grid-cols-2">
- <div className="rounded-lg border border-slate-200 p-3"><h3 className="text-sm font-semibold">Social accounts</h3>
- {workspace&&!subs.error&&!accounts.error?<><div className="mt-2 flex justify-between text-sm"><span>Slots used</span><strong>{quota.used} / {quota.limit}</strong></div><div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Social account slots used" aria-valuemin={0} aria-valuemax={quota.limit} aria-valuenow={Math.min(quota.used,quota.limit)}><div className="h-full bg-[#0F52BA]" style={{width:Math.min(100,100*quota.used/quota.limit)+"%"}}/></div></>:<p className="mt-2 text-sm text-slate-600">{workspace?"Usage unavailable":"Create a brand to view capacity."}</p>}
- <Link className="mt-3 inline-block text-xs font-semibold text-[#0F52BA]" href="/dashboard/social-accounts">Manage accounts</Link></div>
- <div className="rounded-lg border border-slate-200 p-3"><h3 className="text-sm font-semibold">Brands</h3><p className="mt-2 text-lg font-bold">{brandIds.length}</p><Link className="mt-2 inline-block text-xs font-semibold text-[#0F52BA]" href="/dashboard/brands">Manage brands</Link></div>
- <div className="rounded-lg border border-slate-200 p-3"><h3 className="text-sm font-semibold">Publications this month (UTC)</h3><p className="mt-2 text-lg font-bold">{monthly.error||monthly.count===null?"Unavailable":monthly.count}</p></div>
- <div className="rounded-lg border border-slate-200 p-3"><h3 className="text-sm font-semibold">Storage and AI usage</h3><p className="mt-2 text-sm text-slate-600">Live totals are not available yet.</p></div>
- </div></section>
+ <div className="mt-3"><RecordedPlanUsage rows={[
+ {key:"accounts",label:"Social accounts",used:workspace&&!subs.error&&!accounts.error?quota.used:null,limit:workspace&&!subs.error&&!accounts.error?quota.limit:undefined,href:"/dashboard/social-accounts",action:"Manage"},
+ {key:"brands",label:"Brands",used:workspace?brandIds.length:null,href:"/dashboard/brands",action:"Manage"},
+ {key:"publications",label:"Publications",used:workspace&&!monthly.error?monthly.count:null,unit:"this month (UTC)"},
+ {key:"ai",label:"AI actions",used:null},
+ {key:"reports",label:"Automated report runs",used:null},
+ {key:"campaigns",label:"Campaigns",used:null},
+ {key:"storage",label:"Storage",used:null}
+ ]}/></div></section>
  <section className="rounded-xl border border-slate-200 p-4 sm:p-5"><h2 className="text-lg font-bold">Your extensions</h2>{extensionResult.error?<p role="alert" className="mt-2 text-sm text-slate-600">Extension records are unavailable.</p>:activeExtensions.length?<div className="mt-3 space-y-2">{activeExtensions.map(g=><div key={g.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 p-3 text-sm"><div><strong>{extensionLabels[g.extension_key]??"Extension"}</strong><p className="text-xs text-slate-600">Recorded units: {g.units} · Expires {new Date(g.expires_at).toLocaleDateString("en-GB",{timeZone:"Africa/Kampala"})}</p></div><span className="text-xs font-medium">Recorded grant</span></div>)}</div>:<p className="mt-2 text-sm text-slate-600">No current extension grants recorded.</p>}<p className="mt-2 text-xs text-slate-600">Purchasing and activation are not available yet. Recorded grants do not alter your existing access until enforcement is verified.</p>{preferred&&<p className="mt-2 text-xs text-slate-600">Previously saved interest: {preferred.key==="custom"?"Negotiated":preferred.name}. This is not an active extension.</p>}</section>
  {suggestions.length>0&&<section className="ar-value-recommendations rounded-lg border border-slate-200 p-3" aria-label="Recommended optional extensions"><div className="flex flex-wrap items-center justify-between gap-2"><h2>Relevant extensions</h2><Link className="text-xs text-[#0F52BA]" href="/dashboard/onboarding?step=goals">Edit objectives</Link></div><p className="mt-1 text-xs text-slate-600">Based on your saved preferences. Optional, planned capabilities; no purchase required or available yet.</p><div className="mt-2 grid gap-2 sm:grid-cols-2">{suggestions.map(item=><article key={item.key} className="rounded-md border border-slate-200 p-2"><small className="text-xs text-slate-600">{item.category}</small><h3 className="text-sm font-semibold">{item.name}</h3><p className="mt-1 text-xs">{item.benefit}</p></article>)}</div></section>}
  <section aria-label="Free core software" className="rounded-xl border border-slate-200 p-4 sm:p-5">
