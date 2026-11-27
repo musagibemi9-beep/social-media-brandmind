@@ -1,5 +1,5 @@
 import Link from "next/link";
-import RecordedPlanUsage from "@/components/recorded-plan-usage";
+import PlanUsageMeter from "@/components/billing/plan-usage-meter";
 import {createClient} from "@/lib/supabase/server";
 import {getActiveWorkspace,listMyWorkspacesAndBrands} from "@/lib/workspaces/workspace-service";
 import {connectionSlots} from "@/lib/billing/plans";
@@ -33,15 +33,7 @@ export default async function PlansPage(){
  <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5" aria-label="Your access">
  <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">Your ARSTARCOM account</h2><span className="rounded-md bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-900">{currentAccess}</span></div>
  <p className="mt-1 text-sm text-slate-600">Core software access does not require a new paid package. Existing allowances are preserved.</p>
- <div className="mt-3"><RecordedPlanUsage rows={[
- {key:"accounts",label:"Social accounts",used:workspace&&!subs.error&&!accounts.error?quota.used:null,limit:workspace&&!subs.error&&!accounts.error?quota.limit:undefined,href:"/dashboard/social-accounts",action:"Manage"},
- {key:"brands",label:"Brands",used:workspace?brandIds.length:null,href:"/dashboard/brands",action:"Manage"},
- {key:"publications",label:"Publications",used:workspace&&!monthly.error?monthly.count:null,unit:"this month (UTC)"},
- {key:"ai",label:"AI actions",used:null},
- {key:"reports",label:"Automated report runs",used:null},
- {key:"campaigns",label:"Campaigns",used:null},
- {key:"storage",label:"Storage",used:null}
- ]}/></div></section>
+ <div className="mt-3"><PlanUsageMeter state={{planName:currentAccess,usage:{accounts:workspace&&!subs.error&&!accounts.error?quota.used:null,brands:workspace?brandIds.length:null,publications:workspace&&!monthly.error?monthly.count:null,ai_actions:null,reports:null,campaigns:null,storage:null},limits:{accounts:workspace&&!subs.error&&!accounts.error?quota.limit:null}}} metrics={["publications","ai_actions","accounts","brands","reports","campaigns","storage"]} compact/></div></section>
  <section className="rounded-xl border border-slate-200 p-4 sm:p-5"><h2 className="text-lg font-bold">Your extensions</h2>{extensionResult.error?<p role="alert" className="mt-2 text-sm text-slate-600">Extension records are unavailable.</p>:activeExtensions.length?<div className="mt-3 space-y-2">{activeExtensions.map(g=><div key={g.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 p-3 text-sm"><div><strong>{extensionLabels[g.extension_key]??"Extension"}</strong><p className="text-xs text-slate-600">Recorded units: {g.units} · Expires {new Date(g.expires_at).toLocaleDateString("en-GB",{timeZone:"Africa/Kampala"})}</p></div><span className="text-xs font-medium">Recorded grant</span></div>)}</div>:<p className="mt-2 text-sm text-slate-600">No current extension grants recorded.</p>}<p className="mt-2 text-xs text-slate-600">Purchasing and activation are not available yet. Recorded grants do not alter your existing access until enforcement is verified.</p>{preferred&&<p className="mt-2 text-xs text-slate-600">Previously saved interest: {preferred.key==="custom"?"Negotiated":preferred.name}. This is not an active extension.</p>}</section>
  {suggestions.length>0&&<section className="ar-value-recommendations rounded-lg border border-slate-200 p-3" aria-label="Recommended optional extensions"><div className="flex flex-wrap items-center justify-between gap-2"><h2>Relevant extensions</h2><Link className="text-xs text-[#0F52BA]" href="/dashboard/onboarding?step=goals">Edit objectives</Link></div><p className="mt-1 text-xs text-slate-600">Based on your saved preferences. Optional, planned capabilities; no purchase required or available yet.</p><div className="mt-2 grid gap-2 sm:grid-cols-2">{suggestions.map(item=><article key={item.key} className="rounded-md border border-slate-200 p-2"><small className="text-xs text-slate-600">{item.category}</small><h3 className="text-sm font-semibold">{item.name}</h3><p className="mt-1 text-xs">{item.benefit}</p></article>)}</div></section>}
  <section aria-label="Free core software" className="rounded-xl border border-slate-200 p-4 sm:p-5">
