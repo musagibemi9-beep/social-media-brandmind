@@ -7,7 +7,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { resolveAccountScope, visibleSocialAccounts } from "@/lib/social/brand-account-scope";
-import {prioritizeTools,focusedNavigation,profileGoals,profileRole} from "@/lib/workspaces/experience-profile";
+import {prioritizeTools} from "@/lib/workspaces/experience-profile";
 
 type Account = {
   id: string;
@@ -109,7 +109,6 @@ export default function DashboardShell({
   email,
   accounts,
   preferenceRole,
-  preferenceGoals,
 }: DashboardShellProps) {
   const pathname = usePathname();
   const router = useRouter();
@@ -131,7 +130,7 @@ export default function DashboardShell({
   const accountsUrl = accountScope.accountsHref;
   const developerNavigation={label:"Developer settings",href:"/dashboard/settings?view=developer",icon:"settings"};
   const navigationCatalog=[...mainNavigation,...advancedNavigation,...workspaceNavigation,developerNavigation];
-  const contextNavigation = profileRole(preferenceRole)||profileGoals(preferenceGoals).length?focusedNavigation(navigationCatalog,preferenceRole,preferenceGoals):mainNavigation;
+  const contextNavigation = mainNavigation;
   const primaryLabels=new Set(contextNavigation.map(item=>item.label));
   const orderedTools=prioritizeTools([...mainNavigation.filter(item=>!primaryLabels.has(item.label)),...advancedNavigation.filter(item=>!primaryLabels.has(item.label)),developerNavigation].filter(item=>!primaryLabels.has(item.label)),preferenceRole);
   const toolGroups=[{name:"Creative studios",labels:["Create","Plan Studio","Design Studio","Library"]},{name:"Brand & customers",labels:["Brands","Brand Intelligence","CRM","Inbox","Community"]},{name:"Publishing & insights",labels:["Publish","Insights","Social history","Publishing recovery"]},{name:"Intelligence & access",labels:["AI Agents","Usage & extensions","Developer settings"]}].map(group=>({name:group.name,items:orderedTools.filter(item=>group.labels.includes(item.label))})).filter(group=>group.items.length);
@@ -288,8 +287,8 @@ export default function DashboardShell({
               ))}
               </div>
               <ChannelLinks key={activeWorkspaceId+":"+accountsUrl} accounts={visibleAccounts} accountsUrl={accountsUrl} brands={workspaces.find(w=>w.id===activeWorkspaceId)?.brands??[]}/>
-              <section className="ar-expanded-tools mt-3 px-1">
-                <SectionLabel>Studios &amp; tools</SectionLabel>
+              <details className="ar-expanded-tools ar-disclosure mt-3 px-1" open={advancedNavigation.some(item=>isActive(pathname,item.href)) || undefined}><summary>Studios &amp; tools</summary>
+                
                 <div className="ar-dock-tool-groups">{toolGroups.map(group=><div key={group.name} className="ar-dock-tool-group"><span className="ar-dock-group-label">{group.name}</span>{group.items.map(item=><NavItem key={item.href} {...item} active={isActive(pathname,item.href)} /> )}</div>)}</div>
               </section>
             </NavGroup>
@@ -435,7 +434,7 @@ export default function DashboardShell({
               <button type="button" onClick={closeMobile} aria-label="Close navigation" className="rounded-xl border border-white/10 px-3 py-2 text-white/60">×</button>
             </div>
             <nav className="bm-scrollbar flex-1 overflow-y-auto px-4 py-5">
-              <NewActions key={pathname+activeWorkspaceId} accountsUrl={accountsUrl} onNavigate={closeMobile}/><NavGroup>{contextNavigation.map((item) => <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} onClick={closeMobile} />)}</NavGroup><section className="ar-expanded-tools mt-3 px-2"><SectionLabel>Studios &amp; tools</SectionLabel><div className="ar-dock-tool-groups">{toolGroups.map(group=><div key={group.name} className="ar-dock-tool-group"><span className="ar-dock-group-label">{group.name}</span>{group.items.map(item=><NavItem key={item.href} {...item} active={isActive(pathname,item.href)} onClick={closeMobile}/> )}</div>)}</div></section>
+              <NewActions key={pathname+activeWorkspaceId} accountsUrl={accountsUrl} onNavigate={closeMobile}/><NavGroup>{contextNavigation.map((item) => <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} onClick={closeMobile} />)}</NavGroup><details className="ar-expanded-tools ar-disclosure mt-3 px-2" open={advancedNavigation.some(item=>isActive(pathname,item.href)) || undefined}><summary>Studios &amp; tools</summary><div className="ar-dock-tool-groups">{toolGroups.map(group=><div key={group.name} className="ar-dock-tool-group"><span className="ar-dock-group-label">{group.name}</span>{group.items.map(item=><NavItem key={item.href} {...item} active={isActive(pathname,item.href)} onClick={closeMobile}/> )}</div>)}</div></details>
               <ChannelLinks key={activeWorkspaceId+":"+accountsUrl} accounts={visibleAccounts} accountsUrl={accountsUrl} brands={workspaces.find(w=>w.id===activeWorkspaceId)?.brands??[]} onNavigate={closeMobile}/>
               <div className="mt-7"><SectionLabel>Settings</SectionLabel><div className="mt-2 space-y-1">{workspaceNavigation.filter(item=>!primaryLabels.has(item.label)).map((item) => <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} compact onClick={closeMobile} />)}</div></div>
             </nav>
