@@ -271,20 +271,21 @@ export default async function ContentLibraryPage({
   const totalPages = Math.max(1, Math.ceil((count ?? 0) / pageSize));
 
   return (
-    <main className="bm-library-page bm-library-compact min-h-[calc(100vh-4.25rem)] bg-[radial-gradient(circle_at_80%_0%,rgba(124,58,237,.08),transparent_30rem)] px-4 py-6 text-white sm:px-6 lg:px-8 lg:py-8">
+    <main className="bm-library-page bm-library-compact ar-creative-library min-h-[calc(100vh-4.25rem)] bg-[radial-gradient(circle_at_80%_0%,rgba(124,58,237,.08),transparent_30rem)] px-4 py-6 text-white sm:px-6 lg:px-8 lg:py-8">
       <div className="mx-auto max-w-[1700px]">
         <header className="flex flex-col gap-5 border-b border-white/[0.07] pb-6 lg:flex-row lg:items-end lg:justify-between">
           <div>
             
-            <h1 className="text-2xl font-semibold tracking-tight">Posts</h1>
-            <p className="bm-library-help">Find, preview, edit or reuse posts within their original brands.</p>
+            <h1 className="text-2xl font-semibold tracking-tight">Content library</h1>
+            <p className="bm-library-help">Find, edit and reuse your content.</p>
             
           </div>
           <div className="flex flex-wrap gap-2">
-            <Link href="/dashboard/publishing/recovery" className="inline-flex items-center rounded-xl border border-amber-200/20 px-4 py-2.5 text-xs font-semibold text-amber-100/85">Publishing issues</Link>
+            <details className="ar-library-checks"><summary>Publishing checks</summary><div><Link href="/dashboard/publishing/recovery" className="inline-flex items-center rounded-xl border border-amber-200/20 px-4 py-2.5 text-xs font-semibold text-amber-100/85">Publishing issues</Link>
             <Link href="/dashboard/publishing/visibility" className="inline-flex items-center rounded-xl border border-cyan-200/20 px-4 py-2.5 text-xs font-semibold text-cyan-100/85">Verify posts</Link>
             <Link href="/dashboard/publishing/certification" className="inline-flex items-center rounded-xl border border-violet-200/20 px-4 py-2.5 text-xs font-semibold text-violet-100/85">Media checks</Link>
-            <Link href="/dashboard/content-studio" className="inline-flex justify-center rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 transition hover:bg-zinc-100">+ New post</Link>
+            </div></details>
+            <Link href="/dashboard/content-studio" className="ar-flow-primary">+ New post</Link>
           </div>
         </header>
 
