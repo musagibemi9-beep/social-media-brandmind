@@ -679,3 +679,53 @@ body .bm-app.arstar-dashboard[data-theme] .ar-crm-compact .ar-crm-metrics strong
 body .bm-app.arstar-dashboard[data-theme] :is(.bm-calendar-compact,.ar-insights-v2,.ar-crm-compact,.ar-community-flow) :focus-visible{outline:2px solid var(--p1-focus);outline-offset:3px}
 @media(max-width:900px){.ar-crm-stage-overview{grid-template-columns:repeat(3,minmax(0,1fr))}body .bm-app.arstar-dashboard[data-theme] :is(.bm-calendar-compact,.ar-insights-v2,.ar-crm-compact,.ar-community-flow){padding:16px!important}}
 @media(max-width:600px){.ar-community-feed-row{grid-template-columns:48px minmax(0,1fr);gap:10px}.ar-community-feed-thumb{width:48px;height:48px}.ar-community-review{grid-column:2}.ar-community-feed{padding:0 12px}.ar-crm-stage-overview{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Workflow foundation v3 — creative workspaces. Keep canvas geometry and export logic intact. */
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-studio-phase2-frame{max-width:1180px!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-studio-phase2-header{padding:12px 16px!important;gap:12px!important;border-radius:10px!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-studio-phase2-header h1{font-size:22px!important;font-weight:700!important;letter-spacing:-.025em!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-studio-phase2-header :is(a,button,select){min-height:34px!important;font-size:12px!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .ar-creative-compose-grid{grid-template-columns:minmax(0,1fr) minmax(270px,340px)!important;gap:14px!important;align-items:start}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer :is(.bm-compose-editor,.bm-compose-preview,.bm-compose-account-step){padding:16px!important;border-radius:10px!important;border-color:var(--ar-ui-line)!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-compose-editor h2{font-size:16px!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-composer-caption{height:clamp(190px,32vh,320px)!important;min-height:190px!important;font-size:14px!important;line-height:1.65!important;padding:12px!important;border-color:var(--ar-ui-line)!important;background:var(--ar-ui-panel)!important;color:var(--ar-ui-ink)!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .ar-composer-channel{min-height:32px!important;font-size:12px!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .ar-composer-tabs button{min-height:34px!important;font-size:12px!important;border:0!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .ar-composer-tabs button[aria-pressed=true]{background:var(--ar-ui-active)!important;color:var(--ar-ui-link)!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .ar-creative-composer-actions button{min-height:38px!important;padding:8px 12px!important;font-size:13px!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .ar-creative-composer-actions .bm-action-primary{background:#6500D4!important;color:#fff!important;border:1px solid #6500D4!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-social-feed-mockup{max-width:300px!important;margin-inline:auto}
+body .bm-app.arstar-dashboard[data-theme] .bm-design-studio .ds-header{background:var(--ar-ui-panel)!important;color:var(--ar-ui-ink)!important;border-bottom:1px solid var(--ar-ui-line)!important;gap:8px!important}
+body .bm-app.arstar-dashboard[data-theme] .bm-design-studio .ds-command{background:var(--ar-ui-panel)!important;color:var(--ar-ui-ink)!important;border-bottom:1px solid var(--ar-ui-line)!important;gap:6px!important}
+body .bm-app.arstar-dashboard[data-theme] .bm-design-studio :is(.ds-header,.ds-command) :is(button,select,summary){min-height:30px!important;font-size:12px!important;box-shadow:none!important}
+body .bm-app.arstar-dashboard[data-theme] .bm-design-studio .ds-primary{background:#6500D4!important;color:#fff!important}
+body .bm-app.arstar-dashboard[data-theme] .bm-design-studio .ds-command button[aria-pressed=true]{background:var(--ar-ui-active)!important;color:var(--ar-ui-link)!important}
+.ar-design-zoom{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--ar-ui-line,#e5e7eb);border-radius:6px;padding:2px;flex:none}
+.ar-design-zoom button{min-width:28px;font-variant-numeric:tabular-nums}
+.ar-design-save{position:relative}
+.ar-design-save>div{position:absolute;top:100%;right:0;min-width:155px;z-index:60;display:grid;gap:4px;padding:6px;border:1px solid var(--ar-ui-line,#e5e7eb);border-radius:8px;background:var(--ar-ui-panel,#fff)}
+.ar-design-save:not([open])>div{display:none}
+body .arstar-plan-studio .bm-plan-header{background:#fff!important;border-bottom:1px solid #e5e7eb!important;box-shadow:none!important}
+body .arstar-plan-studio .bm-plan-header h1{font-size:19px!important;letter-spacing:-.025em}
+body .arstar-plan-studio .bm-plan-unified-toolbar{background:#fff!important;gap:6px!important;padding:8px 10px!important;flex-wrap:wrap}
+body .arstar-plan-studio .bm-plan-unified-toolbar :is(button,select,summary){min-height:32px!important;font-size:12px!important}
+body .arstar-plan-studio .bm-plan-unified-toolbar button[aria-pressed=true]{background:#f0e8ff!important;color:#6500d4!important}
+body .arstar-plan-studio .bm-plan-add-button{background:#6500d4!important;color:white!important}
+body .arstar-plan-studio .bm-plan-zoom{font-variant-numeric:tabular-nums}
+body .arstar-plan-studio .ar-plan-viewport{background-color:#f5f6f9!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-creative-library{background:var(--ar-ui-canvas)!important;padding:24px 28px 40px!important;color:var(--ar-ui-ink)!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-creative-library>div{max-width:1160px!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-creative-library header{border:0!important;padding-bottom:12px!important;gap:12px!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-creative-library h1{font-size:26px!important;letter-spacing:-.035em!important;font-family:var(--font-arstar-heading),sans-serif!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-creative-library :is(.bm-library-toolbar,.bm-library-scope) :is(a,button,input,select){min-height:34px!important;font-size:13px!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-creative-library .bm-library-toolbar a[aria-current=page]{background:var(--ar-ui-active)!important;color:var(--ar-ui-link)!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-creative-library .bm-library-post-card{border-radius:10px!important;background:var(--ar-ui-panel)!important;border-color:var(--ar-ui-line)!important;padding:14px!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-creative-library .bm-library-row-content h2{font-size:15px!important;line-height:1.45!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-creative-library .bm-library-row-content>p{font-size:13px!important;line-height:1.55!important}
+.ar-library-checks{position:relative;align-self:center}
+.ar-library-checks>summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--ar-ui-muted);padding:8px}
+.ar-library-checks[open]>div{position:absolute;right:0;top:100%;z-index:20;min-width:165px;display:grid;gap:4px;padding:6px;background:var(--ar-ui-panel);border:1px solid var(--ar-ui-line);border-radius:8px}
+body .bm-app.arstar-dashboard[data-theme] .ar-library-checks a{color:var(--ar-ui-ink)!important}
+body .bm-app.arstar-dashboard[data-theme] :is(.ar-focused-composer,.bm-design-studio,.ar-creative-library) :focus-visible,body .arstar-plan-studio :focus-visible{outline:2px solid var(--p1-focus,#6500d4);outline-offset:2px}
+@media(max-width:900px){body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .ar-creative-compose-grid{grid-template-columns:minmax(0,1fr)!important}body .bm-app.arstar-dashboard[data-theme] .ar-creative-library{padding:16px!important}}
+@media(max-width:640px){body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer :is(.bm-compose-editor,.bm-compose-preview,.bm-compose-account-step){padding:12px!important}body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer :is(.ar-creative-composer-actions button,.ar-composer-tabs button){min-height:42px!important}.ar-library-checks[open]>div{position:static}}
