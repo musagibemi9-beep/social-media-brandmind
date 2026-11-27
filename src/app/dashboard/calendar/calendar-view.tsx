@@ -71,8 +71,8 @@ function formatTime(value: string) {
 
 export default function CalendarView({ items, brands, accounts }: { items: CalendarItem[]; brands: { id: string; name: string; websiteUrl: string | null }[]; accounts: { id: string; brand_id: string; platform: string; account_name: string | null; username: string | null; status: string; provider_account_id: string;metadata?:unknown }[] }) {
   const [month, setMonth] = useState(() => new Date());
-  const [viewMode, setViewMode] = useState<"month" | "week" | "day" | "agenda">("month");
-  const [statusFilter, setStatusFilter] = useState<"all" | "queued" | "published" | "failed" | "publishing">("all");
+  const [viewMode, setViewMode] = useState<"month" | "week" | "day" | "agenda">("agenda");
+  const [statusFilter, setStatusFilter] = useState<"all" | "queued" | "published" | "failed" | "publishing" | "needs_review">("queued");
   const [channelFilter, setChannelFilter] = useState("all");
   const [brandFilter,setBrandFilter]=useState("all");
   const [selectedDate, setSelectedDate] = useState(() => new Date());
@@ -214,7 +214,7 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
         <label className="bm-calendar-status-filter">Status
           <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)} aria-label="Filter calendar by publishing status">
             <option value="all">All posts</option><option value="queued">Scheduled</option>
-            <option value="published">Published</option><option value="failed">Failed</option><option value="publishing">Publishing</option>
+            <option value="published">Published</option><option value="failed">Failed</option><option value="publishing">Publishing</option><option value="needs_review">Needs review</option>
           </select>
         </label>
         <button type="button" className="bm-calendar-reset" onClick={()=>{setBrandFilter("all");setChannelFilter("all");setStatusFilter("all");}}>Clear filters</button><small className="bm-calendar-local-time">Local time · {Intl.DateTimeFormat().resolvedOptions().timeZone}</small>
