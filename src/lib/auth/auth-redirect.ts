@@ -11,7 +11,7 @@ export function trustedAuthOrigin(host:string|null|undefined,protocol:string|nul
  const target=host.toLowerCase().trim();
  if((target==="localhost:3000"||target==="127.0.0.1:3000")&&protocol==="http")return "http://"+target;
  if(protocol!=="https"||target.includes("/")||target.includes("@")||target.includes(":"))return null;
- if(target==="social-media-brandmind.vercel.app"||
+ if(target==="arstarcom.vercel.app"||target==="social-media-brandmind.vercel.app"||
     /^social-media-brandmind(?:-[a-z0-9-]+)?-financial-os3\.vercel\.app$/.test(target))
   return "https://"+target;
  return null;
