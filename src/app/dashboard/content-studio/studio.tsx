@@ -74,7 +74,7 @@ const platformLabel: Record<string, string> = {
   snapchat: "Snapchat",
 };
 
-export default function ContentStudio({ brands, accounts, initialScheduledAt, onClose, initialBrandId, initialCopy, initialProvider, driveConfig, dropboxConfig, oneDriveConfig, youtubePublishingEnabled = false }: { brands: Brand[]; accounts: Account[]; initialScheduledAt?: string; onClose?: () => void; initialBrandId?:string; initialCopy?:{title:string;caption:string;sourceUrl?:string}; initialProvider?:string; driveConfig?:DrivePickerConfig|null; dropboxConfig?:DropboxPickerConfig|null; oneDriveConfig?:OneDriveConfig|null; youtubePublishingEnabled?: boolean }) {
+export default function ContentStudio({ brands, accounts, initialScheduledAt, onClose, initialBrandId, initialCopy, initialProvider, autoOpenDrive=false, driveConfig, dropboxConfig, oneDriveConfig, youtubePublishingEnabled = false }: { brands: Brand[]; accounts: Account[]; initialScheduledAt?: string; onClose?: () => void; initialBrandId?:string; initialCopy?:{title:string;caption:string;sourceUrl?:string}; initialProvider?:string; autoOpenDrive?:boolean; driveConfig?:DrivePickerConfig|null; dropboxConfig?:DropboxPickerConfig|null; oneDriveConfig?:OneDriveConfig|null; youtubePublishingEnabled?: boolean }) {
   const [brandId, setBrandId] = useState(brands.find(brand=>brand.id===initialBrandId)?.id??brands[0]?.id??"");
   const [flowStep, setFlowStep] = useState<"compose" | "accounts" | "schedule" | "legacy">("compose");
   const [returnTo, setReturnTo] = useState("/dashboard");
@@ -745,7 +745,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
               )}
             </div>
             <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]">
-              {brandId&&<CloudFilePicker key={brandId} initialProvider={initialProvider} brandId={brandId} driveConfig={driveConfig} dropboxConfig={dropboxConfig} oneDriveConfig={oneDriveConfig} types={["image/jpeg","image/png","image/webp","video/mp4","video/quicktime","video/webm"]} maxBytes={driveConfig?25_000_000:3_900_000} disabled={loading||isScheduled||Boolean(historicalPost)||publicationSubmitted.current} onAsset={attachLibraryAsset} onFile={file=>uploadFiles([file])} onLocal={()=>fileInput.current?.click()} allowLink={!detectedLink} linkUrl={detectedLink}/>}
+              {brandId&&<CloudFilePicker key={brandId} initialProvider={initialProvider} autoOpenDrive={autoOpenDrive} brandId={brandId} driveConfig={driveConfig} dropboxConfig={dropboxConfig} oneDriveConfig={oneDriveConfig} types={["image/jpeg","image/png","image/webp","video/mp4","video/quicktime","video/webm"]} maxBytes={driveConfig?25_000_000:3_900_000} disabled={loading||isScheduled||Boolean(historicalPost)||publicationSubmitted.current} onAsset={attachLibraryAsset} onFile={file=>uploadFiles([file])} onLocal={()=>fileInput.current?.click()} allowLink={!detectedLink} linkUrl={detectedLink}/>}
               <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" multiple hidden onChange={(e) => uploadFiles(e.target.files)} />
               {media.length > 0 && (
                 <div className="flex gap-2 overflow-x-auto rounded-2xl border border-white/[0.08] bg-black/10 p-2">
