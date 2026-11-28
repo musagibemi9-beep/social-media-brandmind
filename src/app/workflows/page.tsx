@@ -3,8 +3,8 @@ import Link from "next/link";
 import SiteShell,{BottomCTA,Eyebrow} from "@/components/marketing/site-shell";
 
 export const metadata:Metadata={
-  title:"How It Works | BrandMind",
-  description:"Understand the BrandMind workflow: define your brand, organize content, connect social accounts, schedule and review publication.",
+  title:"How It Works | ARSTARCOM",
+  description:"Understand the ARSTARCOM workflow: define your brand, organize content, connect social accounts, schedule and review publication.",
   alternates:{canonical:"/workflows"},
 };
 const steps=[
@@ -19,7 +19,7 @@ export default function WorkflowsPage(){
     <section className="bm-site-subhero"><div className="bm-site-container">
       <Eyebrow>A SIMPLE SYSTEM</Eyebrow><h1>Create once. <span>Publish smarter.</span></h1>
       <p>Clear steps for taking a piece of content from initial thinking to an authorized social post.</p>
-      <div className="bm-site-actions"><Link href="/signup" className="bm-site-button">Create a workspace <span aria-hidden="true">↗</span></Link><Link href="/features" className="bm-site-button bm-site-button-outline">Explore features</Link></div>
+      <div className="bm-site-actions"><Link href="/signup" className="bm-site-button">Create a workspace</Link><Link href="/features" className="bm-site-button bm-site-button-outline">Explore features</Link></div>
     </div></section>
     <section className="bm-site-section"><div className="bm-site-container bm-site-timeline">
       {steps.map(item=><article key={item.n} className="bm-site-timeline-item">
