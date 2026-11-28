@@ -6,7 +6,11 @@ import {drivePickerConfig} from "@/lib/integrations/drive-picker-config";
 import {dropboxPickerConfig} from "@/lib/integrations/dropbox-picker-config";
 import {oneDrivePickerConfig} from "@/lib/integrations/onedrive-config";
 import {listMyWorkspacesAndBrands,getActiveWorkspace} from "@/lib/workspaces/workspace-service";
-export default async function IntegrationsPage({searchParams}:{searchParams:Promise<{brandId?:string}>}){
+
+const supported=new Set<string>(["drive","dropbox","onedrive"]);
+const descriptions:Record<string,string>={drive:"Select media from Drive",dropbox:"Choose individual cloud files",onedrive:"Browse authorized files",sharepoint:"Team document libraries",box:"Cloud files and media",icloud:"Manual file transfer",canva:"Design exports",adobe:"Creative asset exports"};
+
+export default async function IntegrationsPage({searchParams}:{searchParams:Promise<{brandId?:string;q?:string;category?:string}>}){
  const params=await searchParams;
  const workspaces=await listMyWorkspacesAndBrands();
  const brands=workspaces.flatMap(w=>w.brands).filter(b=>b.status!=="archived");
@@ -15,12 +19,44 @@ export default async function IntegrationsPage({searchParams}:{searchParams:Prom
  const selectedWorkspace=workspaces.find(w=>w.brands.some(b=>b.id===selected?.id));
  const ready:Record<string,boolean>={drive:Boolean(drivePickerConfig(selectedWorkspace?.id)),dropbox:Boolean(dropboxPickerConfig(selectedWorkspace?.id)),onedrive:Boolean(oneDrivePickerConfig(selectedWorkspace?.id))};
  const accountsHref=selected?"/dashboard/brands/"+encodeURIComponent(selected.id)+"/social-accounts":"/dashboard/brands?setup=1";
- const suffix=selected?"?brandId="+encodeURIComponent(selected.id):"";
- return <main className="ar-workspace-directory ar-integrations-v2 ar-integrations-icons"><header className="ar-directory-heading"><div><h1>Integrations</h1><p>Connect your accounts to import files, media and creative assets.</p></div><Link href="/dashboard/tools" title="All tools" aria-label="All tools"><AppIcon name="layout-grid"/></Link></header>
- <nav className="ar-integration-shortcuts" aria-label="Connection shortcuts"><Link href={accountsHref}><AppIcon name="users" size={15}/>Social accounts</Link><Link href="/dashboard/agents"><AppIcon name="bot" size={15}/>External AI &amp; agents</Link></nav>
- <section className="ar-integration-icon-section"><div className="ar-integration-section-head"><h2>Cloud &amp; creative imports</h2><form method="get" className="ar-integrations-brand"><label htmlFor="import-brand" className="sr-only">Brand</label><select id="import-brand" name="brandId" required defaultValue={selected?.id??""}><option value="">Choose brand</option>{brands.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select><button className="ar-media-provider-button" type="submit" aria-label="Select brand" title="Select brand">Select</button></form></div>
- <div className="ar-provider-icon-grid">{CLOUD_PROVIDERS.map(provider=>{const available=Boolean(ready[provider.key]&&selected);const label=available?"Connect "+provider.name:provider.name+" — "+(["drive","dropbox","onedrive"].includes(provider.key)?"setup required":"direct integration not available");return available?<Link key={provider.key} className="ar-provider-icon" href={"/dashboard/content-studio"+suffix+"&importProvider="+provider.key} aria-label={label} title={label}><MediaSourceIcon name={provider.key} size={32}/><strong className="ar-provider-name">{provider.name}</strong><small className="ar-provider-status">Open import</small></Link>:<span key={provider.key} className="ar-provider-icon ar-provider-unavailable" tabIndex={0} role="img" aria-label={label} title={label}><MediaSourceIcon name={provider.key} size={32}/><strong className="ar-provider-name">{provider.name}</strong><small className="ar-provider-status">{["drive","dropbox","onedrive"].includes(provider.key)?selected?"Setup required":"Choose a brand":"Not available"}</small><span className="ar-provider-lock" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="3.5" y="7" width="9" height="7" rx="1.5"/><path d="M5 7V4a3 3 0 0 1 6 0v3"/></svg></span></span>})}</div>
- <p className="ar-integration-legend"><span aria-hidden="true">🔒</span> Import availability does not mean an account has already been authorized.</p></section>
- <section className="ar-integration-icon-section"><h2>More integrations</h2><div className="ar-more-integrations">{[{name:"Social accounts",href:accountsHref,icon:"users"},{name:"External AI & agents",href:"/dashboard/agents",icon:"bot"},{name:"Integration settings",href:"/dashboard/settings?view=developer",icon:"terminal"}].map(item=><Link key={item.name} href={item.href}><span><AppIcon name={item.icon} size={20}/></span><strong>{item.name}</strong></Link>)}</div></section>
+ const crmHref=(path:string)=>path+(selected?"?brand="+encodeURIComponent(selected.id):"");
+ const query=(params.q??"").trim().slice(0,100);
+ const category=params.category==="Storage"||params.category==="Creative"?params.category:"All";
+ const shown=CLOUD_PROVIDERS.filter(p=>(category==="All"||p.category===category)&&[p.name,p.category,descriptions[p.key]].join(" ").toLowerCase().includes(query.toLowerCase()));
+ const configured=CLOUD_PROVIDERS.filter(p=>ready[p.key]&&selected).length;
+ const card="flex min-w-0 flex-col gap-2 rounded-lg border p-4";
+ const border={borderColor:"var(--ar-ui-line)",background:"var(--ar-ui-panel)"};
+ const muted={color:"var(--ar-ui-muted)"};
+ const ink={color:"var(--ar-ui-ink)"};
+ const action="inline-flex min-h-9 items-center self-start rounded-md border px-3 py-1.5 text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2";
+ const links=[
+  {name:"Social accounts",icon:"users",description:"Authorize social channels for the selected brand.",href:accountsHref,label:"Manage channels"},
+  {name:"External AI & agents",icon:"bot",description:"Set up approved AI assistant connections.",href:"/dashboard/agents",label:"Open agents"},
+  {name:"WhatsApp Business",icon:"message-circle",description:"Review business messaging setup and permissions.",href:crmHref("/dashboard/crm/whatsapp"),label:"Open setup"},
+  {name:"Developer connections",icon:"terminal",description:"Review API and MCP configuration.",href:"/dashboard/settings?view=developer",label:"Open settings"},
+ ];
+ return <main className="ar-workspace-directory ar-integrations-v2" style={{maxWidth:1200}}>
+  <header className="ar-directory-heading"><div><h1>Integrations</h1><p>Manage app connections and creative imports.</p></div><Link href="/dashboard/tools" aria-label="All tools">All tools</Link></header>
+  <section className="ar-integration-icon-section" aria-labelledby="connect-title">
+   <div className="ar-integration-section-head"><h2 id="connect-title">Your connection tools</h2></div>
+   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">{links.map(item=><article key={item.name} className={card} style={border}><AppIcon name={item.icon} size={20}/><h3 className="text-sm font-semibold" style={ink}>{item.name}</h3><p className="flex-1 text-xs leading-relaxed" style={muted}>{item.description}</p><Link href={item.href} className={action} style={border}>{item.label}</Link></article>)}</div>
+  </section>
+  <section className="ar-integration-icon-section" aria-labelledby="import-title">
+   <div className="ar-integration-section-head flex-wrap gap-3"><div><h2 id="import-title">Cloud &amp; creative apps</h2><p className="mt-1 text-xs" style={muted}>{selected?configured+" of 3 import pilots configured for this brand's organization":"Select a brand to check import readiness."}</p></div>
+    <form method="get" className="flex flex-wrap items-center gap-2"><label className="sr-only" htmlFor="import-brand">Brand</label><select className="min-h-9 max-w-full rounded-md border px-2 text-sm" style={border} id="import-brand" name="brandId" required defaultValue={selected?.id??""}><option value="">Choose brand</option>{brands.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select><input type="hidden" name="q" value={query}/><input type="hidden" name="category" value={category}/><button className={action} style={border}>Select</button></form>
+   </div>
+   {params.brandId&&!selected&&<p role="alert" className="my-2 text-sm" style={ink}>Brand unavailable. Choose an accessible brand.</p>}
+   <form method="get" className="mb-3 flex flex-wrap items-center gap-2"><input type="hidden" name="brandId" value={selected?.id??""}/><label className="sr-only" htmlFor="app-search">Find an app</label><input className="min-h-9 min-w-0 flex-1 rounded-md border px-3 text-sm" style={border} id="app-search" name="q" type="search" maxLength={100} defaultValue={query} placeholder="Find an app…"/><label className="sr-only" htmlFor="app-category">Category</label><select className="min-h-9 rounded-md border px-2 text-sm" style={border} id="app-category" name="category" defaultValue={category}><option>All</option><option>Storage</option><option>Creative</option></select><button className={action} style={border}>Filter</button></form>
+   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{shown.map(p=>{
+    const available=Boolean(ready[p.key]&&selected);
+    const status=available?"Import available":supported.has(p.key)?selected?"Setup required":"Choose a brand":p.key==="icloud"?"Manual import":"Not integrated";
+    return <article key={p.key} className={card} style={border}><div className="flex items-start gap-3"><MediaSourceIcon name={p.key} size={28}/><div className="min-w-0 flex-1"><h3 className="text-sm font-semibold" style={ink}>{p.name}</h3><p className="mt-1 text-xs" style={muted}>{descriptions[p.key]}</p></div></div><p className="text-xs font-medium" style={ink}>{status}</p>
+    {available&&selected?<Link className={action+" bg-[#0F52BA] text-white"} href={"/dashboard/content-studio?"+new URLSearchParams({brandId:selected.id,importProvider:p.key}).toString()}>Open import</Link>:supported.has(p.key)?<Link className={action} style={border} href={selected?"/dashboard/settings?view=developer":"/dashboard/brands"}>{selected?"Setup information":"Choose brand"}</Link>:<Link className={action} style={border} href="/dashboard/content-studio">Upload exported file</Link>}
+    </article>;
+   })}</div>
+   {!shown.length&&<p className="py-5 text-sm" role="status" style={muted}>No matching apps. Try a different search or category.</p>}
+   <p className="mt-3 text-xs leading-relaxed" style={muted}>Import availability means the app is configured for your organization, not that an account is signed in. Each selected-file import requires your authorization. Manual uploads do not require a cloud connection.</p>
+  </section>
+  <section className="ar-integration-icon-section"><h2>Communication and planning</h2><div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">{[{name:"Gmail",icon:"mail",description:"Direct mailbox connection not implemented. Prepare email drafts in CRM.",href:crmHref("/dashboard/crm")+(selected?"&":"?")+"view=email",label:"Email drafts"},{name:"Google Calendar",icon:"calendar-check",description:"External calendar sync not implemented. Manage campaigns in ARSTARCOM.",href:"/dashboard/calendar",label:"Publishing calendar"}].map(item=><article key={item.name} className={card} style={border}><AppIcon name={item.icon} size={20}/><h3 className="text-sm font-semibold" style={ink}>{item.name}</h3><p className="text-xs" style={muted}>{item.description}</p><Link href={item.href} className={action} style={border}>{item.label}</Link></article>)}</div></section>
  </main>;
 }
