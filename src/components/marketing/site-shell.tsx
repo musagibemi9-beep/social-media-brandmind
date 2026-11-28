@@ -13,7 +13,7 @@ function BrandMark() {
   );
 }
 
-const nav: {href:string;label:string;id:PublicSection}[] = [{href:"/",label:"Home",id:"home"}];
+const nav: {href:string;label:string;id:PublicSection}[] = [{href:"/",label:"Home",id:"home"},{href:"/features",label:"Features",id:"features"},{href:"/workflows",label:"How it works",id:"workflows"},{href:"/integrations",label:"Integrations",id:"integrations"}];
 
 export default function SiteShell({
   children,current="home",information=false,
