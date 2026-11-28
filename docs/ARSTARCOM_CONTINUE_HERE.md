@@ -1,5 +1,5 @@
 # ARSTARCOM continuation guide — start here
-Last updated 2026-11-27. This is the living execution record, not a claim of completed features.
+Last updated 2026-11-28. This is the living execution record, not a claim of completed features.
 
 ## How to resume
 Read this file, docs/ARSTARCOM_FREEMIUM_ENTITLEMENTS.md and the latest main commit. Check actual Vercel production and database state before edits. Continue the first unchecked milestone; update this file in the same commit as each completed increment. Preserve earlier decisions. Never mark a milestone complete solely because code exists. Use main/production, no preview-only changes. No new paid infrastructure, merchant activation, or automatic publishing of uncertain posts. Keep credentials, private content, account IDs and tokens out of docs.
@@ -201,3 +201,7 @@ Canonical UX/product specification: [ARSTARCOM_PRODUCT_MASTER_PLAN.md](./ARSTARC
 
 ## 2026-11-27 — onboarding connection entry
 Verified Vercel reported READY for S01–S05 merge d63f65e and subsequent production commit 43e9884. Supabase reported ACTIVE_HEALTHY and row-level security enabled on arstar_usage_reservations. Added a compact Connect social accounts link to the welcome screen in d56c0a7, pointing to the same channel manager as the dashboard. Authenticated first-run navigation, empty-brand recovery, Instagram authorization and LinkedIn Page selection still need end-to-end verification. Continue W01–W03 acceptance before advancing W04.
+
+
+## Session 2026-11-28 — system-wide interface refinement
+Phase 3 production commit 6761317 and Phase 4 production commit 5128da6 both reported READY in the intended Vercel project. Phase 4 refined Brand Intelligence, guided AI workflows, brand management, integrations and social account controls. Subsequent main commits refine Settings, read-only current organization roles, usage, optional onboarding, login/signup and shared public navigation and rebrand public product subpages. Retained homepage artwork, motion, existing routes, OAuth and data model. No schema changes, paid infrastructure, publication attempts or customer record changes. Native autonomous agent execution, member invitations/role editing, durable live storage measurements and paid checkout remain separate unfinished capabilities. Verify the latest production build, run test/lint suite and authenticated desktop/mobile regression checks before marking the redesign fully accepted; do not mark milestones complete based on commits alone. Secondary Vercel project status failure observed; target project is social-media-brandmind with arstarcom.vercel.app domain. Do not promote unrelated projects.
