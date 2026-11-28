@@ -13,8 +13,8 @@ const descriptions:Record<string,string>={drive:"Select media from Drive",dropbo
 export default async function IntegrationsPage({searchParams}:{searchParams:Promise<{brandId?:string;q?:string;category?:string}>}){
  const params=await searchParams;
  const workspaces=await listMyWorkspacesAndBrands();
- const brands=workspaces.flatMap(w=>w.brands).filter(b=>b.status!=="archived");
  const active=await getActiveWorkspace(workspaces);
+ const brands=(active?.brands??[]).filter(b=>b.status!=="archived");
  const selected=params.brandId?brands.find(b=>b.id===params.brandId):active?.brands.find(b=>b.status!=="archived");
  const selectedWorkspace=workspaces.find(w=>w.brands.some(b=>b.id===selected?.id));
  const ready:Record<string,boolean>={drive:Boolean(drivePickerConfig(selectedWorkspace?.id)),dropbox:Boolean(dropboxPickerConfig(selectedWorkspace?.id)),onedrive:Boolean(oneDrivePickerConfig(selectedWorkspace?.id))};
@@ -51,7 +51,7 @@ export default async function IntegrationsPage({searchParams}:{searchParams:Prom
     const available=Boolean(ready[p.key]&&selected);
     const status=available?"Import available":supported.has(p.key)?selected?"Setup required":"Choose a brand":p.key==="icloud"?"Manual import":"Not integrated";
     return <article key={p.key} className={card} style={border}><div className="flex items-start gap-3"><MediaSourceIcon name={p.key} size={28}/><div className="min-w-0 flex-1"><h3 className="text-sm font-semibold" style={ink}>{p.name}</h3><p className="mt-1 text-xs" style={muted}>{descriptions[p.key]}</p></div></div><p className="text-xs font-medium" style={ink}>{status}</p>
-    {available&&selected?<Link className={action+" bg-[#0F52BA] text-white"} href={"/dashboard/content-studio?"+new URLSearchParams({brandId:selected.id,importProvider:p.key}).toString()}>Open import</Link>:supported.has(p.key)?<Link className={action} style={border} href={selected?"/dashboard/settings?view=developer":"/dashboard/brands"}>{selected?"Setup information":"Choose brand"}</Link>:<Link className={action} style={border} href="/dashboard/content-studio">Upload exported file</Link>}
+    {available&&selected?<Link className={action+" bg-[#0F52BA] text-white"} href={"/dashboard/content-studio?"+new URLSearchParams({brandId:selected.id,importProvider:p.key}).toString()}>Open import</Link>:supported.has(p.key)?<Link className={action} style={border} href={selected?"/support":"/dashboard/brands"}>{selected?"Request setup":"Choose brand"}</Link>:<Link className={action} style={border} href={"/dashboard/content-studio"+(selected?"?brandId="+encodeURIComponent(selected.id):"")}>Upload exported file</Link>}
     </article>;
    })}</div>
    {!shown.length&&<p className="py-5 text-sm" role="status" style={muted}>No matching apps. Try a different search or category.</p>}
