@@ -19,16 +19,16 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         <Link href="/" className={styles.brand}>ARSTARCOM</Link>
         <div className="arstar-auth-message">
           <h1>Good to have you back</h1>
-          <p className="arstar-auth-lede">We make everything simple for you.</p>
+          <p className="arstar-auth-lede">Create, manage and grow from one place.</p>
           <AuthArtwork src="/marketing/auth-team.jpg" alt="A team celebrating shared success"/>
         </div>
         
       </div>
       <div className="arstar-auth-form">
         <div className="w-full max-w-md">
-          <div className="mb-10 lg:hidden"><BrandMark /></div>
+          <div className="mb-6 lg:hidden"><BrandMark /></div>
           <Link href="/" className="mb-5 inline-flex items-center gap-2 text-sm font-medium text-[#0f52ba] hover:underline" aria-label="Return to ARSTARCOM home"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m3 10 9-7 9 7v10h-6v-7H9v7H3z" strokeLinejoin="round"/></svg> Home</Link><div className="arstar-auth-fields">
-            <div className="mb-8"><h2 className="text-3xl font-bold tracking-tight text-slate-950">Sign in to ARSTARCOM</h2></div>
+            <div className="mb-5"><h2 className="text-3xl font-bold tracking-tight text-slate-950">Sign in to ARSTARCOM</h2></div>
             {params.message === 'check-email' && <div role="status" className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Account created. Confirm your email, then sign in.</div>}
             {params.error && <div role="alert" className="mb-5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{params.error}</div>}
             <form action={login} className="space-y-5">
