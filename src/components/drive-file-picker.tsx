@@ -62,7 +62,7 @@ async function selectedFile(doc:PickerDoc,token:string,types:readonly string[],m
  if(total!==size)throw new DriveImportError("File size changed during import. Select the file again.");
  return new File(chunks,(data.name||"Drive file").replace(/[\\/\u0000-\u001f]/g,"_").slice(0,180),{type:data.mimeType});
 }
-export default function DriveFilePicker({config,brandId,types,maxBytes,onFile,disabled=false,className}:{config:DrivePickerConfig;brandId:string;types:readonly string[];maxBytes:number;onFile:(file:File)=>void|Promise<void>;disabled?:boolean;className?:string}){
+export default function DriveFilePicker({config,brandId,types,maxBytes,onFile,disabled=false,className,autoOpen=false}:{config:DrivePickerConfig;brandId:string;autoOpen?:boolean;types:readonly string[];maxBytes:number;onFile:(file:File)=>void|Promise<void>;disabled?:boolean;className?:string}){
  const [connected,setConnected]=useState<boolean|null>(null);
  const [ready,setReady]=useState(false);const [busy,setBusy]=useState(false);const [status,setStatus]=useState("");
  const latestFileHandler=useRef(onFile);const latestDisabled=useRef(disabled);
@@ -124,10 +124,12 @@ export default function DriveFilePicker({config,brandId,types,maxBytes,onFile,di
    }});client.requestAccessToken({prompt:""});
   }catch{finish("Google authorization could not start.");}
  }
+ const openedAutomatically=useRef(false);
+ useEffect(()=>{if(autoOpen&&config.persistent&&connected===true&&ready&&!disabled&&!busy&&!openedAutomatically.current){openedAutomatically.current=true;pick();}},[autoOpen,config.persistent,connected,ready,disabled,busy]);
  const connectHref="/api/integrations/drive?action=connect&brandId="+encodeURIComponent(brandId);
  return <div className="min-w-0">
- {config.persistent&&connected===false?<a className="ar-media-provider-button" href={connectHref} target="_blank" rel="noopener noreferrer"><MediaSourceIcon name="drive" size={22}/><span>Connect Drive</span></a>:<button type="button" className={"ar-media-provider-button "+(className??"rounded-md border border-[#0F52BA] px-3 py-2 text-sm font-semibold text-[#0F52BA]")} disabled={disabled||busy} onClick={()=>ready?pick():void prepare()} title="Select file from Google Drive" aria-label="Select file from Google Drive"><MediaSourceIcon name="drive" size={22}/><span>{busy?"…":config.persistent&&connected?"Drive · connected":expiresAt?"Drive · session ready":"Drive"}</span></button>}
+ {config.persistent&&connected===false&&!disabled&&!busy?<a className="ar-media-provider-button" href={connectHref} target="_blank" rel="noopener noreferrer"><MediaSourceIcon name="drive" size={22}/><span>Connect Drive</span></a>:<button type="button" className={"ar-media-provider-button "+(className??"rounded-md border border-[#0F52BA] px-3 py-2 text-sm font-semibold text-[#0F52BA]")} disabled={disabled||busy||(Boolean(config.persistent)&&connected===null)} onClick={()=>ready?pick():void prepare()} title="Select file from Google Drive" aria-label="Select file from Google Drive"><MediaSourceIcon name="drive" size={22}/><span>{busy?"…":config.persistent&&connected?"Choose files":expiresAt?"Drive · session ready":"Drive"}</span></button>}
  {config.persistent&&connected===true&&<button type="button" disabled={busy} className="mt-1 text-xs underline" onClick={()=>{setBusy(true);void driveRequest("disconnect").then(()=>{clearSession();setConnected(false);setStatus("Drive disconnected from ARSTARCOM.");}).catch(error=>setStatus(error instanceof Error?error.message:"Could not disconnect.")).finally(()=>setBusy(false));}}>Disconnect Drive</button>}
  {!config.persistent&&expiresAt>0&&<button type="button" disabled={busy} className="mt-1 text-xs underline" onClick={()=>{clearSession();setStatus("Drive session cleared.");}}>Clear Drive session</button>}
- <p className="mt-1 text-xs">Max {(maxBytes/1000000).toFixed(2)} MB · {config.persistent?(connected?"Saved connection":"Connect once"):"Session only"}</p>{status&&<p role="status" className="mt-1 text-xs">{status}</p>}</div>;
+ <p className="mt-1 text-xs">Max {(maxBytes/1000000).toFixed(2)} MB · {config.persistent?(connected?"Connected":connected===null?"Checking connection…":"Not connected"):"Session only"}</p>{status&&<p role="status" className="mt-1 text-xs">{status}</p>}</div>;
 }
