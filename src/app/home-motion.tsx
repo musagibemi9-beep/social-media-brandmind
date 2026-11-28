@@ -32,10 +32,10 @@ export default function HomeMotion({children,className}:{children:ReactNode;clas
    for(const entry of entries){const node=entry.target as HTMLElement;if(entry.isIntersecting){visible.add(node);node.dataset.inView="true"}else{visible.delete(node);node.dataset.inView="false"}}
    schedule();
   },{rootMargin:"0px 0px 8% 0px",threshold:0.05}):null;
-  function mode(){host.dataset.motion=media.matches||!observer?"off":"on";if(media.matches){scenes.forEach(s=>{s.style.removeProperty("--scene-progress");s.style.removeProperty("--scene-shift");s.style.removeProperty("--scene-expand")});if(frame){cancelAnimationFrame(frame);frame=0}}else schedule()}
+  function mode(){host.dataset.motion=media.matches||!observer?"off":"on";if(media.matches){scenes.forEach(s=>{s.style.removeProperty("--scene-progress");s.style.removeProperty("--scene-shift");s.style.removeProperty("--scene-expand");s.style.removeProperty("--camera-travel")});if(frame){cancelAnimationFrame(frame);frame=0}}else schedule()}
   if(observer)scenes.forEach(scene=>observer.observe(scene));
   mode();window.addEventListener("scroll",schedule,{passive:true});window.addEventListener("resize",schedule,{passive:true});document.addEventListener("visibilitychange",schedule);media.addEventListener("change",mode);
-  return()=>{observer?.disconnect();if(frame)cancelAnimationFrame(frame);window.removeEventListener("scroll",schedule);window.removeEventListener("resize",schedule);document.removeEventListener("visibilitychange",schedule);media.removeEventListener("change",mode);delete host.dataset.motion;scenes.forEach(s=>{delete s.dataset.inView;s.style.removeProperty("--scene-progress");s.style.removeProperty("--scene-shift");s.style.removeProperty("--scene-expand")})}
+  return()=>{observer?.disconnect();if(frame)cancelAnimationFrame(frame);window.removeEventListener("scroll",schedule);window.removeEventListener("resize",schedule);document.removeEventListener("visibilitychange",schedule);media.removeEventListener("change",mode);delete host.dataset.motion;scenes.forEach(s=>{delete s.dataset.inView;s.style.removeProperty("--scene-progress");s.style.removeProperty("--scene-shift");s.style.removeProperty("--scene-expand");s.style.removeProperty("--camera-travel")})}
  },[]);
  return <div ref={root} className={className}>{children}</div>
 }
