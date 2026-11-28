@@ -8,7 +8,7 @@ import {POST_TEMPLATES} from "@/lib/content/create-hub";
 import SocialPlatformIcon from "@/components/social-platform-icon";
 import {createClient} from "@/lib/supabase/server";
 import {listMyWorkspacesAndBrands,getActiveWorkspace} from "@/lib/workspaces/workspace-service";
-import {prioritizeTools,focusLabels,goalRecommendations} from "@/lib/workspaces/experience-profile";
+import {prioritizeTools,focusLabels,goalRecommendations,firstRunStep} from "@/lib/workspaces/experience-profile";
 
 const countValue=(r:{count:number|null;error:unknown})=>r.error||r.count===null?null:r.count;
 const dateLabel=(value:string|null)=>{if(!value)return "—";const date=new Date(value);return Number.isNaN(date.getTime())?"—":new Intl.DateTimeFormat("en-UG",{dateStyle:"medium",timeStyle:"short",timeZone:"Africa/Kampala"}).format(date)+" EAT"};
@@ -22,8 +22,8 @@ export default async function DashboardPage(){
  const activeWorkspace=await getActiveWorkspace(workspaces);
  const brands=(activeWorkspace?.brands??[]).filter(brand=>brand.status!=="archived");
  const anyBrand=workspaces.some(w=>w.brands.some(b=>b.status!=="archived"));
- const segment=session.user.user_metadata.arstar_onboarding_segment;
- if(!anyBrand&&segment!=="personal"&&segment!=="business")redirect("/dashboard/onboarding");
+ const onboardingStep=firstRunStep(session.user.user_metadata,anyBrand);
+ if(onboardingStep)redirect("/dashboard/onboarding?step="+onboardingStep);
  const ids=brands.map(b=>b.id), now=new Date(), iso=now.toISOString(), since=new Date(now.getTime()-7*86400000).toISOString(),cutoff=new Date(now.getTime()-10*60000).toISOString();
  const zero={count:0,error:null};
  const empty={data:[],error:null};
