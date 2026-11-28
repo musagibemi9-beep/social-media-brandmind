@@ -1,7 +1,7 @@
 "use client";
 import MediaSourceIcon from "./media-source-icon";
 import {useEffect,useRef,useState} from "react";
-export type DrivePickerConfig={clientId:string;apiKey:string;appId:string};
+export type DrivePickerConfig={clientId:string;apiKey:string;appId:string;persistent?:boolean};
 type PickerDoc={id?:string;name?:string;mimeType?:string;resourceKey?:string};
 type PickerResponse={action?:string;docs?:PickerDoc[]};
 type TokenResponse={access_token?:string;error?:string;expires_in?:number|string;scope?:string};
@@ -62,12 +62,15 @@ async function selectedFile(doc:PickerDoc,token:string,types:readonly string[],m
  if(total!==size)throw new DriveImportError("File size changed during import. Select the file again.");
  return new File(chunks,(data.name||"Drive file").replace(/[\\/\u0000-\u001f]/g,"_").slice(0,180),{type:data.mimeType});
 }
-export default function DriveFilePicker({config,types,maxBytes,onFile,disabled=false,className}:{config:DrivePickerConfig;types:readonly string[];maxBytes:number;onFile:(file:File)=>void|Promise<void>;disabled?:boolean;className?:string}){
+export default function DriveFilePicker({config,brandId,types,maxBytes,onFile,disabled=false,className}:{config:DrivePickerConfig;brandId:string;types:readonly string[];maxBytes:number;onFile:(file:File)=>void|Promise<void>;disabled?:boolean;className?:string}){
+ const [connected,setConnected]=useState<boolean|null>(null);
  const [ready,setReady]=useState(false);const [busy,setBusy]=useState(false);const [status,setStatus]=useState("");
  const latestFileHandler=useRef(onFile);const latestDisabled=useRef(disabled);
  useEffect(()=>{latestFileHandler.current=onFile;latestDisabled.current=disabled;},[onFile,disabled]);
  const mounted=useRef(false);const active=useRef(false);const controller=useRef<AbortController|null>(null);const pickerRef=useRef<PickerInstance|null>(null);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;active.current=false;controller.current?.abort();pickerRef.current?.setVisible(false);};},[]);
+ async function driveRequest(action:string){const response=await fetch("/api/integrations/drive",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,brandId}),cache:"no-store"});const result=await response.json();if(!response.ok)throw Error(result.error||"Drive connection unavailable.");return result;}
+ useEffect(()=>{if(!config.persistent)return;let current=true;const check=()=>{void fetch("/api/integrations/drive",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"status",brandId}),cache:"no-store"}).then(async response=>{if(!response.ok)throw Error("Status unavailable");const data=await response.json();if(current)setConnected(data.connected===true);}).catch(()=>{if(current)setConnected(null);});};check();window.addEventListener("focus",check);void loadPicker().then(()=>{if(current)setReady(true);}).catch(()=>{});return()=>{current=false;window.removeEventListener("focus",check);};},[brandId,config.persistent]);
  async function prepare(){setBusy(true);setStatus("Loading Google Drive…");try{await loadPicker();if(mounted.current){setReady(true);setStatus("Ready. Select a file.");}}catch{if(mounted.current)setStatus("Google Drive is unavailable. Upload a file manually.");}finally{if(mounted.current)setBusy(false);}}
  function finish(message:string){active.current=false;controller.current=null;pickerRef.current=null;if(mounted.current){setStatus(message);setBusy(false);}}
  const session=useRef<{token:string;expiresAt:number}|null>(null);
@@ -97,11 +100,16 @@ export default function DriveFilePicker({config,types,maxBytes,onFile,disabled=f
       if(latestDisabled.current){finish("Editor is busy. Select the file again when ready.");return;}
       await latestFileHandler.current(file);finish("File handed to the editor. Check the editor upload status.");
      }catch(error){
-      if(error instanceof DriveImportError&&error.authExpired)clearSession();
+      if(error instanceof DriveImportError&&error.authExpired){clearSession();if(config.persistent)setStatus("Drive token expired. Open Drive again to renew.");}
       finish(error instanceof DriveImportError?error.message:abort.signal.aborted?"Google Drive download timed out. Try a smaller file.":"Google Drive transfer could not complete. Check your internet connection and try again.");
      }finally{clearTimeout(timeout);}
     }).build();pickerRef.current.setVisible(true);setStatus("Select one file from Drive.");
    }catch{finish("Google Picker could not open.");}
+  }
+  if(config.persistent){
+   setStatus("Opening connected Google Drive…");
+   void driveRequest("token").then(result=>{if(!mounted.current||!active.current)return;if(!result.connected||typeof result.accessToken!=="string"){setConnected(false);finish(result.expired?"Google authorization expired. Reconnect Drive.":"Connect Google Drive once before selecting files.");return;}setConnected(true);openPicker(result.accessToken);}).catch(error=>finish(error instanceof Error?error.message:"Could not renew Drive."));
+   return;
   }
   if(session.current&&session.current.expiresAt>Date.now()+15000){openPicker(session.current.token);return;}
   clearSession();setStatus("Choose your Google account.");
@@ -116,5 +124,10 @@ export default function DriveFilePicker({config,types,maxBytes,onFile,disabled=f
    }});client.requestAccessToken({prompt:""});
   }catch{finish("Google authorization could not start.");}
  }
- return <div className="min-w-0"><button type="button" className={"ar-media-provider-button "+(className??"rounded-md border border-[#0F52BA] px-3 py-2 text-sm font-semibold text-[#0F52BA]")} disabled={disabled||busy} onClick={()=>ready?pick():void prepare()} title={ready?"Select file from Google Drive":"Connect Google Drive"} aria-label={ready?"Select file from Google Drive":"Connect Google Drive"}><MediaSourceIcon name="drive" size={22}/><span>{busy?"…":expiresAt?"Drive · session ready":"Drive"}</span></button>{expiresAt>0&&<button type="button" disabled={busy} className="mt-1 text-xs underline" onClick={()=>{clearSession();setStatus("Drive session cleared. Connect again to select files.");}}>Clear Drive session</button>}<p className="mt-1 text-xs">Max {(maxBytes/1000000).toFixed(2)} MB · Session only</p>{status&&<p role="status" className="mt-1 text-xs">{status}</p>}</div>;
+ const connectHref="/api/integrations/drive?action=connect&brandId="+encodeURIComponent(brandId);
+ return <div className="min-w-0">
+ {config.persistent&&connected===false?<a className="ar-media-provider-button" href={connectHref} target="_blank" rel="noopener noreferrer"><MediaSourceIcon name="drive" size={22}/><span>Connect Drive</span></a>:<button type="button" className={"ar-media-provider-button "+(className??"rounded-md border border-[#0F52BA] px-3 py-2 text-sm font-semibold text-[#0F52BA]")} disabled={disabled||busy} onClick={()=>ready?pick():void prepare()} title="Select file from Google Drive" aria-label="Select file from Google Drive"><MediaSourceIcon name="drive" size={22}/><span>{busy?"…":config.persistent&&connected?"Drive · connected":expiresAt?"Drive · session ready":"Drive"}</span></button>}
+ {config.persistent&&connected===true&&<button type="button" disabled={busy} className="mt-1 text-xs underline" onClick={()=>{setBusy(true);void driveRequest("disconnect").then(()=>{clearSession();setConnected(false);setStatus("Drive disconnected from ARSTARCOM.");}).catch(error=>setStatus(error instanceof Error?error.message:"Could not disconnect.")).finally(()=>setBusy(false));}}>Disconnect Drive</button>}
+ {!config.persistent&&expiresAt>0&&<button type="button" disabled={busy} className="mt-1 text-xs underline" onClick={()=>{clearSession();setStatus("Drive session cleared.");}}>Clear Drive session</button>}
+ <p className="mt-1 text-xs">Max {(maxBytes/1000000).toFixed(2)} MB · {config.persistent?(connected?"Saved connection":"Connect once"):"Session only"}</p>{status&&<p role="status" className="mt-1 text-xs">{status}</p>}</div>;
 }
