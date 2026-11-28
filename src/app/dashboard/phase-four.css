@@ -1,0 +1,44 @@
+/* Phase 4 — compact brand and connection workflows. Scoped to dashboard routes. */
+body .bm-app.arstar-dashboard[data-theme] :is(.bm-intelligence-page,.bm-website-intelligence,.bm-agent-hub-v4,.ar-integrations-v2,.ar-brand-portfolio-visual,.ar-social-center){
+  color:var(--ar-ui-ink)!important;background:var(--ar-ui-canvas)!important;background-image:none!important;
+  max-width:1440px;margin-inline:auto;padding:20px!important;min-width:0;
+}
+body .bm-app.arstar-dashboard[data-theme] :is(.bm-intelligence-page,.bm-website-intelligence) > div{max-width:1120px!important}
+body .bm-app.arstar-dashboard[data-theme] :is(.bm-intelligence-page,.bm-website-intelligence) header{
+  padding:16px 18px!important;border:1px solid var(--ar-ui-line)!important;border-radius:10px!important;background:var(--ar-ui-panel)!important;background-image:none!important;box-shadow:none!important;
+}
+body .bm-app.arstar-dashboard[data-theme] :is(.bm-intelligence-page,.bm-website-intelligence,.bm-agent-hub-v4,.ar-integrations-v2,.ar-brand-portfolio-visual,.ar-social-center) h1{font-size:23px!important;line-height:1.25!important;letter-spacing:-.025em!important;font-weight:700!important;color:var(--ar-ui-ink)!important}
+body .bm-app.arstar-dashboard[data-theme] :is(.bm-intelligence-page,.bm-website-intelligence,.bm-agent-hub-v4,.ar-integrations-v2,.ar-brand-portfolio-visual,.ar-social-center) h2{font-size:16px!important;line-height:1.35!important;color:var(--ar-ui-ink)!important}
+body .bm-app.arstar-dashboard[data-theme] :is(.bm-intelligence-page,.bm-website-intelligence) :is(section,article){border-color:var(--ar-ui-line)!important;border-radius:10px!important;box-shadow:none!important}
+body .bm-app.arstar-dashboard[data-theme] .bm-intelligence-page :is(section,article)[class*="bg-white/"],
+body .bm-app.arstar-dashboard[data-theme] .bm-website-intelligence :is(section,article)[class*="bg-white/"]{background:var(--ar-ui-panel)!important}
+body .bm-app.arstar-dashboard[data-theme] :is(.bm-intelligence-page,.bm-website-intelligence,.ar-brand-portfolio-visual) :is(input,select,textarea):not([type=checkbox]):not([type=radio]):not([type=hidden]){
+  background:var(--ar-ui-panel)!important;color:var(--ar-ui-ink)!important;border:1px solid var(--ar-ui-line)!important;border-radius:8px!important;font-size:13px!important;min-height:38px;padding:9px 12px!important;
+}
+body .bm-app.arstar-dashboard[data-theme] :is(.bm-intelligence-page,.bm-website-intelligence,.ar-brand-portfolio-visual) :is(input,textarea)::placeholder{color:var(--ar-ui-muted)!important;opacity:1}
+body .bm-app.arstar-dashboard[data-theme] .bm-intelligence-page textarea{min-height:120px;line-height:1.6}
+body .bm-app.arstar-dashboard[data-theme] :is(.bm-intelligence-page,.ar-brand-portfolio-visual) button[type=submit]{background:var(--ar-ui-action)!important;color:white!important;border-radius:8px!important;min-height:38px;box-shadow:none!important;padding:9px 14px!important}
+body .bm-app.arstar-dashboard[data-theme] :is(.bm-intelligence-page,.bm-website-intelligence,.ar-brand-portfolio-visual) :is(p,small,label)[class*="text-white/"]{color:var(--ar-ui-muted)!important}
+body .bm-app.arstar-dashboard[data-theme] :is(.bm-intelligence-page,.bm-website-intelligence) :is(h3,strong)[class*="text-white/"]{color:var(--ar-ui-ink)!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-phase4-context{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;font-size:12px;color:var(--ar-ui-muted)}
+body .bm-app.arstar-dashboard[data-theme] .ar-phase4-context a{color:var(--ar-ui-ink)!important;text-decoration:underline;text-underline-offset:3px}
+body .bm-app.arstar-dashboard[data-theme] .bm-agent-hub-v4 .ar-create-gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+body .bm-app.arstar-dashboard[data-theme] .bm-agent-hub-v4 .ar-create-card{padding:14px!important;border:1px solid var(--ar-ui-line)!important;background:var(--ar-ui-panel)!important;border-radius:10px!important;box-shadow:none!important;min-width:0;display:flex;flex-direction:column;gap:7px}
+body .bm-app.arstar-dashboard[data-theme] .bm-agent-hub-v4 .ar-create-card-actions{margin-top:auto}
+body .bm-app.arstar-dashboard[data-theme] .bm-agent-hub-v4 .ar-create-card h3{font-size:14px!important;color:var(--ar-ui-ink)!important}
+body .bm-app.arstar-dashboard[data-theme] .bm-agent-hub-v4 :is(.ar-create-card p,.ar-create-card small){font-size:12px!important;color:var(--ar-ui-muted)!important;line-height:1.5}
+body .bm-app.arstar-dashboard[data-theme] .bm-agent-hub-v4 .bm-agent-setup{padding:14px!important;border-radius:10px!important;border-color:var(--ar-ui-line)!important;box-shadow:none!important;background:var(--ar-ui-panel)!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-integrations-v2 .ar-provider-icon-grid{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-integrations-v2 .ar-provider-icon{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:104px!important;height:auto!important;width:auto!important;padding:12px 8px!important;background:var(--ar-ui-panel)!important;border:1px solid var(--ar-ui-line)!important;border-radius:9px!important;box-shadow:none!important;text-align:center;opacity:1!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-provider-name{font-weight:650;font-size:12px;color:var(--ar-ui-ink)!important;overflow-wrap:anywhere}
+body .bm-app.arstar-dashboard[data-theme] .ar-provider-status{font-size:11px;color:var(--ar-ui-muted)!important;line-height:1.4}
+body .bm-app.arstar-dashboard[data-theme] .ar-integrations-v2 a.ar-provider-icon:hover{border-color:var(--p1-focus)!important;background:var(--ar-ui-active)!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-brand-portfolio-visual .bm-brand-portfolio-card{border-radius:10px!important;padding:14px!important;box-shadow:none!important;transform:none!important;background:var(--ar-ui-panel)!important;border-color:var(--ar-ui-line)!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-brand-portfolio-visual .bm-brand-create-panel{border-radius:10px!important;box-shadow:none!important;background:var(--ar-ui-panel)!important;border-color:var(--ar-ui-line)!important;padding:14px!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-social-center .ar-social-panel{padding:14px!important;background:var(--ar-ui-panel)!important;border:1px solid var(--ar-ui-line)!important;border-radius:10px!important;box-shadow:none!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-social-center .ar-social-actions button{display:inline-flex;gap:5px;align-items:center;justify-content:center;width:auto!important;min-height:34px;padding:6px 8px!important;font-size:11px!important;white-space:nowrap}
+body .bm-app.arstar-dashboard[data-theme] .ar-social-center .ar-social-actions{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+body .bm-app.arstar-dashboard[data-theme] .ar-social-center .ar-social-name{min-width:0;overflow-wrap:anywhere}
+body .bm-app.arstar-dashboard[data-theme] :is(.bm-intelligence-page,.bm-website-intelligence,.bm-agent-hub-v4,.ar-integrations-v2,.ar-brand-portfolio-visual,.ar-social-center) :focus-visible{outline:2px solid var(--p1-focus)!important;outline-offset:3px}
+@media(max-width:900px){body .bm-app.arstar-dashboard[data-theme] .bm-agent-hub-v4 .ar-create-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}body .bm-app.arstar-dashboard[data-theme] .ar-social-center .ar-social-account-row{grid-template-columns:40px minmax(0,1fr) auto;gap:8px}body .bm-app.arstar-dashboard[data-theme] .ar-social-center .ar-social-actions{grid-column:2/-1;justify-content:flex-start}}
+@media(max-width:600px){body .bm-app.arstar-dashboard[data-theme] :is(.bm-intelligence-page,.bm-website-intelligence,.bm-agent-hub-v4,.ar-integrations-v2,.ar-brand-portfolio-visual,.ar-social-center){padding:12px!important}body .bm-app.arstar-dashboard[data-theme] .bm-agent-hub-v4 .ar-create-gallery{grid-template-columns:minmax(0,1fr)}body .bm-app.arstar-dashboard[data-theme] .ar-integrations-v2 .ar-provider-icon-grid{grid-template-columns:repeat(2,minmax(0,1fr))}body .bm-app.arstar-dashboard[data-theme] .ar-social-center .ar-social-actions button{min-height:42px}body .bm-app.arstar-dashboard[data-theme] .ar-social-center .ar-social-account-row{grid-template-columns:36px minmax(0,1fr)}body .bm-app.arstar-dashboard[data-theme] .ar-social-center .ar-social-state{grid-column:2}body .bm-app.arstar-dashboard[data-theme] .ar-social-center .ar-social-actions{grid-column:1/-1}}
