@@ -9,5 +9,5 @@ export function drivePickerConfig(workspaceId:string|undefined) {
  if(!clientId||!apiKey||!appId||!/^\d+$/.test(appId))return null;
  // Browser OAuth client ID, website-restricted API key and project number are public identifiers.
  // Never return an OAuth client secret, refresh token or service account key.
- return {clientId,apiKey,appId};
+ return {clientId,apiKey,appId,persistent:Boolean(process.env.ARSTAR_DRIVE_OAUTH_CLIENT_SECRET?.trim()&&process.env.SOCIAL_TOKEN_ENCRYPTION_KEY&&process.env.SOCIAL_TOKEN_ENCRYPTION_KEY.length>=32)};
 }
