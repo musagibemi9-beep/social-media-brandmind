@@ -244,6 +244,8 @@ export default function DashboardShell({
     !normalizedQuery || `${item.label} ${item.keywords} ${item.category}`.toLocaleLowerCase().includes(normalizedQuery)
   ).slice(0, 18);
 
+  if(pathname==="/dashboard/onboarding")return <div className="bm-app arstar-dashboard min-h-screen" data-theme={theme} data-design-system="publishing-workspace"><main id="workspace-content" className="min-h-screen">{children}</main></div>;
+
   return (
     <div className="bm-app arstar-dashboard min-h-screen" data-theme={theme} data-design-system="publishing-workspace" data-canvas-workspace={pathname==="/dashboard/design-studio"?"true":"false"}>
       <a href="#workspace-content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:text-[#0f52ba]">Skip to workspace</a>
