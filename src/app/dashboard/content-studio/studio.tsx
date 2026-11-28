@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import {createClient as createBrowserSupabaseClient} from "@/lib/supabase/client";
 import CloudFilePicker from "@/components/cloud-file-picker";
 import LinkMediaPicker from "@/components/link-media-picker";
 import type {LibraryAsset} from "@/lib/media/library-assets";
@@ -334,12 +335,40 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
           kind: file.type.startsWith("video/") ? "video" : "image", status: "uploading",
         }]);
         try {
-          const form = new FormData();
-          form.append("file", file);
-          form.append("brandId", brandId);
-          const response = await fetch("/api/content-media", { method: "POST", body: form });
-          const data = await response.json();
-          if (!response.ok || !data.url) throw new Error(data.error || "Media upload failed.");
+          let data: {url:string};
+          if(file.size>3_900_000){
+            if(!driveConfig)throw new Error("This brand currently supports files up to 3.9 MB.");
+            if(file.size>25_000_000)throw new Error("Choose a file of 25 MB or smaller.");
+            const meta={brandId,name:file.name,type:file.type,size:file.size};
+            const request=async(action:string,path?:string)=>{
+              const response=await fetch("/api/content-media/large",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...meta,action,path})});
+              const result=await response.json().catch(()=>null);
+              if(!response.ok||!result)throw new Error(result?.error||"Large media upload failed.");
+              return result;
+            };
+            const prepared=await request("prepare");
+            if(typeof prepared.path!=="string"||typeof prepared.token!=="string")throw new Error("Upload authorization was incomplete.");
+            let finalizing=false;
+            try{
+              const storage=createBrowserSupabaseClient().storage.from("arstar-media-staging");
+              const {error}=await storage.uploadToSignedUrl(prepared.path,prepared.token,file,{contentType:file.type,upsert:false});
+              if(error)throw new Error("Private upload failed: "+error.message);
+              finalizing=true;
+              data=await request("finish",prepared.path);
+              if(typeof data.url!=="string"||!data.url)throw new Error("Validated upload was not confirmed.");
+            }catch(error){
+              // Do not retry a possibly committed finalize automatically.
+              if(!finalizing)await request("discard",prepared.path).catch(()=>undefined);
+              throw error;
+            }
+          }else{
+            const form = new FormData();
+            form.append("file", file);
+            form.append("brandId", brandId);
+            const response = await fetch("/api/content-media", { method: "POST", body: form });
+            data = await response.json();
+            if (!response.ok || !data.url) throw new Error((data as {error?:string}).error || "Media upload failed.");
+          }
           setMedia((current) => current.map((item) => item.previewUrl === previewUrl
             ? { ...item, url: data.url, status: "uploaded" as const, error: undefined } : item));
         } catch (error) {
@@ -716,7 +745,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
               )}
             </div>
             <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]">
-              {brandId&&<CloudFilePicker key={brandId} initialProvider={initialProvider} brandId={brandId} driveConfig={driveConfig} dropboxConfig={dropboxConfig} oneDriveConfig={oneDriveConfig} types={["image/jpeg","image/png","image/webp","video/mp4","video/quicktime","video/webm"]} maxBytes={3_900_000} disabled={loading||isScheduled||Boolean(historicalPost)||publicationSubmitted.current} onAsset={attachLibraryAsset} onFile={file=>uploadFiles([file])} onLocal={()=>fileInput.current?.click()} allowLink={!detectedLink} linkUrl={detectedLink}/>}
+              {brandId&&<CloudFilePicker key={brandId} initialProvider={initialProvider} brandId={brandId} driveConfig={driveConfig} dropboxConfig={dropboxConfig} oneDriveConfig={oneDriveConfig} types={["image/jpeg","image/png","image/webp","video/mp4","video/quicktime","video/webm"]} maxBytes={driveConfig?25_000_000:3_900_000} disabled={loading||isScheduled||Boolean(historicalPost)||publicationSubmitted.current} onAsset={attachLibraryAsset} onFile={file=>uploadFiles([file])} onLocal={()=>fileInput.current?.click()} allowLink={!detectedLink} linkUrl={detectedLink}/>}
               <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" multiple hidden onChange={(e) => uploadFiles(e.target.files)} />
               {media.length > 0 && (
                 <div className="flex gap-2 overflow-x-auto rounded-2xl border border-white/[0.08] bg-black/10 p-2">
