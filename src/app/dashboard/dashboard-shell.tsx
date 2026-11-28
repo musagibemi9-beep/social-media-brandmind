@@ -34,8 +34,9 @@ const mainNavigation = [
   { label: "Home", href: "/dashboard", icon: "home" },
   { label: "Create", href: "/dashboard/create", icon: "create" },
   { label: "Publish", href: "/dashboard/calendar", icon: "calendar" },
-  { label: "Inbox", href: "/dashboard/crm/inbox", icon: "inbox" },
-  { label: "Insights", href: "/dashboard/analytics", icon: "analytics" },
+  { label: "Engage", href: "/dashboard/crm/inbox", icon: "inbox" },
+  { label: "Analyze", href: "/dashboard/analytics", icon: "analytics" },
+  { label: "Channels", href: "/dashboard/social-accounts", icon: "accounts" },
   { label: "All tools", href: "/dashboard/tools", icon: "tools" },
 ];
 const advancedNavigation = [
@@ -97,6 +98,8 @@ function navigationCategory(href: string): string {
 
 function isActive(pathname: string, href: string) {
   if(href==="/dashboard/create")return pathname===href||pathname.startsWith("/dashboard/content-studio");
+  if(href.includes("social-accounts"))return pathname.includes("/social-accounts");
+  if(href==="/dashboard/calendar")return pathname===href||pathname.startsWith("/dashboard/publishing/");
   if (href === "/dashboard"||href==="/dashboard/crm") return pathname === href;
   return pathname === href || pathname.startsWith(`${href}/`);
 }
@@ -130,7 +133,7 @@ export default function DashboardShell({
   const accountsUrl = accountScope.accountsHref;
   const developerNavigation={label:"Developer settings",href:"/dashboard/settings?view=developer",icon:"settings"};
   const navigationCatalog=[...mainNavigation,...advancedNavigation,...workspaceNavigation,developerNavigation];
-  const contextNavigation = mainNavigation;
+  const contextNavigation = mainNavigation.map(item=>item.label==="Channels"?{...item,href:accountsUrl}:item);
   const primaryLabels=new Set(contextNavigation.map(item=>item.label));
   const orderedTools=prioritizeTools([...mainNavigation.filter(item=>!primaryLabels.has(item.label)),...advancedNavigation.filter(item=>!primaryLabels.has(item.label)),developerNavigation].filter(item=>!primaryLabels.has(item.label)),preferenceRole);
   const toolGroups=[{name:"Creative studios",labels:["Create","Plan Studio","Design Studio","Library"]},{name:"Brand & customers",labels:["Brands","Brand Intelligence","CRM","Inbox","Community"]},{name:"Publishing & insights",labels:["Publish","Insights","Social history","Publishing recovery"]},{name:"Intelligence & access",labels:["AI Agents","Usage & extensions","Developer settings"]}].map(group=>({name:group.name,items:orderedTools.filter(item=>group.labels.includes(item.label))})).filter(group=>group.items.length);
