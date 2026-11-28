@@ -1,6 +1,7 @@
 import {redirect} from "next/navigation";
 import Link from "next/link";
 import AppIcon from "@/components/app-icon";
+import WorkflowLauncher from "./workflow-launcher";
 import PlanUsageMeter from "@/components/billing/plan-usage-meter";
 import PostCardMedia from "@/components/post-card-media";
 import {POST_TEMPLATES} from "@/lib/content/create-hub";
@@ -81,6 +82,7 @@ export default async function DashboardPage(){
  return <div className="ar-flow-page">
  <header className="ar-flow-heading"><div><p className="ar-flow-date">{day}</p><h1>{brands.length?greeting:"Welcome to ARSTARCOM"}</h1><p>{brands.length?"Plan your next post and keep your channels moving.":"Set up your first brand to start creating."}</p></div><Link className="ar-flow-primary" href={brands.length?"/dashboard/content-studio":"/dashboard/brands?setup=1"}><AppIcon name="plus" size={18}/>{brands.length?"Create post":"Create brand"}</Link></header>
  {(!brands.length||(!accountsResult.error&&!connected.length))&&<section className="ar-flow-panel"><div className="ar-flow-section-head"><h2>Get started</h2></div><div className="ar-flow-list">{steps.map(s=><Link key={s.title} href={s.href} className="ar-flow-task"><AppIcon name={s.done===true?"calendar-check":"plus"} size={19}/><div><strong>{s.title}</strong><small>{s.description}</small></div><span>{s.done===true?"Done":s.action}</span></Link>)}</div></section>}
+ <WorkflowLauncher key={activeWorkspace?.id??"no-brand"} brands={brands.map(b=>({id:b.id,name:b.name}))}/>
  {brands.length>0&&<>
  {needsRecovery&&<div className="ar-flow-notice" role="status"><AppIcon name="shield" size={18}/><div><strong>Publishing needs attention</strong><small>{recoveryUnknown?"Some publishing statuses could not be loaded.":(uncertain??0)+" to review · "+(failed??0)+" failed · "+(overdue??0)+" overdue"}</small></div><Link href="/dashboard/publishing/recovery">Review</Link></div>}
  <div className="ar-flow-columns">
