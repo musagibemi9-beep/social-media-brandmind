@@ -9,7 +9,7 @@ type PickerInstance={setVisible:(visible:boolean)=>void};
 type PickerBuilder={addView:(view:unknown)=>PickerBuilder;setOAuthToken:(token:string)=>PickerBuilder;setDeveloperKey:(key:string)=>PickerBuilder;setAppId:(id:string)=>PickerBuilder;setOrigin:(origin:string)=>PickerBuilder;setCallback:(callback:(data:PickerResponse)=>void)=>PickerBuilder;build:()=>PickerInstance};
 type PickerWindow=Window&{
  gapi?:{load:(name:string,options:{callback:()=>void;onerror:()=>void;timeout:number;ontimeout:()=>void})=>void};
- google?:{accounts?:{oauth2?:{initTokenClient:(options:{client_id:string;scope:string;include_granted_scopes:boolean;callback:(response:TokenResponse)=>void;error_callback:()=>void})=>{requestAccessToken:(options:{prompt:string})=>void}}};picker?:{DocsView:new()=>{setMimeTypes:(types:string)=>unknown};PickerBuilder:new()=>PickerBuilder;Action:{PICKED:string;CANCEL:string}}};
+ google?:{accounts?:{oauth2?:{initTokenClient:(options:{client_id:string;scope:string;include_granted_scopes:boolean;callback:(response:TokenResponse)=>void;error_callback:()=>void})=>{requestAccessToken:(options:{prompt:string})=>void}}};picker?:{DocsView:new()=>{setMimeTypes:(types:string)=>unknown;setMode?:(mode:string)=>unknown};DocsViewMode?:{LIST:string};PickerBuilder:new()=>PickerBuilder;Action:{PICKED:string;CANCEL:string}}};
 };
 const SCOPE="https://www.googleapis.com/auth/drive.file";
 const scriptLoads=new Map<string,Promise<void>>();
@@ -65,7 +65,7 @@ export default function DriveFilePicker({config,types,maxBytes,onFile,disabled=f
    const client=oauth.initTokenClient({client_id:config.clientId,scope:SCOPE,include_granted_scopes:false,error_callback:()=>finish("Google authorization was cancelled or unavailable."),callback:response=>{
     if(!mounted.current||!active.current)return;
     if(response.error||!response.access_token){finish("Drive permission was not granted.");return;}
-    const token=response.access_token;const view=new api.DocsView();view.setMimeTypes(types.join(","));
+    const token=response.access_token;const view=new api.DocsView();view.setMimeTypes(types.join(","));if(api.DocsViewMode?.LIST&&view.setMode)view.setMode(api.DocsViewMode.LIST);
     try{
      pickerRef.current=new api.PickerBuilder().addView(view).setOAuthToken(token).setDeveloperKey(config.apiKey).setAppId(config.appId).setOrigin(window.location.origin).setCallback(async data=>{
       if(!mounted.current||!active.current)return;
