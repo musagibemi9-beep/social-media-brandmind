@@ -1,7 +1,8 @@
 import Link from 'next/link'
 import AuthArtwork from '@/components/marketing/auth-artwork'
 import styles from '../home.module.css'
-import { login,loginWithGoogle,sendEmailSignInLink,sendPhoneCode } from './actions'
+import { login,sendEmailSignInLink,sendPhoneCode } from './actions'
+import GoogleSignIn from '@/components/marketing/google-sign-in'
 
 type LoginPageProps = {
   searchParams: Promise<{ error?: string; message?: string; next?: string }>
@@ -38,12 +39,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
               <button data-save-time type="submit" className="group flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F52BA] px-4 py-3.5 text-sm font-bold text-white shadow-lg shadow-[0_10px_30px_rgba(27,55,100,0.20)] transition hover:-translate-y-0.5 hover:shadow-xl focus:outline-none focus:ring-4 focus:ring-[#D4A63A]/20">Sign in</button>
             </form>
             <div className="mt-5">
-              <form action={loginWithGoogle}>
-                <input type="hidden" name="next" value={params.next??""}/>
-                <button type="submit" className="w-full rounded-xl border border-[#0F52BA]/25 bg-white px-4 py-3 text-sm font-semibold text-[#0F52BA] transition hover:border-[#D4A63A]">
-                  Continue with Google
-                </button>
-              </form>
+              <GoogleSignIn next={params.next??""}/>
               
             </div>
             <details className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
