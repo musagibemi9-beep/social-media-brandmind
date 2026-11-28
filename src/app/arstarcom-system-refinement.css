@@ -1,0 +1,38 @@
+/* Full-system final refinement — preserve existing route functionality and artwork. */
+body .bm-app.arstar-dashboard[data-theme] .ar-settings-directory{max-width:1440px;margin-inline:auto;padding:20px!important;color:var(--ar-ui-ink)!important;background:var(--ar-ui-canvas)!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-settings-directory-layout{display:grid;grid-template-columns:minmax(165px,220px) minmax(0,1fr);gap:16px;align-items:start}
+body .bm-app.arstar-dashboard[data-theme] :is(.ar-settings-nav,.ar-settings-content,.bm-settings-security-panel){background:var(--ar-ui-panel)!important;color:var(--ar-ui-ink)!important;border:1px solid var(--ar-ui-line)!important;border-radius:10px!important;box-shadow:none!important;padding:14px!important;min-width:0}
+body .bm-app.arstar-dashboard[data-theme] .ar-settings-nav h2{font-size:11px!important;color:var(--ar-ui-muted)!important;margin:12px 0 4px}
+body .bm-app.arstar-dashboard[data-theme] .ar-settings-nav a{display:flex;align-items:center;min-height:34px;padding:7px 9px!important;border-radius:6px;font-size:13px!important;color:var(--ar-ui-ink)!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-settings-nav a[aria-current=page]{background:var(--ar-ui-active)!important;font-weight:700}
+body .bm-app.arstar-dashboard[data-theme] .ar-settings-content h2{font-size:19px!important;line-height:1.3;color:var(--ar-ui-ink)!important;margin-bottom:12px}
+body .bm-app.arstar-dashboard[data-theme] .ar-settings-content :is(dd,p,small){overflow-wrap:anywhere}
+body .bm-app.arstar-dashboard[data-theme] .ar-settings-content .ar-settings-rows a{min-height:52px;gap:12px;padding:10px 8px!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-settings-content .ar-settings-rows a>span:last-child{font-size:12px;font-weight:600;color:var(--p1-focus)!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-settings-quick{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+body .bm-app.arstar-dashboard[data-theme] .ar-settings-quick a{display:inline-flex;align-items:center;min-height:34px;padding:6px 10px;border:1px solid var(--ar-ui-line);border-radius:7px;color:var(--ar-ui-ink)!important;background:var(--ar-ui-soft)}
+body .bm-app.arstar-dashboard[data-theme] .ar-onboarding-stage{padding:16px!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-onboarding-preferences{width:min(100%,700px);max-width:700px!important;padding:20px!important;border-radius:12px!important;background:var(--ar-ui-panel)!important;color:var(--ar-ui-ink)!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-onboarding-preferences h1{font-size:clamp(23px,3vw,30px)!important;line-height:1.25;color:var(--ar-ui-ink)!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-preference-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+body .bm-app.arstar-dashboard[data-theme] .ar-preference-grid label{min-height:48px;align-items:center;padding:10px!important;gap:10px;overflow-wrap:anywhere}
+body .bm-app.arstar-dashboard[data-theme] .ar-preference-grid label input{accent-color:#0F52BA;flex:none}
+body .bm-app.arstar-dashboard[data-theme] .ar-preference-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+body .bm-app.arstar-dashboard[data-theme] .ar-preference-actions :is(button,a){min-height:38px;display:inline-flex;align-items:center;justify-content:center}
+body .bm-app.arstar-dashboard[data-theme] .ar-plans-compact{max-width:1280px;margin-inline:auto;background:var(--ar-ui-canvas)!important;color:var(--ar-ui-ink)!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-plans-compact :is(section,article)[class*="border-slate"]{background:var(--ar-ui-panel)!important;border-color:var(--ar-ui-line)!important;border-radius:9px!important;box-shadow:none!important}
+body .bm-app.arstar-dashboard[data-theme] .ar-plans-compact :is(p,small,span)[class*="text-slate-"]{color:var(--ar-ui-muted)!important}
+body .bm-app.arstar-dashboard[data-theme] :is(.ar-settings-directory,.ar-onboarding-stage,.ar-plans-compact) :focus-visible{outline:2px solid var(--p1-focus)!important;outline-offset:3px}
+@media(max-width:700px){body .bm-app.arstar-dashboard[data-theme] .ar-settings-directory{padding:12px!important}body .bm-app.arstar-dashboard[data-theme] .ar-settings-directory-layout{grid-template-columns:minmax(0,1fr)}body .bm-app.arstar-dashboard[data-theme] .ar-settings-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}body .bm-app.arstar-dashboard[data-theme] .ar-settings-nav a{min-height:42px}body .bm-app.arstar-dashboard[data-theme] .ar-preference-grid{grid-template-columns:minmax(0,1fr)}body .bm-app.arstar-dashboard[data-theme] .ar-onboarding-preferences{padding:14px!important}}
+/* Public/auth pages: retain spatial artwork and motion, improve form and navigation ergonomics. */
+html body .arstar-auth-layout .arstar-auth-form :is(input:not([type=hidden]),button){min-height:44px;border-radius:8px!important;box-shadow:none!important}
+html body .arstar-auth-layout .arstar-auth-form h1,html body .arstar-auth-layout .arstar-auth-form h2{font-size:clamp(25px,3vw,32px)!important;color:#111!important;margin-bottom:12px}
+html body .arstar-auth-layout .arstar-auth-form :is(a,button,input,summary):focus-visible{outline:2px solid #0F52BA!important;outline-offset:3px}
+html body .arstar-auth-layout .arstar-auth-form{overflow-wrap:anywhere}
+html body .bm-site .bm-site-nav{gap:clamp(10px,2vw,28px)}
+html body .bm-site .bm-site-nav a[aria-current=page]{text-decoration:underline;text-underline-offset:5px;text-decoration-color:#D4A63A}
+html body .bm-site .bm-site-feature-row,html body .bm-site .bm-site-integration-card,html body .bm-site .bm-site-timeline-item{border-radius:12px!important}
+html body .bm-site :is(.bm-site-feature-row,.bm-site-integration-card,.bm-site-timeline-item) p{line-height:1.6}
+html body .bm-site :is(a,button,summary):focus-visible{outline:2px solid #D4A63A!important;outline-offset:3px}
+@media(max-width:600px){html body .arstar-auth-layout .arstar-auth-form{padding:22px 18px!important;align-items:flex-start}html body .arstar-auth-layout .arstar-auth-form input{font-size:16px!important}}
+@media(prefers-reduced-motion:reduce){html body .bm-site.bm-cinema-site .bm-cinema-reveal,html body .bm-site.bm-cinema-site .bm-site-feature-row,html body .bm-site.bm-cinema-site .bm-site-timeline-item,html body .bm-site.bm-cinema-site .bm-site-integration-card{opacity:1!important;transform:none!important;transition:none!important;animation:none!important}}
