@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-const BASE_URL = "https://social-media-brandmind.vercel.app";
+const BASE_URL = "https://arstarcom.vercel.app";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
@@ -9,7 +9,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: BASE_URL + "/workflows", changeFrequency: "monthly", priority: 0.7 },
     { url: BASE_URL + "/integrations", changeFrequency: "weekly", priority: 0.8 },
     { url: BASE_URL + "/support", changeFrequency: "monthly", priority: 0.6 },
-    { url: BASE_URL + "/privacy", changeFrequency: "monthly", priority: 0.3 },
-    { url: BASE_URL + "/terms", changeFrequency: "monthly", priority: 0.3 },
+    { url: BASE_URL + "/privacy-policy", changeFrequency: "monthly", priority: 0.3 },
+    { url: BASE_URL + "/terms-of-service", changeFrequency: "monthly", priority: 0.3 },
   ];
 }
