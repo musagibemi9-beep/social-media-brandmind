@@ -13,6 +13,9 @@ describe("Auth redirects are same-site and host constrained",()=>{
  it("accepts only the linked Vercel project and local development",()=>{
   expect(trustedAuthOrigin("social-media-brandmind-lit23two6-financial-os3.vercel.app","https"))
     .toBe("https://social-media-brandmind-lit23two6-financial-os3.vercel.app");
+  expect(trustedAuthOrigin("arstarcom.vercel.app","https")).toBe("https://arstarcom.vercel.app");
+  expect(trustedAuthOrigin("arstarcom.vercel.app.evil.com","https")).toBeNull();
+  expect(trustedAuthOrigin("arstarcom.vercel.app","http")).toBeNull();
   expect(trustedAuthOrigin("evil.vercel.app","https")).toBeNull();
   expect(trustedAuthOrigin("social-media-brandmind.vercel.app.evil.com","https")).toBeNull();
   expect(trustedAuthOrigin("localhost:3000","http")).toBe("http://localhost:3000");
