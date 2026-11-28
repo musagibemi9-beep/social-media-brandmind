@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { listMyWorkspacesAndBrands, getActiveWorkspace } from "@/lib/workspaces/workspace-service";
 import DashboardShell from "./dashboard-shell";
+import "./phase-four.css";
 import {redirect} from "next/navigation";
 
 export default async function DashboardLayout({
