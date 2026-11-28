@@ -38,13 +38,13 @@ export default async function BrandsPage({searchParams}:{searchParams:Promise<{s
           </div>
         </header>
 
+        {params.created === "1" && !creationError && <p role="status" className="ar-phase4-context">Brand created successfully.</p>}
         <div className="bm-brand-management-grid mt-4 grid gap-6 ">
           <details open={setup||brandIds.length===0||Boolean(creationError)} className="bm-brand-create-panel rounded-[26px] border border-white/[0.08] bg-white/[0.025] p-5 shadow-[0_22px_70px_rgba(0,0,0,.14)] sm:p-6">
             <summary className="ar-brand-create-summary"><AppIcon name="plus" size={18}/> Create brand</summary>
 
             <form action={createBrandAction} className="mt-6 grid gap-4">
               {creationError && <p role="alert" className="text-sm font-semibold">{creationError}</p>}
-              {params.created === "1" && !creationError && <p role="status" className="text-sm">Brand created.</p>}
               {setup && <input type="hidden" name="setup" value="1"/>}
               <Field label="Brand name *"><input name="name" required className={inputClass} placeholder={personal?"Your name or creator brand":"Your business name"} /></Field>
               <Field label="Website (optional)"><input name="websiteUrl" type="url" className={inputClass} placeholder="https://example.com" /></Field>
