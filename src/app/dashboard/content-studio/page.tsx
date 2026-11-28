@@ -7,7 +7,7 @@ import {oneDrivePickerConfig} from "@/lib/integrations/onedrive-config";
 import Link from "next/link";
 import {POST_TEMPLATES,findHubIdea,publicSourceUrl} from "@/lib/content/create-hub";
 
-export default async function ContentStudioPage({searchParams}:{searchParams:Promise<{brandId?:string;contentId?:string;duplicateFrom?:string;templateId?:string;boardId?:string;ideaId?:string;findingId?:string;importProvider?:string}>}) {
+export default async function ContentStudioPage({searchParams}:{searchParams:Promise<{brandId?:string;contentId?:string;duplicateFrom?:string;templateId?:string;boardId?:string;ideaId?:string;findingId?:string;importProvider?:string;openPicker?:string}>}) {
   const params=await searchParams;
   const supabase = await createClient();
   const workspaces = await listMyWorkspacesAndBrands();
@@ -26,5 +26,5 @@ export default async function ContentStudioPage({searchParams}:{searchParams:Pro
     if(!initialCopy||!brands.length)return <section className="bm-oh-panel p-5"><h1>Source unavailable</h1><p>Select an available brand and source before creating a post.</p><Link href="/dashboard/create">Back to Create</Link></section>;
   }
   const initialProvider=["drive","dropbox","onedrive"].includes(params.importProvider??"")?params.importProvider:undefined;
-  return <ContentStudio initialProvider={initialProvider} key={[params.brandId,params.contentId,params.duplicateFrom,params.templateId,params.boardId,params.ideaId,params.findingId,initialProvider,activeWorkspace?.id].join(":")} initialCopy={initialCopy} initialBrandId={params.brandId} driveConfig={drivePickerConfig(activeWorkspace?.id)} dropboxConfig={dropboxPickerConfig(activeWorkspace?.id)} oneDriveConfig={oneDrivePickerConfig(activeWorkspace?.id)} brands={brands} accounts={(accounts??[]).filter(account=>!(account.metadata&&typeof account.metadata==="object"&&!Array.isArray(account.metadata)&&(account.metadata as Record<string,unknown>).brandmindArchived===true))} youtubePublishingEnabled={process.env.YOUTUBE_PUBLISHING_ENABLED === "true"} />;
+  return <ContentStudio autoOpenDrive={params.openPicker==="1"&&initialProvider==="drive"} initialProvider={initialProvider} key={[params.brandId,params.contentId,params.duplicateFrom,params.templateId,params.boardId,params.ideaId,params.findingId,initialProvider,activeWorkspace?.id].join(":")} initialCopy={initialCopy} initialBrandId={params.brandId} driveConfig={drivePickerConfig(activeWorkspace?.id)} dropboxConfig={dropboxPickerConfig(activeWorkspace?.id)} oneDriveConfig={oneDrivePickerConfig(activeWorkspace?.id)} brands={brands} accounts={(accounts??[]).filter(account=>!(account.metadata&&typeof account.metadata==="object"&&!Array.isArray(account.metadata)&&(account.metadata as Record<string,unknown>).brandmindArchived===true))} youtubePublishingEnabled={process.env.YOUTUBE_PUBLISHING_ENABLED === "true"} />;
 }
