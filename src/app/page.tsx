@@ -82,5 +82,5 @@ export default function Home(){return <HomeMotion className={styles.page}>
   </section>
   <section className={styles.closing} data-scene><img className={styles.closingBackground} src={asset("background")} alt="" width="1600" height="900" loading="lazy"/><div><h2>Start free<br/>Scale as you grow</h2><StartFree/></div></section>
  </main>
- <footer className={styles.footer}><Link href="/" className={styles.brand}>ARSTARCOM</Link><nav aria-label="Footer"><Link href="/support">Support</Link><Link href="/privacy-policy">Privacy Policy</Link><Link href="/terms-of-service">Terms of Service</Link></nav></footer>
+ <footer className={styles.footer}><Link href="/" className={styles.brand}>ARSTARCOM</Link><nav aria-label="Footer"><Link href="/features">Features</Link><Link href="/workflows">How it works</Link><Link href="/integrations">Integrations</Link><Link href="/support">Support</Link><Link href="/privacy-policy">Privacy Policy</Link><Link href="/terms-of-service">Terms of Service</Link></nav></footer>
  </HomeMotion>}
