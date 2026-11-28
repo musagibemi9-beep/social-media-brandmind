@@ -1,4 +1,5 @@
 import AppIcon from "@/components/app-icon";
+import DriveConnection from "@/components/drive-connection";
 import MediaSourceIcon from "@/components/media-source-icon";
 import {CLOUD_PROVIDERS} from "@/lib/integrations/cloud-providers";
 import Link from "next/link";
@@ -16,14 +17,16 @@ const setupGuide:Record<string,{url:string;steps:string[]}>={
  onedrive:{url:"https://entra.microsoft.com/",steps:["Register a Microsoft single-page application with https://arstarcom.vercel.app/cloud/onedrive-callback.html as its redirect URI.","Configure delegated Microsoft Graph Files.Read permission. This permits read access to the user's drive, not just selected files.","Provide the application client ID to your ARSTARCOM administrator and test the authorized file browser."]}
 };
 
-export default async function IntegrationsPage({searchParams}:{searchParams:Promise<{brandId?:string;q?:string;category?:string}>}){
+export default async function IntegrationsPage({searchParams}:{searchParams:Promise<{brandId?:string;q?:string;category?:string;driveStatus?:string}>}){
  const params=await searchParams;
  const workspaces=await listMyWorkspacesAndBrands();
  const active=await getActiveWorkspace(workspaces);
  const brands=(active?.brands??[]).filter(b=>b.status!=="archived");
  const selected=params.brandId?brands.find(b=>b.id===params.brandId):active?.brands.find(b=>b.status!=="archived");
  const selectedWorkspace=workspaces.find(w=>w.brands.some(b=>b.id===selected?.id));
- const ready:Record<string,boolean>={drive:Boolean(drivePickerConfig(selectedWorkspace?.id)),dropbox:Boolean(dropboxPickerConfig(selectedWorkspace?.id)),onedrive:Boolean(oneDrivePickerConfig(selectedWorkspace?.id))};
+ const drive=drivePickerConfig(selectedWorkspace?.id);
+ const ready:Record<string,boolean>={drive:Boolean(drive),dropbox:Boolean(dropboxPickerConfig(selectedWorkspace?.id)),onedrive:Boolean(oneDrivePickerConfig(selectedWorkspace?.id))};
+ const driveMessages:Record<string,string>={connected:"Google Drive authorization was saved. Open the import tool to verify access.",authorization_expired:"The authorization session expired. Start the connection again.",not_authorized:"This account or brand is not authorized for the Drive pilot.",setup_required:"The administrator still needs to configure the server OAuth client secret.",cancelled:"Drive authorization was cancelled.",authorization_failed:"Google authorization could not complete. Check the callback registration and client secret.",scope_mismatch:"Google returned permissions outside the selected-file scope. The connection was not saved.",no_refresh_token:"Google did not issue a renewable authorization. Reconnect and grant consent.",storage_failed:"The authorization could not be stored."};
  const accountsHref=selected?"/dashboard/brands/"+encodeURIComponent(selected.id)+"/social-accounts":"/dashboard/brands?setup=1";
  const crmHref=(path:string)=>path+(selected?"?brand="+encodeURIComponent(selected.id):"");
  const query=(params.q??"").trim().slice(0,100);
@@ -43,6 +46,7 @@ export default async function IntegrationsPage({searchParams}:{searchParams:Prom
  ];
  return <main className="ar-workspace-directory ar-integrations-v2" style={{maxWidth:1200}}>
   <header className="ar-directory-heading"><div><h1>Integrations</h1><p>Manage app connections and creative imports.</p></div><Link href="/dashboard/tools" aria-label="All tools">All tools</Link></header>
+  {params.driveStatus&&driveMessages[params.driveStatus]&&<p role="status" className="rounded-md border p-3 text-sm" style={border}>{driveMessages[params.driveStatus]}</p>}
   <section className="ar-integration-icon-section" aria-labelledby="connect-title">
    <div className="ar-integration-section-head"><h2 id="connect-title">Your connection tools</h2></div>
    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">{links.map(item=><article key={item.name} className={card} style={border}><AppIcon name={item.icon} size={20}/><h3 className="text-sm font-semibold" style={ink}>{item.name}</h3><p className="flex-1 text-xs leading-relaxed" style={muted}>{item.description}</p><Link href={item.href} className={action} style={border}>{item.label}</Link></article>)}</div>
@@ -58,6 +62,7 @@ export default async function IntegrationsPage({searchParams}:{searchParams:Prom
     const status=available?"Import available":supported.has(p.key)?selected?"Setup required":"Choose a brand":p.key==="icloud"?"Manual import":"Not integrated";
     return <article key={p.key} className={card} style={border}><div className="flex items-start gap-3"><MediaSourceIcon name={p.key} size={28}/><div className="min-w-0 flex-1"><h3 className="text-sm font-semibold" style={ink}>{p.name}</h3><p className="mt-1 text-xs" style={muted}>{descriptions[p.key]}</p></div></div><p className="text-xs font-medium" style={ink}>{status}</p>
     {available&&selected?<Link className={action+" bg-[#0F52BA] text-white"} href={"/dashboard/content-studio?"+new URLSearchParams({brandId:selected.id,importProvider:p.key}).toString()}>Open import</Link>:supported.has(p.key)?<Link className={action} style={border} href={selected?"/support":"/dashboard/brands"}>{selected?"Request setup":"Choose brand"}</Link>:<Link className={action} style={border} href={"/dashboard/content-studio"+(selected?"?brandId="+encodeURIComponent(selected.id):"")}>Upload exported file</Link>}
+    {p.key==="drive"&&available&&selected&&(drive?.persistent?<DriveConnection key={selected.id} brandId={selected.id}/>:<p className="text-xs" style={muted}>Temporary session only. Persistent connection requires administrator OAuth configuration.</p>)}
     {setupGuide[p.key]&&<details className="mt-1 text-xs" style={muted}><summary className="cursor-pointer font-semibold">Setup requirements</summary><ol className="mt-2 list-decimal space-y-1 pl-4">{setupGuide[p.key].steps.map(step=><li key={step}>{step}</li>)}</ol><a className="mt-2 inline-block underline" href={setupGuide[p.key].url} target="_blank" rel="noopener noreferrer">Provider console</a><p className="mt-2">Never enter passwords, client secrets or access tokens here.</p></details>}
     </article>;
    })}</div>
