@@ -10,6 +10,12 @@ import {listMyWorkspacesAndBrands,getActiveWorkspace} from "@/lib/workspaces/wor
 const supported=new Set<string>(["drive","dropbox","onedrive"]);
 const descriptions:Record<string,string>={drive:"Select media from Drive",dropbox:"Choose individual cloud files",onedrive:"Browse authorized files",sharepoint:"Team document libraries",box:"Cloud files and media",icloud:"Manual file transfer",canva:"Design exports",adobe:"Creative asset exports"};
 
+const setupGuide:Record<string,{url:string;steps:string[]}>={
+ drive:{url:"https://console.cloud.google.com/",steps:["Register a web OAuth client in the Google Cloud project. Enable the Google Drive and Google Picker APIs.","Authorize https://arstarcom.vercel.app as a JavaScript origin and configure the consent screen for selected-file access.","Provide the OAuth client ID, project number and API-restricted browser key to your ARSTARCOM administrator.","The administrator configures the pilot for the approved organization; then test a selected image in Content Studio."]},
+ dropbox:{url:"https://www.dropbox.com/developers/apps",steps:["Register a Dropbox app and enable the Chooser for arstarcom.vercel.app.","Provide the app key to your ARSTARCOM administrator for the approved organization.","Test a single selected file. No persistent account connection is created by the chooser."]},
+ onedrive:{url:"https://entra.microsoft.com/",steps:["Register a Microsoft single-page application with https://arstarcom.vercel.app/cloud/onedrive-callback.html as its redirect URI.","Configure delegated Microsoft Graph Files.Read permission. This permits read access to the user's drive, not just selected files.","Provide the application client ID to your ARSTARCOM administrator and test the authorized file browser."]}
+};
+
 export default async function IntegrationsPage({searchParams}:{searchParams:Promise<{brandId?:string;q?:string;category?:string}>}){
  const params=await searchParams;
  const workspaces=await listMyWorkspacesAndBrands();
@@ -52,6 +58,7 @@ export default async function IntegrationsPage({searchParams}:{searchParams:Prom
     const status=available?"Import available":supported.has(p.key)?selected?"Setup required":"Choose a brand":p.key==="icloud"?"Manual import":"Not integrated";
     return <article key={p.key} className={card} style={border}><div className="flex items-start gap-3"><MediaSourceIcon name={p.key} size={28}/><div className="min-w-0 flex-1"><h3 className="text-sm font-semibold" style={ink}>{p.name}</h3><p className="mt-1 text-xs" style={muted}>{descriptions[p.key]}</p></div></div><p className="text-xs font-medium" style={ink}>{status}</p>
     {available&&selected?<Link className={action+" bg-[#0F52BA] text-white"} href={"/dashboard/content-studio?"+new URLSearchParams({brandId:selected.id,importProvider:p.key}).toString()}>Open import</Link>:supported.has(p.key)?<Link className={action} style={border} href={selected?"/support":"/dashboard/brands"}>{selected?"Request setup":"Choose brand"}</Link>:<Link className={action} style={border} href={"/dashboard/content-studio"+(selected?"?brandId="+encodeURIComponent(selected.id):"")}>Upload exported file</Link>}
+    {setupGuide[p.key]&&<details className="mt-1 text-xs" style={muted}><summary className="cursor-pointer font-semibold">Setup requirements</summary><ol className="mt-2 list-decimal space-y-1 pl-4">{setupGuide[p.key].steps.map(step=><li key={step}>{step}</li>)}</ol><a className="mt-2 inline-block underline" href={setupGuide[p.key].url} target="_blank" rel="noopener noreferrer">Provider console</a><p className="mt-2">Never enter passwords, client secrets or access tokens here.</p></details>}
     </article>;
    })}</div>
    {!shown.length&&<p className="py-5 text-sm" role="status" style={muted}>No matching apps. Try a different search or category.</p>}
