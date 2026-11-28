@@ -57,3 +57,13 @@ export function focusedNavigation<T extends {label:string}>(items:readonly T[],r
  return ["Home",...focusLabels(role,goals),"All tools"].flatMap(label=>{const item=byLabel.get(label);return item?[item]:[]});
 }
 export function goalRecommendations(goals:unknown){const selected=profileGoals(goals);return PROFILE_GOALS.filter(g=>selected.includes(g.key));}
+
+/** Experience preference only; never use this as an authorization check. */
+export const ONBOARDING_STEPS=["role","tools","count","channels","goals"] as const;
+export function firstRunStep(meta:Record<string,unknown>,hasBrand:boolean):string|null{
+ if(hasBrand)return null;
+ const hasSegment=meta.arstar_onboarding_segment==="personal"||meta.arstar_onboarding_segment==="business";
+ if(!hasSegment)return "welcome";
+ if(meta.arstar_onboarding_complete===true)return null;
+ return ONBOARDING_STEPS.find(step=>step===meta.arstar_onboarding_step)??"role";
+}
