@@ -102,7 +102,7 @@ export default function IntelligenceWorkbench({ brands, workspaceName }: { brand
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-violet-200/60">{workspaceName}</p>
             <h1 className="mt-3 text-3xl font-semibold tracking-[-0.045em] sm:text-4xl">Brand Intelligence</h1>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-white/55">
-              Set a goal for your brand.
+              Turn a brand objective into a research plan and informed next steps.
             </p>
           </div>
         </header>
@@ -115,7 +115,7 @@ export default function IntelligenceWorkbench({ brands, workspaceName }: { brand
           </section>
         ) : (
           <section className="mt-6 rounded-[26px] border border-white/[0.08] bg-white/[0.025] p-5 sm:p-7">
-            <form onSubmit={assessGoal} className="grid gap-5">
+            <h2 className="mb-3 font-semibold">Assess a brand goal</h2><form onSubmit={assessGoal} className="grid gap-4">
               <label className="grid gap-2 text-sm font-semibold text-white/80">
                 Brand
                 <select value={brandId} onChange={(event) => setBrandId(event.target.value)} required className="rounded-xl border border-white/10 bg-[#101116] px-4 py-3 text-sm text-white outline-none focus:border-violet-300/60">
@@ -128,15 +128,17 @@ export default function IntelligenceWorkbench({ brands, workspaceName }: { brand
               </label>
               <div className="flex flex-wrap items-center gap-3">
                 <button type="submit" disabled={loading || !brandId || goal.trim().length < 3} className="rounded-xl bg-white px-5 py-3 text-sm font-bold text-zinc-950 transition hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-50">
-                  {loading ? "Assessing the goal…" : "Assess and decide"}
+                  {loading ? "Assessing the goal…" : "Assess goal"}
                 </button>
-                <span className="text-xs text-white/35">AI inference runs on this device. No model API is called; first use downloads model files to your browser.</span>
+                <span className="text-xs text-white/35">Runs on your device. First use downloads model files to your browser.</span>
               </div>
-            </form>
+            </form><div className="ar-phase4-context"><Link href="/dashboard/brands">Manage brand profiles</Link>{brandId&&<Link href={`/dashboard/brands/${encodeURIComponent(brandId)}/intelligence`}>Website &amp; public presence</Link>}</div>
           </section>
         )}
 
-        {modelStatus ? <div aria-live="polite" className="mt-5 rounded-2xl border border-violet-200/15 bg-violet-300/[0.05] p-4 text-sm leading-6 text-violet-100/80">{modelStatus}</div> : null}\n\n        {error ? <div role="alert" className="mt-5 rounded-2xl border border-rose-300/20 bg-rose-400/[0.07] p-4 text-sm leading-6 text-rose-100">{error}</div> : null}
+        {modelStatus ? <div aria-live="polite" className="mt-5 rounded-2xl border border-violet-200/15 bg-violet-300/[0.05] p-4 text-sm leading-6 text-violet-100/80">{modelStatus}</div> : null}
+
+        {error ? <div role="alert" className="mt-5 rounded-2xl border border-rose-300/20 bg-rose-400/[0.07] p-4 text-sm leading-6 text-rose-100">{error}</div> : null}
 
         {result ? (
           <section aria-live="polite" className="mt-6 grid gap-5">
@@ -189,7 +191,9 @@ export default function IntelligenceWorkbench({ brands, workspaceName }: { brand
               </article>
             ) : null}
 
-            {result.researchMessage ? <article className="rounded-[24px] border border-amber-200/15 bg-amber-200/[0.04] p-5"><h3 className="font-semibold text-amber-100">Research status</h3><p className="mt-2 text-sm leading-6 text-white/65">{result.researchMessage}</p></article> : null}\n\n            {result.evidence.length ? (
+            {result.researchMessage ? <article className="rounded-[24px] border border-amber-200/15 bg-amber-200/[0.04] p-5"><h3 className="font-semibold text-amber-100">Research status</h3><p className="mt-2 text-sm leading-6 text-white/65">{result.researchMessage}</p></article> : null}
+
+            {result.evidence.length ? (
               <article className="rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-5">
                 <h3 className="font-semibold">Retrieved evidence</h3>
                 <div className="mt-4 grid gap-3">
