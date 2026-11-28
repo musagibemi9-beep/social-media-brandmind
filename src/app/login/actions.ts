@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { headers, cookies } from 'next/headers'
+import {googleSignInStatus} from '@/lib/auth/google-provider'
 import {safeLocalNext,trustedAuthOrigin} from '@/lib/auth/auth-redirect'
 
 function encodeMessage(value: string) {
@@ -75,6 +76,7 @@ export async function loginWithGoogle(formData: FormData): Promise<never> {
  const origin=await currentAuthOrigin();
  if(!origin)redirect('/login?error='+encodeMessage('Google login domain is not configured.'));
  const supabase=await createClient();
+ if(await googleSignInStatus()!=="enabled")redirect('/login?error='+encodeMessage('Google sign-in is currently unavailable. Please use email to sign in.')+'&next='+encodeURIComponent(next));
  const redirectTo=origin+'/auth/callback?next='+encodeURIComponent(next);
  const {data,error}=await supabase.auth.signInWithOAuth({
   provider:'google',options:{redirectTo}
