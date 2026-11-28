@@ -13,6 +13,9 @@ const actions=[
  {label:"Engage",detail:"Customer inbox",href:"/dashboard/crm/inbox",icon:"message-circle"},
  {label:"Analyze",detail:"Performance insights",href:"/dashboard/analytics",icon:"chart-no-axes-column"},
  {label:"Connect",detail:"Social accounts",href:"/dashboard/social-accounts",icon:"globe"},
+ {label:"Brand Intelligence",detail:"Voice and knowledge",href:"/dashboard/intelligence",icon:"brain"},
+ {label:"AI Agents",detail:"Authorized assistants",href:"/dashboard/agents",icon:"bot"},
+ {label:"Integrations",detail:"Apps and cloud imports",href:"/dashboard/integrations",icon:"globe"},
 ] as const;
 
 export default function WorkflowLauncher({brands}:{brands:Brand[]}){
