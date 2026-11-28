@@ -1,0 +1,21 @@
+.ar-live-workflow-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ar-live-workflow-grid>a{display:flex;align-items:center;gap:10px;min-width:0;min-height:54px;padding:9px;border:1px solid var(--ar-ui-line,#dce3eb);border-radius:8px;background:var(--ar-ui-panel,#fff);color:var(--ar-ui-ink,#111827);text-decoration:none!important}
+.ar-live-workflow-grid>a:hover{border-color:#0f52ba}
+.ar-live-workflow-grid>a>svg{color:var(--p1-focus,#0f52ba);flex:none}
+.ar-live-workflow-grid>a span{display:grid;gap:3px;min-width:0}
+.ar-live-workflow-grid strong{font-size:13px;font-weight:650}
+.ar-live-workflow-grid small,.ar-live-capture p,.ar-live-capture-actions small,.ar-live-capture-empty{font-size:12px;color:var(--ar-ui-muted,#526173);overflow-wrap:anywhere}
+.ar-live-capture{margin-top:14px;padding-top:14px;border-top:1px solid var(--ar-ui-line,#dce3eb);display:grid;gap:8px}
+.ar-live-capture-head,.ar-live-capture-actions{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.ar-live-capture-head h3{font-size:14px;font-weight:650;margin:0 0 3px;color:var(--ar-ui-ink,#111827)}
+.ar-live-capture-head p{margin:0}
+.ar-live-capture textarea,.ar-live-capture select{width:100%;min-width:0;border:1px solid var(--ar-ui-line,#dce3eb);border-radius:7px;background:var(--ar-ui-panel,#fff);color:var(--ar-ui-ink,#111827);padding:9px 10px;font-size:14px}
+.ar-live-capture textarea{resize:vertical;min-height:56px}
+.ar-live-capture-actions{justify-content:flex-start}
+.ar-live-capture-actions label{min-width:140px;max-width:100%}
+.ar-live-capture-actions .ar-flow-primary{background:#0f52ba!important;color:white!important;min-height:36px;padding:7px 12px}
+.ar-live-capture-actions .ar-flow-primary:disabled{opacity:.55;cursor:not-allowed}
+.ar-live-capture a,.ar-live-capture-empty a{font-size:12px;font-weight:600;color:var(--p1-focus,#0f52ba)}
+.ar-live-workflow :focus-visible{outline:2px solid var(--p1-focus,#0f52ba);outline-offset:3px}
+@media(max-width:760px){.ar-live-workflow-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.ar-live-workflow-grid{grid-template-columns:minmax(0,1fr)}}
