@@ -12,7 +12,8 @@ let initializedKey="";
 let activeSession=false;
 function diagnostic(error:unknown,stage:string){
  const e=error&&typeof error==="object"?error as Record<string,unknown>:{};
- const code=[e.code,e.errorCode,e.name,typeof error==="string"?error:null].find(v=>typeof v==="string"&&/^[A-Z][A-Z0-9_]{2,79}$/.test(v));
+ const knownCodes=/\b(?:INVALID_PARAMETERS|INVALID_PUBLISH_FILE_TYPE|INVALID_DOWNLOAD_ALL_EXPORT_OPTION|TARGET_LOAD_TIMED_OUT|TARGET_LOAD_ERROR|TARGET_LOAD_FAILED|ACTION_LAUNCH_ERROR|WORKFLOW_ALREADY_IN_PROGRESS|SDK_NOT_INITIALIZED|SDK_INITIALIZATION_IN_PROGRESS|INVALID_SIZE_VALUE|INVALID_ASPECT_RATIO_VALUE)\b/;
+ const code=[e.code,e.errorCode,e.name,typeof error==="string"?error:null].find(v=>typeof v==="string"&&/^[A-Z][A-Z0-9_]{2,79}$/.test(v))??(typeof e.message==="string"?e.message.match(knownCodes)?.[0]:undefined);
  const numeric=[e.status,e.statusCode,e.code].find(v=>typeof v==="number"&&Number.isInteger(v)&&v>=100&&v<=599);
  return "Adobe Express "+stage+" failed. "+(code?"SDK code: "+code+". ":numeric?"HTTP "+numeric+". ":"No SDK error code returned. ")+"Check Adobe development access and the authorized domain.";
 }
@@ -22,7 +23,7 @@ function loadSDK(config:AdobeExpressConfig):Promise<Sdk>{
  initializing=(async()=>{
   const w=window as AdobeWindow;
   if(!w.CCEverywhere)await new Promise<void>((resolve,reject)=>{
-   const script=document.createElement("script");script.src=SDK_URL;script.async=true;
+   const script=document.createElement("script");script.src=SDK_URL;script.type="module";script.async=true;
    const timeout=window.setTimeout(()=>{script.remove();reject(Error("Adobe Express could not load. Check your internet connection."));},25000);
    script.onload=()=>{clearTimeout(timeout);resolve();};script.onerror=()=>{clearTimeout(timeout);script.remove();reject(Error("Adobe Express SDK could not load."));};document.head.appendChild(script);
   });
@@ -66,7 +67,7 @@ export default function AdobeExpressPicker({config,maxBytes,onFile,disabled=fals
      }catch(error){if(valid())setStatus(error instanceof Error?error.message:"Adobe export could not be read.");return {status:"DENIED"};}
     }
    };
-   await Promise.resolve(sdk.editor.create({canvasSize:{width:1080,height:1080}},{callbacks,multiPage:false,allowedFileTypes:["image/png"]},[{id:"download",label:"Download",action:{target:"download"},style:{uiType:"button"}},{id:"return-image",label:"Return to ARSTARCOM",action:{target:"publish",publishFileType:"image/png",outputType:"base64",closeTargetOnExport:true,enableByDefault:true},style:{uiType:"button"}}]));
+   await Promise.resolve(sdk.editor.create({canvasSize:{width:1080,height:1080,unit:"px"}},{callbacks,multiPage:false,allowedFileTypes:["image/png"]},[{id:"download",label:"Download",action:{target:"download"},style:{uiType:"button"}},{id:"return-image",label:"Return to ARSTARCOM",action:{target:"publish",publishFileType:"image/png",outputType:"base64",closeTargetOnExport:true,enableByDefault:true},style:{uiType:"button"}}]));
   }catch(error){finish(diagnostic(error,"launch"));}
  }
  async function attach(){
