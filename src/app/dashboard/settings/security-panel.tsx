@@ -12,7 +12,15 @@ export default function AccountSecurityPanel(){
   if(error){setMessage("Could not load authenticator settings.");setStatus("disabled");return;}
   setStatus(data?.totp?.some(f=>f.status==="verified")?"enabled":"disabled");
  }
- useEffect(()=>{void refresh();},[]);
+ useEffect(()=>{
+  let active=true;
+  void createClient().auth.mfa.listFactors().then(({data,error})=>{
+   if(!active)return;
+   if(error){setMessage("Could not load authenticator settings.");setStatus("disabled");return;}
+   setStatus(data?.totp?.some(f=>f.status==="verified")?"enabled":"disabled");
+  });
+  return()=>{active=false;};
+ },[]);
  async function begin(){
   if(busy)return;setBusy(true);setMessage("");
   try{

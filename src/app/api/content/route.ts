@@ -49,8 +49,12 @@ export async function PUT(request: Request) {
     const {data:historical,error:historyError}=await supabase.from("content_targets")
       .select("id").eq("content_id",previous.id).or("status.neq.queued,provider_post_id.not.is.null,published_at.not.is.null").limit(1);
     if(historyError)throw new Error("Unable to verify publication history.");
-    if(historical?.length||["published","partial","publishing","failed"].includes(previous.status)){
+    if(historical?.length||["published","partial","publishing","failed","needs_review"].includes(previous.status)){
       return NextResponse.json({error:"This post has publishing history. Create a copy to edit it.",code:"CONTENT_HISTORY_LOCKED"},{status:409});
+    }
+    const requestedStatus = body.status ?? "draft";
+    if (!["draft", "approved", "scheduled", "archived"].includes(requestedStatus)) {
+      return NextResponse.json({ error: "Status can only be set to draft, approved, scheduled, or archived." }, { status: 400 });
     }
     const updates = {
       brand_id: previous.brand_id,
@@ -64,7 +68,7 @@ export async function PUT(request: Request) {
       source_url: body.sourceUrl ?? null,
       ai_rationale: body.rationale ?? null,
       media_urls: body.mediaUrls ?? [],
-      status: body.status ?? "draft",
+      status: requestedStatus,
       scheduled_at: body.scheduledAt ?? null,
     };
     const { data, error } = await supabase.from("content_items").update(updates).eq("id", body.contentId).eq("brand_id",previous.brand_id).eq("status",previous.status).select("*").maybeSingle();
@@ -109,6 +113,10 @@ export async function POST(request: Request) {
     const { supabase, id } = await userId();
     const body = await request.json();
     if (!body.brandId || !body.title) return NextResponse.json({ error: "brandId and title are required." }, { status: 400 });
+    const initialStatus = body.status ?? "draft";
+    if (!["draft", "approved", "scheduled"].includes(initialStatus)) {
+      return NextResponse.json({ error: "New posts can only be created as draft, approved, or scheduled." }, { status: 400 });
+    }
     const { data, error } = await supabase.from("content_items").insert({
       brand_id: body.brandId,
       created_by: id,
@@ -122,9 +130,9 @@ export async function POST(request: Request) {
       source_url: body.sourceUrl ?? null,
       ai_rationale: body.rationale ?? null,
       media_urls: body.mediaUrls ?? [],
-      status: body.status ?? "draft",
+      status: initialStatus,
       scheduled_at: body.scheduledAt ?? null,
-      provider_post_ids: body.providerPostIds ?? {},
+      provider_post_ids: {},
     }).select("*").single();
     if (error) throw new Error(error.message);
     return NextResponse.json({ item: data }, { status: 201 });
@@ -155,8 +163,8 @@ export async function DELETE(request: Request) {
       .select("id,status")
       .eq("content_id", contentId);
     if (targetsError) throw new Error(targetsError.message);
-    if ((targets ?? []).some((target) => target.status === "publishing")) {
-      return NextResponse.json({ error: "This post is currently publishing. Try again when publishing finishes." }, { status: 409 });
+    if ((targets ?? []).some((target) => target.status === "publishing" || target.status === "needs_review")) {
+      return NextResponse.json({ error: "This post has an active or unverified publishing attempt. Resolve it before deleting." }, { status: 409 });
     }
 
     const { error: deleteTargetsError } = await supabase.from("content_targets").delete().eq("content_id", contentId);

@@ -113,21 +113,29 @@ export default function SocialAccountsControl({
   const [copiedCallback,setCopiedCallback]=useState(false);
 
   useEffect(() => {
+    let active = true;
     const params = new URLSearchParams(window.location.search);
     if (params.get("setup") !== "pinterest") return;
-    setSelectedPlatform("pinterest");
-    setSelectedBrand(params.get("brandId") || activeBrandId);
+    const nextBrand = params.get("brandId") || activeBrandId;
+    queueMicrotask(() => {
+      if (!active) return;
+      setSelectedPlatform("pinterest");
+      setSelectedBrand(nextBrand);
+    });
     params.delete("setup");
     window.history.replaceState({}, "", window.location.pathname + "?" + params.toString());
+    return () => { active = false; };
   }, [activeBrandId]);
 
   useEffect(() => {
     if (selectedPlatform !== "pinterest") return;
     let cancelled = false;
-    setPinterestSetupLoading(true);
-    setPinterestSetupError("");
-    fetch("/api/social/pinterest/setup", {cache:"no-store"})
-      .then(async response => {
+    void Promise.resolve()
+      .then(async () => {
+        if (cancelled) return;
+        setPinterestSetupLoading(true);
+        setPinterestSetupError("");
+        const response = await fetch("/api/social/pinterest/setup", {cache:"no-store"});
         const result = await response.json();
         if (!response.ok || typeof result.configured !== "boolean" ||
             typeof result.callbackUrl !== "string") throw new Error(result.error || "Setup unavailable.");
@@ -168,16 +176,45 @@ export default function SocialAccountsControl({
 
   useEffect(() => {
     if (selectedPlatform !== "youtube") return;
-    void refreshYouTubeSetup();
+    let cancelled = false;
+    void Promise.resolve()
+      .then(async () => {
+        if (cancelled) return;
+        setYoutubeSetupLoading(true);
+        setYoutubeSetupError("");
+        const response = await fetch("/api/social/youtube/setup", { cache: "no-store" });
+        const result = await response.json();
+        if (!response.ok || typeof result.configured !== "boolean" ||
+            typeof result.callbackUrl !== "string") {
+          throw new Error(result.error || "YouTube setup status could not be checked.");
+        }
+        if (!cancelled) {
+          setYoutubeSetup({
+            configured: result.configured,
+            publishingEnabled: Boolean(result.publishingEnabled),
+            callbackUrl: result.callbackUrl,
+          });
+        }
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setYoutubeSetup(null);
+          setYoutubeSetupError(error instanceof Error ? error.message : "YouTube setup check failed.");
+        }
+      })
+      .finally(() => { if (!cancelled) setYoutubeSetupLoading(false); });
+    return () => { cancelled = true; };
   }, [selectedPlatform]);
 
   useEffect(() => {
     if(selectedPlatform!=="google_business")return;
     let cancelled=false;
-    setGoogleBusinessSetupLoading(true);
-    setGoogleBusinessSetupError("");
-    fetch("/api/social/google-business/setup",{cache:"no-store"})
-      .then(async response=>{
+    void Promise.resolve()
+      .then(async ()=>{
+        if(cancelled)return;
+        setGoogleBusinessSetupLoading(true);
+        setGoogleBusinessSetupError("");
+        const response=await fetch("/api/social/google-business/setup",{cache:"no-store"});
         const data=await response.json();
         if(!response.ok||typeof data.configured!=="boolean"||typeof data.callbackUrl!=="string")throw new Error("Google Business setup could not be checked.");
         if(!cancelled)setGoogleBusinessSetup({configured:data.configured,callbackUrl:data.callbackUrl});
@@ -217,7 +254,7 @@ export default function SocialAccountsControl({
   function openConnect(platform: string) {
     if(platform==="whatsapp_business"){
       if(!activeBrandId){setIntegrationNotice("Choose a brand before connecting WhatsApp Business.");return;}
-      window.location.href=`/dashboard/crm/whatsapp?brand=${encodeURIComponent(activeBrandId)}`;
+      window.location.assign(`/dashboard/crm/whatsapp?brand=${encodeURIComponent(activeBrandId)}`);
       return;
     }
     setSelectedPlatform(platform);
@@ -429,7 +466,7 @@ export default function SocialAccountsControl({
                     pinterestSetup?.configured ? "OAuth credentials configured" : "Pinterest API credentials required"}
                 </p>
                 {pinterestSetupError ? <p role="alert" className="text-rose-200">{pinterestSetupError}</p> : null}
-                <p>After authorization, select a board under the brand's social accounts. Publishing is
+                <p>After authorization, select a board under the brand&apos;s social accounts. Publishing is
                   {pinterestSetup?.publishingEnabled ? " enabled for controlled provider testing." : " disabled until provider approval and a supervised acceptance test."}
                 </p>
               </section>

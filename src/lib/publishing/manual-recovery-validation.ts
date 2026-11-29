@@ -6,6 +6,10 @@ const PROVIDER_DOMAINS: Record<string, string[]> = {
   linkedin: ["linkedin.com", "www.linkedin.com"],
   x: ["x.com", "www.x.com", "twitter.com", "www.twitter.com"],
   bluesky: ["bsky.app"],
+  threads: ["threads.net", "www.threads.net", "threads.com", "www.threads.com"],
+  tiktok: ["tiktok.com", "www.tiktok.com"],
+  youtube: ["youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"],
+  pinterest: ["pinterest.com", "www.pinterest.com", "pin.it"],
 };
 
 export function validateManualPublishingResolution(input: {

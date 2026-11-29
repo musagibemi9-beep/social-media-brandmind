@@ -141,10 +141,14 @@ export default function DashboardShell({
 
 
   useEffect(() => {
+    let active = true;
     const saved = window.localStorage.getItem("brandmind-theme");
     // Restore the two supported design systems. Older experimental palettes
     // migrate to the accessible Studio Light theme rather than broken overrides.
-    setTheme(saved === "obsidian" ? "obsidian" : "pearl");
+    queueMicrotask(() => {
+      if (active) setTheme(saved === "obsidian" ? "obsidian" : "pearl");
+    });
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -200,7 +204,11 @@ export default function DashboardShell({
   }
 
   const closeMobile = () => setMobileOpen(false);
-  useEffect(() => { setMobileOpen(false); }, [pathname]);
+  useEffect(() => {
+    let active = true;
+    queueMicrotask(() => { if (active) setMobileOpen(false); });
+    return () => { active = false; };
+  }, [pathname]);
   useEffect(() => {
     if (!mobileOpen) return;
     const handleEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setMobileOpen(false); };

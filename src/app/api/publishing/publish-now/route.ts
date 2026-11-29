@@ -11,6 +11,7 @@ import { requireVerifiedStepUp } from "@/lib/auth/require-step-up";
 import { allowLocalMcpDevelopmentToken } from "@/lib/oauth/dev-token-policy";
 import { verifyAccessToken } from "@/lib/oauth/server";
 import { isAuthorizedToPublish, readOAuthBearer } from "@/lib/oauth/publishing-delegation";
+import { canUserPublishForBrand } from "@/lib/publishing/publish-now-authorization";
 
 export const maxDuration = 60;
 
@@ -87,7 +88,17 @@ export async function POST(request: Request) {
     const ownerId = brand?.workspaces && typeof brand.workspaces === "object" && !Array.isArray(brand.workspaces)
       ? (brand.workspaces as { owner_id?: string }).owner_id
       : undefined;
-    if (!brand || ownerId !== userId) return NextResponse.json({ error: "Brand not found or access denied." }, { status: 404 });
+    const { data: membership } = brand?.workspace_id
+      ? await db
+          .from("workspace_members")
+          .select("role")
+          .eq("workspace_id", brand.workspace_id)
+          .eq("user_id", userId)
+          .maybeSingle()
+      : { data: null };
+    if (!brand || !canUserPublishForBrand({ userId, workspaceOwnerId: ownerId, memberRole: membership?.role })) {
+      return NextResponse.json({ error: "Brand not found or access denied." }, { status: 404 });
+    }
 
     const fullCaption = publishedLink && !caption.includes(publishedLink) ? `${caption.trim()}\n\n${publishedLink}` : caption.trim();
 
@@ -146,9 +157,9 @@ export async function POST(request: Request) {
       // reservation has confirmed that no destination has been attempted.
       const { data, error } = await db.from("content_items")
         .select("id,brand_id,created_by,title,caption,media_urls,status")
-        .eq("id", contentId).eq("created_by", userId).maybeSingle();
+        .eq("id", contentId).eq("brand_id", brandId).maybeSingle();
       if (error) throw new Error(error.message);
-      if (!data || data.brand_id !== brandId) return NextResponse.json({ error: "Content not found in this brand." }, { status: 404 });
+      if (!data) return NextResponse.json({ error: "Content not found in this brand." }, { status: 404 });
       content = data;
     } else {
       // The same browser request keeps its UUID when the HTTP response times out.
@@ -212,7 +223,7 @@ export async function POST(request: Request) {
       // Keep the actual payload in memory for the provider dispatch.
       const { data: updated, error: updateError } = await db.from("content_items")
         .update({ ...contentFields, status: "draft", published_at: null })
-        .eq("id", content.id).eq("created_by", userId)
+        .eq("id", content.id).eq("brand_id", brandId)
         .select("*").maybeSingle();
       if (updateError || !updated) {
         await createAdminClient().from("content_targets")
@@ -311,7 +322,7 @@ export async function POST(request: Request) {
         .from("content_items")
         .update(finalUpdate)
         .eq("id", content.id)
-        .eq("created_by", userId);
+        .eq("brand_id", brandId);
       if (adminStatusError) {
         return NextResponse.json(
           { contentId: content.id, published, failed, uncertain, results, libraryStatusError: adminStatusError.message },

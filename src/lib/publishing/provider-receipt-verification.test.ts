@@ -86,4 +86,8 @@ describe("provider receipts must not imply public visibility",()=>{
     },{fetchImpl:mock as unknown as typeof fetch});
     expect(v.providerPermalink).toBeNull();
   });
+  it("builds deterministic post URLs for YouTube and Pinterest receipts", () => {
+    expect(acceptedPostLink("youtube", "dQw4w9WgXcQ", "UC123")).toBe("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+    expect(acceptedPostLink("pinterest", "987654321", "board-1")).toBe("https://www.pinterest.com/pin/987654321/");
+  });
 });

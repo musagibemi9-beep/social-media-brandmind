@@ -44,7 +44,7 @@ export default function AdobeExpressPicker({config,maxBytes,onFile,disabled=fals
  const mounted=useRef(false),session=useRef(0),running=useRef(false),latest=useRef({onFile,disabled,maxBytes});
  useEffect(()=>{latest.current={onFile,disabled,maxBytes};},[onFile,disabled,maxBytes]);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;session.current++;};},[]);
- useEffect(()=>{if(!file){setPreview("");return;}const url=URL.createObjectURL(file);setPreview(url);return()=>URL.revokeObjectURL(url);},[file]);
+ useEffect(()=>{if(!file)return;const url=URL.createObjectURL(file);queueMicrotask(()=>setPreview(url));return()=>{URL.revokeObjectURL(url);setPreview("");};},[file]);
  async function openEditor(){
   if(running.current||activeSession||latest.current.disabled)return;
   if(reloadRequired){setStatus("Refresh this page before opening Adobe Express again.");return;}

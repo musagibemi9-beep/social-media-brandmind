@@ -3,58 +3,53 @@ import {readFileSync} from "node:fs";
 
 const read=(path:string)=>readFileSync(new URL("../../../"+path,import.meta.url),"utf8");
 
-describe("BrandMind public marketing entry point",()=>{
-  it("animates the creator and connects the guide to real homepage sections",()=>{
-    const home=read("src/app/page.tsx"), shell=read("src/components/marketing/site-shell.tsx");
-    const guide=read("src/components/marketing/journey-guide.tsx"), css=read("src/app/brandmind-social-story.css");
-    const demo=read("src/components/marketing/social-story.tsx");
-    for(const id of ["bm-post-once","bm-create-ai","bm-plan-ahead","bm-many-brands"]){expect(home).toContain(`id="${id}"`);expect(guide).toContain(id);}
-    expect(shell).toContain("<JourneyGuide/>");expect(shell).toContain('label:"Home"');
-    expect(guide).toContain('addEventListener("scroll"');expect(guide).toContain("aria-expanded");
-    expect(css).toContain("bmTypingLeft");expect(css).toContain("bmUpload");expect(css).toContain("bmGuidePoint");
-    expect(demo).toContain("bm-worker-point");expect(demo).toContain("bm-demo-unified");
+describe("ARSTARCOM public marketing entry point",()=>{
+  it("renders the homepage showcase chapters and reduced-motion scene motion",()=>{
+    const home=read("src/app/page.tsx");
+    const motion=read("src/app/home-motion.tsx");
+    const css=read("src/app/home.module.css");
+    for(const id of ["home-heading","reach-heading","publish-heading","track-heading"]){
+      expect(home).toContain(`id="${id}"`);
+    }
+    expect(home).toContain("<HomeMotion");
+    expect(home).toContain("<StudioScene/>");
+    expect(motion).toContain("prefers-reduced-motion: reduce");
+    expect(motion).toContain("addEventListener(\"scroll\"");
+    expect(css).toContain("prefers-reduced-motion");
   });
-  it("explains the actual problems with posting, approval, scheduling and multiple brands",()=>{
+  it("explains supported channels, planning, publishing and performance tracking",()=>{
     const home=read("src/app/page.tsx");
     const demo=read("src/components/marketing/social-story.tsx");
     const css=read("src/app/brandmind-social-story.css");
-    expect(home).toContain("All your social media.");
-    expect(home).toContain("Start creating");
-    expect(home).toContain("Public ChatGPT plugin approval is pending");
-    expect(home).toContain("AGENCIES");
-    expect(home).toContain("year-long");
+    expect(home).toContain("ALL IN ONE");
+    expect(home).toContain("Start Free");
+    expect(home).toContain("Reach more people");
+    expect(home).toContain("Create. Schedule. Publish");
+    expect(home).toContain("Track your performance");
+    expect(home).toContain("SocialPlatformIcon");
     expect(demo).toContain("SocialPlatformIcon");
     expect(demo).toContain("nothing is published");
     expect(demo).toContain("aria-pressed");
     expect(css).toContain("animation-play-state:paused");
     expect(css).toContain("pointer-events:none");
-    expect(read("src/app/signup/page.tsx")).toContain("<PostingDemo/>");
-    expect(read("src/app/login/page.tsx")).toContain("<SchedulingDemo/>");
   });
-  it("builds a reduced-motion-safe cinematic layer without Photex dependencies",()=>{
-    const home=read("src/app/page.tsx");
-    const canvas=read("src/components/marketing/fluid-cursor-canvas.tsx");
+  it("builds a reduced-motion-safe public/auth layer without Photex dependencies",()=>{
+    const motion=read("src/app/home-motion.tsx");
     const css=read("src/app/brandmind-cinematic.css");
-    expect(read("src/app/layout.tsx")).toContain("<FluidCursorCanvas");
-    expect(home).toContain("bm-site-hero-gridlines");
-    expect(canvas).toContain("pointer: fine");
-    expect(canvas).toContain("prefers-reduced-motion: reduce");
-    expect(canvas).toContain("window.addEventListener");
-    expect(canvas).toContain("bm-global-ocean");
+    expect(read("src/app/layout.tsx")).toContain("<PublicMotion");
+    expect(motion).toContain("prefers-reduced-motion: reduce");
+    expect(motion).toContain("window.addEventListener");
     expect(css).toContain(".bm-cinematic-canvas");
     expect(css).toContain(".bm-auth-experience");
     for(const route of ["src/app/login/page.tsx","src/app/signup/page.tsx"]){
-      expect(read(route)).toContain("bm-auth-experience");
+      expect(read(route)).toContain("arstar-auth-layout");
       expect(read(route)).not.toContain("bm-photex-public");
     }
-    const shell=read("src/components/marketing/site-shell.tsx");
-    expect(read("src/app/layout.tsx")).toContain("<PublicMotion");
-    expect(shell).toContain("Start creating");
+    expect(read("src/components/marketing/site-shell.tsx")).toContain("Start creating");
   });
 
   it("opens a public website, not an authenticated dashboard",()=>{
     const home=read("src/app/page.tsx");
-    expect(home).toContain("<SiteShell");
     expect(home).toContain('href="/signup"');
     expect(home).toContain('href="/integrations"');
     expect(home).not.toContain('redirect("/dashboard")');
@@ -75,7 +70,7 @@ describe("BrandMind public marketing entry point",()=>{
       expect(sitemap).toContain(path);
     }
     const robots=read("src/app/robots.ts");
-    expect(robots).toContain('"/dashboard/"');
+    expect(robots).toContain('"/dashboard"');
     expect(robots).toContain('"/api/"');
     const layout=read("src/app/layout.tsx");
     expect(layout).toContain('brandmind-marketing-site.css');

@@ -149,7 +149,7 @@ async function processWatchdog(request: Request) {
     const { data: targetRows, error: queueError } = await admin
       .from("content_targets")
       .select("id,content_id,social_account_id,status,scheduled_at,updated_at")
-      .in("status", ["queued", "publishing"])
+      .in("status", ["queued", "publishing", "needs_review"])
       .order("scheduled_at", { ascending: true, nullsFirst: false })
       .limit(1000);
     if (queueError) throw queueError;
@@ -168,11 +168,13 @@ async function processWatchdog(request: Request) {
       await recordOperationalEvent({
         dedupeKey: "watchdog-target:" + item.targetId,
         category: "publishing",
-        severity: item.kind === "stalled" ? "critical" : "warning",
+        severity: item.kind === "stalled" || item.kind === "needs_review" ? "critical" : "warning",
         source: "api/operations/watchdog/process",
         summary: item.kind === "overdue"
           ? "Scheduled post has remained queued more than 15 minutes after its due time."
-          : "Publishing attempt has remained in progress for over 10 minutes.",
+          : item.kind === "needs_review"
+            ? "Publishing attempt requires manual platform verification before retrying."
+            : "Publishing attempt has remained in progress for over 10 minutes.",
         brandId: content?.brand_id ?? null,
         contentId: item.contentId,
         contentTargetId: item.targetId,
@@ -215,6 +217,7 @@ async function processWatchdog(request: Request) {
       queueActive: (targetRows ?? []).length,
       queueOverdue: queueIssues.filter((item) => item.kind === "overdue").length,
       queueStalled: queueIssues.filter((item) => item.kind === "stalled").length,
+      queueNeedsReview: queueIssues.filter((item) => item.kind === "needs_review").length,
       hasProblems,
     });
 
@@ -229,6 +232,7 @@ async function processWatchdog(request: Request) {
         active: (targetRows ?? []).length,
         overdue: queueIssues.filter((item) => item.kind === "overdue").length,
         stalled: queueIssues.filter((item) => item.kind === "stalled").length,
+        needsReview: queueIssues.filter((item) => item.kind === "needs_review").length,
         truncated: (targetRows ?? []).length === 1000,
       },
       unhealthy: unhealthy.map((worker) => ({

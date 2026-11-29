@@ -6,11 +6,12 @@ import {encryptSocialToken,decryptSocialToken} from "@/lib/social/social-token-c
 import {canvaConfig} from "@/lib/integrations/canva-config";
 import {sniffMediaSignature} from "@/lib/media/media-readiness";
 import {readImageDimensions} from "@/lib/media/image-dimensions";
+import {CANONICAL_INTEGRATION_ORIGIN,isApprovedIntegrationOrigin,resolveIntegrationOrigin} from "@/lib/integrations/approved-origin";
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 export const maxDuration=60;
-const ORIGIN="https://arstarcom.vercel.app",CALLBACK=ORIGIN+"/api/integrations/canva";
+const CALLBACK=CANONICAL_INTEGRATION_ORIGIN+"/api/integrations/canva";
 const API="https://api.canva.com/rest/v1",TABLE="arstar_canva_connections",COOKIE="arstar_canva_oauth";
 const SCOPES=["design:meta:read","design:content:read","profile:read"];
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -26,8 +27,8 @@ type Ticket=Context&{kind:"canva-export";jobId:string;name:string;expires:number
 type Tokens={access_token?:string;refresh_token?:string;expires_in?:number;scope?:string;code?:string;error?:string};
 class ApiError extends Error{constructor(message:string,readonly status=400){super(message);}}
 const same=(a:Context,b:Context)=>a.userId===b.userId&&a.workspaceId===b.workspaceId&&a.clientId===b.clientId;
-function resultPage(status:string,brandId?:string){
- const url=new URL("/dashboard/integrations",ORIGIN);
+function resultPage(status:string,brandId?:string,redirectOrigin=CANONICAL_INTEGRATION_ORIGIN){
+ const url=new URL("/dashboard/integrations",redirectOrigin);
  if(brandId&&UUID.test(brandId))url.searchParams.set("brandId",brandId);
  url.searchParams.set("canvaStatus",status);
  const res=NextResponse.redirect(url,303);
@@ -133,29 +134,30 @@ async function stage(ctx:Context,url:unknown,name:string){
 
 export async function GET(request:NextRequest){
  const p=request.nextUrl.searchParams;
+ const redirectOrigin=resolveIntegrationOrigin(request);
  try{
   if(p.get("action")==="connect"){
-   if(request.headers.get("sec-fetch-site")==="cross-site")return resultPage("not_authorized");
-   const ctx=await context(p.get("brandId")??"");if(!ctx)return resultPage("not_authorized");
+   if(request.headers.get("sec-fetch-site")==="cross-site")return resultPage("not_authorized",undefined,redirectOrigin);
+   const ctx=await context(p.get("brandId")??"");if(!ctx)return resultPage("not_authorized",undefined,redirectOrigin);
    const state:State={...ctx,kind:"canva-oauth",nonce:randomBytes(32).toString("base64url"),verifier:randomBytes(48).toString("base64url"),expires:Date.now()+600000};
    const url=new URL("https://www.canva.com/api/oauth/authorize");
    url.search=new URLSearchParams({client_id:ctx.clientId,redirect_uri:CALLBACK,response_type:"code",scope:SCOPES.join(" "),state:state.nonce,code_challenge:createHash("sha256").update(state.verifier).digest("base64url"),code_challenge_method:"S256"}).toString();
    const res=NextResponse.redirect(url,303);Object.entries(HEADERS).forEach(([k,v])=>res.headers.set(k,v));res.cookies.set(COOKIE,await encryptSocialToken(JSON.stringify(state)),{...cookieOpts,maxAge:600});return res;
   }
-  const raw=request.cookies.get(COOKIE)?.value;if(!raw)return resultPage("expired");
+  const raw=request.cookies.get(COOKIE)?.value;if(!raw)return resultPage("expired",undefined,redirectOrigin);
   const state=JSON.parse(await decryptSocialToken(raw)) as State;
-  if(state.kind!=="canva-oauth"||state.expires<Date.now()||state.nonce!==p.get("state"))return resultPage("expired");
-  const ctx=await context(state.brandId);if(!ctx||!same(ctx,state))return resultPage("not_authorized");
-  if(p.get("error")||!p.get("code"))return resultPage("cancelled",ctx.brandId);
+  if(state.kind!=="canva-oauth"||state.expires<Date.now()||state.nonce!==p.get("state"))return resultPage("expired",undefined,redirectOrigin);
+  const ctx=await context(state.brandId);if(!ctx||!same(ctx,state))return resultPage("not_authorized",undefined,redirectOrigin);
+  if(p.get("error")||!p.get("code"))return resultPage("cancelled",ctx.brandId,redirectOrigin);
   const result=await exchange(ctx,{grant_type:"authorization_code",code:p.get("code")!,code_verifier:state.verifier,redirect_uri:CALLBACK});
-  if(!result.ok)return resultPage("authorization_failed",ctx.brandId);
+  if(!result.ok)return resultPage("authorization_failed",ctx.brandId,redirectOrigin);
   const saved=record(ctx,result.data);
   const {error}=await rows(ctx).upsert({user_id:ctx.userId,workspace_id:ctx.workspaceId,encrypted_tokens:await encryptSocialToken(JSON.stringify(saved)),refresh_lock_until:"1970-01-01T00:00:00Z",connected_at:new Date().toISOString()},{onConflict:"user_id,workspace_id"});
-  return resultPage(error?"storage_failed":"connected",ctx.brandId);
- }catch{return resultPage("authorization_failed");}
+  return resultPage(error?"storage_failed":"connected",ctx.brandId,redirectOrigin);
+ }catch{return resultPage("authorization_failed",undefined,redirectOrigin);}
 }
 export async function POST(request:NextRequest){
- if(request.headers.get("origin")!==ORIGIN)return json({error:"Invalid origin."},403);
+ if(!isApprovedIntegrationOrigin(request.headers.get("origin")))return json({error:"Invalid origin."},403);
  try{
   const input=await request.json();
   const ctx=await context(typeof input?.brandId==="string"?input.brandId:"");if(!ctx)return json({error:"Canva is unavailable for this brand."},403);

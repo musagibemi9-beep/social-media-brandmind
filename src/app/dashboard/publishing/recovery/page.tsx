@@ -9,6 +9,10 @@ import { getProviderFailureAdvice } from "@/lib/publishing/provider-error-guidan
 type ContentRow = {id:string;brand_id:string;title:string;brands:{name:string}|{name:string}[]|null};
 type AccountRow = {platform:string;account_name:string|null;username:string|null;profile_url:string|null};
 
+function uncertainCutoffIso(): string {
+  return new Date(Date.now() - 10 * 60_000).toISOString();
+}
+
 export default async function PublishingRecoveryPage() {
   const supabase=await createClient();
   const {data:claims,error:authError}=await supabase.auth.getClaims();
@@ -30,13 +34,14 @@ export default async function PublishingRecoveryPage() {
     .in("brand_id",brandIds).order("updated_at",{ascending:false}).limit(300);
   const items=(rawItems??[]) as ContentRow[];
   const byId=new Map(items.map(item=>[item.id,item]));
-  const cutoff=new Date(Date.now()-10*60_000).toISOString();
+  const cutoff=uncertainCutoffIso();
   // Scope by the parent brand on every query, independently of recent-content limits.
   const [uncertainResponse,failedResponse]=await Promise.all([
     supabase.from("content_targets")
       .select("id,content_id,updated_at,last_error,status,provider_post_id,published_at,content_items!inner(id,brand_id,title,brands(name)),social_accounts(platform,account_name,username,profile_url)",{count:"exact"})
-      .in("content_items.brand_id",brandIds).eq("status","publishing")
-      .lte("updated_at",cutoff).order("updated_at",{ascending:true}).limit(50),
+      .in("content_items.brand_id",brandIds)
+      .or(`status.eq.needs_review,and(status.eq.publishing,updated_at.lte.${cutoff})`)
+      .order("updated_at",{ascending:true}).limit(50),
     supabase.from("content_targets")
       .select("id,content_id,updated_at,last_error,status,provider_post_id,published_at,content_items!inner(id,brand_id,title,brands(name)),social_accounts(platform,account_name,username,profile_url)",{count:"exact"})
       .in("content_items.brand_id",brandIds).eq("status","failed")

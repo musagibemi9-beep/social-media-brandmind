@@ -81,6 +81,13 @@ export function getPublishingRecoveryGuidance(
     const reason = getRecordedRetryBlock(input);
     if (reason) return { action: "inspect_stuck_publish", reason, requiresUserApproval: false };
   }
+  if (input.targetStatus === "needs_review") {
+    return {
+      action: "inspect_stuck_publish",
+      reason: "This destination timed out or remained uncertain after submission and requires manual platform verification before any retry.",
+      requiresUserApproval: false,
+    };
+  }
   const authorization = getPublishingAuthorizationHealth(input, nowMs);
   if (!authorization.usable) {
     return {

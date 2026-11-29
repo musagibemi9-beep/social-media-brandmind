@@ -39,10 +39,11 @@ function platformMark(platform?: string) {
 function statusClass(status: string) {
   if (status === "published") return "border-emerald-200 bg-emerald-50";
   if (status === "failed") return "border-red-200 bg-red-50";
-  if (status === "publishing") return "border-amber-200 bg-amber-50";
+  if (status === "publishing" || status === "needs_review") return "border-amber-200 bg-amber-50";
   if (status === "queued") return "border-blue-200 bg-blue-50";
   return "border-zinc-200 bg-zinc-50";
 }
+const currentTimestampMs = () => Date.now();
 
 function monthLabel(date: Date) {
   return new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(date);
@@ -88,8 +89,8 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
     const current = item.scheduled_at ? new Date(item.scheduled_at) : new Date();
     const target = new Date(date);
     target.setHours(current.getHours(), current.getMinutes(), 0, 0);
-    if (target.getTime() <= Date.now()) target.setHours(23, 0, 0, 0);
-    if (target.getTime() <= Date.now()) { setFeedback("Choose a future day."); return; }
+    if (target.getTime() <= currentTimestampMs()) target.setHours(23, 0, 0, 0);
+    if (target.getTime() <= currentTimestampMs()) { setFeedback("Choose a future day."); return; }
     setBusyId(item.id); setFeedback("");
     try {
       const response = await fetch("/api/content-targets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ targetId: item.id, previousScheduledAt: item.scheduled_at, contentId: item.content_id, socialAccountIds: [item.account.id], scheduledAt: target.toISOString() }) });
@@ -305,7 +306,7 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
                 >
                   <span className="block space-y-1">
                     {dayItems.slice(0, 3).map((item) => (
-                      <span key={item.id} draggable={item.status === "queued"} onDragStart={(event) => { event.dataTransfer.setData("text/brandmind-target", item.id); event.dataTransfer.effectAllowed = "move"; }} title={`${item.content?.title || "Untitled"} · ${item.scheduled_at ? formatTime(item.scheduled_at) : ""} · ${item.status === "queued" ? "Scheduled" : item.status}`} data-publishing-status={item.status} className={`bm-calendar-post-chip block truncate rounded-lg border px-1.5 py-1 text-[10px] font-semibold sm:text-xs ${item.status === "published" ? "border-emerald-300/15 bg-emerald-300/[0.07] text-emerald-200" : item.status === "failed" ? "border-red-300/15 bg-red-300/[0.07] text-red-200" : item.status === "publishing" ? "border-amber-300/15 bg-amber-300/[0.07] text-amber-200" : "border-cyan-300/15 bg-cyan-300/[0.07] text-cyan-200"}`}>
+                      <span key={item.id} draggable={item.status === "queued"} onDragStart={(event) => { event.dataTransfer.setData("text/brandmind-target", item.id); event.dataTransfer.effectAllowed = "move"; }} title={`${item.content?.title || "Untitled"} · ${item.scheduled_at ? formatTime(item.scheduled_at) : ""} · ${item.status === "queued" ? "Scheduled" : item.status === "needs_review" ? "Needs verification" : item.status}`} data-publishing-status={item.status} className={`bm-calendar-post-chip block truncate rounded-lg border px-1.5 py-1 text-[10px] font-semibold sm:text-xs ${item.status === "published" ? "border-emerald-300/15 bg-emerald-300/[0.07] text-emerald-200" : item.status === "failed" ? "border-red-300/15 bg-red-300/[0.07] text-red-200" : item.status === "publishing" || item.status === "needs_review" ? "border-amber-300/15 bg-amber-300/[0.07] text-amber-200" : "border-cyan-300/15 bg-cyan-300/[0.07] text-cyan-200"}`}>
                         <span className="mr-1 inline-flex align-middle"><SocialPlatformIcon platform={item.account?.platform || ""} size={12} /></span>
                         {mediaThumbnail(item.content?.media_urls) ? <img src={mediaThumbnail(item.content?.media_urls)!} alt="" draggable={false} loading="lazy" className="bm-calendar-chip-thumb mr-1 inline-block h-5 w-5 rounded align-middle object-contain" /> : null}
                         <span className="bm-calendar-chip-time">{item.scheduled_at ? formatTime(item.scheduled_at) : ""}</span> {item.content?.title || "Untitled"}
@@ -351,7 +352,7 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
               </div>
               <p className="mt-1 line-clamp-2 text-xs leading-5 text-white/30">{item.content?.caption || "No caption"}</p>
               <div className="mt-3 flex items-center justify-between gap-2">
-                <span className={`inline-flex rounded-lg border px-2.5 py-1 text-[10px] font-bold capitalize ${item.status === "published" ? "border-emerald-300/15 bg-emerald-300/[0.07] text-emerald-200" : item.status === "failed" ? "border-red-300/15 bg-red-300/[0.07] text-red-200" : item.status === "publishing" ? "border-amber-300/15 bg-amber-300/[0.07] text-amber-200" : "border-cyan-300/15 bg-cyan-300/[0.07] text-cyan-200"}`}>{item.status === "published" ? "Provider accepted" : item.status === "queued" ? "Scheduled" : item.status}</span>
+                <span className={`inline-flex rounded-lg border px-2.5 py-1 text-[10px] font-bold capitalize ${item.status === "published" ? "border-emerald-300/15 bg-emerald-300/[0.07] text-emerald-200" : item.status === "failed" ? "border-red-300/15 bg-red-300/[0.07] text-red-200" : item.status === "publishing" || item.status === "needs_review" ? "border-amber-300/15 bg-amber-300/[0.07] text-amber-200" : "border-cyan-300/15 bg-cyan-300/[0.07] text-cyan-200"}`}>{item.status === "published" ? "Provider accepted" : item.status === "queued" ? "Scheduled" : item.status === "needs_review" ? "Needs verification" : item.status}</span>
                 <div className="flex items-center gap-2">
                   <Link href={`/dashboard/content-studio?contentId=${item.content_id}`} className="rounded-lg border border-white/10 px-2.5 py-1.5 text-[10px] font-semibold text-white/60 hover:bg-white/5">Edit</Link>
                   {item.status === "queued" && <button type="button" disabled={busyId === item.id} onClick={() => void removePost(item)} className="rounded-lg border border-red-200 px-2.5 py-1.5 text-[10px] font-semibold text-red-600 disabled:opacity-50">{busyId === item.id ? "…" : "Remove"}</button>}

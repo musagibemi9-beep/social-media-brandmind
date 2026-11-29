@@ -88,4 +88,14 @@ describe("getPublishingRecoveryGuidance", () => {
     }, now);
     expect(guidance.action).toBe("wait");
   });
+
+  it("requires manual platform inspection for needs_review even if the token expired afterwards", () => {
+    const guidance = getPublishingRecoveryGuidance({
+      targetStatus: "needs_review",
+      accountStatus: "expired",
+      targetUpdatedAt: new Date().toISOString(),
+    });
+    expect(guidance.action).toBe("inspect_stuck_publish");
+    expect(guidance.requiresUserApproval).toBe(false);
+  });
 });

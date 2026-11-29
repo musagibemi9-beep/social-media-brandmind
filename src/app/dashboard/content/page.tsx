@@ -57,12 +57,31 @@ type FailedTarget = {
 function statusTone(status: string) {
   if (status === "published") return "border-emerald-300/15 bg-emerald-300/[0.07] text-emerald-200";
   if (status === "failed") return "border-red-300/15 bg-red-300/[0.07] text-red-200";
-  if (status === "partial") return "border-amber-300/15 bg-amber-300/[0.07] text-amber-200";
+  if (status === "partial" || status === "needs_review") return "border-amber-300/15 bg-amber-300/[0.07] text-amber-200";
   if (status === "scheduled") return "border-cyan-300/15 bg-cyan-300/[0.07] text-cyan-200";
   return "border-white/[0.08] bg-white/[0.04] text-white/50";
 }
 
-function CompactMediaThumb({ item }: { item: any }) {
+type LibraryContentBrand = { id?: string | null; name?: string | null };
+type LibraryContentItem = {
+  id: string;
+  title: string;
+  caption: string | null;
+  platform: string | null;
+  format: string | null;
+  status: string;
+  scheduled_at: string | null;
+  updated_at: string;
+  created_at: string;
+  media_urls: unknown;
+  brands?: LibraryContentBrand | LibraryContentBrand[] | null;
+};
+
+function resolveItemBrand(brands: LibraryContentItem["brands"]): LibraryContentBrand | null {
+  return Array.isArray(brands) ? (brands[0] ?? null) : (brands ?? null);
+}
+
+function CompactMediaThumb({ item }: { item: LibraryContentItem }) {
   const media = mediaList(item.media_urls);
   if (!media.length) return (
     <div className="flex h-28 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.025] text-xs text-white/30">
@@ -83,11 +102,11 @@ function CompactMediaThumb({ item }: { item: any }) {
   );
 }
 
-function SocialPreview({ item }: { item: any }) {
+function SocialPreview({ item }: { item: LibraryContentItem }) {
   const media = mediaList(item.media_urls);
   const platform = item.platform ?? "social";
   const caption = item.caption ?? "";
-  const brand = item.brands?.name ?? "Brand";
+  const brand = resolveItemBrand(item.brands)?.name ?? "Brand";
   const scheduled = item.scheduled_at
     ? new Date(item.scheduled_at).toLocaleString()
     : null;
@@ -342,16 +361,17 @@ export default async function ContentLibraryPage({
           </div>
         ) : (
           <div className="ar-post-groups mt-4">
-            {groupPostsByDay(items,(item)=>item.updated_at).map(group=><section className="ar-post-day" key={group.key}><h3>{group.label}</h3><div className="ar-post-grid ar-library-grid">
-            {group.items.map((item: any) => {
+            {groupPostsByDay(items as LibraryContentItem[],(item)=>item.updated_at).map(group=><section className="ar-post-day" key={group.key}><h3>{group.label}</h3><div className="ar-post-grid ar-library-grid">
+            {group.items.map((item) => {
               const media = mediaList(item.media_urls);
+              const itemBrand = resolveItemBrand(item.brands);
               return (
                 <article key={item.id} className="bm-library-post-card flex min-w-0 flex-col rounded-2xl border border-white/[0.08] bg-white/[0.025] p-3 transition hover:border-violet-200/70">
                   <div className="bm-library-row-layout min-w-0">
                     <PostCardMedia media={item.media_urls}/>
                     <div className="bm-library-row-content min-w-0">
                       <div className="flex flex-wrap items-center gap-2 bm-library-card-tags">
-                        <span className="rounded-lg bg-white/[0.05] px-2.5 py-1 text-[10px] font-semibold text-white/45">{item.brands?.name ?? "Brand"}</span>
+                        <span className="rounded-lg bg-white/[0.05] px-2.5 py-1 text-[10px] font-semibold text-white/45">{itemBrand?.name ?? "Brand"}</span>
                         <span className="rounded-lg bg-white/[0.05] px-2.5 py-1 text-[10px] font-semibold text-white/45">{platformLabel(item.platform)}</span>
                         <span data-post-status={item.status} className={`bm-library-status rounded-lg border px-2.5 py-1 text-[10px] font-semibold capitalize ${statusTone(item.status)}`}>{item.status === "published" ? "Published" : item.status}</span>
                       </div>

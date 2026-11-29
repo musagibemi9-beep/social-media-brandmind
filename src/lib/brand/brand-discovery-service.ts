@@ -56,7 +56,7 @@ export async function startBrandDiscovery(brandId: string, mode: CrawlMode): Pro
   const relatedNamesSeen = new Set<string>();
   const socialProfilesSeen = new Set<string>();
   const pagesSeen = new Set<string>();
-  let queue: URL[] = [root];
+  const queue: URL[] = [root];
   let pagesScanned = 0;
   let findingsCount = 0;
   let failures = 0;

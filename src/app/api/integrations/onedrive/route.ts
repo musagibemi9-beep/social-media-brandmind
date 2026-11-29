@@ -4,11 +4,11 @@ import {createClient} from "@/lib/supabase/server";
 import {createAdminClient} from "@/lib/supabase/admin";
 import {oneDrivePickerConfig} from "@/lib/integrations/onedrive-config";
 import {encryptSocialToken,decryptSocialToken} from "@/lib/social/social-token-crypto";
+import {CANONICAL_INTEGRATION_ORIGIN,isApprovedIntegrationOrigin,resolveIntegrationOrigin} from "@/lib/integrations/approved-origin";
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
-const ORIGIN="https://arstarcom.vercel.app";
-const CALLBACK=ORIGIN+"/api/integrations/onedrive";
+const CALLBACK=CANONICAL_INTEGRATION_ORIGIN+"/api/integrations/onedrive";
 const SCOPE="https://graph.microsoft.com/Files.Read";
 const COOKIE="arstar_onedrive_oauth_state";
 const TABLE="arstar_onedrive_connections";
@@ -20,8 +20,8 @@ type OAuthState={kind:"onedrive-oauth-v1";nonce:string;verifier:string;userId:st
 type RefreshRecord={kind:"onedrive-refresh-v1";userId:string;workspaceId:string;clientId:string;refreshToken:string};
 type TokenResult={access_token?:string;refresh_token?:string;expires_in?:number;scope?:string;error?:string;token_type?:string};
 
-function statusPage(status:string,brandId?:string,clear=false){
- const url=new URL("/dashboard/integrations",ORIGIN);
+function statusPage(status:string,brandId?:string,clear=false,redirectOrigin=CANONICAL_INTEGRATION_ORIGIN){
+ const url=new URL("/dashboard/integrations",redirectOrigin);
  if(brandId&&UUID.test(brandId))url.searchParams.set("brandId",brandId);
  url.searchParams.set("oneDriveStatus",status);
  const response=NextResponse.redirect(url,303);
@@ -63,13 +63,14 @@ function clearRow(ctx:{userId:string;workspaceId:string},cipher?:string){
 
 export async function GET(request:NextRequest){
  const params=request.nextUrl.searchParams;
+ const redirectOrigin=resolveIntegrationOrigin(request);
  try{
   if(params.get("action")==="connect"){
-   if(request.headers.get("sec-fetch-site")==="cross-site")return statusPage("not_authorized");
+   if(request.headers.get("sec-fetch-site")==="cross-site")return statusPage("not_authorized",undefined,false,redirectOrigin);
    const brandId=params.get("brandId")??"";
    const ctx=await context(brandId);
-   if(!ctx)return statusPage("not_authorized");
-   if(!secret())return statusPage("setup_required",brandId);
+   if(!ctx)return statusPage("not_authorized",undefined,false,redirectOrigin);
+   if(!secret())return statusPage("setup_required",brandId,false,redirectOrigin);
    const state:OAuthState={kind:"onedrive-oauth-v1",nonce:randomBytes(32).toString("base64url"),verifier:randomBytes(48).toString("base64url"),userId:ctx.userId,workspaceId:ctx.workspaceId,brandId,expiresAt:Date.now()+10*60*1000};
    const url=new URL("https://login.microsoftonline.com/common/oauth2/v2.0/authorize");
    url.search=new URLSearchParams({client_id:ctx.clientId,redirect_uri:CALLBACK,response_type:"code",scope:SCOPE+" offline_access",response_mode:"query",prompt:"select_account",state:state.nonce,code_challenge:createHash("sha256").update(state.verifier).digest("base64url"),code_challenge_method:"S256"}).toString();
@@ -79,25 +80,25 @@ export async function GET(request:NextRequest){
    return response;
   }
   const raw=request.cookies.get(COOKIE)?.value;
-  if(!raw)return statusPage("authorization_expired",undefined,true);
+  if(!raw)return statusPage("authorization_expired",undefined,true,redirectOrigin);
   let state:OAuthState;
-  try{state=JSON.parse(await decryptSocialToken(raw));}catch{return statusPage("authorization_expired",undefined,true);}
-  if(state.kind!=="onedrive-oauth-v1"||state.expiresAt<Date.now()||state.nonce!==params.get("state"))return statusPage("authorization_expired",undefined,true);
+  try{state=JSON.parse(await decryptSocialToken(raw));}catch{return statusPage("authorization_expired",undefined,true,redirectOrigin);}
+  if(state.kind!=="onedrive-oauth-v1"||state.expiresAt<Date.now()||state.nonce!==params.get("state"))return statusPage("authorization_expired",undefined,true,redirectOrigin);
   const ctx=await context(state.brandId);
-  if(!ctx||ctx.userId!==state.userId||ctx.workspaceId!==state.workspaceId)return statusPage("not_authorized",undefined,true);
-  if(params.get("error")||!params.get("code"))return statusPage("cancelled",ctx.brandId,true);
+  if(!ctx||ctx.userId!==state.userId||ctx.workspaceId!==state.workspaceId)return statusPage("not_authorized",undefined,true,redirectOrigin);
+  if(params.get("error")||!params.get("code"))return statusPage("cancelled",ctx.brandId,true,redirectOrigin);
   const clientSecret=secret();
-  if(!clientSecret)return statusPage("setup_required",ctx.brandId,true);
+  if(!clientSecret)return statusPage("setup_required",ctx.brandId,true,redirectOrigin);
   const {ok,body}=await exchange({client_id:ctx.clientId,client_secret:clientSecret,code:params.get("code")!,redirect_uri:CALLBACK,code_verifier:state.verifier,grant_type:"authorization_code",scope:SCOPE+" offline_access"});
-  if(!ok||!body.access_token)return statusPage("authorization_failed",ctx.brandId,true);
-  if(!onlyOneDrive(body.scope))return statusPage("scope_mismatch",ctx.brandId,true);
-  if(!body.refresh_token)return statusPage("no_refresh_token",ctx.brandId,true);
+  if(!ok||!body.access_token)return statusPage("authorization_failed",ctx.brandId,true,redirectOrigin);
+  if(!onlyOneDrive(body.scope))return statusPage("scope_mismatch",ctx.brandId,true,redirectOrigin);
+  if(!body.refresh_token)return statusPage("no_refresh_token",ctx.brandId,true,redirectOrigin);
   const {error}=await createAdminClient().from(TABLE).upsert({user_id:ctx.userId,workspace_id:ctx.workspaceId,encrypted_refresh_token:await sealed(ctx,body.refresh_token),connected_at:new Date().toISOString()},{onConflict:"user_id,workspace_id"});
-  return statusPage(error?"storage_failed":"connected",ctx.brandId,true);
- }catch{return statusPage("authorization_failed",undefined,true);}
+  return statusPage(error?"storage_failed":"connected",ctx.brandId,true,redirectOrigin);
+ }catch{return statusPage("authorization_failed",undefined,true,redirectOrigin);}
 }
 export async function POST(request:NextRequest){
- if(request.headers.get("origin")!==ORIGIN)return json({error:"Invalid request origin."},403);
+ if(!isApprovedIntegrationOrigin(request.headers.get("origin")))return json({error:"Invalid request origin."},403);
  try{
   const input=await request.json();
   const ctx=await context(typeof input?.brandId==="string"?input.brandId:"");

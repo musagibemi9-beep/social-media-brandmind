@@ -11,7 +11,7 @@ export type PublishingQueueIssue = {
   targetId: string;
   contentId: string;
   socialAccountId: string;
-  kind: "overdue" | "stalled";
+  kind: "overdue" | "stalled" | "needs_review";
   ageMs: number;
 };
 
@@ -42,6 +42,11 @@ export function evaluatePublishingQueueHealth(
         issues.push({ targetId: target.id, contentId: target.content_id,
           socialAccountId: target.social_account_id, kind: "stalled", ageMs });
       }
+    } else if (target.status === "needs_review") {
+      const parsed = target.updated_at ? Date.parse(target.updated_at) : NaN;
+      const ageMs = Number.isFinite(parsed) ? Math.max(0, nowMs - parsed) : 0;
+      issues.push({ targetId: target.id, contentId: target.content_id,
+        socialAccountId: target.social_account_id, kind: "needs_review", ageMs });
     }
   }
   return issues;

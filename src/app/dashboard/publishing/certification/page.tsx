@@ -85,7 +85,7 @@ export default async function PublishingCertificationPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold">Publishing adapter coverage</h2>
-            <p className="mt-1 text-xs text-white/45">Capabilities are derived from the code's supported publishing paths.</p>
+            <p className="mt-1 text-xs text-white/45">Capabilities are derived from the code&apos;s supported publishing paths.</p>
           </div>
           <a href="https://github.com/musagibemi9-beep/social-media-brandmind/blob/main/docs/P1_PROVIDER_CERTIFICATION.md"
             target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-cyan-200 underline underline-offset-2">

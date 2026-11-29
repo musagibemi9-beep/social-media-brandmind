@@ -67,29 +67,54 @@ export default function BrandSocialAccounts({brandId,brandName,instagramDirectRe
     }
   }
 
-  useEffect(() => { void loadAccounts(); }, [brandId]);
   useEffect(() => {
+    let active = true;
+    void fetch(`/api/social/accounts?brandId=${encodeURIComponent(brandId)}`, { cache: "no-store" })
+      .then(async (response) => {
+        const data = await response.json() as { accounts?: SocialAccountSummary[]; error?: string };
+        if (!response.ok) throw new Error(data.error ?? "Unable to load social accounts.");
+        if (active) setAccounts(data.accounts ?? []);
+      })
+      .catch((e) => {
+        if (active) setError(e instanceof Error ? e.message : "Unable to load social accounts.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, [brandId]);
+
+  useEffect(() => {
+    let active = true;
     const query = new URLSearchParams(window.location.search);
     const connected = query.get("connected");
     const connectionError = query.get("error");
-    if (connected) setMessage(connected === "tiktok" && query.get("publishing") === "pending"
-      ? "TikTok account connected. Direct video publishing is not yet verified for this account; TikTok permission or app approval may still be required."
-      : `${connected} connected successfully.`);
-    if (connectionError) setError(connectionError);
-    if (query.get("select")) void loadCandidates();
-    if (connected || connectionError || query.get("select")) window.history.replaceState({}, "", `/dashboard/brands/${brandId}/social-accounts`);
-  }, [brandId]);
-
-  async function loadCandidates() {
-    try {
-      const response = await fetch(`/api/social/candidates?brandId=${encodeURIComponent(brandId)}`, { cache: "no-store" });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error ?? "Unable to load accounts.");
-      setCandidates(data.candidates ?? []);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Unable to load account candidates.");
+    const selectParam = query.get("select");
+    queueMicrotask(() => {
+      if (!active) return;
+      if (connected) {
+        setMessage(connected === "tiktok" && query.get("publishing") === "pending"
+          ? "TikTok account connected. Direct video publishing is not yet verified for this account; TikTok permission or app approval may still be required."
+          : `${connected} connected successfully.`);
+      }
+      if (connectionError) setError(connectionError);
+    });
+    if (selectParam) {
+      void fetch(`/api/social/candidates?brandId=${encodeURIComponent(brandId)}`, { cache: "no-store" })
+        .then(async (response) => {
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error ?? "Unable to load accounts.");
+          if (active) setCandidates(data.candidates ?? []);
+        })
+        .catch((e) => {
+          if (active) setError(e instanceof Error ? e.message : "Unable to load account candidates.");
+        });
     }
-  }
+    if (connected || connectionError || selectParam) {
+      window.history.replaceState({}, "", `/dashboard/brands/${brandId}/social-accounts`);
+    }
+    return () => { active = false; };
+  }, [brandId]);
 
   async function confirmCandidates() {
     if (!selectedCandidates.length) return;
@@ -116,14 +141,14 @@ export default function BrandSocialAccounts({brandId,brandName,instagramDirectRe
 
   function connect(platform: SocialPlatform) {
     if (platform === "pinterest") {
-      window.location.href = "/dashboard/brands/"+encodeURIComponent(brandId)+"/social-accounts?setup=pinterest";
+      window.location.assign("/dashboard/brands/"+encodeURIComponent(brandId)+"/social-accounts?setup=pinterest");
       return;
     }
     if (platform === "bluesky") {
       setBlueskyOpen(true);
       return;
     }
-    window.location.href = `/api/social/oauth/${platform}/start?brandId=${encodeURIComponent(brandId)}`;
+    window.location.assign(`/api/social/oauth/${platform}/start?brandId=${encodeURIComponent(brandId)}`);
   }
 
   function reconnect(account: SocialAccountSummary) {

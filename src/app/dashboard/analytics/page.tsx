@@ -18,6 +18,7 @@ type LearningEvent = { event_type: string; feedback_text: string | null; metadat
 
 const platformMark = (platform: string) => ({ instagram: "◎", facebook: "f", linkedin: "in", tiktok: "♪", x: "𝕏", bluesky: "✦", pinterest: "P" }[platform] ?? "•");
 const palette = ["#8b5cf6", "#06b6d4", "#f97316", "#ec4899", "#84cc16", "#f59e0b", "#3b82f6"];
+const currentTimestampMs = () => Date.now();
 
 export default async function AnalyticsPage({ searchParams }: { searchParams: Promise<{ brand?: string;period?:string;rank?:string }> }) {
   const params = await searchParams;
@@ -53,8 +54,9 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
     },{total:0,available:0});
     return {platform,posts:rows.length,likes:sum("likes"),comments:sum("comments"),shares:sum("shares"),views:sum("views")};
   });
-  const archiveSince=Date.now()-period*86400000;
-  const periodArchive=archived.filter(row=>row.published_at&&Date.parse(row.published_at)>=archiveSince&&Date.parse(row.published_at)<=Date.now());
+  const nowTs = currentTimestampMs();
+  const archiveSince=nowTs-period*86400000;
+  const periodArchive=archived.filter(row=>row.published_at&&Date.parse(row.published_at)>=archiveSince&&Date.parse(row.published_at)<=nowTs);
   const rankMetric=params.rank==="comments"?"comments":"likes";
   const topImported=[...periodArchive].filter(row=>measurable(row.metrics?.[rankMetric])!==null).sort((a,b)=>(measurable(b.metrics?.[rankMetric])??0)-(measurable(a.metrics?.[rankMetric])??0)).slice(0,5);
   const all = (items ?? []) as ContentItem[];
@@ -140,7 +142,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   }
   const publishingWorkerLastSuccess = publishingHeartbeat?.last_succeeded_at ?? null;
   const publishingWorkerFresh = publishingWorkerLastSuccess
-    ? Date.now() - Date.parse(publishingWorkerLastSuccess) < 5 * 60 * 1000
+    ? currentTimestampMs() - Date.parse(publishingWorkerLastSuccess) < 5 * 60 * 1000
     : false;
   const statusParts = [
     { label: "Published", value: publishedTargets, color: "#10b981" },
