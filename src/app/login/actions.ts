@@ -5,6 +5,8 @@ import { createClient } from '@/lib/supabase/server'
 import { headers, cookies } from 'next/headers'
 import {googleSignInStatus} from '@/lib/auth/google-provider'
 import {safeLocalNext,trustedAuthOrigin} from '@/lib/auth/auth-redirect'
+import {encryptSocialToken} from '@/lib/social/social-token-crypto'
+import {randomBytes} from 'node:crypto'
 
 function encodeMessage(value: string) {
   return encodeURIComponent(value)
@@ -64,9 +66,15 @@ export async function signup(formData: FormData): Promise<never> {
     options: emailRedirectTo ? { emailRedirectTo } : undefined,
   })
 
-  if (error) redirect(`/signup?error=${encodeMessage(error.message)}`)
+  if (error) {
+    if(error.code==='user_already_exists'||error.code==='email_exists')redirect('/login?message=use-signin');
+    redirect(`/signup?error=${encodeMessage('Account creation could not complete. If you already have an account, sign in instead.')}`);
+  }
   if (!data.user) redirect(`/signup?error=${encodeMessage('Account creation did not complete. Please try again.')}`)
 
+  // Supabase may return an obfuscated existing user with no identities.
+  // Keep the response generic until ownership of the email is established.
+  if(data.user.identities?.length===0)redirect('/login?message=signup-check');
   if(data.session)redirect("/auth/continue?next=%2Fdashboard");
   redirect("/login?message=check-email")
 }
@@ -77,11 +85,16 @@ export async function loginWithGoogle(formData: FormData): Promise<never> {
  if(!origin)redirect('/login?error='+encodeMessage('Google login domain is not configured.'));
  const supabase=await createClient();
  if(await googleSignInStatus()!=="enabled")redirect('/login?error='+encodeMessage('Google sign-in is currently unavailable. Please use email to sign in.')+'&next='+encodeURIComponent(next));
- const redirectTo=origin+'/auth/callback?next='+encodeURIComponent(next);
+ const intent=formData.get('intent')==='signup'?'signup':'login';
+ const nonce=randomBytes(24).toString('base64url');
+ const startedAt=Date.now();
+ const store=await cookies();
+ store.set('arstar_google_intent',await encryptSocialToken(JSON.stringify({kind:'google-auth-intent-v1',intent,nonce,startedAt})),{httpOnly:true,secure:origin.startsWith('https:'),sameSite:'lax',path:'/auth/callback',maxAge:600});
+ const redirectTo=origin+'/auth/callback?'+new URLSearchParams({next,intentNonce:nonce}).toString();
  const {data,error}=await supabase.auth.signInWithOAuth({
-  provider:'google',options:{redirectTo}
+  provider:'google',options:{redirectTo,queryParams:{prompt:'select_account'}}
  });
- if(error||!data.url)redirect('/login?error='+encodeMessage(
+ if(error||!data.url)redirect((intent==='signup'?'/signup':'/login')+'?error='+encodeMessage(
   'Google sign-in is not available yet. Enable the Google provider and register this callback URL in Supabase.'
  ));
  redirect(data.url);
