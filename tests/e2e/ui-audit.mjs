@@ -1,0 +1,209 @@
+import fs from "node:fs";
+import path from "node:path";
+import { chromium } from "playwright-core";
+import {
+  SYNTHETIC_BRAND_1_ID,
+  SYNTHETIC_CONTENT_1_ID,
+  SYNTHETIC_LEAD_1_ID,
+} from "./supabase-mock-server.mjs";
+
+const BASE_URL = process.env.E2E_BASE_URL || "http://127.0.0.1:3000";
+const OUT_DIR = path.resolve(process.env.E2E_OUT_DIR || "test-results/ui-audit");
+fs.mkdirSync(OUT_DIR, { recursive: true });
+
+const ROUTES = [
+  { id: "01-public-home", url: "/", auth: false, mobile: true },
+  { id: "02-login", url: "/login", auth: false, mobile: true },
+  { id: "03-link-page-public", url: "/l/demo", auth: false, mobile: true },
+  { id: "04-kit-page-public", url: "/kit/demo-kit", auth: false, mobile: false },
+  { id: "05-dashboard-home", url: "/dashboard", auth: true, mobile: true, darkCheck: true },
+  { id: "06-create-hub", url: "/dashboard/create", auth: true, mobile: true },
+  { id: "07-content-studio", url: `/dashboard/content-studio?contentId=${SYNTHETIC_CONTENT_1_ID}`, auth: true, mobile: true, darkCheck: true },
+  { id: "08-design-studio", url: "/dashboard/design-studio", auth: true, mobile: true, canvasSelector: ".ds-canvas-scroll" },
+  { id: "09-plan-studio", url: "/ideation-studio", auth: true, mobile: true, canvasSelector: ".ar-plan-viewport" },
+  { id: "10-calendar", url: "/dashboard/calendar", auth: true, mobile: true },
+  { id: "11-content-library", url: "/dashboard/content", auth: true, mobile: true },
+  { id: "12-social-history", url: "/dashboard/social-history", auth: true, mobile: false },
+  { id: "13-publishing-recovery", url: "/dashboard/publishing/recovery", auth: true, mobile: true },
+  { id: "14-publishing-visibility", url: "/dashboard/publishing/visibility", auth: true, mobile: false },
+  { id: "15-publishing-certification", url: "/dashboard/publishing/certification", auth: true, mobile: false },
+  { id: "16-analytics", url: "/dashboard/analytics", auth: true, mobile: true },
+  { id: "17-intelligence", url: "/dashboard/intelligence", auth: true, mobile: false },
+  { id: "18-brands-directory", url: "/dashboard/brands", auth: true, mobile: true },
+  { id: "19-brand-detail", url: `/dashboard/brands/${SYNTHETIC_BRAND_1_ID}`, auth: true, mobile: false },
+  { id: "20-social-accounts", url: "/dashboard/social-accounts", auth: true, mobile: true },
+  { id: "21-integrations", url: "/dashboard/integrations", auth: true, mobile: false },
+  { id: "22-community", url: "/dashboard/community", auth: true, mobile: false },
+  { id: "23-crm-overview", url: "/dashboard/crm", auth: true, mobile: true },
+  { id: "24-crm-inbox", url: "/dashboard/crm/inbox", auth: true, mobile: true },
+  { id: "25-crm-contact", url: `/dashboard/crm/contacts/${SYNTHETIC_LEAD_1_ID}?brand=${SYNTHETIC_BRAND_1_ID}`, auth: true, mobile: false },
+  { id: "26-agents", url: "/dashboard/agents", auth: true, mobile: false },
+  { id: "27-growth-hub", url: "/dashboard/growth", auth: true, mobile: true },
+  { id: "28-plans-usage", url: "/dashboard/plans", auth: true, mobile: true },
+  { id: "29-settings", url: "/dashboard/settings", auth: true, mobile: true },
+  { id: "30-tools", url: "/dashboard/tools", auth: true, mobile: false },
+  { id: "31-onboarding", url: "/dashboard/onboarding?mode=edit&step=role", auth: true, mobile: false },
+];
+
+function launchExecutable() {
+  const candidates = [
+    process.env.CHROMIUM_PATH,
+    "/usr/bin/google-chrome",
+    "/usr/bin/chromium",
+    "/usr/bin/chromium-browser",
+  ].filter(Boolean);
+  return candidates.find((p) => fs.existsSync(p));
+}
+
+async function inspectPage(page, canvasSelector) {
+  return page.evaluate((sel) => {
+    const doc = document.documentElement;
+    const overflowPx = Math.max(0, doc.scrollWidth - window.innerWidth);
+    const buttons = Array.from(document.querySelectorAll("button, a.bm-nav-link, a.ar-flow-primary, a.ar-launcher-tile"));
+    const visibleButtons = buttons.filter((el) => {
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    });
+    const iconBacked = visibleButtons.filter((el) => Boolean(el.querySelector("svg")));
+    const canvasEl = sel ? document.querySelector(sel) : null;
+    const canvasRect = canvasEl ? canvasEl.getBoundingClientRect() : null;
+    const h1 = document.querySelector("h1");
+    return {
+      title: document.title,
+      h1Text: h1 ? h1.textContent?.trim() : null,
+      overflowPx,
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+      visibleButtonCount: visibleButtons.length,
+      iconBackedButtonCount: iconBacked.length,
+      canvasHeightPx: canvasRect ? Math.round(canvasRect.height) : null,
+      canvasHeightPct: canvasRect ? Math.round((canvasRect.height / window.innerHeight) * 100) : null,
+    };
+  }, canvasSelector || null);
+}
+
+async function main() {
+  const executablePath = launchExecutable();
+  const browser = await chromium.launch({
+    ...(executablePath ? { executablePath } : {}),
+    args: ["--no-sandbox", "--disable-dev-shm-usage"],
+  });
+
+  const report = [];
+  let fatalErrors = 0;
+
+  try {
+    // Sign in once via real /login page into desktop context and export storageState
+    const authContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const authPage = await authContext.newPage();
+    await authPage.goto(`${BASE_URL}/login`, { waitUntil: "networkidle" });
+    await authPage.fill('input[name="email"]', "synthetic@brandmind.test");
+    await authPage.fill('input[name="password"]', "SyntheticPass123!");
+    await Promise.all([
+      authPage.waitForURL((u) => u.pathname.startsWith("/dashboard"), { timeout: 20_000 }),
+      authPage.click('button[type="submit"]'),
+    ]);
+    await authPage.waitForLoadState("networkidle");
+    const storageState = await authContext.storageState();
+    await authContext.close();
+
+    // Desktop pass (1440x900)
+    const desktopContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, storageState });
+    for (const route of ROUTES) {
+      const page = await desktopContext.newPage();
+      const consoleErrors = [];
+      const pageErrors = [];
+      const serverErrors = [];
+      page.on("console", (msg) => {
+        if (msg.type() === "error") consoleErrors.push(msg.text());
+      });
+      page.on("pageerror", (err) => pageErrors.push(err.message));
+      page.on("response", (resp) => {
+        if (resp.status() >= 500 && !resp.url().includes("favicon")) {
+          serverErrors.push(`${resp.status()} ${resp.url()}`);
+        }
+      });
+
+      const resp = await page.goto(`${BASE_URL}${route.url}`, { waitUntil: "networkidle", timeout: 25_000 });
+      await page.waitForTimeout(300);
+      const metrics = await inspectPage(page, route.canvasSelector);
+      const shotPath = path.join(OUT_DIR, `desktop-${route.id}.png`);
+      await page.screenshot({ path: shotPath, fullPage: false });
+
+      if (route.darkCheck) {
+        const darkToggle = page.locator('button[aria-label*="Dark" i], button:has-text("Dark")').first();
+        if (await darkToggle.count()) {
+          await darkToggle.click();
+          await page.waitForTimeout(200);
+          await page.screenshot({ path: path.join(OUT_DIR, `desktop-${route.id}-dark.png`), fullPage: false });
+          const lightToggle = page.locator('button[aria-label*="Light" i], button:has-text("Light")').first();
+          if (await lightToggle.count()) await lightToggle.click();
+        }
+      }
+
+      const status = resp ? resp.status() : 0;
+      if (status >= 500 || pageErrors.length > 0 || serverErrors.length > 0) fatalErrors += 1;
+      report.push({
+        viewport: "desktop",
+        id: route.id,
+        url: route.url,
+        finalUrl: page.url(),
+        status,
+        consoleErrors,
+        pageErrors,
+        serverErrors,
+        ...metrics,
+      });
+      await page.close();
+    }
+    await desktopContext.close();
+
+    // Mobile pass (390x844)
+    const mobileContext = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+      storageState,
+    });
+    for (const route of ROUTES.filter((r) => r.mobile)) {
+      const page = await mobileContext.newPage();
+      const pageErrors = [];
+      page.on("pageerror", (err) => pageErrors.push(err.message));
+      const resp = await page.goto(`${BASE_URL}${route.url}`, { waitUntil: "networkidle", timeout: 25_000 });
+      await page.waitForTimeout(250);
+      const metrics = await inspectPage(page, route.canvasSelector);
+      await page.screenshot({ path: path.join(OUT_DIR, `mobile-${route.id}.png`), fullPage: false });
+      const status = resp ? resp.status() : 0;
+      if (status >= 500 || pageErrors.length > 0) fatalErrors += 1;
+      report.push({
+        viewport: "mobile",
+        id: route.id,
+        url: route.url,
+        finalUrl: page.url(),
+        status,
+        pageErrors,
+        ...metrics,
+      });
+      await page.close();
+    }
+    await mobileContext.close();
+  } finally {
+    await browser.close();
+  }
+
+  fs.writeFileSync(path.join(OUT_DIR, "report.json"), JSON.stringify(report, null, 2));
+  const overflows = report.filter((r) => r.overflowPx > 1);
+  console.log(`Audited ${report.length} views. Fatal errors: ${fatalErrors}. Overflows (>1px): ${overflows.length}`);
+  for (const r of overflows) {
+    console.log(`OVERFLOW ${r.viewport} ${r.id}: +${r.overflowPx}px`);
+  }
+  if (process.env.E2E_STRICT === "1" && (fatalErrors > 0 || overflows.length > 0)) {
+    process.exit(1);
+  }
+  if (fatalErrors > 0) process.exit(1);
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

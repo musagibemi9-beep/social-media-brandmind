@@ -40,3 +40,36 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: build-placeholder-key
         run: npm run build
+
+  ui-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Install Playwright Core and verify browser
+        run: |
+          npm install --no-save playwright-core
+          if [ ! -x /usr/bin/google-chrome ]; then npx --no-install playwright-core install chromium; fi
+      - name: Build production Next.js bundle for synthetic E2E audit
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: synthetic-e2e-publishable-key
+          SUPABASE_SERVICE_ROLE_KEY: synthetic-e2e-service-role-key
+        run: npm run build
+      - name: Run synthetic Playwright UI audit (desktop + mobile)
+        run: node tests/e2e/run-ui-audit.mjs
+      - name: Upload UI audit screenshots & report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4/v7 tag sha
+        with:
+          name: ui-audit-artifacts
+          path: test-results/ui-audit
+          retention-days: 7
