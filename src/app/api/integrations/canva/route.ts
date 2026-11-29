@@ -87,6 +87,10 @@ async function canva(token:string,path:string,body?:object){
  if(!res.ok)throw new ApiError(res.status===429?"Canva is rate limiting requests. Try again shortly.":res.status===401?"Canva authorization is no longer valid. Reconnect.":"Canva request failed (HTTP "+res.status+").",res.status===429?429:res.status===401?409:502);
  return data;
 }
+function canvaThumbnail(value:unknown){
+ if(typeof value!=="string"||value.length>8192)return null;
+ try{const u=new URL(value);return u.protocol==="https:"&&!u.username&&!u.password&&!u.port&&u.hostname==="document-export.canva.com"?value:null;}catch{return null;}
+}
 const prefix=(ctx:Context)=>ctx.brandId+"/"+ctx.userId+"/";
 function exportUrl(value:unknown){if(typeof value!=="string")throw new ApiError("Canva export URL is missing.",502);const u=new URL(value);if(u.protocol!=="https:"||u.username||u.password||u.port||!(u.hostname==="document-export.canva.com"||u.hostname==="export-download.canva.com"||u.hostname==="media-public.canva.com"))throw new ApiError("Canva returned an unsupported export host.",502);return u.toString();}
 async function stage(ctx:Context,url:unknown,name:string){
@@ -153,7 +157,7 @@ export async function POST(request:NextRequest){
   if(input.action==="list"){
    const p=new URLSearchParams();if(typeof input.query==="string"&&input.query.trim())p.set("query",input.query.trim().slice(0,100));if(typeof input.continuation==="string"&&input.continuation.length<=4096)p.set("continuation",input.continuation);
    const data=await canva(token,"/designs?"+p.toString());
-   const items=(Array.isArray(data.items)?data.items:[]).slice(0,100).filter((x:{id?:string})=>typeof x.id==="string"&&ID.test(x.id)).map((x:{id:string;title?:string;page_count?:number})=>({id:x.id,title:String(x.title||"Untitled design").slice(0,160),pages:Number.isSafeInteger(x.page_count)&&Number(x.page_count)>0?Number(x.page_count):null}));
+   const items=(Array.isArray(data.items)?data.items:[]).slice(0,100).filter((x:{id?:string})=>typeof x.id==="string"&&ID.test(x.id)).map((x:{id:string;title?:string;page_count?:number;updated_at?:number;thumbnail?:{url?:string}})=>({id:x.id,title:String(x.title||"Untitled design").slice(0,160),pages:Number.isSafeInteger(x.page_count)&&Number(x.page_count)>0?Number(x.page_count):null,updatedAt:Number.isSafeInteger(x.updated_at)&&Number(x.updated_at)>0?Number(x.updated_at):null,thumbnail:canvaThumbnail(x.thumbnail?.url)}));
    return json({items,continuation:typeof data.continuation==="string"?data.continuation:null});
   }
   if(input.action==="export"){
