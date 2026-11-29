@@ -59,18 +59,36 @@ Verified read-only against connected production services on 2026-11-29:
 ### D. Customer Validation & Pilot Preparation (`#117` / `#84`)
 - Added `docs/ARSTARCOM_CUSTOMER_DISCOVERY_AND_PILOT_2026-11.md` containing the founder-approval gate, 25–30 minute consented discovery interview script, and empty 10-slot two-segment pilot tracker (`5` small business teams + `5` multi-brand managers, zero fabricated data).
 
+### E. Live Migration Sync, Entitlements Hardening, Provider Truth, CRM & Growth Loops (Phases 2–7)
+- **Live Migration Sync (`supabase/migrations/20261119094718`–`20261129093829`):**
+  - Synced all `10` live-only production migrations (`brandmind_cloud_ai_quota_safeguards`, `arstar_publishing_recovery_v2`, `arstar_plans_catalogue`, `arstar_entitlements_usage_v2`, `arstar_provisioning_reseller_layer`, `arstar_growth_features`, `arstar_storage_hardening`, `arstar_drive_persistent_user_connections`, `arstar_onedrive_persistent_user_connections`, `arstar_canva_persistent_connections`) into `supabase/migrations/` with idempotent guards so local schema and Supabase migration history match cleanly.
+- **Database Security, Entitlements & Growth Hardening (`supabase/migrations/20261129140000_entitlements_security_and_growth_hardening.sql`, `supabase/tests/20261129_entitlements_crm_growth_regression.sql`):**
+  - Revoked implicit `PUBLIC` `EXECUTE` leaks from `anon`/`authenticated` on `arstar_assert_entitlement`, `arstar_consume`, `arstar_usage_increment`, `brandmind_flag_stale_publishing`, `brandmind_guard_brand_slots`, `set_brand_identity_updated_at`, and `set_content_items_updated_at`, and enforced `is_workspace_member(p_workspace_id)` inside `arstar_plan_for`, `arstar_plan_limit`, `arstar_usage_this_period`, and `arstar_entitlement`.
+  - Validated `payment_status IN ('active','trialing','grandfathered')` for paid tiers (degrading unpaid paid keys safely to `'free'` while preserving `'legacy'`), integrated active `arstar_extension_grants` into `arstar_plan_limit`, `arstar_entitlement`, and `brandmind_guard_social_account_slots()`, excluded archived brands from `brandmind_guard_brand_slots()`, and added `pg_advisory_xact_lock` serialization in `arstar_consume`.
+  - Tightened `arstar_ideas`, `arstar_brand_kit_pages`, `arstar_link_pages`, `arstar_competitors`, `arstar_competitor_snapshots`, and `brandmind_crm_leads_update` RLS policies against archived-brand edits and cross-workspace `brand_id`/`workspace_id` mismatches; granted column-scoped `UPDATE (state, updated_at)` on `brandmind_whatsapp_conversations`.
+  - Added atomic RPCs: `arstar_increment_public_page_view`, `arstar_convert_whatsapp_to_lead`, `arstar_promote_idea_to_draft`, and `arstar_workspace_storage_bytes`.
+- **Unified Server Usage & Metering (`src/lib/billing/{workspace-usage,workspace-usage-math}.ts`, `src/lib/workspaces/workspace-service.ts`, `/api/ai/{decision,cloudflare}`, `/api/content-media/**`):**
+  - Automatically seeds `'free'` (`account_limit: 4`) rows in `brandmind_workspace_subscriptions` when workspaces are created.
+  - Feeds all live meters (`accounts`, `brands`, `publications`, `ai_actions`, `storage_mb`, `reports`, `campaigns`) and active extension grants into `/dashboard` and `/dashboard/plans` while keeping on-device browser AI, Design Studio, Best-Time insights, Link-in-Bio, Brand Kit, and manual publishing free and unmetered.
+  - Enforces workspace `ai_actions` metering via `arstar_consume` on paid/cloud AI routes (`/api/ai/decision` `mode=generate` and `/api/ai/cloudflare`, leaving `mode=context` unmetered) and checks `storage_mb` capacity before uploads on `/api/content-media` and `/api/content-media/large`.
+- **Provider Capability Truth (`src/lib/social/provider-capabilities.ts`):**
+  - Wires `arstar_provider_capabilities` into `SocialAccountsControl`, `BrandSocialAccounts`, and `ContentStudio` so non-live platforms (`x` API tier paused, `threads`/`tiktok`/`google_business` review pending, `youtube` private pilot) disclose accurate operational status alongside live platforms (`facebook`, `instagram`, `linkedin`, `bluesky`).
+- **CRM, WhatsApp, Community & Growth Product Loops (`src/app/dashboard/{crm/**,community/page.tsx,create/**,content-studio/**,analytics/page.tsx,growth/**}`, `src/app/{l,kit}/[slug]/page.tsx`):**
+  - Wired WhatsApp Inbox thread triage (`open`/`pending`/`resolved`/`archived`), atomic `Convert to CRM lead` (`arstar_convert_whatsapp_to_lead`), clickable CRM follow-up contact navigation, and Community social-responder lead capture (`createCrmLead` with `source='social'`).
+  - Wired `arstar_ideas` Idea Bank in `/dashboard/create` with one-click promotion to `ContentStudio` (`arstar_promote_idea_to_draft` on `POST /api/content`), `arstar_best_times` into `/dashboard/analytics` and `ContentStudio` schedule recommendations, `/dashboard/growth` (Competitors + snapshots + Link-in-Bio + Brand Kit editor), and safe public `/l/[slug]` + `/kit/[slug]` pages.
+
 ---
 
 ## 3. Verification Evidence Ledger
 
 | Check | Command | Result | Scope & Limitations |
 |---|---|---|---|
-| ESLint (full `src/`) | `npx eslint src --quiet` | **PASS (0 errors)** | Covers all TypeScript/TSX in `src/` after final edit; zero suppression comments added. |
+| ESLint (full tree) | `npm run lint` | **PASS (0 errors)** | Full repository check via `eslint .`; zero suppression comments added. |
 | TypeScript check | `npx tsc --noEmit` | **PASS (0 errors)** | Full project typecheck after final edit. |
-| Automated unit tests | `npm test --silent` (`vitest run`) | **PASS (90 files, 406 tests)** | Includes new `approved-origin`, `publish-now-authorization`, and `mcp/product-actions` tests plus updated publishing/operations/SaaS tests. Mocked unit scope; no live social API dispatch. |
+| Automated unit tests | `npm test` (`vitest run`) | **PASS (94 files, 416 tests)** | Includes `workspace-usage`, `provider-capabilities`, `growth-validation`, `approved-origin`, `publish-now-authorization`, `adobe-express-sdk`, `mcp/product-actions`, and `saas-contract` suites. Mocked unit scope; no live social API dispatch. |
 | AI worker syntax | `node --check public/ai/local-reasoner.worker.js` | **PASS** | Verified baseline syntax; `local-reasoner.worker.js` unchanged on this branch. |
-| Next.js production build | `npm run build` | **BLOCKED OFFLINE (sandbox firewall)** | Fails offline fetching `fonts.google.com` (`Roboto` / `Manrope`) due to sandbox outbound host restrictions. **Must run in GitHub Actions / Vercel online build before merge.** |
-| SQL migration & regression | `supabase/tests/20261129_needs_review_recovery_regression.sql` | **WRITTEN — NOT YET APPLIED LIVE** | By decision (`pr_migrations`), DB schema migration ships in PR and must be applied + verified against live PostgreSQL before promoting production app code. |
+| Next.js production build | `npm run build` | **BLOCKED OFFLINE (sandbox firewall)** | Fails offline fetching `fonts.google.com` (`Roboto` / `Manrope`) due to sandbox outbound host restrictions. **Must run in GitHub Actions / Vercel online build (`brandmind-checks.yml`) before merge.** |
+| SQL migration & regression | `supabase/tests/20261129_*.sql` | **WRITTEN — NOT YET APPLIED LIVE** | Apply `20261129120000` and `20261129140000` (after reconciling local synced filenames with `schema_migrations`) and run both `20261129_*.sql` tests inside `BEGIN ... ROLLBACK` prior to production rollout. |
 
 ---
 
@@ -78,9 +96,10 @@ Verified read-only against connected production services on 2026-11-29:
 
 Do **not** deploy directly to `social-media-brandmind.vercel.app` or `arstarcom.vercel.app` until every gate below is explicitly checked off:
 
-1. **Apply & Verify PR Database Migration (Blocking)**
-   - Apply `supabase/migrations/20261129120000_fix_needs_review_recovery_and_privilege_hardening.sql` to project `fidploilfrrrqidqrlod` (staging/branch or production maintenance window prior to app promotion).
-   - Execute `supabase/tests/20261129_needs_review_recovery_regression.sql` (`BEGIN ... ROLLBACK`) and verify zero errors on `needs_review` preservation, immediate recovery, replay rejection, `<10m` `publishing` block, and evidence host checks.
+1. **Apply & Verify PR Database Migrations (Blocking)**
+   - Confirm `schema_migrations` already contains the 10 synced versions `20261119094718` through `20261129093829` (no re-apply needed on `fidploilfrrrqidqrlod`).
+   - Apply `supabase/migrations/20261129120000_fix_needs_review_recovery_and_privilege_hardening.sql` and `supabase/migrations/20261129140000_entitlements_security_and_growth_hardening.sql` to project `fidploilfrrrqidqrlod`.
+   - Execute `supabase/tests/20261129_needs_review_recovery_regression.sql` and `supabase/tests/20261129_entitlements_crm_growth_regression.sql` (`BEGIN ... ROLLBACK`) and verify zero errors.
 2. **Online CI & Preview Build (Blocking)**
    - Confirm GitHub Actions CI passes `npm run lint`, `npx tsc --noEmit`, `npm test`, and online `npm run build` (Google Fonts accessible) on the PR branch.
    - Smoke-test signed-in preview routes on desktop & mobile: Overview, Brand portfolio, Brand-scoped Social Accounts, Content Studio, Design Studio, Plan Studio, Calendar, Library, Publishing Recovery (`/dashboard/publishing/recovery`), and Integrations.

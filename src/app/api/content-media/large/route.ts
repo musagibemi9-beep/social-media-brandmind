@@ -4,6 +4,7 @@ import {createAdminClient} from "@/lib/supabase/admin";
 import {drivePickerConfig} from "@/lib/integrations/drive-picker-config";
 import {sniffMediaSignature} from "@/lib/media/media-readiness";
 import {readImageDimensions} from "@/lib/media/image-dimensions";
+import {checkWorkspaceStorageAllowance} from "@/lib/billing/workspace-usage";
 
 export const runtime="nodejs";
 export const maxDuration=60;
@@ -31,6 +32,8 @@ export async function POST(request:Request){
   const prefix=brandId+"/"+user.id+"/";
   if(input.action==="prepare"){
    if(!allowed.includes(input.type)||!Number.isSafeInteger(input.size)||input.size<12||input.size>LIMIT)return fail("Choose supported media up to 25 MB.");
+   const storageAllowed=await checkWorkspaceStorageAllowance(brand.workspace_id,input.size);
+   if(!storageAllowed.ok)return fail(storageAllowed.message,413);
    const {data:bucket,error:bucketError}=await admin.storage.getBucket(STAGING);
    if(bucketError||!bucket){
     const {error:createError}=await admin.storage.createBucket(STAGING,{public:false,fileSizeLimit:LIMIT,allowedMimeTypes:allowed});

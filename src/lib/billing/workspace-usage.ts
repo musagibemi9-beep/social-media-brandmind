@@ -1,0 +1,202 @@
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import {
+  computeEffectiveFeatureFlags,
+  computeEffectiveLimit,
+  DEFAULT_FREE_PLAN,
+  filterActiveExtensions,
+  resolveEffectivePlanKey,
+  resolveWorkspacePlanLabel,
+  type ExtensionGrantRecord,
+  type PlanKey,
+  type PlanRecord,
+  type UsageMetricKey,
+} from "./workspace-usage-math";
+
+export * from "./workspace-usage-math";
+
+export type WorkspaceUsageSummary = {
+  workspaceId: string;
+  planKey: PlanKey;
+  planLabel: string;
+  rawPlanKey: string | null;
+  paymentStatus: string | null;
+  isPaidActive: boolean;
+  featureFlags: Record<string, boolean>;
+  activeExtensions: ExtensionGrantRecord[];
+  usage: Record<UsageMetricKey, number | null>;
+  limits: Record<UsageMetricKey, number | null>;
+  storageBytes: number | null;
+};
+
+export async function getWorkspaceUsageSummary(workspaceId: string): Promise<WorkspaceUsageSummary | null> {
+  const supabase = await createClient();
+  const { data: claims } = await supabase.auth.getClaims();
+  if (!claims?.claims?.sub) return null;
+
+  const now = new Date();
+  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
+  const monthEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString();
+  const periodDate = monthStart.slice(0, 10);
+
+  const [subRes, plansRes, extRes, brandsRes, membersRes, pubUsageRes, countersRes, storageRes] = await Promise.all([
+    supabase
+      .from("brandmind_workspace_subscriptions")
+      .select("plan_key,account_limit,payment_status")
+      .eq("workspace_id", workspaceId)
+      .maybeSingle(),
+    supabase.from("arstar_plans").select("*"),
+    supabase
+      .from("arstar_extension_grants")
+      .select("id,extension_key,units,starts_at,expires_at,revoked_at")
+      .eq("workspace_id", workspaceId)
+      .order("expires_at", { ascending: true }),
+    supabase.from("brands").select("id,status").eq("workspace_id", workspaceId),
+    supabase.from("workspace_members").select("user_id", { count: "exact", head: true }).eq("workspace_id", workspaceId),
+    supabase
+      .from("arstar_publication_usage")
+      .select("target_id", { count: "exact", head: true })
+      .eq("workspace_id", workspaceId)
+      .gte("published_at", monthStart)
+      .lt("published_at", monthEnd),
+    supabase
+      .from("arstar_usage_counters")
+      .select("metric,used")
+      .eq("workspace_id", workspaceId)
+      .eq("period_start", periodDate),
+    supabase.rpc("arstar_workspace_storage_bytes", { p_workspace_id: workspaceId }),
+  ]);
+
+  const rawPlanKey = subRes.data?.plan_key ?? "free";
+  const paymentStatus = subRes.data?.payment_status ?? "free";
+  const resolved = resolveEffectivePlanKey({ planKey: rawPlanKey, paymentStatus });
+
+  const planList = (plansRes.data ?? []) as PlanRecord[];
+  const planRecord = planList.find((p) => p.key === resolved.key) ?? DEFAULT_FREE_PLAN;
+  const activeExtensions = extRes.error ? [] : filterActiveExtensions(extRes.data as ExtensionGrantRecord[], now.getTime());
+
+  const brandRows = brandsRes.data ?? [];
+  const activeBrandCount = brandRows.filter((b) => b.status !== "archived").length;
+  const allBrandIds = brandRows.map((b) => b.id);
+  const accountsRes = allBrandIds.length
+    ? await supabase.from("social_accounts").select("id,metadata").in("brand_id", allBrandIds)
+    : { data: [], error: null };
+
+  const activeAccountCount = accountsRes.error
+    ? null
+    : (accountsRes.data ?? []).filter((a) => {
+        const m = a.metadata && typeof a.metadata === "object" && !Array.isArray(a.metadata)
+          ? (a.metadata as Record<string, unknown>)
+          : null;
+        return m?.brandmindArchived !== true;
+      }).length;
+
+  const counterMap = new Map<string, number>();
+  for (const row of countersRes.data ?? []) {
+    if (typeof row.metric === "string" && typeof row.used === "number") {
+      counterMap.set(row.metric, row.used);
+    }
+  }
+
+  const storageBytes = !storageRes.error && typeof storageRes.data === "number" && Number.isFinite(storageRes.data)
+    ? Math.max(0, storageRes.data)
+    : null;
+  const storageMbUsed = storageBytes !== null ? Math.round((storageBytes / (1024 * 1024)) * 10) / 10 : null;
+
+  const baseAccountLimit = resolved.key === "legacy" || resolved.isPaidActive
+    ? Math.max(subRes.data?.account_limit ?? 0, planRecord.account_limit ?? 0) || planRecord.account_limit
+    : planRecord.account_limit;
+
+  const limits: Record<UsageMetricKey, number | null> = {
+    brands: computeEffectiveLimit(planRecord.brand_limit, "brands", activeExtensions),
+    accounts: computeEffectiveLimit(baseAccountLimit, "accounts", activeExtensions),
+    seats: computeEffectiveLimit(planRecord.seat_limit, "seats", activeExtensions),
+    publications: computeEffectiveLimit(planRecord.publication_limit, "publications", activeExtensions),
+    ai_actions: computeEffectiveLimit(planRecord.ai_action_limit, "ai_actions", activeExtensions),
+    storage_mb: computeEffectiveLimit(planRecord.storage_mb, "storage_mb", activeExtensions),
+    reports: computeEffectiveLimit(planRecord.report_run_limit, "reports", activeExtensions),
+    campaigns: computeEffectiveLimit(planRecord.campaign_limit, "campaigns", activeExtensions),
+  };
+
+  const usage: Record<UsageMetricKey, number | null> = {
+    brands: brandsRes.error ? null : activeBrandCount,
+    accounts: activeAccountCount,
+    seats: membersRes.error ? null : membersRes.count ?? 0,
+    publications: pubUsageRes.error ? null : pubUsageRes.count ?? 0,
+    ai_actions: countersRes.error ? null : counterMap.get("ai_actions") ?? 0,
+    storage_mb: storageMbUsed,
+    reports: countersRes.error ? null : counterMap.get("reports") ?? 0,
+    campaigns: countersRes.error ? null : counterMap.get("campaigns") ?? 0,
+  };
+
+  return {
+    workspaceId,
+    planKey: resolved.key,
+    planLabel: resolveWorkspacePlanLabel({ planKey: rawPlanKey, paymentStatus, planName: planRecord.name }),
+    rawPlanKey,
+    paymentStatus,
+    isPaidActive: resolved.isPaidActive,
+    featureFlags: computeEffectiveFeatureFlags(planRecord.feature_flags, activeExtensions),
+    activeExtensions,
+    usage,
+    limits,
+    storageBytes,
+  };
+}
+
+export async function consumeWorkspaceAiAction(
+  workspaceId: string,
+  qty = 1,
+): Promise<{ ok: true; used: number | null; metered: boolean } | { ok: false; reason: "limit_reached" | "unavailable"; message: string }> {
+  try {
+    const admin = createAdminClient();
+    const { data, error } = await admin.rpc("arstar_consume", {
+      p_workspace_id: workspaceId,
+      p_metric: "ai_actions",
+      p_qty: qty,
+    });
+    if (!error) {
+      return { ok: true, used: typeof data === "number" ? data : null, metered: true };
+    }
+    if (error.code === "P0001") {
+      return {
+        ok: false,
+        reason: "limit_reached",
+        message: "Monthly cloud AI action allowance reached for this workspace. Use the free on-device browser writer or add AI capacity.",
+      };
+    }
+    if (error.code === "42883" || error.code === "PGRST202") {
+      return { ok: true, used: null, metered: false };
+    }
+    return { ok: false, reason: "unavailable", message: "Cloud AI usage metering is temporarily unavailable." };
+  } catch {
+    return { ok: false, reason: "unavailable", message: "Cloud AI usage metering is temporarily unavailable." };
+  }
+}
+
+export async function checkWorkspaceStorageAllowance(
+  workspaceId: string,
+  incomingBytes: number,
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  try {
+    const admin = createAdminClient();
+    const [limitRes, bytesRes] = await Promise.all([
+      admin.rpc("arstar_plan_limit", { p_workspace_id: workspaceId, p_metric: "storage_mb" }),
+      admin.rpc("arstar_workspace_storage_bytes", { p_workspace_id: workspaceId }),
+    ]);
+    if (limitRes.error || bytesRes.error) return { ok: true };
+    const limitMb = typeof limitRes.data === "number" ? limitRes.data : null;
+    if (limitMb === null) return { ok: true };
+    const usedBytes = typeof bytesRes.data === "number" && Number.isFinite(bytesRes.data) ? bytesRes.data : 0;
+    const maxBytes = limitMb * 1024 * 1024;
+    if (usedBytes + incomingBytes > maxBytes) {
+      return {
+        ok: false,
+        message: `Workspace storage allowance (${limitMb} MB) reached. Remove unused media or add storage capacity in Usage & extensions.`,
+      };
+    }
+    return { ok: true };
+  } catch {
+    return { ok: true };
+  }
+}

@@ -8,6 +8,7 @@ import {POST_TEMPLATES} from "@/lib/content/create-hub";
 import SocialPlatformIcon from "@/components/social-platform-icon";
 import {createClient} from "@/lib/supabase/server";
 import {listMyWorkspacesAndBrands,getActiveWorkspace} from "@/lib/workspaces/workspace-service";
+import {getWorkspaceUsageSummary} from "@/lib/billing/workspace-usage";
 import {prioritizeTools,focusLabels,goalRecommendations,firstRunStep} from "@/lib/workspaces/experience-profile";
 
 const countValue=(r:{count:number|null;error:unknown})=>r.error||r.count===null?null:r.count;
@@ -39,13 +40,8 @@ export default async function DashboardPage(){
   supabase.from("content_targets").select("id,content_items!inner(brand_id)",{count:"exact",head:true}).in("content_items.brand_id",ids).eq("status","queued").lt("scheduled_at",iso)
  ]):[empty,empty,empty,zero,zero,zero,zero,zero,zero] as const;
  const accounts=accountsResult.data??[],connected=accounts.filter(a=>a.status==="connected"&&a.metadata?.brandmindArchived!==true);
- const monthStart=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),1)).toISOString();
- const monthEnd=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+1,1)).toISOString();
- const [planRecord,publicationRecord]=activeWorkspace&&brands.length?await Promise.all([
-  supabase.from("brandmind_workspace_subscriptions").select("plan_key").eq("workspace_id",activeWorkspace.id).maybeSingle(),
-  supabase.from("arstar_publication_usage").select("target_id",{count:"exact",head:true}).eq("workspace_id",activeWorkspace.id).gte("published_at",monthStart).lt("published_at",monthEnd)
- ]):[{data:null,error:null},{count:null,error:null}] as const;
- const planName=planRecord.error?"Access unavailable":!planRecord.data||planRecord.data.plan_key==="free"?"Free access":planRecord.data.plan_key==="creator"?"Existing Creator access":planRecord.data.plan_key==="studio"?"Existing Studio access":"Existing access";
+ const usageSummary=activeWorkspace&&brands.length?await getWorkspaceUsageSummary(activeWorkspace.id):null;
+ const planName=usageSummary?usageSummary.planLabel:"Free / Manage";
  const accountMap=new Map(accounts.map(a=>[a.id,a])),brandMap=new Map(brands.map(b=>[b.id,b.name]));
  const drafts=countValue(draftTotal),queued=countValue(queuedTotal),weekly=countValue(weeklyTotal),uncertain=countValue(uncertainResult),failed=countValue(failedResult),overdue=countValue(overdueResult);
  const recoveryUnknown=[uncertain,failed,overdue].some(v=>v===null);
@@ -97,6 +93,6 @@ export default async function DashboardPage(){
  <section className="ar-flow-panel"><div className="ar-flow-section-head"><h2>Quick access</h2><Link href="/dashboard/tools">All tools</Link></div><div className="ar-flow-shortcuts">{tools.map(t=><Link key={t.href} href={t.href}><AppIcon name="layout-grid" size={19}/><strong>{t.label}</strong><small>{t.description}</small></Link>)}</div></section>
  <details className="ar-flow-secondary"><summary>Templates, objectives &amp; account usage</summary><section className="ar-flow-panel"><div className="ar-flow-section-head"><h2>Templates</h2><Link href="/dashboard/create?tab=templates">Browse all</Link></div><div className="ar-flow-shortcuts">{POST_TEMPLATES.slice(0,4).map(t=><Link key={t.id} href={"/dashboard/content-studio?templateId="+encodeURIComponent(t.id)}><AppIcon name="book-open" size={19}/><strong>{t.name}</strong><small>{t.category}</small></Link>)}</div></section>
  {recommendations.length>0&&<section className="ar-flow-panel"><div className="ar-flow-section-head"><h2>Your objectives</h2><Link href="/dashboard/onboarding?mode=edit&step=goals">Edit</Link></div><div className="ar-flow-shortcuts">{recommendations.map(g=><Link key={g.key} href={g.href}><strong>{g.label}</strong><small>{g.action}</small></Link>)}</div></section>}
- <PlanUsageMeter state={{planName,usage:{publications:publicationRecord.error?null:publicationRecord.count,ai_actions:null}}} metrics={["publications","ai_actions"]} compact/>
+ <PlanUsageMeter state={{planName,paymentStatus:usageSummary?.paymentStatus,usage:{publications:usageSummary?.usage.publications??null,ai_actions:usageSummary?.usage.ai_actions??null,accounts:usageSummary?.usage.accounts??null},limits:{publications:usageSummary?.limits.publications??null,ai_actions:usageSummary?.limits.ai_actions??null,accounts:usageSummary?.limits.accounts??null}}} metrics={["publications","ai_actions","accounts"]} compact/>
  </details></div>;
 }

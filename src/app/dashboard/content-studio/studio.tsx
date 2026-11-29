@@ -13,6 +13,8 @@ import type {OneDriveConfig} from "@/components/onedrive-file-picker";
 import SocialPlatformIcon from "@/components/social-platform-icon";
 import { generateLocalStudioContent } from "./local-content";
 import { BLUESKY_MAX_GRAPHEMES, inspectBlueskyText } from "@/lib/social/bluesky-text";
+import { buildProviderCapabilityMap, capabilityBadgeText, type ProviderCapability } from "@/lib/social/provider-capabilities";
+import { nextLocalDateTimeForUtcSlot, topBestTimeSlots, type BestTimeRow } from "@/lib/growth/growth-validation";
 
 type Brand = { id: string; name: string; websiteUrl: string | null };
 type Account = { id: string; brand_id: string; platform: string; account_name: string | null; username: string | null; status: string; provider_account_id: string };
@@ -74,7 +76,8 @@ const platformLabel: Record<string, string> = {
   snapchat: "Snapchat",
 };
 
-export default function ContentStudio({ brands, accounts, initialScheduledAt, onClose, initialBrandId, initialCopy, initialProvider, autoOpenDrive=false, canvaAvailable=false, adobeConfig, driveConfig, dropboxConfig, oneDriveConfig, youtubePublishingEnabled = false }: { brands: Brand[]; accounts: Account[]; initialScheduledAt?: string; onClose?: () => void; initialBrandId?:string; initialCopy?:{title:string;caption:string;sourceUrl?:string}; initialProvider?:string; autoOpenDrive?:boolean; canvaAvailable?:boolean; adobeConfig?:import("@/components/adobe-express-picker").AdobeExpressConfig|null; driveConfig?:DrivePickerConfig|null; dropboxConfig?:DropboxPickerConfig|null; oneDriveConfig?:OneDriveConfig|null; youtubePublishingEnabled?: boolean }) {
+export default function ContentStudio({ brands, accounts, initialScheduledAt, onClose, initialBrandId, initialCopy, initialArstarIdeaId, initialProvider, autoOpenDrive=false, canvaAvailable=false, adobeConfig, driveConfig, dropboxConfig, oneDriveConfig, youtubePublishingEnabled = false, bestTimeSlots = [], providerCapabilities }: { brands: Brand[]; accounts: Account[]; initialScheduledAt?: string; onClose?: () => void; initialBrandId?:string; initialCopy?:{title:string;caption:string;sourceUrl?:string}; initialArstarIdeaId?:string; initialProvider?:string; autoOpenDrive?:boolean; canvaAvailable?:boolean; adobeConfig?:import("@/components/adobe-express-picker").AdobeExpressConfig|null; driveConfig?:DrivePickerConfig|null; dropboxConfig?:DropboxPickerConfig|null; oneDriveConfig?:OneDriveConfig|null; youtubePublishingEnabled?: boolean; bestTimeSlots?: BestTimeRow[]; providerCapabilities?: Record<string, ProviderCapability> }) {
+  const capMap = useMemo(() => providerCapabilities ?? buildProviderCapabilityMap(), [providerCapabilities]);
   const [brandId, setBrandId] = useState(brands.find(brand=>brand.id===initialBrandId)?.id??brands[0]?.id??"");
   const [flowStep, setFlowStep] = useState<"compose" | "accounts" | "schedule" | "legacy">("compose");
   const [returnTo, setReturnTo] = useState(initialScheduledAt ? "/dashboard/calendar" : "/dashboard");
@@ -264,6 +267,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
           mediaUrls: uploadedMedia.map((item) => item.url),
           status: isScheduled ? "scheduled" : "draft",
           scheduledAt: isScheduled && savedScheduleAt ? new Date(savedScheduleAt).toISOString() : null,
+          ...(!draftId && initialArstarIdeaId ? { arstarIdeaId: initialArstarIdeaId } : {}),
         };
         const response = await fetch("/api/content", {
           method: draftId ? "PUT" : "POST",
@@ -593,7 +597,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
     );
     if (!confirmed) return;
     const scheduledAtIso = scheduledDate.toISOString();
-    const payload = { contentId: draftId, brandId, title: postTitle, caption, hashtags: hashtags.split(/[\s,]+/).filter(Boolean), platform: "multi-platform", format: "social-post", objective, sourceContent: sourceContent || null, sourceUrl: sourceUrl || null, rationale: rationale || null, mediaUrls: media.filter((item) => item.status === "uploaded").map((item) => item.url), status: "scheduled", scheduledAt: scheduledAtIso };
+    const payload = { contentId: draftId, brandId, title: postTitle, caption, hashtags: hashtags.split(/[\s,]+/).filter(Boolean), platform: "multi-platform", format: "social-post", objective, sourceContent: sourceContent || null, sourceUrl: sourceUrl || null, rationale: rationale || null, mediaUrls: media.filter((item) => item.status === "uploaded").map((item) => item.url), status: "scheduled", scheduledAt: scheduledAtIso, ...(!draftId && initialArstarIdeaId ? { arstarIdeaId: initialArstarIdeaId } : {}) };
     const contentResponse = await fetch("/api/content", { method: draftId ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(draftId ? payload : { ...payload, contentId: undefined }) });
     const contentData = await contentResponse.json();
     if (!contentResponse.ok) throw new Error(contentData.error || "Could not save scheduled content.");
@@ -632,6 +636,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
         sourceUrl: sourceUrl || null,
         mediaUrls: media.filter((item) => item.status === "uploaded").map((item) => item.url),
         status: "draft",
+        ...(!draftId && initialArstarIdeaId ? { arstarIdeaId: initialArstarIdeaId } : {}),
       };
       const response = await fetch("/api/content", {
         method: draftId ? "PUT" : "POST",
@@ -913,6 +918,9 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
                     {account.status !== "connected" && <span className="bm-compose-unavailable">Reconnect required · {account.status}</span>}
                     {account.platform === "youtube" && !youtubePublishingEnabled &&
                       <span className="bm-compose-unavailable">YouTube video publishing pending Google approval and a private test</span>}
+                    {account.status === "connected" && capMap[account.platform] && !capMap[account.platform].publishing && account.platform !== "youtube" && (
+                      <span className="bm-compose-unavailable">{capabilityBadgeText(capMap[account.platform])} · {capMap[account.platform].note}</span>
+                    )}
                   <details className="text-[10px] text-amber-200/65"><summary className="cursor-pointer">Account ID</summary>{account.provider_account_id}</details>
                   </span>
                 </label>
@@ -939,6 +947,27 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
           {flowStep === "schedule" && (
           <section className="rounded-[24px] border border-cyan-200 bg-cyan-50 p-5 sm:p-6">
             <div className="flex items-center justify-between gap-3"><div><h2 className="text-base font-semibold text-[#25213f]">Schedule post</h2></div><button type="button" onClick={() => setFlowStep("compose")} className="rounded-lg border border-cyan-200 bg-white px-3 py-2 text-xs font-semibold text-cyan-800">Back</button></div>
+            {(() => {
+              const recommended = topBestTimeSlots(bestTimeSlots.filter((s) => s.brand_id === brandId), 3);
+              if (!recommended.length) return null;
+              return (
+                <div className="mt-3 rounded-xl border border-cyan-200 bg-white p-3">
+                  <p className="text-[11px] font-semibold text-cyan-900">Best historical posting slots (from your published posts)</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {recommended.map((slot) => (
+                      <button
+                        key={`${slot.platform}-${slot.dow}-${slot.hour}`}
+                        type="button"
+                        onClick={() => setScheduleAt(nextLocalDateTimeForUtcSlot(slot.dow, slot.hour))}
+                        className="rounded-lg border border-cyan-200 bg-cyan-50 px-2.5 py-1.5 text-xs font-semibold text-cyan-900 hover:bg-cyan-100"
+                      >
+                        {slot.platform}: {slot.label} ({slot.published_posts})
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
             <label className="mt-4 block text-xs font-semibold text-[#6f6d86]">Date and time (local)</label>
             <input type="datetime-local" min={minScheduleDateTime || undefined} value={scheduleAt} onChange={(e) => setScheduleAt(e.target.value)} className="mt-2 w-full rounded-xl border border-violet-100 bg-white px-3 py-3 text-sm text-[#292644]" />
             

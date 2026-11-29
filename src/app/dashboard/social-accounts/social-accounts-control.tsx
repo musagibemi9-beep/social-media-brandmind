@@ -6,6 +6,7 @@ import AppIcon from "@/components/app-icon";
 import SocialPlatformIcon from "@/components/social-platform-icon";
 import ProviderIdentityCheck from "./provider-identity-check";
 import { connectorDisclosure } from "@/lib/social/platforms-catalog";
+import { buildProviderCapabilityMap, capabilityBadgeText, type ProviderCapability } from "@/lib/social/provider-capabilities";
 
 type Brand = { id: string; name: string };
 type Account = {
@@ -81,6 +82,7 @@ export default function SocialAccountsControl({
   instagramDirectReady,
   linkedInPagesReady,
   connectOnly=false,
+  providerCapabilities,
 }: {
   instagramDirectReady: boolean;
   linkedInPagesReady: boolean;
@@ -88,7 +90,9 @@ export default function SocialAccountsControl({
   brands: Brand[];
   accounts: Account[];
   activeBrandId: string;
+  providerCapabilities?: Record<string, ProviderCapability>;
 }) {
+  const capMap = useMemo(() => providerCapabilities ?? buildProviderCapabilityMap(), [providerCapabilities]);
   const [query, setQuery] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [accountFilter, setAccountFilter] = useState<"all" | "connected" | "attention">("all");
@@ -412,13 +416,27 @@ export default function SocialAccountsControl({
                 placeholder="Search networks" className="bm-network-search-input" />
             </label>
             <div className="mt-5 grid gap-2 sm:grid-cols-2">
-              {filtered.map((network) => (
+              {filtered.map((network) => {
+                const cap = capMap[network.id];
+                const capSubtitle = network.id === "whatsapp_business"
+                  ? "Business authorization · messaging activation pending"
+                  : network.id === "youtube"
+                    ? "Google OAuth setup · uploads pending"
+                    : cap && cap.status !== "live"
+                      ? capabilityBadgeText(cap)
+                      : platformPresence.has(network.id)
+                        ? "Connected · add another"
+                        : network.live
+                          ? "Ready to connect"
+                          : "Coming soon";
+                return (
                 <button key={network.id} type="button" disabled={Boolean(requestingPlatform)} onClick={() => network.live ? openConnect(network.id) : void requestInterest(network.id)} className="flex items-center gap-3 rounded-xl border border-[#D8E3ED] bg-white p-3 text-left transition hover:border-[#F39530] hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-45">
                   <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-violet-100 bg-violet-50 text-violet-700"><SocialPlatformIcon platform={network.id} size={20} /></span>
-                  <span className="flex-1"><span className="block text-sm font-semibold text-[#25213f]">{network.name}</span><span className="block text-[10px] text-[#85849c]">{network.id === "whatsapp_business" ? "Business authorization · messaging activation pending" : network.id === "youtube" ? "Google OAuth setup · uploads pending" : platformPresence.has(network.id) ? "Connected · add another" : network.live ? "Ready to connect" : "Coming soon"}</span></span>
+                  <span className="flex-1"><span className="block text-sm font-semibold text-[#25213f]">{network.name}</span><span className="block text-[10px] text-[#85849c]">{capSubtitle}</span></span>
                   <span className="text-xs font-semibold text-[#1B3764]">{network.id === "whatsapp_business" ? "Connect" : network.id === "youtube" ? "Set up" : network.live ? (platformPresence.has(network.id) ? "Add +" : "Connect") : "Request"}</span>
                 </button>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>
@@ -433,6 +451,11 @@ export default function SocialAccountsControl({
             <p className="mt-2 text-sm text-white/70">Choose your brand, then approve access in the secure provider window. Your password is never entered into ARSTARCOM.</p>
             
             <details className="mt-3 rounded-xl border border-white/10 p-3 text-xs leading-5 text-white/70"><summary className="cursor-pointer font-semibold">How it works</summary><p className="mt-2">{connectorDisclosure(selectedPlatform)} Provider approval may be required before publishing.</p></details>
+            {capMap[selectedPlatform] && !capMap[selectedPlatform].publishing && (
+              <p role="status" className="mt-3 rounded-xl border border-amber-300/30 bg-amber-300/10 p-3 text-xs leading-5 text-amber-100">
+                <strong>{capabilityBadgeText(capMap[selectedPlatform])}:</strong> {capMap[selectedPlatform].note}
+              </p>
+            )}
             {selectedPlatform === "linkedin" ? (
  <div className="mt-3 rounded-xl border p-3 text-xs"><p className="font-semibold">Personal profile</p><p>Use Connect account below.</p><Link className="mt-2 inline-block font-semibold underline" href={"/dashboard/linkedin-pages?brand="+encodeURIComponent(selectedBrand)}>Company Pages</Link></div>
  ) : null}

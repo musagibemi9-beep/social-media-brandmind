@@ -158,6 +158,13 @@ export async function POST(request: Request) {
       provider_post_ids: {},
     }).select("*").single();
     if (error) throw new Error(error.message);
+    if (typeof body.arstarIdeaId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.arstarIdeaId)) {
+      await supabase.rpc("arstar_promote_idea_to_draft", {
+        p_brand: body.brandId,
+        p_idea: body.arstarIdeaId,
+        p_content: data.id,
+      });
+    }
     return NextResponse.json({ item: data }, { status: 201 });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to save content.";

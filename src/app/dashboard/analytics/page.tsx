@@ -10,6 +10,7 @@ import AnalyticsSyncButton from "./analytics-sync-button";
 import ImportedChannelReport from "@/components/imported-channel-report";
 import PostCardMedia from "@/components/post-card-media";
 import AnalyticsExport from "@/components/analytics-export";
+import { topBestTimeSlots, type BestTimeRow } from "@/lib/growth/growth-validation";
 
 type ContentItem = { id: string; status: string; platform: string | null; created_at: string; published_at: string | null };
 type SocialAccount = { id: string; platform: string; account_name: string | null; username: string | null; status: string; metadata: Record<string, unknown> | null };
@@ -98,9 +99,15 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   });
   const contentIds = all.map((item) => item.id);
   const accountIds = accounts.map((account) => account.id);
-  const { data: rawTargets } = contentIds.length && accountIds.length
-    ? await supabase.from("content_targets").select("id,status,content_id,social_account_id,published_at,scheduled_at,updated_at").in("content_id", contentIds).in("social_account_id", accountIds)
-    : { data: [] };
+  const [{ data: rawTargets }, { data: bestTimeRows }] = await Promise.all([
+    contentIds.length && accountIds.length
+      ? supabase.from("content_targets").select("id,status,content_id,social_account_id,published_at,scheduled_at,updated_at").in("content_id", contentIds).in("social_account_id", accountIds)
+      : Promise.resolve({ data: [] }),
+    brandIds.length
+      ? supabase.from("arstar_best_times").select("brand_id,platform,dow,hour,published_posts").in("brand_id", brandIds).order("published_posts", { ascending: false }).limit(50)
+      : Promise.resolve({ data: [] }),
+  ]);
+  const topSlots = topBestTimeSlots((bestTimeRows ?? []) as BestTimeRow[], 6);
   const targets = (rawTargets ?? []) as ContentTarget[];
   const learningEvents = (learningRows ?? []) as LearningEvent[];
   const count = (status: string) => all.filter((item) => item.status === status).length;
@@ -335,6 +342,34 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
               <div className="bm-learning-foot"><span>Learning events checked</span><strong>{learningEvents.length} <small>/ 100 recent</small></strong></div>
               <p className="bm-data-note">Real post performance is supported for Facebook, Instagram, X, Bluesky, TikTok and LinkedIn. TikTok needs video.list; LinkedIn needs r_member_postAnalytics.</p>
             </article>
+          </section>
+
+          <section className="bm-analytics-panel mt-5" aria-label="Best posting times and competitor benchmarks">
+            <div className="bm-panel-heading">
+              <div>
+                <h2>Best posting windows (180-day publishing footprint)</h2>
+                <p>Derived from verified published posts on this brand — no synthetic schedules.</p>
+              </div>
+              <Link href={selectedBrand ? `/dashboard/growth?brand=${encodeURIComponent(selectedBrand.id)}` : "/dashboard/growth"} className="bm-analytics-secondary">Competitors &amp; public pages →</Link>
+            </div>
+            {topSlots.length ? (
+              <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {topSlots.map((slot) => (
+                  <div key={`${slot.platform}-${slot.dow}-${slot.hour}`} className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">
+                    <div className="flex items-center gap-2">
+                      <SocialPlatformIcon platform={slot.platform} size={18} />
+                      <div>
+                        <strong className="block text-slate-900">{slot.label}</strong>
+                        <small className="capitalize text-slate-500">{slot.platform}</small>
+                      </div>
+                    </div>
+                    <span className="rounded-full bg-violet-50 px-2.5 py-1 text-xs font-semibold text-violet-800">{slot.published_posts} published</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <EmptyState title="No historical posting pattern yet" detail="Publish a few posts across your connected channels to surface your brand's top posting slots." />
+            )}
           </section>
 
           <details className="ar-insights-diagnostics"><summary>Publishing reliability &amp; account permissions</summary>          <section className="bm-analytics-panel mt-5" aria-label="Publishing reliability">

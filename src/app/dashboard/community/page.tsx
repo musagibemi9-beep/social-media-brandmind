@@ -7,10 +7,11 @@ import SocialPlatformIcon from "@/components/social-platform-icon";
 import {createClient} from "@/lib/supabase/server";
 import {getActiveWorkspace,listMyWorkspacesAndBrands} from "@/lib/workspaces/workspace-service";
 import {publicSourceUrl} from "@/lib/content/create-hub";
+import {createCrmLead} from "@/app/dashboard/crm/actions";
 export const dynamic="force-dynamic";
 const size=25;
 const metric=(value:unknown)=>typeof value==="number"&&Number.isFinite(value)&&value>=0?value.toLocaleString("en-UG"):"—";
-export default async function CommunityPage({searchParams}:{searchParams:Promise<{brand?:string;channel?:string;page?:string}>}){
+export default async function CommunityPage({searchParams}:{searchParams:Promise<{brand?:string;channel?:string;page?:string;leadStatus?:string}>}){
  const p=await searchParams,db=await createClient();
  const {data:auth,error}=await db.auth.getClaims();
  if(error||!auth?.claims?.sub)return <main>Sign in to view community activity.</main>;
@@ -31,6 +32,19 @@ export default async function CommunityPage({searchParams}:{searchParams:Promise
  <nav className="ar-create-tabs" aria-label="Community sections"><Link href={href(1)} aria-current="page">Post engagement</Link><Link href={"/dashboard/crm/inbox?brand="+encodeURIComponent(selected.id)}>Messages</Link></nav>
  <div className="ar-create-toolbar"><form method="get"><label>Brand <select name="brand" defaultValue={selected.id}>{brands.map(b=><option value={b.id} key={b.id}>{b.name}</option>)}</select></label><label>Channel <select name="channel" defaultValue={channel?.id??""}><option value="">All channels</option>{(accounts??[]).map(a=><option value={a.id} key={a.id}>{a.account_name||a.username||a.platform} · {a.platform}</option>)}</select></label><button>Filter</button><Link href={"/dashboard/community?brand="+encodeURIComponent(selected.id)}>Clear</Link></form><Link href="/dashboard/social-history">Import posts</Link></div>
  <p className="ar-create-count">Imported post metrics · {count??"—"} records. Comment text, mentions and replies are not synced here; use the original post to review them.</p>
+ {p.leadStatus&&<p role="status" className="rounded-md border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700">{p.leadStatus==="created"?"Social responder saved to CRM leads.":p.leadStatus==="invalid"?"Enter a contact name and phone or email.":"Could not save lead."}{" "}<Link className="font-semibold text-blue-700 underline" href={"/dashboard/crm?view=leads&brand="+encodeURIComponent(selected.id)}>Open CRM pipeline</Link></p>}
+ <details className="ar-flow-secondary" open={p.leadStatus==="invalid"||undefined}><summary>Capture social responder as CRM lead</summary>
+  <form action={createCrmLead} className="mt-3 grid gap-3 sm:grid-cols-2">
+   <input type="hidden" name="brandId" value={selected.id}/>
+   <input type="hidden" name="source" value="social"/>
+   <input type="hidden" name="returnTo" value={"/dashboard/community?brand="+encodeURIComponent(selected.id)}/>
+   <label className="grid gap-1 text-xs font-semibold">Contact name *<input name="contactName" required minLength={2} maxLength={140} placeholder="Name or handle" className="rounded border border-slate-300 px-3 py-2 text-sm font-normal"/></label>
+   <label className="grid gap-1 text-xs font-semibold">Phone or WhatsApp<input name="phone" maxLength={40} placeholder="+256..." className="rounded border border-slate-300 px-3 py-2 text-sm font-normal"/></label>
+   <label className="grid gap-1 text-xs font-semibold">Email<input type="email" name="email" maxLength={254} placeholder="name@example.com" className="rounded border border-slate-300 px-3 py-2 text-sm font-normal"/></label>
+   <label className="grid gap-1 text-xs font-semibold">Post context / inquiry note<input name="notes" maxLength={400} placeholder="Commented or messaged from social post" className="rounded border border-slate-300 px-3 py-2 text-sm font-normal"/></label>
+   <div className="sm:col-span-2"><button type="submit" className="ar-flow-primary">Save to CRM leads</button></div>
+  </form>
+ </details>
  {accountError&&<p role="alert">Channel list unavailable.</p>}
  {postError?<p role="alert">Engagement records unavailable.</p>:!posts?.length?<div className="ar-create-empty"><h2>No imported posts</h2><p>Import supported social history before reviewing engagement.</p><Link href="/dashboard/social-history">Open social history</Link></div>:<section className="ar-flow-panel ar-community-feed" aria-label="Imported post engagement">{posts.map(post=>{const m=post.metrics&&typeof post.metrics==="object"?post.metrics as Record<string,unknown>:{};const url=publicSourceUrl(post.permalink);return <article key={post.id} className="ar-community-feed-row"><div className="ar-community-feed-thumb">{post.media_url?<PostCardMedia media={[post.media_url]}/>:<AppIcon name="message-circle" size={22}/>}</div><div className="ar-community-feed-copy"><small><SocialPlatformIcon platform={post.platform} size={16}/>{accountNames.get(post.social_account_id)??post.platform} · {post.published_at?new Date(post.published_at).toLocaleDateString("en-UG",{timeZone:"Africa/Kampala"}):"Date unavailable"}</small><strong>{post.caption||"Media post"}</strong><div className="ar-community-feed-metrics"><span><AppIcon name="heart" size={15}/>{metric(m.likes)} likes</span><span><AppIcon name="message-circle" size={15}/>{metric(m.comments)} comments</span><span>{metric(m.shares)} shares</span></div></div>{url?<a href={url} target="_blank" rel="noopener noreferrer" className="ar-community-review">Open post</a>:<small>Link unavailable</small>}</article>})}</section>}
  {count!==null&&count>size&&<nav className="ar-create-toolbar" aria-label="Engagement pages">{page>1&&<Link href={href(page-1)}>Previous</Link>}<span>{page} / {Math.ceil(count/size)}</span>{page*size<count&&page<1000&&<Link href={href(page+1)}>Next</Link>}</nav>}
