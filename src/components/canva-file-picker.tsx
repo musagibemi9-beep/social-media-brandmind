@@ -3,11 +3,30 @@ import {useEffect,useRef,useState} from "react";
 import {createPortal} from "react-dom";
 import MediaSourceIcon from "./media-source-icon";
 type Design={id:string;title:string;pages:number|null;thumbnail?:string|null;updatedAt?:number|null};
+function CanvaThumbnail({design,brandId}:{design:Design;brandId:string}){
+ const target=useRef<HTMLDivElement>(null);
+ const [visible,setVisible]=useState(false),[directFailed,setDirectFailed]=useState(false),[preview,setPreview]=useState<string|null>(null),[failed,setFailed]=useState(false);
+ useEffect(()=>{const node=target.current;if(!node)return;if(typeof IntersectionObserver==="undefined"){setVisible(true);return;}const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){setVisible(true);observer.disconnect();}},{rootMargin:"100px"});observer.observe(node);return()=>observer.disconnect();},[]);
+ useEffect(()=>{
+  if(!visible||(design.thumbnail&&!directFailed))return;
+  const controller=new AbortController();let objectUrl:string|null=null;
+  void fetch("/api/integrations/canva",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({brandId,action:"preview",designId:design.id}),cache:"no-store",signal:controller.signal}).then(async r=>{
+   if(!r.ok)throw Error("Preview unavailable");
+   const blob=await r.blob();if(!["image/png","image/jpeg","image/webp"].includes(blob.type)||blob.size>2_000_000)throw Error("Invalid preview");
+   if(controller.signal.aborted)return;objectUrl=URL.createObjectURL(blob);setPreview(objectUrl);
+  }).catch(()=>{if(!controller.signal.aborted)setFailed(true);});
+  return()=>{controller.abort();if(objectUrl)URL.revokeObjectURL(objectUrl);};
+ },[visible,directFailed,design.thumbnail,design.id,brandId]);
+ const src=preview??(!directFailed?design.thumbnail:null);
+ return <div ref={target} style={{width:"100%",height:"100%",display:"flex",alignItems:"center",justifyContent:"center"}}>
+ {visible&&src&&!failed?<img src={src} alt="" referrerPolicy="no-referrer" onError={()=>preview?setFailed(true):setDirectFailed(true)} style={{width:"100%",height:"100%",objectFit:"contain"}}/>:<div className="flex flex-col items-center gap-2 text-center"><MediaSourceIcon name="canva" size={26}/>{visible&&<span className="text-xs" style={{color:"var(--ar-ui-muted,#64748b)"}}>{failed?"Preview unavailable":"Loading preview…"}</span>}</div>}
+ </div>;
+}
 export default function CanvaFilePicker({brandId,maxBytes,onFile,disabled=false,autoOpen=false}:{brandId:string;maxBytes:number;onFile:(file:File)=>void|Promise<void>;disabled?:boolean;autoOpen?:boolean}){
  const [connected,setConnected]=useState<boolean|null>(null),[open,setOpen]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState(""),[items,setItems]=useState<Design[]>([]),[query,setQuery]=useState(""),[next,setNext]=useState<string|null>(null),[selected,setSelected]=useState<Design|null>(null),[page,setPage]=useState(1);
  const mounted=useRef(false),active=useRef<AbortController|null>(null),opened=useRef(false);
  const dialog=useRef<HTMLDialogElement>(null),trigger=useRef<HTMLButtonElement>(null),search=useRef<HTMLInputElement>(null);
- const [view,setView]=useState<"grid"|"list">("grid"),[previous,setPrevious]=useState<(string|null)[]>([]),[current,setCurrent]=useState<string|null>(null),[failedImages,setFailedImages]=useState<Record<string,boolean>>({});
+ const [view,setView]=useState<"grid"|"list">("grid"),[previous,setPrevious]=useState<(string|null)[]>([]),[current,setCurrent]=useState<string|null>(null);
  const handler=useRef(onFile),blocked=useRef(disabled);
  useEffect(()=>{handler.current=onFile;blocked.current=disabled;},[onFile,disabled]);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;active.current?.abort();};},[]);
@@ -15,7 +34,7 @@ export default function CanvaFilePicker({brandId,maxBytes,onFile,disabled=false,
  useEffect(()=>{let live=true;const check=()=>{void fetch("/api/integrations/canva",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({brandId,action:"status"}),cache:"no-store"}).then(async r=>{if(!r.ok)throw Error("Unavailable");return r.json();}).then(r=>{if(live)setConnected(r.connected===true);}).catch(()=>{if(live)setConnected(null);});};check();window.addEventListener("focus",check);return()=>{live=false;window.removeEventListener("focus",check);};},[brandId]);
  async function run(task:(signal:AbortSignal)=>Promise<void>){if(active.current||blocked.current)return;const controller=new AbortController();active.current=controller;setBusy(true);setStatus("");try{await task(controller.signal);}catch(e){if(mounted.current&&!controller.signal.aborted)setStatus(e instanceof Error?e.message:"Canva request failed.");}finally{if(active.current===controller){active.current=null;if(mounted.current)setBusy(false);}}}
  function browse(continuation?:string|null,history:(string|null)[]=[],term=query){
-  setOpen(true);setSelected(null);setItems([]);setNext(null);setFailedImages({});
+  setOpen(true);setSelected(null);setItems([]);setNext(null);
   void run(async signal=>{setStatus("Loading designs…");const data=await call("list",{query:term,continuation:continuation??undefined},signal);if(!mounted.current||signal.aborted)return;setItems(Array.isArray(data.items)?data.items:[]);setCurrent(continuation??null);setPrevious(history);setNext(data.continuation??null);setStatus(data.items?.length?"":"No designs found.");});
  }
  function close(){if(active.current){active.current.abort();}setOpen(false);}
@@ -47,7 +66,7 @@ export default function CanvaFilePicker({brandId,maxBytes,onFile,disabled=false,
  <div style={{display:"grid",gridTemplateColumns:view==="grid"?"repeat(auto-fill,minmax(min(100%,175px),1fr))":"minmax(0,1fr)",gap:12}}>
  {items.map(d=>{const chosen=selected?.id===d.id;return <button key={d.id} type="button" aria-pressed={chosen} disabled={busy||disabled} onClick={()=>{setSelected(d);setPage(1);}} title={d.title} className="min-w-0 rounded-lg border text-left" style={{...inputStyle,borderColor:chosen?"#0F52BA":inputStyle.borderColor,boxShadow:chosen?"0 0 0 1px #0F52BA":"none",overflow:"hidden",display:view==="list"?"flex":"block",alignItems:"center"}}>
  <div style={{position:"relative",display:"flex",alignItems:"center",justifyContent:"center",aspectRatio:"4/3",width:view==="list"?80:"100%",flexShrink:0,background:"var(--ar-ui-soft,#e8edf4)",overflow:"hidden"}}>
- {d.thumbnail&&!failedImages[d.id]?<img src={d.thumbnail} alt="" loading="lazy" referrerPolicy="no-referrer" onError={()=>setFailedImages(v=>({...v,[d.id]:true}))} style={{width:"100%",height:"100%",objectFit:"contain"}}/>:<MediaSourceIcon name="canva" size={30}/>}
+ <CanvaThumbnail key={d.id+":"+String(d.thumbnail??"")} design={d} brandId={brandId}/>
  {chosen&&<span aria-hidden="true" style={{position:"absolute",top:6,right:6,borderRadius:"50%",background:"#0F52BA",color:"#fff",width:22,height:22,textAlign:"center",lineHeight:"22px"}}>✓</span>}
  </div>
  <div className="min-w-0 p-3"><div className="truncate text-sm font-semibold">{d.title}</div><div className="mt-1 text-xs" style={{color:"var(--ar-ui-muted,#64748b)"}}>{d.pages===null?"Page count unavailable":d.pages+" "+(d.pages===1?"page":"pages")}{date(d)?" · "+date(d):""}</div></div>
