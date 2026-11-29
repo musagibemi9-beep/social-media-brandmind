@@ -8,7 +8,7 @@ import {dropboxPickerConfig} from "@/lib/integrations/dropbox-picker-config";
 import {oneDrivePickerConfig} from "@/lib/integrations/onedrive-config";
 import Link from "next/link";
 import {POST_TEMPLATES,findHubIdea,publicSourceUrl} from "@/lib/content/create-hub";
-import {loadProviderCapabilityMap} from "@/lib/social/provider-capabilities";
+import {loadProviderCapabilityMap} from "@/lib/social/provider-capabilities-server";
 import type {BestTimeRow} from "@/lib/growth/growth-validation";
 
 export default async function ContentStudioPage({searchParams}:{searchParams:Promise<{brandId?:string;contentId?:string;duplicateFrom?:string;templateId?:string;boardId?:string;ideaId?:string;arstarIdeaId?:string;findingId?:string;importProvider?:string;openPicker?:string}>}) {

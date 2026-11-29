@@ -1,7 +1,7 @@
 import {notFound} from "next/navigation";
 import {listMyWorkspacesAndBrands} from "@/lib/workspaces/workspace-service";
 import {getInstagramDirectProviderConfig} from "@/lib/social/social-oauth";
-import {loadProviderCapabilityMap} from "@/lib/social/provider-capabilities";
+import {loadProviderCapabilityMap} from "@/lib/social/provider-capabilities-server";
 import BrandSocialAccounts from "./brand-social-accounts";
 export default async function BrandSocialAccountsPage({params,searchParams}:{params:Promise<{brandId:string}>;searchParams:Promise<{setup?:string}>}){
  const {brandId}=await params,query=await searchParams;
