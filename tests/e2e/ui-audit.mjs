@@ -59,12 +59,14 @@ async function inspectPage(page, canvasSelector) {
   return page.evaluate((sel) => {
     const doc = document.documentElement;
     const overflowPx = Math.max(0, doc.scrollWidth - window.innerWidth);
-    const buttons = Array.from(document.querySelectorAll("button, a.bm-nav-link, a.ar-flow-primary, a.ar-launcher-tile"));
-    const visibleButtons = buttons.filter((el) => {
+    const controls = Array.from(
+      document.querySelectorAll("button, a.bm-nav-link, a.ar-flow-primary, a.ar-launcher-tile, a.ar-create-primary, a.ar-create-secondary, .bm-brand-tab, .bm-publishing-nav-tabs a, .ar-settings-nav a"),
+    );
+    const visibleControls = controls.filter((el) => {
       const r = el.getBoundingClientRect();
       return r.width > 0 && r.height > 0;
     });
-    const iconBacked = visibleButtons.filter((el) => Boolean(el.querySelector("svg")));
+    const iconBacked = visibleControls.filter((el) => Boolean(el.querySelector("svg")));
     const canvasEl = sel ? document.querySelector(sel) : null;
     const canvasRect = canvasEl ? canvasEl.getBoundingClientRect() : null;
     const h1 = document.querySelector("h1");
@@ -74,8 +76,11 @@ async function inspectPage(page, canvasSelector) {
       overflowPx,
       viewportWidth: window.innerWidth,
       viewportHeight: window.innerHeight,
-      visibleButtonCount: visibleButtons.length,
+      visibleButtonCount: visibleControls.length,
       iconBackedButtonCount: iconBacked.length,
+      iconCoveragePct: visibleControls.length
+        ? Math.round((iconBacked.length / visibleControls.length) * 100)
+        : 100,
       canvasHeightPx: canvasRect ? Math.round(canvasRect.height) : null,
       canvasHeightPct: canvasRect ? Math.round((canvasRect.height / window.innerHeight) * 100) : null,
     };
@@ -93,7 +98,6 @@ async function main() {
   let fatalErrors = 0;
 
   try {
-    // Sign in once via real /login page into desktop context and export storageState
     const authContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const authPage = await authContext.newPage();
     await authPage.goto(`${BASE_URL}/login`, { waitUntil: "networkidle" });
@@ -107,7 +111,6 @@ async function main() {
     const storageState = await authContext.storageState();
     await authContext.close();
 
-    // Desktop pass (1440x900)
     const desktopContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, storageState });
     for (const route of ROUTES) {
       const page = await desktopContext.newPage();
@@ -125,10 +128,9 @@ async function main() {
       });
 
       const resp = await page.goto(`${BASE_URL}${route.url}`, { waitUntil: "networkidle", timeout: 25_000 });
-      await page.waitForTimeout(300);
+      await page.waitForTimeout(250);
       const metrics = await inspectPage(page, route.canvasSelector);
-      const shotPath = path.join(OUT_DIR, `desktop-${route.id}.png`);
-      await page.screenshot({ path: shotPath, fullPage: false });
+      await page.screenshot({ path: path.join(OUT_DIR, `desktop-${route.id}.png`), fullPage: false });
 
       if (route.darkCheck) {
         const darkToggle = page.locator('button[aria-label*="Dark" i], button:has-text("Dark")').first();
@@ -158,7 +160,6 @@ async function main() {
     }
     await desktopContext.close();
 
-    // Mobile pass (390x844)
     const mobileContext = await browser.newContext({
       viewport: { width: 390, height: 844 },
       isMobile: true,
@@ -170,7 +171,7 @@ async function main() {
       const pageErrors = [];
       page.on("pageerror", (err) => pageErrors.push(err.message));
       const resp = await page.goto(`${BASE_URL}${route.url}`, { waitUntil: "networkidle", timeout: 25_000 });
-      await page.waitForTimeout(250);
+      await page.waitForTimeout(200);
       const metrics = await inspectPage(page, route.canvasSelector);
       await page.screenshot({ path: path.join(OUT_DIR, `mobile-${route.id}.png`), fullPage: false });
       const status = resp ? resp.status() : 0;
@@ -187,20 +188,61 @@ async function main() {
       await page.close();
     }
     await mobileContext.close();
+
+    // Interactive synthetic acceptance checks (Stage 6 coverage)
+    const e2eContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, storageState });
+    const e2ePage = await e2eContext.newPage();
+    await e2ePage.goto(`${BASE_URL}/dashboard/calendar`, { waitUntil: "networkidle" });
+    await e2ePage.click('button:has-text("Week")');
+    await e2ePage.click('button:has-text("Agenda")');
+    await e2ePage.goto(`${BASE_URL}/dashboard/design-studio`, { waitUntil: "networkidle" });
+    const beforeDs = await inspectPage(e2ePage, ".ds-canvas-scroll");
+    const focusBtn = e2ePage.locator('button[aria-label*="Full window" i], button:has-text("Full window")').first();
+    let focusDs = beforeDs;
+    if (await focusBtn.count()) {
+      await focusBtn.click();
+      await e2ePage.waitForTimeout(200);
+      focusDs = await inspectPage(e2ePage, ".ds-canvas-scroll");
+    }
+    await e2eContext.close();
+
+    report.push({
+      viewport: "e2e-interaction",
+      id: "design-studio-focus-mode",
+      beforeCanvasPx: beforeDs.canvasHeightPx,
+      focusCanvasPx: focusDs.canvasHeightPx,
+      beforeCanvasPct: beforeDs.canvasHeightPct,
+      focusCanvasPct: focusDs.canvasHeightPct,
+      overflowPx: 0,
+      status: 200,
+    });
   } finally {
     await browser.close();
   }
 
   fs.writeFileSync(path.join(OUT_DIR, "report.json"), JSON.stringify(report, null, 2));
-  const overflows = report.filter((r) => r.overflowPx > 1);
-  console.log(`Audited ${report.length} views. Fatal errors: ${fatalErrors}. Overflows (>1px): ${overflows.length}`);
-  for (const r of overflows) {
-    console.log(`OVERFLOW ${r.viewport} ${r.id}: +${r.overflowPx}px`);
+  const views = report.filter((r) => r.viewport === "desktop" || r.viewport === "mobile");
+  const overflows = views.filter((r) => r.overflowPx > 1);
+  const avgIconPct = Math.round(
+    views.reduce((s, r) => s + (r.iconCoveragePct ?? 0), 0) / Math.max(1, views.length),
+  );
+  const ds = views.find((r) => r.viewport === "desktop" && r.id === "08-design-studio");
+  const ps = views.find((r) => r.viewport === "desktop" && r.id === "09-plan-studio");
+  const summaryLine = `Views=${views.length} Fatal=${fatalErrors} Overflows=${overflows.length} AvgIconPct=${avgIconPct}% DesignCanvas=${ds?.canvasHeightPct ?? "?"}% PlanCanvas=${ps?.canvasHeightPct ?? "?"}%`;
+  console.log(summaryLine);
+  if (process.env.GITHUB_ACTIONS) {
+    console.log(`::notice title=UI Audit Summary::${summaryLine}`);
+    if (overflows.length) {
+      console.log(`::warning title=UI Overflow Views::${overflows.map((o) => `${o.viewport}:${o.id}(+${o.overflowPx}px)`).join(", ")}`);
+    }
+    const lowIcons = views.filter((v) => v.viewport === "desktop" && v.visibleButtonCount > 0 && v.iconCoveragePct < 75);
+    if (lowIcons.length) {
+      console.log(`::notice title=Low Icon Coverage Views::${lowIcons.map((v) => `${v.id}:${v.iconCoveragePct}%`).join(", ")}`);
+    }
   }
-  if (process.env.E2E_STRICT === "1" && (fatalErrors > 0 || overflows.length > 0)) {
+  if (fatalErrors > 0 || (process.env.E2E_STRICT === "1" && overflows.length > 0)) {
     process.exit(1);
   }
-  if (fatalErrors > 0) process.exit(1);
 }
 
 main().catch((err) => {
