@@ -89,7 +89,7 @@ async function canva(token:string,path:string,body?:object){
 }
 function canvaThumbnail(value:unknown){
  if(typeof value!=="string"||value.length>8192)return null;
- try{const u=new URL(value);return u.protocol==="https:"&&!u.username&&!u.password&&!u.port&&u.hostname==="document-export.canva.com"?value:null;}catch{return null;}
+ try{const u=new URL(value);return u.protocol==="https:"&&!u.username&&!u.password&&!u.port&&["document-export.canva.com","media.canva.com","media-public.canva.com"].includes(u.hostname)?value:null;}catch{return null;}
 }
 async function previewImage(value:unknown){
  const url=canvaThumbnail(value);if(!url)return null;
