@@ -71,8 +71,8 @@ Verified read-only against connected production services on 2026-11-29:
   - Automatically seeds `'free'` (`account_limit: 4`) rows in `brandmind_workspace_subscriptions` when workspaces are created.
   - Feeds all live meters (`accounts`, `brands`, `publications`, `ai_actions`, `storage_mb`, `reports`, `campaigns`) and active extension grants into `/dashboard` and `/dashboard/plans` while keeping on-device browser AI, Design Studio, Best-Time insights, Link-in-Bio, Brand Kit, and manual publishing free and unmetered.
   - Enforces workspace `ai_actions` metering via `arstar_consume` on paid/cloud AI routes (`/api/ai/decision` `mode=generate` and `/api/ai/cloudflare`, leaving `mode=context` unmetered) and checks `storage_mb` capacity before uploads on `/api/content-media` and `/api/content-media/large`.
-- **Provider Capability Truth (`src/lib/social/provider-capabilities.ts`):**
-  - Wires `arstar_provider_capabilities` into `SocialAccountsControl`, `BrandSocialAccounts`, and `ContentStudio` so non-live platforms (`x` API tier paused, `threads`/`tiktok`/`google_business` review pending, `youtube` private pilot) disclose accurate operational status alongside live platforms (`facebook`, `instagram`, `linkedin`, `bluesky`).
+- **Provider Capability Truth (`src/lib/social/provider-capabilities.ts`, `src/lib/social/provider-capabilities-server.ts`):**
+  - Wires `arstar_provider_capabilities` via server-only loader into `SocialAccountsControl`, `BrandSocialAccounts`, and `ContentStudio` while keeping client helpers free of `next/headers`, disclosing accurate operational status (`x` API tier paused, `threads`/`tiktok`/`google_business` review pending, `youtube` private pilot) alongside live platforms (`facebook`, `instagram`, `linkedin`, `bluesky`).
 - **CRM, WhatsApp, Community & Growth Product Loops (`src/app/dashboard/{crm/**,community/page.tsx,create/**,content-studio/**,analytics/page.tsx,growth/**}`, `src/app/{l,kit}/[slug]/page.tsx`):**
   - Wired WhatsApp Inbox thread triage (`open`/`pending`/`resolved`/`archived`), atomic `Convert to CRM lead` (`arstar_convert_whatsapp_to_lead`), clickable CRM follow-up contact navigation, and Community social-responder lead capture (`createCrmLead` with `source='social'`).
   - Wired `arstar_ideas` Idea Bank in `/dashboard/create` with one-click promotion to `ContentStudio` (`arstar_promote_idea_to_draft` on `POST /api/content`), `arstar_best_times` into `/dashboard/analytics` and `ContentStudio` schedule recommendations, `/dashboard/growth` (Competitors + snapshots + Link-in-Bio + Brand Kit editor), and safe public `/l/[slug]` + `/kit/[slug]` pages.
@@ -87,8 +87,8 @@ Verified read-only against connected production services on 2026-11-29:
 | TypeScript check | `npx tsc --noEmit` | **PASS (0 errors)** | Full project typecheck after final edit. |
 | Automated unit tests | `npm test` (`vitest run`) | **PASS (94 files, 416 tests)** | Includes `workspace-usage`, `provider-capabilities`, `growth-validation`, `approved-origin`, `publish-now-authorization`, `adobe-express-sdk`, `mcp/product-actions`, and `saas-contract` suites. Mocked unit scope; no live social API dispatch. |
 | AI worker syntax | `node --check public/ai/local-reasoner.worker.js` | **PASS** | Verified baseline syntax; `local-reasoner.worker.js` unchanged on this branch. |
-| Next.js production build | `npm run build` | **BLOCKED OFFLINE (sandbox firewall)** | Fails offline fetching `fonts.google.com` (`Roboto` / `Manrope`) due to sandbox outbound host restrictions. **Must run in GitHub Actions / Vercel online build (`brandmind-checks.yml`) before merge.** |
-| SQL migration & regression | `supabase/tests/20261129_*.sql` | **WRITTEN — NOT YET APPLIED LIVE** | Apply `20261129120000` and `20261129140000` (after reconciling local synced filenames with `schema_migrations`) and run both `20261129_*.sql` tests inside `BEGIN ... ROLLBACK` prior to production rollout. |
+| Next.js production build | `npm run build` (GitHub Actions `brandmind-checks.yml`, run `46309096445`) | **PASS (online CI)** | Verified full Turbopack Next.js production bundle + all checks online in GitHub Actions PR `#118` (sandbox offline builds block only `fonts.googleapis.com` after passing client/server boundary compilation). |
+| SQL migration & regression | `supabase/tests/20261129_*.sql` | **WRITTEN & SCHEMA-CHECKED — NOT YET APPLIED LIVE** | Verified column types, nullability, and FKs against live `fidploilfrrrqidqrlod` metadata; apply `20261129120000` + `20261129140000` and execute both `BEGIN ... ROLLBACK` regression scripts when authorized. |
 
 ---
 
@@ -97,12 +97,12 @@ Verified read-only against connected production services on 2026-11-29:
 Do **not** deploy directly to `social-media-brandmind.vercel.app` or `arstarcom.vercel.app` until every gate below is explicitly checked off:
 
 1. **Apply & Verify PR Database Migrations (Blocking)**
-   - Confirm `schema_migrations` already contains the 10 synced versions `20261119094718` through `20261129093829` (no re-apply needed on `fidploilfrrrqidqrlod`).
+   - Confirm `supabase_migrations.schema_migrations` on `fidploilfrrrqidqrlod` already includes `20261119094718`, `20261127103812`, `20261127103847`, `20261127103904`, `20261127103910`, `20261127103923`, `20261127103934`, `20261128184403`, `20261129074421`, and `20261129093829` (if linking via CLI against a fresh environment, run `supabase migration repair --status applied` for already-applied versions only if needed before `supabase db push`, or inspect `supabase migration list` first).
    - Apply `supabase/migrations/20261129120000_fix_needs_review_recovery_and_privilege_hardening.sql` and `supabase/migrations/20261129140000_entitlements_security_and_growth_hardening.sql` to project `fidploilfrrrqidqrlod`.
    - Execute `supabase/tests/20261129_needs_review_recovery_regression.sql` and `supabase/tests/20261129_entitlements_crm_growth_regression.sql` (`BEGIN ... ROLLBACK`) and verify zero errors.
-2. **Online CI & Preview Build (Blocking)**
-   - Confirm GitHub Actions CI passes `npm run lint`, `npx tsc --noEmit`, `npm test`, and online `npm run build` (Google Fonts accessible) on the PR branch.
-   - Smoke-test signed-in preview routes on desktop & mobile: Overview, Brand portfolio, Brand-scoped Social Accounts, Content Studio, Design Studio, Plan Studio, Calendar, Library, Publishing Recovery (`/dashboard/publishing/recovery`), and Integrations.
+2. **Online CI & Preview Build (Blocking — CI Passing)**
+   - GitHub Actions `BrandMind checks` run `46309096445` passed `node --check`, `npm test`, `tsc --noEmit`, `npm run lint`, and online `npm run build` on PR `#118`.
+   - Smoke-test signed-in preview routes on desktop & mobile: Overview, Brand portfolio, Brand-scoped Social Accounts, Content Studio, Design Studio, Plan Studio, Calendar, Library, Publishing Recovery (`/dashboard/publishing/recovery`), Growth (`/dashboard/growth`), CRM Inbox (`/dashboard/crm/inbox`), Public `/l/[slug]`, `/kit/[slug]`, and Integrations.
 3. **Human Triage of Live `14` Open `needs_review` Targets & `17` Open Incidents (Operational)**
    - With the workspace owner, verify each of the `14` historical unconfirmed targets (`Bluesky 6`, `LinkedIn 6`, `X 2` observed in prior live audits) on native platform feeds and record verified receipts or non-delivery outcomes via `/dashboard/publishing/recovery`. Never auto-retry without evidence.
 4. **Supabase Security & Auth Hardening (`#84`)**
