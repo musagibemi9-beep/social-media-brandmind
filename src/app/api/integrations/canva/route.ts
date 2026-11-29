@@ -91,6 +91,22 @@ function canvaThumbnail(value:unknown){
  if(typeof value!=="string"||value.length>8192)return null;
  try{const u=new URL(value);return u.protocol==="https:"&&!u.username&&!u.password&&!u.port&&u.hostname==="document-export.canva.com"?value:null;}catch{return null;}
 }
+async function previewImage(value:unknown){
+ const url=canvaThumbnail(value);if(!url)return null;
+ try{
+  const res=await fetch(url,{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(10000)});
+  if(!res.ok||!res.body)return null;
+  const max=2_000_000;
+  if(Number(res.headers.get("content-length"))>max){await res.body.cancel();return null;}
+  const reader=res.body.getReader(),parts:Uint8Array<ArrayBuffer>[]=[];let total=0;
+  try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>max){await reader.cancel();return null;}parts.push(new Uint8Array(value));}}finally{reader.releaseLock();}
+  const blob=new Blob(parts);
+  const signature=sniffMediaSignature(new Uint8Array(await blob.slice(0,8192).arrayBuffer()));
+  const mime=signature==="png"?"image/png":signature==="jpeg"?"image/jpeg":signature==="webp"?"image/webp":null;
+  if(!mime)return null;
+  return new NextResponse(blob,{headers:{...HEADERS,"Content-Type":mime,"X-Content-Type-Options":"nosniff","Cross-Origin-Resource-Policy":"same-origin"}});
+ }catch{return null;}
+}
 const prefix=(ctx:Context)=>ctx.brandId+"/"+ctx.userId+"/";
 function exportUrl(value:unknown){if(typeof value!=="string")throw new ApiError("Canva export URL is missing.",502);const u=new URL(value);if(u.protocol!=="https:"||u.username||u.password||u.port||!(u.hostname==="document-export.canva.com"||u.hostname==="export-download.canva.com"||u.hostname==="media-public.canva.com"))throw new ApiError("Canva returned an unsupported export host.",502);return u.toString();}
 async function stage(ctx:Context,url:unknown,name:string){
@@ -152,8 +168,19 @@ export async function POST(request:NextRequest){
    const path=typeof input.path==="string"?input.path:"";if(!path.startsWith(prefix(ctx))||!/^canva-[0-9a-f-]{36}$/.test(path.slice(prefix(ctx).length)))throw new ApiError("Invalid import reference.",403);
    const {error}=await createAdminClient().storage.from(BUCKET).remove([path]);if(error)throw new ApiError("Temporary file cleanup failed.",503);return json({discarded:true});
   }
-  if(!["list","export","poll"].includes(input.action))throw new ApiError("Invalid action.");
+  if(!["list","export","poll","preview"].includes(input.action))throw new ApiError("Invalid action.");
   const token=await access(ctx);
+  if(input.action==="preview"){
+   const id=typeof input.designId==="string"?input.designId:"";
+   if(!ID.test(id))throw new ApiError("Invalid design.");
+   // Resolve the URL exclusively from the authenticated provider API.
+   // Never fetch a URL supplied by the browser.
+   const data=await canva(token,"/designs/"+encodeURIComponent(id));
+   if(data.design?.id!==id)throw new ApiError("Design unavailable.",404);
+   const preview=await previewImage(data.design.thumbnail?.url);
+   if(!preview)return json({error:"Canva did not return an available preview."},404);
+   return preview;
+  }
   if(input.action==="list"){
    const p=new URLSearchParams();if(typeof input.query==="string"&&input.query.trim())p.set("query",input.query.trim().slice(0,100));if(typeof input.continuation==="string"&&input.continuation.length<=4096)p.set("continuation",input.continuation);
    const data=await canva(token,"/designs?"+p.toString());
