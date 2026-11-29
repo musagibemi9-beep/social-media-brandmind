@@ -65,6 +65,8 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: synthetic-e2e-service-role-key
         run: npm run build
       - name: Run synthetic Playwright UI audit (desktop + mobile)
+        env:
+          E2E_STRICT: "1"
         run: node tests/e2e/run-ui-audit.mjs
       - name: Upload UI audit screenshots & report
         if: always()

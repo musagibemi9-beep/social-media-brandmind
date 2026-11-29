@@ -1,4 +1,5 @@
 import Link from "next/link";
+import AppIcon from "@/components/app-icon";
 import PlanUsageMeter from "@/components/billing/plan-usage-meter";
 import {createClient} from "@/lib/supabase/server";
 import {getActiveWorkspace,listMyWorkspacesAndBrands} from "@/lib/workspaces/workspace-service";
@@ -23,7 +24,7 @@ export default async function PlansPage(){
  const currentAccess=summary?summary.planLabel:!workspace?"Free / Manage":"Unavailable";
  return <main className="ar-plans-compact min-h-screen bg-white px-4 py-6 text-slate-900 sm:px-6">
  <div className="mx-auto max-w-6xl space-y-6">
- <header className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-bold tracking-tight">Usage &amp; extensions</h1><p className="mt-1 text-sm text-slate-600">Run ARSTARCOM free forever with on-device browser AI, manual publishing, CRM, and insights. Add cloud capacity only when you scale.</p></div><Link href="#extensions" className="rounded-md border border-[#0F52BA] px-4 py-2 text-sm font-semibold text-[#0F52BA]">Explore extensions</Link></header>
+ <header className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-bold tracking-tight">Usage &amp; extensions</h1><p className="mt-1 text-sm text-slate-600">Run ARSTARCOM free forever with on-device browser AI, manual publishing, CRM, and insights. Add cloud capacity only when you scale.</p></div><Link href="#extensions" className="inline-flex items-center gap-1.5 rounded-md border border-[#0F52BA] px-4 py-2 text-sm font-semibold text-[#0F52BA]"><AppIcon name="sparkles" size={15}/> Explore extensions</Link></header>
  <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5" aria-label="Your access">
  <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">Your ARSTARCOM account</h2><span className="rounded-md bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-900">{currentAccess}</span></div>
  <p className="mt-1 text-sm text-slate-600">Core creative tools, on-device browser writing, Design Studio, Best-Time insights, Link-in-Bio, and manual publishing remain free with zero metered AI fees.</p>
@@ -47,6 +48,6 @@ export default async function PlansPage(){
  </div>
  <details className="mt-3 rounded-lg border border-slate-200 p-4"><summary className="cursor-pointer text-sm font-semibold">Compare proposed total allowances</summary><p className="mt-2 text-xs text-slate-600">These are planned limits, not your current usage or enabled entitlements. Direct cloud imports have a separate shared starter allowance of four completed imports; additional capacity and pricing are not active.</p><div className="mt-3 overflow-x-auto"><table className="w-full min-w-[480px] text-left text-sm"><thead><tr className="border-b border-slate-200"><th className="p-2">Usage</th>{OFFERS.map(p=><th key={p.key} className="p-2">{p.key==="free"?"Included":p.key==="custom"?"Negotiated":p.name}</th>)}</tr></thead><tbody>{(Object.keys(METER_LABELS) as (keyof typeof METER_LABELS)[]).filter(k=>!["canvaImports","driveImports","adobeImports"].includes(k)).map(k=><tr key={k} className="border-b border-slate-100"><td className="p-2">{METER_LABELS[k]}{k==="workflows"?" (active)":" / month"}</td>{OFFERS.map(p=><td key={p.key} className="p-2">{p.allowances?.[k]?.toLocaleString()??"Negotiable"}</td>)}</tr>)}</tbody></table></div></details>
  </section>
- <Link href="/dashboard/settings" className="text-sm font-semibold text-[#0F52BA]">Settings</Link>
+ <Link href="/dashboard/settings" className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0F52BA]"><AppIcon name="settings" size={15}/> Settings</Link>
  </div></main>;
 }

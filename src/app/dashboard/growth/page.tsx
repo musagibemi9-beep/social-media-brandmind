@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import AppIcon from "@/components/app-icon";
 import { createClient } from "@/lib/supabase/server";
 import { getActiveWorkspace, listMyWorkspacesAndBrands } from "@/lib/workspaces/workspace-service";
 import { parseLinkPageItems, topBestTimeSlots, type BestTimeRow } from "@/lib/growth/growth-validation";
@@ -120,7 +121,7 @@ export default async function GrowthHubPage({
   const statusBanner = params.status ? STATUS_MESSAGES[params.status] : null;
 
   return (
-    <main className="min-h-screen bg-[#f7f8fa] px-4 py-7 text-slate-900 sm:px-7">
+    <main className="ar-growth-page min-h-screen bg-[#f7f8fa] px-4 py-7 text-slate-900 sm:px-7">
       <div className="mx-auto max-w-6xl space-y-6">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
           <div>
@@ -130,11 +131,11 @@ export default async function GrowthHubPage({
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Link href={`/dashboard/analytics?brand=${encodeURIComponent(brand.id)}`} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800">
-              Insights
+            <Link href={`/dashboard/analytics?brand=${encodeURIComponent(brand.id)}`} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800">
+              <AppIcon name="trending-up" size={14}/> Insights
             </Link>
-            <Link href="/dashboard/create" className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white">
-              Idea Bank
+            <Link href="/dashboard/create" className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white">
+              <AppIcon name="sparkles" size={14}/> Idea Bank
             </Link>
           </div>
         </header>
@@ -169,8 +170,8 @@ export default async function GrowthHubPage({
                 </p>
               </div>
               {linkPage?.is_public && (
-                <Link href={`/l/${encodeURIComponent(linkPage.slug)}`} target="_blank" rel="noopener noreferrer" className="rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-800">
-                  Open /l/{linkPage.slug} ↗
+                <Link href={`/l/${encodeURIComponent(linkPage.slug)}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-800">
+                  Open /l/{linkPage.slug} <AppIcon name="external-link" size={12}/>
                 </Link>
               )}
             </div>
@@ -209,8 +210,8 @@ export default async function GrowthHubPage({
                 <input type="checkbox" name="isPublic" defaultChecked={linkPage ? linkPage.is_public : true} />
                 Publish publicly at /l/[slug]
               </label>
-              <button type="submit" className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white">
-                Save Link-in-Bio
+              <button type="submit" className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white">
+                <AppIcon name="check" size={14}/> Save Link-in-Bio
               </button>
             </form>
           </section>
@@ -224,8 +225,8 @@ export default async function GrowthHubPage({
                 </p>
               </div>
               {kitPage?.is_public && (
-                <Link href={`/kit/${encodeURIComponent(kitPage.slug)}`} target="_blank" rel="noopener noreferrer" className="rounded-md border border-violet-200 bg-violet-50 px-2.5 py-1 text-xs font-semibold text-violet-800">
-                  Open /kit/{kitPage.slug} ↗
+                <Link href={`/kit/${encodeURIComponent(kitPage.slug)}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-md border border-violet-200 bg-violet-50 px-2.5 py-1 text-xs font-semibold text-violet-800">
+                  Open /kit/{kitPage.slug} <AppIcon name="external-link" size={12}/>
                 </Link>
               )}
             </div>
@@ -252,8 +253,8 @@ export default async function GrowthHubPage({
                 <label className="flex items-center gap-2"><input type="checkbox" name="showPillars" defaultChecked={kitPage?.show_pillars ?? true} /> Show content pillars</label>
                 <label className="flex items-center gap-2"><input type="checkbox" name="isPublic" defaultChecked={kitPage?.is_public ?? false} /> Publish publicly at /kit/[slug]</label>
               </div>
-              <button type="submit" className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white">
-                Save Brand Kit
+              <button type="submit" className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white">
+                <AppIcon name="check" size={14}/> Save Brand Kit
               </button>
             </form>
 
@@ -313,8 +314,8 @@ export default async function GrowthHubPage({
               <input name="followers" type="number" min={0} placeholder="Optional" className="rounded border border-slate-300 bg-white px-2 py-2 text-xs font-normal" />
             </label>
             <div className="flex items-end">
-              <button type="submit" className="w-full rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white">
-                Add competitor
+              <button type="submit" className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white">
+                <AppIcon name="plus" size={13}/> Add competitor
               </button>
             </div>
           </form>

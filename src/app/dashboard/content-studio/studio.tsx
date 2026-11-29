@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import AppIcon from "@/components/app-icon";
 import {createClient as createBrowserSupabaseClient} from "@/lib/supabase/client";
 import CloudFilePicker from "@/components/cloud-file-picker";
 import LinkMediaPicker from "@/components/link-media-picker";
@@ -700,7 +701,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
       <div className="bm-studio-phase2-frame mx-auto max-w-[1360px]">
         <header className="bm-studio-phase2-header flex items-center justify-between gap-4 border-b border-white/[0.07] pb-5">
           <div className="ar-composer-heading">
-            {onClose ? <button type="button" onClick={onClose} className="inline-flex items-center gap-1 rounded-lg border border-violet-100 px-2.5 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-50">× Close</button> : <Link href={returnTo} className="inline-flex items-center gap-1 rounded-lg border border-violet-100 px-2.5 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-50">× Close</Link>}
+            {onClose ? <button type="button" onClick={onClose} className="inline-flex items-center gap-1 rounded-lg border border-violet-100 px-2.5 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-50"><AppIcon name="x" size={13}/> Close</button> : <Link href={returnTo} className="inline-flex items-center gap-1 rounded-lg border border-violet-100 px-2.5 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-50"><AppIcon name="arrow-left" size={13}/> Back</Link>}
             <h1 className="text-lg font-semibold tracking-tight">{draftId ? "Edit post" : "New post"}</h1>
             <span className="bm-studio-brand-note">{brandAccounts.length} connected</span>
             
@@ -711,8 +712,8 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
                 {brands.map((brand) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}
               </select>
             </label>
-            <a href="/ideation-studio" target="_blank" rel="noopener noreferrer" aria-label="Open Plan Studio in a new tab" className="rounded-xl border border-violet-200 bg-violet-50 px-3.5 py-2.5 text-xs font-semibold text-violet-800 transition duration-200 hover:-translate-y-0.5 hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600">Plan Studio</a>
-            <Link href="/dashboard/content" className="rounded-xl border border-violet-100 bg-white px-3.5 py-2.5 text-xs font-semibold text-violet-700 hover:bg-violet-50">Library</Link>
+            <a href="/ideation-studio" target="_blank" rel="noopener noreferrer" aria-label="Open Plan Studio in a new tab" className="inline-flex items-center gap-1.5 rounded-xl border border-violet-200 bg-violet-50 px-3.5 py-2.5 text-xs font-semibold text-violet-800 transition duration-200 hover:-translate-y-0.5 hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"><AppIcon name="compass" size={13}/> Plan Studio</a>
+            <Link href="/dashboard/content" className="inline-flex items-center gap-1.5 rounded-xl border border-violet-100 bg-white px-3.5 py-2.5 text-xs font-semibold text-violet-700 hover:bg-violet-50"><AppIcon name="folder" size={13}/> Library</Link>
           </div>
         </header>
 
@@ -727,17 +728,17 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
               </div>
               <div className="flex items-center gap-3">
                 <span role="status" className="ar-composer-save-state">{autoSaveState === "saving" ? "Saving…" : autoSaveState === "saved" ? "Saved" : autoSaveState==="error"?"Save failed — try Save draft": "Draft"}</span>
-                <button type="button" onClick={() => setSidePanel("ai")} aria-pressed={sidePanel==="ai"} className="ar-composer-secondary">Write with AI</button>
+                <button type="button" onClick={() => setSidePanel("ai")} aria-pressed={sidePanel==="ai"} className="ar-composer-secondary inline-flex items-center gap-1.5"><AppIcon name="sparkles" size={13}/> Write with AI</button>
               </div>
             </div>
             <div className="bm-compose-connected-channels" aria-label="Networks connected to this brand">
               {brandAccounts.length ? <>
                 <span className="bm-channel-heading">Destinations · {selectedAccounts.length} selected</span>
                 <div className="bm-compose-channel-icons">
-                  {brandAccounts.map(account=><button type="button" key={account.id} title={(platformLabel[account.platform]||account.platform)+" · "+(account.account_name||account.username||"Account")} aria-label={(platformLabel[account.platform]||account.platform)+" "+(account.account_name||account.username||"Account")} aria-pressed={selectedAccounts.includes(account.id)} disabled={loading||submittedForPublish||!availableAccounts.some(a=>a.id===account.id)} className="ar-composer-channel" onClick={()=>{toggleAccount(account.id);setPreviewPlatform(account.platform);}}><SocialPlatformIcon platform={account.platform} size={18}/><span>{account.account_name||account.username||platformLabel[account.platform]||account.platform}</span>{selectedAccounts.includes(account.id)&&<span aria-hidden="true">✓</span>}</button>)}
-                  <Link href={`/dashboard/social-accounts?brandId=${encodeURIComponent(brandId)}`} className="bm-compose-add-channel">+ Connect</Link>
+                  {brandAccounts.map(account=><button type="button" key={account.id} title={(platformLabel[account.platform]||account.platform)+" · "+(account.account_name||account.username||"Account")} aria-label={(platformLabel[account.platform]||account.platform)+" "+(account.account_name||account.username||"Account")} aria-pressed={selectedAccounts.includes(account.id)} disabled={loading||submittedForPublish||!availableAccounts.some(a=>a.id===account.id)} className="ar-composer-channel" onClick={()=>{toggleAccount(account.id);setPreviewPlatform(account.platform);}}><SocialPlatformIcon platform={account.platform} size={18}/><span>{account.account_name||account.username||platformLabel[account.platform]||account.platform}</span>{selectedAccounts.includes(account.id)&&<span aria-hidden="true" className="inline-flex"><AppIcon name="check" size={12}/></span>}</button>)}
+                  <Link href={`/dashboard/social-accounts?brandId=${encodeURIComponent(brandId)}`} className="bm-compose-add-channel inline-flex items-center gap-1"><AppIcon name="plus" size={12}/> Connect</Link>
                 </div>
-              </> : <Link href={`/dashboard/social-accounts?brandId=${encodeURIComponent(brandId)}`} className="bm-compose-no-channel">+ Connect a social account for this brand</Link>}
+              </> : <Link href={`/dashboard/social-accounts?brandId=${encodeURIComponent(brandId)}`} className="bm-compose-no-channel inline-flex items-center gap-1"><AppIcon name="plus" size={13}/> Connect a social account for this brand</Link>}
             </div>
             <textarea
               value={caption}
@@ -781,18 +782,18 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
                       <span className="bm-studio-media-filename" title={item.name}>{item.name}</span>
                       {item.status !== "uploaded" && <span className="bm-studio-media-state" role="status">{item.error || item.status}</span>}
                       <div className="bm-studio-media-actions" aria-label={`Actions for ${item.name}`}>
-                        <button type="button" aria-label={`Move ${item.name} earlier`} disabled={index === 0 || loading} onClick={() => moveMedia(index, -1)}>←</button>
-                        <button type="button" aria-label={`Move ${item.name} later`} disabled={index === media.length - 1 || loading} onClick={() => moveMedia(index, 1)}>→</button>
-                        <button type="button" aria-label={`Remove ${item.name}`} disabled={loading} onClick={() => removeMedia(item.url || item.previewUrl || "")}>×</button>
+                        <button type="button" aria-label={`Move ${item.name} earlier`} disabled={index === 0 || loading} onClick={() => moveMedia(index, -1)}><AppIcon name="arrow-left" size={12}/></button>
+                        <button type="button" aria-label={`Move ${item.name} later`} disabled={index === media.length - 1 || loading} onClick={() => moveMedia(index, 1)}><AppIcon name="arrow-right" size={12}/></button>
+                        <button type="button" aria-label={`Remove ${item.name}`} disabled={loading} onClick={() => removeMedia(item.url || item.previewUrl || "")}><AppIcon name="x" size={12}/></button>
                       </div>
                     </div>
                   ))}                </div>
               )}
             </div>
             <div className="bm-composer-actions ar-creative-composer-actions mt-4 flex flex-wrap gap-2 border-t border-violet-100 pt-4">
-              <button type="button" onClick={() => setFlowStep("accounts")} disabled={loading||submittedForPublish} className="bm-action-primary rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-zinc-950">Review &amp; publish</button>
-              <button type="button" onClick={() => setFlowStep("schedule")} disabled={loading||submittedForPublish} className="rounded-xl border border-violet-200 bg-violet-50 px-4 py-2.5 text-xs font-bold text-violet-800">Schedule</button>
-              <button type="button" onClick={saveDraft} disabled={loading||isScheduled||submittedForPublish} className="rounded-xl border border-violet-100 bg-white px-4 py-2.5 text-xs font-semibold text-[#6f6d86] disabled:opacity-50">Save draft</button>
+              <button type="button" onClick={() => setFlowStep("accounts")} disabled={loading||submittedForPublish} className="bm-action-primary inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-zinc-950"><AppIcon name="check" size={14}/> Review &amp; publish</button>
+              <button type="button" onClick={() => setFlowStep("schedule")} disabled={loading||submittedForPublish} className="inline-flex items-center gap-1.5 rounded-xl border border-violet-200 bg-violet-50 px-4 py-2.5 text-xs font-bold text-violet-800"><AppIcon name="calendar-check" size={14}/> Schedule</button>
+              <button type="button" onClick={saveDraft} disabled={loading||isScheduled||submittedForPublish} className="inline-flex items-center gap-1.5 rounded-xl border border-violet-100 bg-white px-4 py-2.5 text-xs font-semibold text-[#6f6d86] disabled:opacity-50"><AppIcon name="file-text" size={14}/> Save draft</button>
             </div>
           </section>
 
@@ -827,8 +828,8 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
                 {rationale && <p className="mt-3 rounded-xl border border-violet-300/10 bg-violet-300/[0.04] p-3 text-xs leading-5 text-violet-100/60"><span className="font-semibold text-violet-100/80">Why this draft:</span> {rationale}</p>}
                 {caption.trim() && <div className="mt-3 flex flex-wrap items-center gap-2">
                   <span className="mr-1 text-[10px] text-white/35">Draft quality</span>
-                  <button type="button" onClick={() => sendDraftFeedback("positive")} disabled={loading || draftFeedback === "positive"} className="rounded-lg border border-emerald-300/15 bg-emerald-300/[0.06] px-3 py-2 text-[10px] font-semibold text-emerald-100/75 disabled:opacity-40">{draftFeedback === "positive" ? "✓ Useful" : "👍 Useful"}</button>
-                  <button type="button" onClick={() => sendDraftFeedback("negative")} disabled={loading || draftFeedback === "negative"} className="rounded-lg border border-white/[0.09] bg-white/[0.03] px-3 py-2 text-[10px] font-semibold text-white/55 disabled:opacity-40">{draftFeedback === "negative" ? "✓ Needs work" : "Needs improvement"}</button>
+                  <button type="button" onClick={() => sendDraftFeedback("positive")} disabled={loading || draftFeedback === "positive"} className="inline-flex items-center gap-1 rounded-lg border border-emerald-300/15 bg-emerald-300/[0.06] px-3 py-2 text-[10px] font-semibold text-emerald-100/75 disabled:opacity-40"><AppIcon name="thumbs-up" size={12}/> {draftFeedback === "positive" ? "Useful" : "Useful"}</button>
+                  <button type="button" onClick={() => sendDraftFeedback("negative")} disabled={loading || draftFeedback === "negative"} className="inline-flex items-center gap-1 rounded-lg border border-white/[0.09] bg-white/[0.03] px-3 py-2 text-[10px] font-semibold text-white/55 disabled:opacity-40"><AppIcon name="thumbs-down" size={12}/> Needs improvement</button>
                   {feedbackStatus && <span aria-live="polite" className="text-[10px] text-white/40">{feedbackStatus}</span>}
                 </div>}
               </div>
@@ -865,7 +866,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
                   </div>
                 ) : (
                   <div className="ar-composer-preview-empty flex items-center justify-center px-3 text-center">
-                    <div><span className="mx-auto flex h-7 w-7 items-center justify-center rounded-md border text-base">＋</span><p className="mt-1 text-xs">No media selected</p></div>
+                    <div><span className="mx-auto flex h-7 w-7 items-center justify-center rounded-md border"><AppIcon name="plus" size={14}/></span><p className="mt-1 text-xs">No media selected</p></div>
                   </div>
                 )}
                 <div className="p-4">

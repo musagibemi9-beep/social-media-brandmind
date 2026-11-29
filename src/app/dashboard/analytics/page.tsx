@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
+import AppIcon from "@/components/app-icon";
 import SocialPlatformIcon from "@/components/social-platform-icon";
 import { listMyWorkspacesAndBrands, getActiveWorkspace } from "@/lib/workspaces/workspace-service";
 import { getLatestSocialPerformance, getSocialAnalyticsHealth, getTopContentPerformance } from "@/lib/analytics/social-performance";
@@ -211,20 +212,20 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         <>
           <div className="ar-home-section-heading"><h2>Performance summary</h2><small>Latest available snapshots · {period} days</small></div>
           <section className="bm-analytics-metrics" aria-label="Real social performance">
-            <MetricCard label="Reach" value={measuredField("reach") ? compactNumber(performance.totals.reach) : "N/A"} detail={coverage("reach")} tone="cyan" icon="◎" />
-            <MetricCard label="Impressions" value={measuredField("impressions") ? compactNumber(performance.totals.impressions) : "N/A"} detail={coverage("impressions")} tone="violet" icon="◉" />
-            <MetricCard label="Engagements" value={["likes","comments","shares","saves","clicks"].some(measuredField) ? compactNumber(performanceEngagements) : "N/A"} detail={["likes","comments","shares","saves","clicks"].every(field=>fieldCount(field)===performance.postsWithMetrics)&&performance.engagementRate!==null?`${performance.engagementRate}% interactions per reach (aggregate; may exceed 100%)`:"Available interaction fields only"} tone="orange" icon="↗" />
-            <MetricCard label="Video views" value={measuredField("video_views") ? compactNumber(performance.totals.videoViews) : "N/A"} detail={coverage("video_views")} tone="green" icon="▶" />
+            <MetricCard label="Reach" value={measuredField("reach") ? compactNumber(performance.totals.reach) : "N/A"} detail={coverage("reach")} tone="cyan" icon="globe" />
+            <MetricCard label="Impressions" value={measuredField("impressions") ? compactNumber(performance.totals.impressions) : "N/A"} detail={coverage("impressions")} tone="violet" icon="eye" />
+            <MetricCard label="Engagements" value={["likes","comments","shares","saves","clicks"].some(measuredField) ? compactNumber(performanceEngagements) : "N/A"} detail={["likes","comments","shares","saves","clicks"].every(field=>fieldCount(field)===performance.postsWithMetrics)&&performance.engagementRate!==null?`${performance.engagementRate}% interactions per reach (aggregate; may exceed 100%)`:"Available interaction fields only"} tone="orange" icon="trending-up" />
+            <MetricCard label="Video views" value={measuredField("video_views") ? compactNumber(performance.totals.videoViews) : "N/A"} detail={coverage("video_views")} tone="green" icon="play" />
           </section>
         <section className="ar-insights-takeaways"><div className="ar-home-section-heading"><h2>Recommended next actions</h2></div><div className="ar-home-drafts"><article><strong>{queuedTargets===0?"Plan your next post":"Review your publishing schedule"}</strong><p>{queuedTargets===0?"No queued destinations in the loaded records. Prepare your next post.":queuedTargets+" queued destinations in the loaded records."}</p><Link href="/dashboard/calendar">Open calendar</Link></article><article><strong>{topImported.length?"Learn from your strongest content":"Explore your content performance"}</strong><p>{topImported.length?"Review the highest recorded "+rankMetric+" among imported posts in this window.":"Import supported social history or sync available performance data."}</p><Link href={topImported.length?"#top-posts":"/dashboard/social-history"}>{topImported.length?"Review top posts":"Open social history"}</Link></article></div></section>
           <section id="top-posts" className="ar-home-section"><div className="ar-home-section-heading"><h2>Top imported posts</h2><small>{period} days · latest available metrics</small><div className="ar-insights-rank">{["likes","comments"].map(rank=><Link key={rank} aria-current={rankMetric===rank?"page":undefined} href={"/dashboard/analytics?"+new URLSearchParams({period:String(period),rank,...(selectedBrand?{brand:selectedBrand.id}:{})}).toString()+"#top-posts"}>{rank==="likes"?"Likes":"Comments"}</Link>)}</div></div>
           {archiveError?<p role="alert">Imported posts unavailable.</p>:topImported.length?<div className="ar-insights-posts">{topImported.map((post,i)=><article className="ar-home-card ar-insights-post" key={post.id}><small>#{i+1} · {measurable(post.metrics?.[rankMetric])?.toLocaleString()} {rankMetric}</small><div className="ar-home-draft"><div><span className="ar-insights-platform"><SocialPlatformIcon platform={post.platform} size={14}/> {post.platform}</span><p>{post.caption||"Media post"}</p></div><div className="ar-home-thumb"><PostCardMedia media={post.media_url?[post.media_url]:[]}/></div></div><small>{post.published_at?new Date(post.published_at).toLocaleDateString("en-UG",{timeZone:"Africa/Kampala"}):"Date unavailable"}</small>{post.permalink&&/^https:\/\//i.test(post.permalink)&&<a href={post.permalink} target="_blank" rel="noopener noreferrer">View post</a>}</article>)}</div>:<div className="ar-home-card">No imported posts with measured {rankMetric} in this period.</div>}</section>
           <ImportedChannelReport rows={importedChannels} period={period} unavailable={Boolean(archiveError)}/>
           <details className="ar-insights-diagnostics"><summary>Content workflow counts</summary>          <section className="bm-analytics-metrics" aria-label="Content overview">
-            <MetricCard label="Posts" value={all.length} detail="For selected brand" tone="violet" icon="✳" />
-            <MetricCard label="Drafts" value={count("draft")} detail="Unpublished drafts" tone="orange" icon="✎" />
-            <MetricCard label="Scheduled" value={count("scheduled")} detail="Waiting in the queue" tone="cyan" icon="◷" />
-            <MetricCard label="Published" value={count("published")} detail={`${publishedThisMonth} published this month`} tone="green" icon="↗" />
+            <MetricCard label="Posts" value={all.length} detail="For selected brand" tone="violet" icon="sparkles" />
+            <MetricCard label="Drafts" value={count("draft")} detail="Unpublished drafts" tone="orange" icon="pencil" />
+            <MetricCard label="Scheduled" value={count("scheduled")} detail="Waiting in the queue" tone="cyan" icon="clock" />
+            <MetricCard label="Published" value={count("published")} detail={`${publishedThisMonth} published this month`} tone="green" icon="external-link" />
           </section>
 
 </details>
@@ -475,8 +476,8 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
 }
 
 function MetricCard({ label, value, detail, tone, icon }: { label: string; value: number | string; detail: string; tone: string; icon: string }) {
-  return <article className={`bm-metric-card tone-${tone}`}><div className="bm-metric-top"><span>{label}</span><i>{icon}</i></div><strong>{value}</strong><p>{detail}</p></article>;
+  return <article className={`bm-metric-card tone-${tone}`}><div className="bm-metric-top"><span>{label}</span><i><AppIcon name={icon} size={16}/></i></div><strong>{value}</strong><p>{detail}</p></article>;
 }
 function EmptyState({ title, detail }: { title: string; detail: string }) {
-  return <div className="bm-empty-state"><span>✦</span><strong>{title}</strong><p>{detail}</p></div>;
+  return <div className="bm-empty-state"><span><AppIcon name="sparkles" size={18}/></span><strong>{title}</strong><p>{detail}</p></div>;
 }

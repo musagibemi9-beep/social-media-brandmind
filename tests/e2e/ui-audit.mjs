@@ -19,27 +19,27 @@ const ROUTES = [
   { id: "05-dashboard-home", url: "/dashboard", auth: true, mobile: true, darkCheck: true },
   { id: "06-create-hub", url: "/dashboard/create", auth: true, mobile: true },
   { id: "07-content-studio", url: `/dashboard/content-studio?contentId=${SYNTHETIC_CONTENT_1_ID}`, auth: true, mobile: true, darkCheck: true },
-  { id: "08-design-studio", url: "/dashboard/design-studio", auth: true, mobile: true, canvasSelector: ".ds-canvas-scroll" },
-  { id: "09-plan-studio", url: "/ideation-studio", auth: true, mobile: true, canvasSelector: ".ar-plan-viewport" },
+  { id: "08-design-studio", url: "/dashboard/design-studio", auth: true, mobile: true, canvasSelector: ".ds-canvas-scroll", darkCheck: true },
+  { id: "09-plan-studio", url: "/ideation-studio", auth: true, mobile: true, canvasSelector: ".ar-plan-viewport", darkCheck: true },
   { id: "10-calendar", url: "/dashboard/calendar", auth: true, mobile: true },
   { id: "11-content-library", url: "/dashboard/content", auth: true, mobile: true },
-  { id: "12-social-history", url: "/dashboard/social-history", auth: true, mobile: false },
-  { id: "13-publishing-recovery", url: "/dashboard/publishing/recovery", auth: true, mobile: true },
+  { id: "12-social-history", url: "/dashboard/social-history", auth: true, mobile: false, darkCheck: true },
+  { id: "13-publishing-recovery", url: "/dashboard/publishing/recovery", auth: true, mobile: true, darkCheck: true },
   { id: "14-publishing-visibility", url: "/dashboard/publishing/visibility", auth: true, mobile: false },
   { id: "15-publishing-certification", url: "/dashboard/publishing/certification", auth: true, mobile: false },
-  { id: "16-analytics", url: "/dashboard/analytics", auth: true, mobile: true },
+  { id: "16-analytics", url: "/dashboard/analytics", auth: true, mobile: true, darkCheck: true },
   { id: "17-intelligence", url: "/dashboard/intelligence", auth: true, mobile: false },
-  { id: "18-brands-directory", url: "/dashboard/brands", auth: true, mobile: true },
+  { id: "18-brands-directory", url: "/dashboard/brands", auth: true, mobile: true, darkCheck: true },
   { id: "19-brand-detail", url: `/dashboard/brands/${SYNTHETIC_BRAND_1_ID}`, auth: true, mobile: false },
   { id: "20-social-accounts", url: "/dashboard/social-accounts", auth: true, mobile: true },
   { id: "21-integrations", url: "/dashboard/integrations", auth: true, mobile: false },
   { id: "22-community", url: "/dashboard/community", auth: true, mobile: false },
-  { id: "23-crm-overview", url: "/dashboard/crm", auth: true, mobile: true },
+  { id: "23-crm-overview", url: "/dashboard/crm", auth: true, mobile: true, darkCheck: true },
   { id: "24-crm-inbox", url: "/dashboard/crm/inbox", auth: true, mobile: true },
   { id: "25-crm-contact", url: `/dashboard/crm/contacts/${SYNTHETIC_LEAD_1_ID}?brand=${SYNTHETIC_BRAND_1_ID}`, auth: true, mobile: false },
   { id: "26-agents", url: "/dashboard/agents", auth: true, mobile: false },
-  { id: "27-growth-hub", url: "/dashboard/growth", auth: true, mobile: true },
-  { id: "28-plans-usage", url: "/dashboard/plans", auth: true, mobile: true },
+  { id: "27-growth-hub", url: "/dashboard/growth", auth: true, mobile: true, darkCheck: true },
+  { id: "28-plans-usage", url: "/dashboard/plans", auth: true, mobile: true, darkCheck: true },
   { id: "29-settings", url: "/dashboard/settings", auth: true, mobile: true },
   { id: "30-tools", url: "/dashboard/tools", auth: true, mobile: false },
   { id: "31-onboarding", url: "/dashboard/onboarding?mode=edit&step=role", auth: true, mobile: false },
@@ -132,14 +132,23 @@ async function main() {
       const metrics = await inspectPage(page, route.canvasSelector);
       await page.screenshot({ path: path.join(OUT_DIR, `desktop-${route.id}.png`), fullPage: false });
 
+      let darkVerified = null;
       if (route.darkCheck) {
-        const darkToggle = page.locator('button[aria-label*="Dark" i], button:has-text("Dark")').first();
-        if (await darkToggle.count()) {
-          await darkToggle.click();
-          await page.waitForTimeout(200);
-          await page.screenshot({ path: path.join(OUT_DIR, `desktop-${route.id}-dark.png`), fullPage: false });
-          const lightToggle = page.locator('button[aria-label*="Light" i], button:has-text("Light")').first();
-          if (await lightToggle.count()) await lightToggle.click();
+        const themeBtn = page.locator('button[title="Change appearance"], button[aria-haspopup="menu"]:has-text("Light"), button[aria-haspopup="menu"]:has-text("Dark")').first();
+        if (await themeBtn.count()) {
+          await themeBtn.click();
+          await page.waitForTimeout(150);
+          const darkItem = page.locator('button[role="menuitem"]:has-text("Dark")').first();
+          if (await darkItem.count()) {
+            await darkItem.click();
+            await page.waitForTimeout(220);
+            darkVerified = await page.evaluate(() => document.querySelector('[data-theme]')?.getAttribute('data-theme'));
+            await page.screenshot({ path: path.join(OUT_DIR, `desktop-${route.id}-dark.png`), fullPage: false });
+            await themeBtn.click();
+            await page.waitForTimeout(100);
+            const lightItem = page.locator('button[role="menuitem"]:has-text("Light")').first();
+            if (await lightItem.count()) await lightItem.click();
+          }
         }
       }
 
@@ -151,6 +160,7 @@ async function main() {
         url: route.url,
         finalUrl: page.url(),
         status,
+        darkVerified,
         consoleErrors,
         pageErrors,
         serverErrors,
@@ -197,22 +207,33 @@ async function main() {
     await e2ePage.click('button:has-text("Agenda")');
     await e2ePage.goto(`${BASE_URL}/dashboard/design-studio`, { waitUntil: "networkidle" });
     const beforeDs = await inspectPage(e2ePage, ".ds-canvas-scroll");
-    const focusBtn = e2ePage.locator('button[aria-label*="Full window" i], button:has-text("Full window")').first();
+    const focusBtn = e2ePage.locator('button[aria-label*="Focus" i], button[aria-label*="Full window" i], button:has-text("Focus")').first();
     let focusDs = beforeDs;
     if (await focusBtn.count()) {
       await focusBtn.click();
-      await e2ePage.waitForTimeout(200);
+      await e2ePage.waitForTimeout(220);
       focusDs = await inspectPage(e2ePage, ".ds-canvas-scroll");
+    }
+    await e2ePage.goto(`${BASE_URL}/ideation-studio`, { waitUntil: "networkidle" });
+    const beforePlan = await inspectPage(e2ePage, ".ar-plan-viewport");
+    const hideMapsBtn = e2ePage.locator('button:has-text("Hide maps")').first();
+    let expandedPlan = beforePlan;
+    if (await hideMapsBtn.count()) {
+      await hideMapsBtn.click();
+      await e2ePage.waitForTimeout(200);
+      expandedPlan = await inspectPage(e2ePage, ".ar-plan-viewport");
     }
     await e2eContext.close();
 
     report.push({
       viewport: "e2e-interaction",
-      id: "design-studio-focus-mode",
-      beforeCanvasPx: beforeDs.canvasHeightPx,
-      focusCanvasPx: focusDs.canvasHeightPx,
-      beforeCanvasPct: beforeDs.canvasHeightPct,
-      focusCanvasPct: focusDs.canvasHeightPct,
+      id: "studio-canvas-expansion",
+      designBeforeCanvasPx: beforeDs.canvasHeightPx,
+      designFocusCanvasPx: focusDs.canvasHeightPx,
+      designBeforeCanvasPct: beforeDs.canvasHeightPct,
+      designFocusCanvasPct: focusDs.canvasHeightPct,
+      planBeforeCanvasPct: beforePlan.canvasHeightPct,
+      planExpandedCanvasPct: expandedPlan.canvasHeightPct,
       overflowPx: 0,
       status: 200,
     });

@@ -52,7 +52,7 @@ export default async function BrandsPage({searchParams}:{searchParams:Promise<{s
                 <summary className="cursor-pointer list-none text-sm font-semibold text-white/75 marker:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300">
                   <span className="flex items-center justify-between gap-3">
                     More details <span className="text-xs font-medium text-white/35">Optional</span>
-                    <span className="text-white/45 transition group-open:rotate-180">⌄</span>
+                    <span className="inline-flex text-white/45 transition group-open:rotate-180"><AppIcon name="chevron-down" size={15} /></span>
                   </span>
                 </summary>
                 
@@ -66,8 +66,8 @@ export default async function BrandsPage({searchParams}:{searchParams:Promise<{s
                   <Field label="Content pillars"><input name="contentPillars" placeholder="e.g. Education, stories" className={inputClass} /></Field>
                 </div>
               </details>
-              <button type="submit" className="mt-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-zinc-950 shadow-[0_10px_30px_rgba(255,255,255,.07)] transition hover:-translate-y-0.5 hover:bg-zinc-100">
-                Create brand
+              <button type="submit" className="mt-2 inline-flex items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-zinc-950 shadow-[0_10px_30px_rgba(255,255,255,.07)] transition hover:-translate-y-0.5 hover:bg-zinc-100">
+                <AppIcon name="plus" size={16} /> Create brand
               </button>
             </form>
           </details>

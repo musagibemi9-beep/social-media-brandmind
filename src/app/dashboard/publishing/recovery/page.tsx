@@ -1,4 +1,5 @@
 import Link from "next/link";
+import AppIcon from "@/components/app-icon";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getActiveWorkspace,listMyWorkspacesAndBrands } from "@/lib/workspaces/workspace-service";
@@ -60,9 +61,9 @@ export default async function PublishingRecoveryPage() {
 
   const actionClass="ar-recovery-action";
   const date=(value:string)=>new Date(value).toLocaleString("en-UG",{timeZone:"Africa/Kampala",dateStyle:"medium",timeStyle:"short"});
-  return <main className="ar-recovery">
+  return <main className="ar-recovery ar-theme-surface">
     <div className="ar-recovery-inner">
-      <header className="ar-recovery-heading"><div><h1>Publishing</h1><p>Needs attention</p></div><Link href="/dashboard/content" className={actionClass}>Library</Link></header>
+      <header className="ar-recovery-heading"><div><h1>Publishing</h1><p>Needs attention</p></div><Link href="/dashboard/content" className={actionClass}><AppIcon name="layout-grid" size={14}/> Library</Link></header>
       <div className="ar-recovery-stats">
         <div><span>Check posts</span><strong>{targetError||uncertainCount===null?"—":uncertainCount}</strong></div>
         <div><span>Failed</span><strong>{failedError||failedCount===null?"—":failedCount}</strong></div>
@@ -76,7 +77,7 @@ export default async function PublishingRecoveryPage() {
           const profileUrl=account?.profile_url&&/^https:\/\//i.test(account.profile_url)?account.profile_url:null;
           return <article className="ar-recovery-item" key={target.id}>
             <div className="ar-recovery-row"><div><p className="ar-recovery-meta">{account?.platform??"Channel"} · {account?.account_name??account?.username??"Account"}</p><h3>{item?.title??"Untitled post"}</h3><p className="ar-recovery-meta">{date(target.updated_at)}</p></div><span className="ar-recovery-status" data-kind="check">Check post</span></div>
-            <div className="ar-recovery-actions">{profileUrl&&<a href={profileUrl} target="_blank" rel="noopener noreferrer" className={actionClass}>Open profile</a>}{!canResolve&&<span className="ar-recovery-meta">Ask your workspace admin to confirm.</span>}</div>
+            <div className="ar-recovery-actions">{profileUrl&&<a href={profileUrl} target="_blank" rel="noopener noreferrer" className={actionClass}><AppIcon name="external-link" size={14}/> Open profile</a>}{!canResolve&&<span className="ar-recovery-meta">Ask your workspace admin to confirm.</span>}</div>
             {canResolve&&<details className="ar-recovery-confirm"><summary>Confirm status</summary><UncertainPublishingResolutionForm targetId={target.id} platform={account?.platform??""}/></details>}
           </article>;
         })}
@@ -96,12 +97,12 @@ export default async function PublishingRecoveryPage() {
           const profileUrl=account?.profile_url&&/^https:\/\//i.test(account.profile_url)?account.profile_url:null;
           return <article key={target.id} className="ar-recovery-item">
             <div className="ar-recovery-row"><div><p className="ar-recovery-meta">{account?.platform??"Channel"} · {account?.account_name??account?.username??"Account"}</p><h3>{item?.title??"Saved post"}</h3><p className="ar-recovery-meta">{date(target.updated_at)}</p></div><span className="ar-recovery-status" data-kind={check?"check":"failed"}>{status}</span></div>
-            <div className="ar-recovery-actions">{check?(profileUrl?<a href={profileUrl} target="_blank" rel="noopener noreferrer" className={actionClass}>Open profile</a>:<Link href="/dashboard/social-accounts" className={actionClass}>Accounts</Link>):authorization?<Link href="/dashboard/social-accounts" className={actionClass}>Check connection</Link>:advice.category==="media"?<Link href={contentHref} className={actionClass}>Edit post</Link>:<Link href={contentHref} className={actionClass}>View post</Link>}</div>
+            <div className="ar-recovery-actions">{check?(profileUrl?<a href={profileUrl} target="_blank" rel="noopener noreferrer" className={actionClass}><AppIcon name="external-link" size={14}/> Open profile</a>:<Link href="/dashboard/social-accounts" className={actionClass}><AppIcon name="users" size={14}/> Accounts</Link>):authorization?<Link href="/dashboard/social-accounts" className={actionClass}><AppIcon name="shield" size={14}/> Check connection</Link>:advice.category==="media"?<Link href={contentHref} className={actionClass}><AppIcon name="pencil" size={14}/> Edit post</Link>:<Link href={contentHref} className={actionClass}><AppIcon name="eye" size={14}/> View post</Link>}</div>
           </article>;
         })}
         {failedCount!==null&&failedCount>30&&<p className="ar-recovery-meta">Showing 30 of {failedCount}</p>}
       </section>
-      {!!history?.length&&<details className="ar-recovery-history"><summary>History</summary>{history.map(record=><div key={record.id} className="ar-recovery-row ar-recovery-history-row"><div><strong>{byId.get(record.content_id)?.title??"Post"}</strong><p className="ar-recovery-meta">{date(record.resolved_at)} · {record.resolution==="published"?"Confirmed published":"Confirmed absent"}</p></div>{record.evidence_url&&/^https:\/\//i.test(record.evidence_url)&&<a href={record.evidence_url} target="_blank" rel="noopener noreferrer" className={actionClass}>View post</a>}</div>)}</details>}
+      {!!history?.length&&<details className="ar-recovery-history"><summary>History</summary>{history.map(record=><div key={record.id} className="ar-recovery-row ar-recovery-history-row"><div><strong>{byId.get(record.content_id)?.title??"Post"}</strong><p className="ar-recovery-meta">{date(record.resolved_at)} · {record.resolution==="published"?"Confirmed published":"Confirmed absent"}</p></div>{record.evidence_url&&/^https:\/\//i.test(record.evidence_url)&&<a href={record.evidence_url} target="_blank" rel="noopener noreferrer" className={actionClass}><AppIcon name="external-link" size={14}/> View post</a>}</div>)}</details>}
     </div>
   </main>;
 }

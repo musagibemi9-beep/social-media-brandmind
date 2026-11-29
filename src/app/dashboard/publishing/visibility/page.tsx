@@ -1,4 +1,5 @@
 import Link from "next/link";
+import AppIcon from "@/components/app-icon";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getActiveWorkspace, listMyWorkspacesAndBrands } from "@/lib/workspaces/workspace-service";
@@ -89,7 +90,7 @@ export default async function PublishingVisibilityPage(){
     return !a||a.status!=="connected";
   }).length;
 
-  return <main className="bm-visibility-page min-h-screen bg-[#0b0d15] px-4 py-7 text-white sm:px-7">
+  return <main className="bm-visibility-page ar-theme-surface min-h-screen bg-[#0b0d15] px-4 py-7 text-white sm:px-7">
     <div className="mx-auto max-w-[1200px]">
       <header className="flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-6">
         <div>
@@ -100,8 +101,8 @@ export default async function PublishingVisibilityPage(){
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <Link href="/dashboard/analytics" className="bm-visibility-navigation">← Analytics</Link>
-          <Link href="/dashboard/social-accounts" className="bm-visibility-navigation">Accounts</Link>
+          <Link href="/dashboard/analytics" className="bm-visibility-navigation inline-flex items-center gap-1.5"><AppIcon name="arrow-left" size={14}/> Analytics</Link>
+          <Link href="/dashboard/social-accounts" className="bm-visibility-navigation inline-flex items-center gap-1.5"><AppIcon name="users" size={14}/> Accounts</Link>
           {verificationAvailable&&<VerifyOutstandingButton targetIds={outstandingIds} outstanding={outstandingIds.length}/>}
         </div>
       </header>

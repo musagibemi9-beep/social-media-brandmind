@@ -1,4 +1,5 @@
 import Link from "next/link";
+import AppIcon from "@/components/app-icon";
 import { createClient } from "@/lib/supabase/server";
 import { getActiveWorkspace, listMyWorkspacesAndBrands } from "@/lib/workspaces/workspace-service";
 import { PUBLISHING_ADAPTER_CAPABILITIES } from "@/lib/social/publishing-capabilities";
@@ -52,7 +53,7 @@ export default async function PublishingCertificationPage() {
   const healthy=accounts.filter(a=>a.status==="connected").length;
   const permissionAttention=accounts.filter(a=>getPublishingAccessSummary(a).state==="permission_required").length;
 
-  return <main className="bm-publishing-certification-page min-h-[calc(100vh-4.25rem)] bg-[#0b0d15] px-4 py-7 text-white sm:px-7">
+  return <main className="bm-publishing-certification-page ar-theme-surface min-h-[calc(100vh-4.25rem)] bg-[#0b0d15] px-4 py-7 text-white sm:px-7">
     <div className="mx-auto max-w-[1200px]">
       <header className="flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-6">
         <div>
@@ -62,8 +63,8 @@ export default async function PublishingCertificationPage() {
             Verify media readiness, inspect the recorded publishing permissions and track what is still needed before any provider can be declared live-certified.
           </p>
         </div>
-        <Link href="/dashboard/social-accounts" className="rounded-xl border border-white/15 px-3.5 py-2 text-xs font-semibold text-white/75">
-          Manage accounts
+        <Link href="/dashboard/social-accounts" className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 px-3.5 py-2 text-xs font-semibold text-white/75">
+          <AppIcon name="users" size={14}/> Manage accounts
         </Link>
       </header>
 
@@ -108,7 +109,7 @@ export default async function PublishingCertificationPage() {
               </div>
               <p className="mt-3 text-xs leading-5 text-white/60">{cap.notes}</p>
               <div className="mt-4 flex flex-wrap gap-2 text-[11px]">
-                <span className="rounded-lg bg-white/[.06] px-2 py-1">{cap.textOnly?"Text ✓":"Media required"}</span>
+                <span className="inline-flex items-center gap-1 rounded-lg bg-white/[.06] px-2 py-1">{cap.textOnly?<><AppIcon name="check" size={12}/> Text</>:<><AppIcon name="film" size={12}/> Media required</>}</span>
                 <span className="rounded-lg bg-white/[.06] px-2 py-1">{cap.maxImages?String(cap.maxImages)+" images max":"No images"}</span>
                 <span className="rounded-lg bg-white/[.06] px-2 py-1">{cap.videoSupported?"Video adapter":"Video not built"}</span>
               </div>

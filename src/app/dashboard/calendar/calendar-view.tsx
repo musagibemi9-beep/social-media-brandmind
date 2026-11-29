@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import AppIcon from "@/components/app-icon";
 import SocialPlatformIcon from "@/components/social-platform-icon";
 import ContentStudio from "@/app/dashboard/content-studio/studio";
 
@@ -201,9 +202,9 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
         </div>
         {(viewMode === "agenda"||viewMode==="day") && (
           <div className="bm-agenda-navigation" role="group" aria-label="Browse schedule">
-            <button type="button" onClick={() => moveMonth(-1)} aria-label={viewMode==="day"?"Previous day":"Previous seven days"}>←</button>
-            <button type="button" onClick={goToday}>Today</button>
-            <button type="button" onClick={() => moveMonth(1)} aria-label={viewMode==="day"?"Next day":"Next seven days"}>→</button>
+            <button type="button" onClick={() => moveMonth(-1)} aria-label={viewMode==="day"?"Previous day":"Previous seven days"} title={viewMode==="day"?"Previous day":"Previous seven days"}><AppIcon name="arrow-left" size={14}/></button>
+            <button type="button" onClick={goToday} title="Jump to today">Today</button>
+            <button type="button" onClick={() => moveMonth(1)} aria-label={viewMode==="day"?"Next day":"Next seven days"} title={viewMode==="day"?"Next day":"Next seven days"}><AppIcon name="arrow-right" size={14}/></button>
           </div>
         )}
         <label className="bm-calendar-status-filter">Brand<select value={brandFilter} onChange={event=>{setBrandFilter(event.target.value);setChannelFilter("all");}} aria-label="Filter calendar by brand"><option value="all">All brands</option>{brands.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
@@ -228,9 +229,9 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
             <h2 className="mt-2 text-xl font-semibold tracking-[-0.02em]">{viewMode === "month" ? monthLabel(month) : `Week of ${new Intl.DateTimeFormat("en-UG", { month: "short", day: "numeric" }).format(visibleDays[0])}`}</h2>
           </div>
           <div className="flex items-center gap-2">
-            <button onClick={goToday} className="bm-calendar-nav-button rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2 text-xs font-semibold hover:bg-white/[0.06]">Today</button>
-            <button onClick={() => moveMonth(-1)} aria-label={viewMode === "month" ? "Previous month" : "Previous week"} className="bm-calendar-nav-button rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2 text-sm font-semibold hover:bg-white/[0.06]">←</button>
-            <button onClick={() => moveMonth(1)} aria-label={viewMode === "month" ? "Next month" : "Next week"} className="bm-calendar-nav-button rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2 text-sm font-semibold text-white/60 hover:bg-white/[0.06]">→</button>
+            <button onClick={goToday} className="bm-calendar-nav-button rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2 text-xs font-semibold hover:bg-white/[0.06]" title="Jump to today">Today</button>
+            <button onClick={() => moveMonth(-1)} aria-label={viewMode === "month" ? "Previous month" : "Previous week"} title={viewMode === "month" ? "Previous month" : "Previous week"} className="bm-calendar-nav-button inline-flex items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2 text-sm font-semibold hover:bg-white/[0.06]"><AppIcon name="arrow-left" size={15}/></button>
+            <button onClick={() => moveMonth(1)} aria-label={viewMode === "month" ? "Next month" : "Next week"} title={viewMode === "month" ? "Next month" : "Next week"} className="bm-calendar-nav-button inline-flex items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2 text-sm font-semibold text-white/60 hover:bg-white/[0.06]"><AppIcon name="arrow-right" size={15}/></button>
           </div>
         </div>
 
@@ -288,11 +289,11 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
                     <button
                       type="button"
                       onClick={() => setCreateAt(scheduleValue)}
-                      className="bm-calendar-add"
+                      className="bm-calendar-add inline-flex items-center justify-center"
                       aria-label={`Create a post for ${new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric" }).format(date)}`}
                       title="Create post on this day"
                     >
-                      +
+                      <AppIcon name="plus" size={12} />
                     </button>
                   ) : (
                     <span className="bm-calendar-add cursor-not-allowed opacity-0" aria-hidden="true">+</span>
@@ -327,7 +328,7 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-blue-600">Daily schedule</p>
             <h2 className="mt-2 text-xl font-semibold tracking-[-0.02em]">{viewMode === "agenda" ? `Agenda · ${new Intl.DateTimeFormat("en-UG", { month: "short", day: "numeric" }).format(selectedDate)} – ${new Intl.DateTimeFormat("en-UG", { month: "short", day: "numeric" }).format(new Date(agendaEnd.getTime() - 86400000))}` : new Intl.DateTimeFormat("en-US", { weekday: "long", month: "short", day: "numeric" }).format(selectedDate)}</h2>
           </div>
-          <button type="button" onClick={() => { const next = new Date(selectedDate); const now = new Date(); next.setHours(sameDay(next, now) ? now.getHours() + 1 : 10, 0, 0, 0); setCreateAt(`${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}-${String(next.getDate()).padStart(2, "0")}T${String(next.getHours()).padStart(2, "0")}:${String(next.getMinutes()).padStart(2, "0")}`); }} className="bm-action-primary rounded-xl bg-white px-3 py-2 text-xs font-bold text-zinc-950">+ Create</button>
+          <button type="button" onClick={() => { const next = new Date(selectedDate); const now = new Date(); next.setHours(sameDay(next, now) ? now.getHours() + 1 : 10, 0, 0, 0); setCreateAt(`${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}-${String(next.getDate()).padStart(2, "0")}T${String(next.getHours()).padStart(2, "0")}:${String(next.getMinutes()).padStart(2, "0")}`); }} className="bm-action-primary inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-bold text-zinc-950" title="Schedule a new post"><AppIcon name="plus" size={14}/> Create</button>
         </div>
 
         {feedback && <p aria-live="polite" className="mt-3 rounded-xl border border-violet-200 bg-violet-50 px-3 py-2 text-xs text-violet-800">{feedback}</p>}

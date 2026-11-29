@@ -2,6 +2,8 @@ import PostCardMedia from "@/components/post-card-media";
 import { groupPostsByDay } from "@/lib/content/group-posts-by-day";
 import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
+import AppIcon from "@/components/app-icon";
+import SocialPlatformIcon from "@/components/social-platform-icon";
 import RetryPublishingButton from "./retry-publishing-button";
 import ContentLibraryActions from "./content-library-actions";
 import { getActiveWorkspace, listMyWorkspacesAndBrands } from "@/lib/workspaces/workspace-service";
@@ -20,17 +22,6 @@ function platformLabel(platform: string | null) {
   if (!platform) return "Social";
   if (platform === "x") return "X";
   return platform.charAt(0).toUpperCase() + platform.slice(1);
-}
-
-function platformIcon(platform: string | null) {
-  if (platform === "instagram") return "◎";
-  if (platform === "facebook") return "f";
-  if (platform === "linkedin") return "in";
-  if (platform === "x") return "𝕏";
-  if (platform === "tiktok") return "♪";
-  if (platform === "pinterest") return "P";
-  if (platform === "bluesky") return "✦";
-  return "•";
 }
 
 function mediaList(value: unknown): string[] {
@@ -115,13 +106,13 @@ function SocialPreview({ item }: { item: LibraryContentItem }) {
     <div className="w-full max-w-sm overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
       <div className="flex items-center gap-3 border-b border-zinc-100 px-4 py-3">
         <div className="flex h-9 w-9 items-center justify-center rounded-full bg-zinc-900 text-sm font-bold text-white">
-          {platformIcon(platform)}
+          <SocialPlatformIcon platform={platform} size={18} />
         </div>
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold">{brand}</p>
           <p className="text-xs text-zinc-500">{platformLabel(platform)} preview</p>
         </div>
-        <span className="ml-auto text-zinc-400">•••</span>
+        <span className="ml-auto text-zinc-400"><AppIcon name="more-horizontal" size={16} /></span>
       </div>
 
       {media.length ? (
@@ -142,8 +133,8 @@ function SocialPreview({ item }: { item: LibraryContentItem }) {
       ) : (
         <div className="flex aspect-[4/3] items-center justify-center bg-gradient-to-br from-zinc-100 via-white to-zinc-200 px-8 text-center">
           <div>
-            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-white text-xl shadow-sm">
-              {platformIcon(platform)}
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-white text-zinc-700 shadow-sm">
+              <SocialPlatformIcon platform={platform} size={22} />
             </div>
             <p className="text-sm font-medium text-zinc-500">No media attached</p>
             
@@ -152,9 +143,9 @@ function SocialPreview({ item }: { item: LibraryContentItem }) {
       )}
 
       <div className="px-4 py-3">
-        <div className="flex gap-4 text-lg text-zinc-700">
-          <span>♡</span><span>○</span><span>↗</span>
-          <span className="ml-auto">♡</span>
+        <div className="flex items-center gap-4 text-zinc-700">
+          <AppIcon name="heart" size={16} /><AppIcon name="message-circle" size={16} /><AppIcon name="send" size={16} />
+          <span className="ml-auto"><AppIcon name="bookmark" size={16} /></span>
         </div>
         <p className="mt-3 line-clamp-4 whitespace-pre-wrap text-sm leading-5 text-zinc-700">
           {caption || "No caption yet."}
@@ -304,7 +295,7 @@ export default async function ContentLibraryPage({
             <Link href="/dashboard/publishing/visibility" className="inline-flex items-center rounded-xl border border-cyan-200/20 px-4 py-2.5 text-xs font-semibold text-cyan-100/85">Verify posts</Link>
             <Link href="/dashboard/publishing/certification" className="inline-flex items-center rounded-xl border border-violet-200/20 px-4 py-2.5 text-xs font-semibold text-violet-100/85">Media checks</Link>
             </div></details>
-            <Link href="/dashboard/content-studio" className="ar-flow-primary">+ New post</Link>
+            <Link href="/dashboard/content-studio" className="ar-flow-primary inline-flex items-center gap-1.5"><AppIcon name="plus" size={16} /> New post</Link>
           </div>
         </header>
 
@@ -319,7 +310,7 @@ export default async function ContentLibraryPage({
             {allowedBrandFilter && <input type="hidden" name="brand" value={allowedBrandFilter} />}
             {allowedPlatformFilter && <input type="hidden" name="platform" value={allowedPlatformFilter} />}
             <input name="q" defaultValue={query} aria-label="Search posts" placeholder="Search posts…" className="min-w-0 flex-1 rounded-xl border border-white/[0.08] bg-white/[0.025] px-4 py-2.5 text-xs text-white outline-none placeholder:text-white/20 focus:border-violet-300/35" />
-            <button className="rounded-xl border border-white/[0.08] bg-white/[0.05] px-4 py-2.5 text-xs font-semibold text-white/65">Search</button>
+            <button className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.05] px-4 py-2.5 text-xs font-semibold text-white/65"><AppIcon name="search" size={14} /> Search</button>
           </form>
         </div>
 
@@ -338,8 +329,8 @@ export default async function ContentLibraryPage({
               {allowedPlatforms.map((platform) => <option key={platform} value={platform}>{platform === "x" ? "X" : platformLabel(platform)}</option>)}
             </select>
           </label>
-          <button type="submit">Apply</button>
-          {(allowedBrandFilter || allowedPlatformFilter || query || status) && <Link href="/dashboard/content" className="bm-library-clear">Clear</Link>}
+          <button type="submit" className="inline-flex items-center gap-1.5"><AppIcon name="filter" size={14} /> Apply</button>
+          {(allowedBrandFilter || allowedPlatformFilter || query || status) && <Link href="/dashboard/content" className="bm-library-clear inline-flex items-center gap-1"><AppIcon name="x" size={13} /> Clear</Link>}
         </form>
         {!error && (count ?? 0) > 0 ? (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-white/50">
@@ -354,10 +345,10 @@ export default async function ContentLibraryPage({
           <div role="alert" className="mt-6 rounded-2xl border border-red-300/15 bg-red-300/[0.05] p-5 text-sm text-red-200">{platformFilterError || "Could not load your content."}</div>
         ) : !items?.length ? (
           <div className="mt-6 rounded-[26px] border border-dashed border-white/[0.10] bg-white/[0.02] p-12 text-center">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-white/[0.05] text-xl text-white/25">✦</div>
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-white/[0.05] text-white/40"><AppIcon name="sparkles" size={24} /></div>
             <h2 className="mt-4 font-semibold">No content found</h2>
             <p className="mt-1 text-sm text-white/30">{query || status ? "Try another filter or search." : "Create your first post from Create."}</p>
-            {!query && !status && <Link href="/dashboard/content-studio" className="mt-5 inline-block rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950">Create content</Link>}
+            {!query && !status && <Link href="/dashboard/content-studio" className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950"><AppIcon name="plus" size={16} /> Create content</Link>}
           </div>
         ) : (
           <div className="ar-post-groups mt-4">
@@ -416,9 +407,9 @@ export default async function ContentLibraryPage({
                         {item.scheduled_at && <span>Scheduled {new Date(item.scheduled_at).toLocaleString()}</span>}
                       </div>
                       <div className="bm-library-row-actions ar-post-actions mt-3 flex flex-wrap gap-2">
-                        <Link href={`/dashboard/content-studio?contentId=${item.id}`} className="rounded-xl border border-white/[0.09] bg-white/[0.025] px-3.5 py-2.5 text-xs font-semibold text-white/65 hover:bg-white/[0.06]">Edit</Link>
-                        {item.status === "draft" && <Link href={`/dashboard/content-studio?contentId=${item.id}&action=publish`} className="rounded-xl bg-white px-3.5 py-2.5 text-xs font-bold text-zinc-950">Publish</Link>}
-                        <Link href={`/dashboard/content-studio?duplicateFrom=${encodeURIComponent(item.id)}`} className="bm-library-reuse rounded-xl border border-white/[0.09] bg-white/[0.025] px-3.5 py-2.5 text-xs font-semibold text-white/65 hover:bg-white/[0.06]" title="Make a new draft for this brand without reusing scheduled times or channels">Reuse</Link>
+                        <Link href={`/dashboard/content-studio?contentId=${item.id}`} className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.09] bg-white/[0.025] px-3.5 py-2.5 text-xs font-semibold text-white/65 hover:bg-white/[0.06]"><AppIcon name="pencil" size={13} /> Edit</Link>
+                        {item.status === "draft" && <Link href={`/dashboard/content-studio?contentId=${item.id}&action=publish`} className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2.5 text-xs font-bold text-zinc-950"><AppIcon name="send" size={13} /> Publish</Link>}
+                        <Link href={`/dashboard/content-studio?duplicateFrom=${encodeURIComponent(item.id)}`} className="bm-library-reuse inline-flex items-center gap-1.5 rounded-xl border border-white/[0.09] bg-white/[0.025] px-3.5 py-2.5 text-xs font-semibold text-white/65 hover:bg-white/[0.06]" title="Make a new draft for this brand without reusing scheduled times or channels"><AppIcon name="copy" size={13} /> Reuse</Link>
                         <ContentLibraryActions contentId={item.id} />
                       </div>
                     </div>

@@ -52,8 +52,8 @@ export default async function InboxPage({searchParams}:{searchParams:Promise<{br
   <input type="hidden" name="conversationId" value={selected.id}/>
   <label className="grid gap-1 text-xs font-semibold text-slate-700">Contact name<input name="contactName" defaultValue={selected.customer_display_name||""} placeholder={"WhatsApp "+selected.customer_wa_id} maxLength={140} className="rounded border border-slate-300 bg-white px-2 py-1.5 text-xs font-normal text-slate-900"/></label>
   <label className="grid gap-1 text-xs font-semibold text-slate-700">CRM note<input name="notes" placeholder="Context from WhatsApp thread" maxLength={400} className="rounded border border-slate-300 bg-white px-2 py-1.5 text-xs font-normal text-slate-900"/></label>
-  <button type="submit" className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white">Convert to CRM lead</button>
+  <button type="submit" className="inline-flex items-center justify-center gap-1.5 rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white"><AppIcon name="user-round" size={13}/> Convert to CRM lead</button>
  </form>}
- </>}<Link href={crmHref("leads",brand.id)}>Lead pipeline</Link><Link href={crmHref("followups",brand.id)}>Follow-ups</Link></>:<p>Select a conversation.</p>}</section>
+ </>}<Link href={crmHref("leads",brand.id)} className="inline-flex items-center gap-1.5"><AppIcon name="users" size={13}/> Lead pipeline</Link><Link href={crmHref("followups",brand.id)} className="inline-flex items-center gap-1.5"><AppIcon name="calendar-check" size={13}/> Follow-ups</Link></>:<p>Select a conversation.</p>}</section>
  </div></main>;
 }
