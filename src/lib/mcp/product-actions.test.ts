@@ -47,8 +47,14 @@ type TableResponder = (state: {
   singleMode: "maybeSingle" | "many";
 }) => Promise<{ data: unknown; error: { message: string } | null }>;
 
-function makeAdminMock(handlers: Record<string, TableResponder>) {
+type RpcResponder = (fn: string, args: unknown) => Promise<{ data: unknown; error: { message: string; code?: string } | null }>;
+
+function makeAdminMock(handlers: Record<string, TableResponder>, rpcResponder?: RpcResponder) {
   return {
+    rpc(fn: string, args: unknown) {
+      if (!rpcResponder) throw new Error(`Unexpected RPC call: ${fn}`);
+      return rpcResponder(fn, args);
+    },
     from(table: string) {
       const state: {
         op: "select" | "update" | "delete";
@@ -196,73 +202,77 @@ describe("MCP product-actions needs_review and history locks", () => {
     assert.equal(attention.summary.failedOrPublishingTargets, 1);
   });
 
-  it("blocks updateMcpContent when content status is needs_review or historical targets exist", async () => {
-    let updateAttempted = false;
-    mockCreateAdminClient.mockReturnValue(makeAdminMock({
-      content_items: async (state) => {
-        if (state.op === "update") updateAttempted = true;
+  it("delegates updateMcpContent to update_editable_content_item and maps CONTENT_HISTORY_LOCKED", async () => {
+    let directTableUpdate = false;
+    let rpcArgs: unknown = null;
+    mockCreateAdminClient.mockReturnValue(makeAdminMock(
+      {
+        content_items: async (state) => {
+          if (state.op === "update") directTableUpdate = true;
+          return {
+            data: { id: "content-1", brand_id: "brand-1", title: "Locked post", status: "needs_review" },
+            error: null,
+          };
+        },
+      },
+      async (fn, args) => {
+        assert.equal(fn, "update_editable_content_item");
+        rpcArgs = args;
         return {
-          data: { id: "content-1", brand_id: "brand-1", title: "Locked post", status: "needs_review" },
-          error: null,
+          data: null,
+          error: { code: "23514", message: "CONTENT_HISTORY_LOCKED: published, active, or attempted posts cannot be modified." },
         };
       },
-      content_targets: async () => ({
-        data: [],
-        error: null,
-      }),
-    }));
+    ));
 
     await assert.rejects(
       () => updateMcpContent("user-1", { contentId: "content-1", title: "Rewritten" }),
       /publishing history/i,
     );
-    assert.equal(updateAttempted, false);
-
-    mockCreateAdminClient.mockReturnValue(makeAdminMock({
-      content_items: async (state) => {
-        if (state.op === "update") updateAttempted = true;
-        return {
-          data: { id: "content-2", brand_id: "brand-1", title: "Draft label with target", status: "draft" },
-          error: null,
-        };
-      },
-      content_targets: async () => ({
-        data: [{ id: "target-hist" }],
-        error: null,
-      }),
-    }));
-
-    await assert.rejects(
-      () => updateMcpContent("user-1", { contentId: "content-2", caption: "New copy" }),
-      /publishing history/i,
-    );
-    assert.equal(updateAttempted, false);
+    assert.equal(directTableUpdate, false);
+    assert.deepEqual(rpcArgs, {
+      p_content_id: "content-1",
+      p_actor_id: "user-1",
+      p_expected_brand_id: "brand-1",
+      p_updates: { title: "Rewritten" },
+    });
   });
 
-  it("blocks deleteMcpContent when any target is needs_review or publishing", async () => {
-    let deleteAttempted = false;
-    mockCreateAdminClient.mockReturnValue(makeAdminMock({
-      content_items: async (state) => {
-        if (state.op === "delete") deleteAttempted = true;
+  it("delegates deleteMcpContent to delete_safe_content_item and maps CONTENT_DELETE_BLOCKED", async () => {
+    let directTableDelete = false;
+    let rpcArgs: unknown = null;
+    mockCreateAdminClient.mockReturnValue(makeAdminMock(
+      {
+        content_items: async (state) => {
+          if (state.op === "delete") directTableDelete = true;
+          return {
+            data: { id: "content-1", brand_id: "brand-1", title: "Unverified post", status: "needs_review" },
+            error: null,
+          };
+        },
+      },
+      async (fn, args) => {
+        assert.equal(fn, "delete_safe_content_item");
+        rpcArgs = args;
         return {
-          data: { id: "content-1", brand_id: "brand-1", title: "Unverified post", status: "needs_review" },
-          error: null,
+          data: null,
+          error: { code: "23514", message: "CONTENT_DELETE_BLOCKED: active or unverified publishing posts cannot be deleted until resolved." },
         };
       },
-      content_targets: async () => ({
-        data: [{ id: "target-1", status: "needs_review" }],
-        error: null,
-      }),
-    }));
+    ));
 
     await assert.rejects(
       () => deleteMcpContent("user-1", { contentId: "content-1" }),
       /active or unverified publishing attempt/i,
     );
-    assert.equal(deleteAttempted, false);
+    assert.equal(directTableDelete, false);
+    assert.deepEqual(rpcArgs, {
+      p_content_id: "content-1",
+      p_actor_id: "user-1",
+    });
   });
 
-  it("blocks cancelMcpSchedule on needs_review targets and keeps needs_review in active-target checks", async () => {
+  it("blocks cancelMcpSchedule on needs_review targets and delegates parent state to reconcileContentPublishingState", async () => {
     mockCreateAdminClient.mockReturnValue(makeAdminMock({
       content_targets: async () => ({
         data: {
@@ -291,7 +301,6 @@ describe("MCP product-actions needs_review and history locks", () => {
       /Only a queued destination can be canceled/i,
     );
 
-    let activeCheckStatuses: unknown = null;
     let resetContentToDraft = false;
     mockCreateAdminClient.mockReturnValue(makeAdminMock({
       content_targets: async (state) => {
@@ -307,27 +316,20 @@ describe("MCP product-actions needs_review and history locks", () => {
             error: null,
           };
         }
-        if (state.singleMode === "maybeSingle") {
-          return {
-            data: {
-              id: "target-queued",
-              content_id: "content-1",
-              social_account_id: "acct-2",
-              status: "queued",
-              scheduled_at: "2026-12-01T10:00:00.000Z",
-              published_at: null,
-              provider_post_id: null,
-              last_error: null,
-              attempt_count: 0,
-              created_at: "2026-11-29T10:00:00.000Z",
-              updated_at: "2026-11-29T10:01:00.000Z",
-            },
-            error: null,
-          };
-        }
-        activeCheckStatuses = state.filters.find((f) => f.kind === "in" && f.col === "status")?.val;
         return {
-          data: [{ id: "target-review", status: "needs_review", scheduled_at: null }],
+          data: {
+            id: "target-queued",
+            content_id: "content-1",
+            social_account_id: "acct-2",
+            status: "queued",
+            scheduled_at: "2026-12-01T10:00:00.000Z",
+            published_at: null,
+            provider_post_id: null,
+            last_error: null,
+            attempt_count: 0,
+            created_at: "2026-11-29T10:00:00.000Z",
+            updated_at: "2026-11-29T10:01:00.000Z",
+          },
           error: null,
         };
       },
@@ -345,8 +347,7 @@ describe("MCP product-actions needs_review and history locks", () => {
 
     const canceled = await cancelMcpSchedule("user-1", { targetId: "target-queued" });
     assert.equal(canceled.canceled, true);
-    assert.deepEqual(activeCheckStatuses, ["queued", "publishing", "needs_review", "published"]);
     assert.equal(resetContentToDraft, false);
-    assert.equal(mockReconcileContentPublishingState.mock.calls.length, 1);
+    assert.deepEqual(mockReconcileContentPublishingState.mock.calls, [["content-1"]]);
   });
 });

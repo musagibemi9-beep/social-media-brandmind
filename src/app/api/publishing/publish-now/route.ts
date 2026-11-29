@@ -195,14 +195,22 @@ export async function POST(request: Request) {
     const allowedIds = new Set(accounts.map(a => a.id));
     if (accounts.length !== socialAccountIds.length) throw new Error("One or more selected destinations are no longer connected.");
 
-    // Atomic, service-only reservation serializes concurrent Publish Now calls
-    // and refuses to overwrite any previous destination, including failed ones.
-    const { data: targetRows, error: claimError } = await createAdminClient()
-      .rpc("claim_immediate_publishing_targets", {
-        p_content_id: content.id, p_social_account_ids: socialAccountIds,
-      });
+    // Atomic, service-only reservation serializes concurrent Publish Now calls,
+    // saves updated draft copy before targets exist when editing an existing draft,
+    // and refuses to overwrite any prior or active destination.
+    const admin = createAdminClient();
+    const { data: targetRows, error: claimError } = contentId
+      ? await admin.rpc("prepare_immediate_publishing_targets", {
+          p_content_id: content.id,
+          p_social_account_ids: socialAccountIds,
+          p_content_fields: contentFields,
+        })
+      : await admin.rpc("claim_immediate_publishing_targets", {
+          p_content_id: content.id,
+          p_social_account_ids: socialAccountIds,
+        });
     if (claimError) {
-      if (claimError.code === "23505") {
+      if (claimError.code === "23505" || claimError.code === "23514") {
         return NextResponse.json({
           contentId: content.id,
           error: "This content has already been submitted to a publishing destination. Check its publishing results; use the dedicated recovery action only after confirming an unsuccessful post.",
@@ -219,20 +227,7 @@ export async function POST(request: Request) {
     }
 
     if (contentId) {
-      // This mutation happens only after the server reserved the destinations.
-      // Keep the actual payload in memory for the provider dispatch.
-      const { data: updated, error: updateError } = await db.from("content_items")
-        .update({ ...contentFields, status: "draft", published_at: null })
-        .eq("id", content.id).eq("brand_id", brandId)
-        .select("*").maybeSingle();
-      if (updateError || !updated) {
-        await createAdminClient().from("content_targets")
-          .update({ status: "failed", last_error: "Content could not be saved before dispatch; nothing was sent." })
-          .in("id", targetRows.map((target: { id: string }) => target.id)).eq("status", "publishing");
-        await reconcileContentPublishingState(content.id).catch(() => null);
-        return NextResponse.json({ error: "Content could not be saved. No social post was dispatched." }, { status: 500 });
-      }
-      content = updated;
+      content = { ...content, ...contentFields, status: "draft" };
     }
 
     const results: Array<{ targetId: string; accountId: string; platform: string; accountName: string; status: "published" | "failed" | "uncertain"; providerPostId?: string | null; error?: string }> = [];
@@ -308,27 +303,16 @@ export async function POST(request: Request) {
     const finalUpdate = {
       provider_post_ids: Object.fromEntries(results.filter(r => r.providerPostId).map(r => [r.accountId, r.providerPostId])),
     };
-    const { error: contentStatusError } = await db
+    const { error: adminStatusError } = await admin
       .from("content_items")
       .update(finalUpdate)
-      .eq("id", content.id);
-
-    // The post may already be published even if the user's RLS session cannot
-    // persist the final library status. Ownership was verified above, so use
-    // the service client only as a persistence fallback.
-    if (contentStatusError) {
-      const adminDb = createAdminClient();
-      const { error: adminStatusError } = await adminDb
-        .from("content_items")
-        .update(finalUpdate)
-        .eq("id", content.id)
-        .eq("brand_id", brandId);
-      if (adminStatusError) {
-        return NextResponse.json(
-          { contentId: content.id, published, failed, uncertain, results, libraryStatusError: adminStatusError.message },
-          { status: published > 0 ? 200 : 502 },
-        );
-      }
+      .eq("id", content.id)
+      .eq("brand_id", brandId);
+    if (adminStatusError) {
+      return NextResponse.json(
+        { contentId: content.id, published, failed, uncertain, results, libraryStatusError: adminStatusError.message },
+        { status: published > 0 ? 200 : 502 },
+      );
     }
 
     let aggregateStatus: string | null = null;

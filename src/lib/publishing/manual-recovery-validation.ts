@@ -1,16 +1,57 @@
 export type ManualPublishingResolution = "published" | "failed";
 
-const PROVIDER_DOMAINS: Record<string, string[]> = {
-  facebook: ["facebook.com", "www.facebook.com", "m.facebook.com"],
-  instagram: ["instagram.com", "www.instagram.com"],
-  linkedin: ["linkedin.com", "www.linkedin.com"],
-  x: ["x.com", "www.x.com", "twitter.com", "www.twitter.com"],
-  bluesky: ["bsky.app"],
-  threads: ["threads.net", "www.threads.net", "threads.com", "www.threads.com"],
-  tiktok: ["tiktok.com", "www.tiktok.com"],
-  youtube: ["youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"],
-  pinterest: ["pinterest.com", "www.pinterest.com", "pin.it"],
+type DomainRule = {
+  exact?: readonly string[];
+  rootOrSubdomain?: readonly string[];
 };
+
+const PROVIDER_HOST_RULES: Record<string, DomainRule> = {
+  facebook: { exact: ["fb.watch"], rootOrSubdomain: ["facebook.com"] },
+  instagram: { rootOrSubdomain: ["instagram.com"] },
+  linkedin: { rootOrSubdomain: ["linkedin.com"] },
+  x: { rootOrSubdomain: ["x.com", "twitter.com"] },
+  bluesky: { rootOrSubdomain: ["bsky.app"] },
+  threads: { rootOrSubdomain: ["threads.net", "threads.com"] },
+  tiktok: { rootOrSubdomain: ["tiktok.com"] },
+  youtube: { exact: ["youtu.be"], rootOrSubdomain: ["youtube.com"] },
+  pinterest: { exact: ["pin.it"], rootOrSubdomain: ["pinterest.com"] },
+};
+
+export function isAllowedProviderHost(platform: string, hostname: string): boolean {
+  const rule = PROVIDER_HOST_RULES[platform.trim().toLowerCase()];
+  if (!rule) return false;
+  const normalized = hostname.trim().toLowerCase().replace(/\.$/, "");
+  if (!normalized) return false;
+  if (rule.exact?.includes(normalized)) return true;
+  return Boolean(
+    rule.rootOrSubdomain?.some((root) => normalized === root || normalized.endsWith(`.${root}`)),
+  );
+}
+
+export function validateProviderPostUrl(platform: string, rawUrl: unknown): string | null {
+  if (typeof rawUrl !== "string") return null;
+  const value = rawUrl.trim();
+  if (!value || value.length > 2048 || /\s/.test(value)) return null;
+
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+
+  if (
+    url.protocol !== "https:" ||
+    url.username ||
+    url.password ||
+    url.port ||
+    !/^\/[^?#/\s]/.test(url.pathname) ||
+    !isAllowedProviderHost(platform, url.hostname)
+  ) {
+    return null;
+  }
+  return value;
+}
 
 export function validateManualPublishingResolution(input: {
   platform: string;
@@ -38,13 +79,9 @@ export function validateManualPublishingResolution(input: {
   if (!value || value.length > 2048) {
     return { valid: false, error: "Provide the direct link to the published post." };
   }
-  let url: URL;
-  try { url = new URL(value); }
-  catch { return { valid: false, error: "Provide a valid HTTPS link to the post." }; }
-  const allowed = PROVIDER_DOMAINS[input.platform] ?? [];
-  if (url.protocol !== "https:" || url.username || url.password || url.port ||
-      !allowed.includes(url.hostname.toLowerCase()) || !url.pathname || url.pathname === "/") {
+  const validated = validateProviderPostUrl(input.platform, value);
+  if (!validated) {
     return { valid: false, error: "The evidence link must be a direct HTTPS post URL on the selected social platform." };
   }
-  return { valid: true, explanation, evidenceUrl: value };
+  return { valid: true, explanation, evidenceUrl: validated };
 }

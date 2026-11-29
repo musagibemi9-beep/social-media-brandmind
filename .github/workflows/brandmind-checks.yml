@@ -33,11 +33,10 @@ jobs:
         run: npm test
       - name: Type-check application
         run: npx tsc --noEmit
-      - name: Lint intelligence engine
-        run: >-
-          npx eslint
-          src/lib/ai/decision-loop.ts
-          src/lib/ai/learning-events.ts
-          src/app/api/ai/decision/route.ts
-          src/app/dashboard/intelligence/page.tsx
-          src/app/dashboard/intelligence/intelligence-workbench.tsx
+      - name: Lint source code
+        run: npx eslint src --quiet
+      - name: Build production Next.js bundle
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: build-placeholder-key
+        run: npm run build

@@ -1,3 +1,5 @@
+import { validateProviderPostUrl } from "./manual-recovery-validation";
+
 export type ReceiptVisibilityState = "public_visible" | "provider_found" | "not_found" | "unverified";
 export type ReceiptCheck = {
   state: ReceiptVisibilityState;
@@ -47,23 +49,7 @@ export function acceptedPostLink(platform: string, providerPostId: string, provi
 }
 
 function validatedPermalink(raw: unknown, platform: string): string | null {
-  if(typeof raw!=="string")return null;
-  try {
-    const u=new URL(raw);
-    const domains:Record<string,string[]>={
-      facebook:["facebook.com","www.facebook.com","m.facebook.com"],
-      instagram:["instagram.com","www.instagram.com"],
-      linkedin:["linkedin.com","www.linkedin.com"],
-      bluesky:["bsky.app"],
-      x:["x.com","www.x.com","twitter.com","www.twitter.com"],
-      threads:["threads.net","www.threads.net","threads.com","www.threads.com"],
-      tiktok:["tiktok.com","www.tiktok.com"],
-      youtube:["youtube.com","www.youtube.com","m.youtube.com","youtu.be"],
-      pinterest:["pinterest.com","www.pinterest.com","pin.it"],
-    };
-    return u.protocol==="https:" && !u.username && !u.password &&
-      (domains[platform]??[]).includes(u.hostname.toLowerCase()) ? u.toString():null;
-  }catch {return null;}
+  return validateProviderPostUrl(platform, raw);
 }
 
 async function json(response: Response): Promise<Record<string,unknown>> {
