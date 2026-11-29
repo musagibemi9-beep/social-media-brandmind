@@ -5,7 +5,7 @@ import {decodeAdobeImage} from "@/lib/integrations/adobe-export";
 export type AdobeExpressConfig={clientId:string;appName:string};
 type PublishParams={asset?:unknown[];exportButtonId?:string};
 type Sdk={editor:{create:(doc:object,app:object,exports:object[])=>unknown}};
-type AdobeWindow=Window&{CCEverywhere?:{initialize:(host:object,config:object)=>Promise<Sdk>}};
+type AdobeWindow=Window&{CCEverywhere?:{initialize:(host:object,config?:object)=>Promise<Sdk>}};
 const SDK_URL="https://cc-embed.adobe.com/sdk/v4/CCEverywhere.js";
 let initializing:Promise<Sdk>|null=null;
 let initializedKey="";
