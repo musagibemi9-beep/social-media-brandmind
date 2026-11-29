@@ -4,12 +4,15 @@ import MediaSourceIcon from "./media-source-icon";
 import {decodeAdobeImage} from "@/lib/integrations/adobe-export";
 export type AdobeExpressConfig={clientId:string;appName:string};
 type PublishParams={asset?:unknown[];exportButtonId?:string};
-type Sdk={editor:{create:(doc:object,app:object,exports:object[])=>unknown}};
+type Sdk={editor:{create:(doc:object,app:object,exports:object[],container?:object)=>unknown}};
 type AdobeWindow=Window&{CCEverywhere?:{initialize:(host:object,config?:object)=>Promise<Sdk>}};
 const SDK_URL="https://cc-embed.adobe.com/sdk/v4/CCEverywhere.js";
 let initializing:Promise<Sdk>|null=null;
 let initializedKey="";
 let activeSession=false;
+let reloadRequired=false;
+let sdkStage="SDK script";
+function timed<T>(promise:Promise<T>,ms:number,code:string):Promise<T>{return new Promise((resolve,reject)=>{const timer=window.setTimeout(()=>reject({code}),ms);promise.then(value=>{clearTimeout(timer);resolve(value);},error=>{clearTimeout(timer);reject(error);});});}
 function diagnostic(error:unknown,stage:string){
  const e=error&&typeof error==="object"?error as Record<string,unknown>:{};
  const knownCodes=/\b(?:INVALID_PARAMETERS|INVALID_PUBLISH_FILE_TYPE|INVALID_DOWNLOAD_ALL_EXPORT_OPTION|TARGET_LOAD_TIMED_OUT|TARGET_LOAD_ERROR|TARGET_LOAD_FAILED|ACTION_LAUNCH_ERROR|WORKFLOW_ALREADY_IN_PROGRESS|SDK_NOT_INITIALIZED|SDK_INITIALIZATION_IN_PROGRESS|INVALID_SIZE_VALUE|INVALID_ASPECT_RATIO_VALUE)\b/;
@@ -18,17 +21,19 @@ function diagnostic(error:unknown,stage:string){
  return "Adobe Express "+stage+" failed. "+(code?"SDK code: "+code+". ":numeric?"HTTP "+numeric+". ":"No SDK error code returned. ")+"Check Adobe development access and the authorized domain.";
 }
 function loadSDK(config:AdobeExpressConfig):Promise<Sdk>{
+ if(reloadRequired)return Promise.reject({code:"RELOAD_REQUIRED"});
  if(initializing){if(initializedKey!==config.clientId)return Promise.reject(Error("Reload the page to open Adobe Express."));return initializing;}
- initializedKey=config.clientId;
+ initializedKey=config.clientId;sdkStage="SDK script";
  initializing=(async()=>{
   const w=window as AdobeWindow;
   if(!w.CCEverywhere)await new Promise<void>((resolve,reject)=>{
-   const script=document.createElement("script");script.src=SDK_URL;script.type="module";script.async=true;
-   const timeout=window.setTimeout(()=>{script.remove();reject(Error("Adobe Express could not load. Check your internet connection."));},25000);
-   script.onload=()=>{clearTimeout(timeout);resolve();};script.onerror=()=>{clearTimeout(timeout);script.remove();reject(Error("Adobe Express SDK could not load."));};document.head.appendChild(script);
+   const script=document.createElement("script");script.src=SDK_URL;script.async=true;
+   const timeout=window.setTimeout(()=>{script.remove();reloadRequired=true;reject({code:"SDK_SCRIPT_TIMEOUT"});},25000);
+   script.onload=()=>{clearTimeout(timeout);resolve();};script.onerror=()=>{clearTimeout(timeout);script.remove();reject({code:"SDK_SCRIPT_LOAD_FAILED"});};document.head.appendChild(script);
   });
-  if(!w.CCEverywhere)throw Error("Adobe Express SDK unavailable.");
-  const sdk=await w.CCEverywhere.initialize({clientId:config.clientId,appName:config.appName,appVersion:{major:1,minor:0},platformCategory:"web"});
+  if(!w.CCEverywhere)throw {code:"SDK_GLOBAL_MISSING"};
+  sdkStage="SDK initialization";
+  const sdk=await timed(w.CCEverywhere.initialize({clientId:config.clientId,appName:config.appName,appVersion:{major:1,minor:0},platformCategory:"web"},{loginMode:"delayed"}),30000,"SDK_INITIALIZATION_TIMEOUT").catch(error=>{reloadRequired=true;throw error;});
   if(typeof sdk?.editor?.create!=="function")throw Error("Adobe Express editor is unavailable.");
   return sdk;
  })().catch(error=>{initializing=null;initializedKey="";throw error;});
@@ -42,18 +47,22 @@ export default function AdobeExpressPicker({config,maxBytes,onFile,disabled=fals
  useEffect(()=>{if(!file){setPreview("");return;}const url=URL.createObjectURL(file);setPreview(url);return()=>URL.revokeObjectURL(url);},[file]);
  async function openEditor(){
   if(running.current||activeSession||latest.current.disabled)return;
+  if(reloadRequired){setStatus("Refresh this page before opening Adobe Express again.");return;}
   running.current=true;activeSession=true;const id=++session.current;
-  setBusy(true);setStatus("Opening Adobe Express…");
+  setBusy(true);setStatus("Loading Adobe SDK…");
   const valid=()=>mounted.current&&session.current===id;
-  let finished=false;
-  const finish=(message:string)=>{if(finished)return;finished=true;activeSession=false;running.current=false;if(valid()){setBusy(false);setStatus(message);}};
+  let finished=false;let launchTimer:number|undefined;
+  const finish=(message:string)=>{if(finished)return;finished=true;if(launchTimer!==undefined)clearTimeout(launchTimer);activeSession=false;running.current=false;if(valid()){setBusy(false);setStatus(message);}};
   try{
    const sdk=await loadSDK(config);
    if(!valid()){finish("");return;}
+   setStatus("SDK ready. Starting Adobe editor…");
    const callbacks={
-    onLoad:()=>{if(valid())setStatus("");},
+    onLoadInit:()=>{if(valid()&&!finished)setStatus("Adobe editor loading…");},
+    onLoadStart:()=>{if(valid()&&!finished)setStatus("Waiting for Adobe editor…");},
+    onLoad:()=>{if(launchTimer!==undefined)clearTimeout(launchTimer);if(valid()&&!finished)setStatus("Adobe editor opened.");},
     onCancel:()=>finish("Editor closed."),
-    onError:(error:unknown)=>finish(diagnostic(error,"editor")),
+    onError:(error:unknown)=>{reloadRequired=true;finish(diagnostic(error,"editor")+" Refresh before trying again.");},
     onPublish:async(_intent:unknown,params:PublishParams):Promise<{status:"SUCCESS"|"DENIED"}>=>{
      if(finished||!valid()||latest.current.disabled||params.exportButtonId!=="return-image")return {status:"DENIED"};
      try{
@@ -67,8 +76,9 @@ export default function AdobeExpressPicker({config,maxBytes,onFile,disabled=fals
      }catch(error){if(valid())setStatus(error instanceof Error?error.message:"Adobe export could not be read.");return {status:"DENIED"};}
     }
    };
-   await Promise.resolve(sdk.editor.create({canvasSize:{width:1080,height:1080,unit:"px"}},{callbacks,multiPage:false,allowedFileTypes:["image/png"]},[{id:"download",label:"Download",action:{target:"download"},style:{uiType:"button"}},{id:"return-image",label:"Return to ARSTARCOM",action:{target:"publish",publishFileType:"image/png",outputType:"base64",closeTargetOnExport:true,enableByDefault:true},style:{uiType:"button"}}]));
-  }catch(error){finish(diagnostic(error,"launch"));}
+   launchTimer=window.setTimeout(()=>{reloadRequired=true;finish("Adobe editor did not finish loading (TARGET_LOAD_TIMED_OUT). Refresh the page and check Adobe access or browser hardware acceleration.");},65000);
+   await Promise.resolve(sdk.editor.create({canvasSize:{width:1080,height:1080,unit:"px"}},{callbacks,allowedFileTypes:["image/png"]},[{id:"download",label:"Download",action:{target:"download"},style:{uiType:"button"}},{id:"return-image",label:"Return to ARSTARCOM",action:{target:"publish"},style:{uiType:"button"}}],{loadTimeout:60000}));
+  }catch(error){finish(diagnostic(error,sdkStage)+(reloadRequired?" Refresh before trying again.":""));}
  }
  async function attach(){
   if(!file||latest.current.disabled||busy)return;setBusy(true);
