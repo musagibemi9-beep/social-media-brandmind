@@ -2,7 +2,7 @@
 import Link from "next/link";
 import {useEffect,useState} from "react";
 type State="checking"|"connected"|"disconnected"|"unavailable";
-export default function DriveConnection({brandId,provider="drive"}:{brandId:string;provider?:"drive"|"onedrive"}){
+export default function DriveConnection({brandId,provider="drive"}:{brandId:string;provider?:"drive"|"onedrive"|"canva"}){
  const [state,setState]=useState<State>("checking");
  const [message,setMessage]=useState("");
  const [busy,setBusy]=useState(false);
@@ -23,7 +23,7 @@ export default function DriveConnection({brandId,provider="drive"}:{brandId:stri
  const button="inline-flex min-h-9 items-center rounded-md px-3 py-2 text-xs font-semibold";
  return <div className="space-y-2">
  <p role="status" className={"text-xs font-medium "+(state==="connected"?"text-green-600":"")}>{state==="connected"?"Connected":state==="disconnected"?"Not connected":state==="checking"?"Checking connection…":"Connection unavailable"}</p>
- {state==="connected"?<div className="flex flex-wrap items-center gap-2"><Link className={button+" bg-[#0F52BA] text-white"} href={"/dashboard/content-studio?"+new URLSearchParams({brandId,importProvider:provider,openPicker:"1"}).toString()}>Choose files</Link><button type="button" disabled={busy} className={button+" border"} onClick={()=>{setBusy(true);setMessage("");void request("disconnect").then(()=>{setState("disconnected");setMessage("Account disconnected.");}).catch(e=>setMessage(e instanceof Error?e.message:"Could not disconnect.")).finally(()=>setBusy(false));}}>Disconnect</button></div>:state==="disconnected"?<a className={button+" bg-[#0F52BA] text-white"} href={href}>Connect</a>:state==="unavailable"?<button type="button" className={button+" border"} onClick={()=>{setState("checking");setRefresh(n=>n+1);}}>Retry</button>:null}
+ {state==="connected"?<div className="flex flex-wrap items-center gap-2"><Link className={button+" bg-[#0F52BA] text-white"} href={"/dashboard/content-studio?"+new URLSearchParams({brandId,importProvider:provider,openPicker:"1"}).toString()}>{provider==="canva"?"Choose designs":"Choose files"}</Link><button type="button" disabled={busy} className={button+" border"} onClick={()=>{setBusy(true);setMessage("");void request("disconnect").then(()=>{setState("disconnected");setMessage("Account disconnected.");}).catch(e=>setMessage(e instanceof Error?e.message:"Could not disconnect.")).finally(()=>setBusy(false));}}>Disconnect</button></div>:state==="disconnected"?<a className={button+" bg-[#0F52BA] text-white"} href={href}>Connect</a>:state==="unavailable"?<button type="button" className={button+" border"} onClick={()=>{setState("checking");setRefresh(n=>n+1);}}>Retry</button>:null}
  {message&&<p role="status" className="text-xs">{message}</p>}
  </div>;
 }
