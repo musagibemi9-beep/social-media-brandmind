@@ -11,7 +11,7 @@ import {listMyWorkspacesAndBrands,getActiveWorkspace} from "@/lib/workspaces/wor
 const supported=new Set<string>(["drive","dropbox","onedrive"]);
 const descriptions:Record<string,string>={drive:"Select media from Drive",dropbox:"Choose individual cloud files",onedrive:"Browse authorized files",sharepoint:"Team document libraries",box:"Cloud files and media",icloud:"Manual file transfer",canva:"Design exports",adobe:"Creative asset exports"};
 
-export default async function IntegrationsPage({searchParams}:{searchParams:Promise<{brandId?:string;q?:string;category?:string;driveStatus?:string}>}){
+export default async function IntegrationsPage({searchParams}:{searchParams:Promise<{brandId?:string;q?:string;category?:string;driveStatus?:string;oneDriveStatus?:string}>}){
  const params=await searchParams;
  const workspaces=await listMyWorkspacesAndBrands();
  const active=await getActiveWorkspace(workspaces);
@@ -19,7 +19,8 @@ export default async function IntegrationsPage({searchParams}:{searchParams:Prom
  const selected=params.brandId?brands.find(b=>b.id===params.brandId):active?.brands.find(b=>b.status!=="archived");
  const selectedWorkspace=workspaces.find(w=>w.brands.some(b=>b.id===selected?.id));
  const drive=drivePickerConfig(selectedWorkspace?.id);
- const ready:Record<string,boolean>={drive:Boolean(drive),dropbox:Boolean(dropboxPickerConfig(selectedWorkspace?.id)),onedrive:Boolean(oneDrivePickerConfig(selectedWorkspace?.id))};
+ const oneDrive=oneDrivePickerConfig(selectedWorkspace?.id);
+ const ready:Record<string,boolean>={drive:Boolean(drive),dropbox:Boolean(dropboxPickerConfig(selectedWorkspace?.id)),onedrive:Boolean(oneDrive)};
  const driveMessages:Record<string,string>={connected:"Google Drive connected.",authorization_expired:"The authorization session expired. Start the connection again.",not_authorized:"This account or brand is not authorized for the Drive pilot.",setup_required:"Google Drive connection is temporarily unavailable.",cancelled:"Drive authorization was cancelled.",authorization_failed:"Google authorization could not complete. Try connecting again.",scope_mismatch:"Google returned permissions outside the selected-file scope. The connection was not saved.",no_refresh_token:"Google did not issue a renewable authorization. Reconnect and grant consent.",storage_failed:"The authorization could not be stored."};
  const accountsHref=selected?"/dashboard/brands/"+encodeURIComponent(selected.id)+"/social-accounts":"/dashboard/brands?setup=1";
  const crmHref=(path:string)=>path+(selected?"?brand="+encodeURIComponent(selected.id):"");
@@ -39,6 +40,7 @@ export default async function IntegrationsPage({searchParams}:{searchParams:Prom
  ];
  return <main className="ar-workspace-directory ar-integrations-v2" style={{maxWidth:1200}}>
   <header className="ar-directory-heading"><div><h1>Integrations</h1><p>Manage app connections and creative imports.</p></div><Link href="/dashboard/tools" aria-label="All tools">All tools</Link></header>
+  {params.oneDriveStatus&&<p role="status" className="rounded-md border p-3 text-sm" style={border}>{params.oneDriveStatus==="connected"?"OneDrive connected.":params.oneDriveStatus==="cancelled"?"OneDrive authorization cancelled.":"OneDrive could not connect. Try again."}</p>}
   {params.driveStatus&&driveMessages[params.driveStatus]&&<p role="status" className="rounded-md border p-3 text-sm" style={border}>{driveMessages[params.driveStatus]}</p>}
   <section className="ar-integration-icon-section" aria-labelledby="connect-title">
    <div className="ar-integration-section-head"><h2 id="connect-title">Your connection tools</h2></div>
@@ -53,7 +55,7 @@ export default async function IntegrationsPage({searchParams}:{searchParams:Prom
    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{shown.map(p=>{
     const available=Boolean(ready[p.key]&&selected);
     const status=available?"Available":supported.has(p.key)?selected?"Unavailable":"Choose a brand":p.key==="icloud"?"Manual import":"Coming soon";
-    return <article key={p.key} className={card} style={border}><div className="flex items-start gap-3"><MediaSourceIcon name={p.key} size={28}/><div className="min-w-0 flex-1"><h3 className="text-sm font-semibold" style={ink}>{p.name}</h3><p className="mt-1 text-xs" style={muted}>{descriptions[p.key]}</p></div></div>{p.key==="drive"&&available&&selected?(drive?.persistent?<DriveConnection key={selected.id} brandId={selected.id}/>:<><p className="text-xs" style={muted}>Saved connection unavailable</p><Link className={action} style={border} href={"/dashboard/content-studio?"+new URLSearchParams({brandId:selected.id,importProvider:"drive"}).toString()}>Choose files (temporary session)</Link></>):<><p className="text-xs font-medium" style={ink}>{status}</p>{available&&selected?<Link className={action+" bg-[#0F52BA] text-white"} href={"/dashboard/content-studio?"+new URLSearchParams({brandId:selected.id,importProvider:p.key}).toString()}>Choose files</Link>:!selected?<Link className={action} style={border} href="/dashboard/brands">Choose brand</Link>:<Link className={action} style={border} href={"/dashboard/content-studio?brandId="+encodeURIComponent(selected.id)}>Upload manually</Link>}</>}
+    return <article key={p.key} className={card} style={border}><div className="flex items-start gap-3"><MediaSourceIcon name={p.key} size={28}/><div className="min-w-0 flex-1"><h3 className="text-sm font-semibold" style={ink}>{p.name}</h3><p className="mt-1 text-xs" style={muted}>{descriptions[p.key]}</p></div></div>{p.key==="onedrive"&&available&&selected&&oneDrive?.persistent?<DriveConnection key={"onedrive-"+selected.id} brandId={selected.id} provider="onedrive"/>:p.key==="drive"&&available&&selected?(drive?.persistent?<DriveConnection key={selected.id} brandId={selected.id}/>:<><p className="text-xs" style={muted}>Saved connection unavailable</p><Link className={action} style={border} href={"/dashboard/content-studio?"+new URLSearchParams({brandId:selected.id,importProvider:"drive"}).toString()}>Choose files (temporary session)</Link></>):<><p className="text-xs font-medium" style={ink}>{status}</p>{available&&selected?<Link className={action+" bg-[#0F52BA] text-white"} href={"/dashboard/content-studio?"+new URLSearchParams({brandId:selected.id,importProvider:p.key}).toString()}>Choose files</Link>:!selected?<Link className={action} style={border} href="/dashboard/brands">Choose brand</Link>:<Link className={action} style={border} href={"/dashboard/content-studio?brandId="+encodeURIComponent(selected.id)}>Upload manually</Link>}</>}
     </article>;
    })}</div>
    {!shown.length&&<p className="py-5 text-sm" role="status" style={muted}>No matching apps. Try a different search or category.</p>}
