@@ -4,6 +4,7 @@ import {
   computeEffectiveFeatureFlags,
   computeEffectiveLimit,
   DEFAULT_FREE_PLAN,
+  evaluateWorkspaceStorageAllowance,
   filterActiveExtensions,
   resolveEffectivePlanKey,
   resolveWorkspacePlanLabel,
@@ -177,26 +178,38 @@ export async function consumeWorkspaceAiAction(
 export async function checkWorkspaceStorageAllowance(
   workspaceId: string,
   incomingBytes: number,
-): Promise<{ ok: true } | { ok: false; message: string }> {
+): Promise<{ ok: true } | { ok: false; status: 413 | 503; reason: "limit_reached" | "accounting_unavailable"; message: string }> {
   try {
     const admin = createAdminClient();
     const [limitRes, bytesRes] = await Promise.all([
       admin.rpc("arstar_plan_limit", { p_workspace_id: workspaceId, p_metric: "storage_mb" }),
       admin.rpc("arstar_workspace_storage_bytes", { p_workspace_id: workspaceId }),
     ]);
-    if (limitRes.error || bytesRes.error) return { ok: true };
-    const limitMb = typeof limitRes.data === "number" ? limitRes.data : null;
-    if (limitMb === null) return { ok: true };
-    const usedBytes = typeof bytesRes.data === "number" && Number.isFinite(bytesRes.data) ? bytesRes.data : 0;
-    const maxBytes = limitMb * 1024 * 1024;
-    if (usedBytes + incomingBytes > maxBytes) {
-      return {
-        ok: false,
-        message: `Workspace storage allowance (${limitMb} MB) reached. Remove unused media or add storage capacity in Usage & extensions.`,
-      };
-    }
-    return { ok: true };
+
+    const limitMb = !limitRes.error && typeof limitRes.data === "number" && Number.isFinite(limitRes.data)
+      ? limitRes.data
+      : null;
+    const limitAvailable = !limitRes.error && (limitRes.data === null || limitMb !== null);
+
+    const usedBytes = !bytesRes.error && typeof bytesRes.data === "number" && Number.isFinite(bytesRes.data) && bytesRes.data >= 0
+      ? bytesRes.data
+      : null;
+    const usedAvailable = !bytesRes.error && usedBytes !== null;
+
+    return evaluateWorkspaceStorageAllowance({
+      limitMb,
+      limitAvailable,
+      usedBytes,
+      usedAvailable,
+      incomingBytes,
+    });
   } catch {
-    return { ok: true };
+    return evaluateWorkspaceStorageAllowance({
+      limitMb: null,
+      limitAvailable: false,
+      usedBytes: null,
+      usedAvailable: false,
+      incomingBytes,
+    });
   }
 }

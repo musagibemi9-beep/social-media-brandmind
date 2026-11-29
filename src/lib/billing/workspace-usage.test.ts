@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   computeEffectiveFeatureFlags,
   computeEffectiveLimit,
+  evaluateWorkspaceStorageAllowance,
   filterActiveExtensions,
   resolveEffectivePlanKey,
   resolveWorkspacePlanLabel,
@@ -78,5 +79,47 @@ describe("workspace usage & sustainable entitlement resolution", () => {
     const flags = computeEffectiveFeatureFlags({ manual_core: true, crm: false }, active);
     expect(flags.crm).toBe(true);
     expect(flags.manual_core).toBe(true);
+  });
+
+  it("fails storage allowance safely (503) rather than defaulting unavailable accounting to zero", () => {
+    expect(
+      evaluateWorkspaceStorageAllowance({
+        limitMb: 100,
+        limitAvailable: true,
+        usedBytes: null,
+        usedAvailable: false,
+        incomingBytes: 1024,
+      }),
+    ).toMatchObject({ ok: false, status: 503, reason: "accounting_unavailable" });
+
+    expect(
+      evaluateWorkspaceStorageAllowance({
+        limitMb: null,
+        limitAvailable: false,
+        usedBytes: 0,
+        usedAvailable: true,
+        incomingBytes: 1024,
+      }),
+    ).toMatchObject({ ok: false, status: 503, reason: "accounting_unavailable" });
+
+    expect(
+      evaluateWorkspaceStorageAllowance({
+        limitMb: 1,
+        limitAvailable: true,
+        usedBytes: 900_000,
+        usedAvailable: true,
+        incomingBytes: 200_000,
+      }),
+    ).toMatchObject({ ok: false, status: 413, reason: "limit_reached" });
+
+    expect(
+      evaluateWorkspaceStorageAllowance({
+        limitMb: null,
+        limitAvailable: true,
+        usedBytes: null,
+        usedAvailable: false,
+        incomingBytes: 5_000_000,
+      }),
+    ).toEqual({ ok: true });
   });
 });

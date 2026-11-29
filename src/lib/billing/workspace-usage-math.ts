@@ -154,3 +154,50 @@ export function computeEffectiveFeatureFlags(
   for (const key of keys) out[key] = true;
   return out;
 }
+
+export function evaluateWorkspaceStorageAllowance(input: {
+  limitMb: number | null;
+  limitAvailable: boolean;
+  usedBytes: number | null;
+  usedAvailable: boolean;
+  incomingBytes: number;
+}): { ok: true } | { ok: false; status: 413 | 503; reason: "limit_reached" | "accounting_unavailable"; message: string } {
+  if (!input.limitAvailable) {
+    return {
+      ok: false,
+      status: 503,
+      reason: "accounting_unavailable",
+      message: "Workspace storage quota verification is temporarily unavailable. Upload paused safely.",
+    };
+  }
+  if (input.limitMb === null) {
+    return { ok: true };
+  }
+  if (!input.usedAvailable || input.usedBytes === null || !Number.isFinite(input.usedBytes) || input.usedBytes < 0) {
+    return {
+      ok: false,
+      status: 503,
+      reason: "accounting_unavailable",
+      message: "Workspace storage accounting is temporarily unavailable. Upload paused to avoid exceeding quota unverified.",
+    };
+  }
+  if (!Number.isFinite(input.incomingBytes) || input.incomingBytes < 0) {
+    return {
+      ok: false,
+      status: 503,
+      reason: "accounting_unavailable",
+      message: "Invalid upload byte count.",
+    };
+  }
+  const maxBytes = input.limitMb * 1024 * 1024;
+  if (input.usedBytes + input.incomingBytes > maxBytes) {
+    return {
+      ok: false,
+      status: 413,
+      reason: "limit_reached",
+      message: `Workspace storage allowance (${input.limitMb} MB) reached. Remove unused media or add storage capacity in Usage & extensions.`,
+    };
+  }
+  return { ok: true };
+}
+

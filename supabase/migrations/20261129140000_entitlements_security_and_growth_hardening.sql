@@ -9,16 +9,34 @@
 -- 1. Function privilege hardening (revoke implicit PUBLIC EXECUTE grants)
 revoke all on function public.arstar_assert_entitlement(uuid, text, integer) from public, anon, authenticated;
 revoke all on function public.arstar_consume(uuid, text, integer) from public, anon, authenticated;
-revoke all on function public.arstar_usage_increment(uuid, text, date, integer) from public, anon, authenticated;
-revoke all on function public.brandmind_flag_stale_publishing(interval) from public, anon, authenticated;
-revoke all on function public.brandmind_guard_brand_slots() from public, anon, authenticated;
-revoke all on function public.set_brand_identity_updated_at() from public, anon, authenticated;
-revoke all on function public.set_content_items_updated_at() from public, anon, authenticated;
+do $$
+declare
+  v_sig text;
+begin
+  foreach v_sig in array array[
+    'public.arstar_usage_increment(uuid, text, date, integer)',
+    'public.brandmind_flag_stale_publishing(interval)',
+    'public.brandmind_guard_brand_slots()',
+    'public.set_brand_identity_updated_at()',
+    'public.set_content_items_updated_at()'
+  ] loop
+    if to_regprocedure(v_sig) is not null then
+      execute format('revoke all on function %s from public, anon, authenticated', v_sig);
+    end if;
+  end loop;
+end $$;
 
 grant execute on function public.arstar_assert_entitlement(uuid, text, integer) to service_role;
 grant execute on function public.arstar_consume(uuid, text, integer) to service_role;
-grant execute on function public.arstar_usage_increment(uuid, text, date, integer) to service_role;
-grant execute on function public.brandmind_flag_stale_publishing(interval) to service_role;
+do $$
+begin
+  if to_regprocedure('public.arstar_usage_increment(uuid, text, date, integer)') is not null then
+    grant execute on function public.arstar_usage_increment(uuid, text, date, integer) to service_role;
+  end if;
+  if to_regprocedure('public.brandmind_flag_stale_publishing(interval)') is not null then
+    grant execute on function public.brandmind_flag_stale_publishing(interval) to service_role;
+  end if;
+end $$;
 
 -- 2. Unified plan & extension-grant resolution
 create or replace function public.arstar_plan_for(p_workspace_id uuid)
@@ -164,6 +182,9 @@ declare
 begin
   v_plan := public.arstar_plan_for(p_workspace_id);
   v_flag := coalesce((v_plan.feature_flags ->> p_feature), 'false')::boolean;
+  if not v_flag and p_feature = 'analytics' then
+    v_flag := coalesce((v_plan.feature_flags ->> 'free_insights'), 'false')::boolean;
+  end if;
   if v_flag then
     return true;
   end if;
@@ -395,6 +416,10 @@ create policy arstar_brand_kit_owner on public.arstar_brand_kit_pages
     )
   );
 
+drop policy if exists arstar_brand_kit_public_read on public.arstar_brand_kit_pages;
+create policy arstar_brand_kit_public_read on public.arstar_brand_kit_pages
+  for select to anon, authenticated using (is_public = true);
+
 drop policy if exists arstar_link_pages_owner on public.arstar_link_pages;
 create policy arstar_link_pages_owner on public.arstar_link_pages
   for all to authenticated
@@ -414,6 +439,10 @@ create policy arstar_link_pages_owner on public.arstar_link_pages
         and b.status <> 'archived'
     )
   );
+
+drop policy if exists arstar_link_pages_public_read on public.arstar_link_pages;
+create policy arstar_link_pages_public_read on public.arstar_link_pages
+  for select to anon, authenticated using (is_public = true);
 
 drop policy if exists arstar_competitors_member on public.arstar_competitors;
 create policy arstar_competitors_member on public.arstar_competitors
@@ -484,29 +513,120 @@ create policy bm_wa_conversation_state_update on public.brandmind_whatsapp_conve
     )
   );
 
--- 6. Atomic workflow & growth loop RPCs
-create or replace function public.arstar_increment_public_page_view(p_kind text, p_slug text)
-returns void
+-- 6. Atomic workflow & growth loop RPCs (with abuse-protected public page view counter)
+create table if not exists public.arstar_public_view_dedup (
+  kind text not null check (kind in ('link', 'brand_kit')),
+  slug text not null,
+  visitor_hash text not null,
+  window_start timestamptz not null,
+  created_at timestamptz not null default now(),
+  primary key (kind, slug, visitor_hash, window_start)
+);
+
+create index if not exists arstar_public_view_dedup_window_idx
+  on public.arstar_public_view_dedup (window_start);
+
+alter table public.arstar_public_view_dedup enable row level security;
+revoke all on table public.arstar_public_view_dedup from public, anon, authenticated;
+grant select, insert, delete on table public.arstar_public_view_dedup to service_role;
+
+create table if not exists public.arstar_public_view_rate (
+  kind text not null check (kind in ('link', 'brand_kit')),
+  slug text not null,
+  minute_bucket timestamptz not null,
+  hits integer not null default 0,
+  primary key (kind, slug, minute_bucket)
+);
+
+create index if not exists arstar_public_view_rate_bucket_idx
+  on public.arstar_public_view_rate (minute_bucket);
+
+alter table public.arstar_public_view_rate enable row level security;
+revoke all on table public.arstar_public_view_rate from public, anon, authenticated;
+grant select, insert, update, delete on table public.arstar_public_view_rate to service_role;
+
+drop function if exists public.arstar_increment_public_page_view(text, text);
+drop function if exists public.arstar_increment_public_page_view(text, text, text);
+
+create or replace function public.arstar_increment_public_page_view(
+  p_kind text,
+  p_slug text,
+  p_visitor_hash text default null
+)
+returns boolean
 language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  v_slug text := btrim(coalesce(p_slug, ''));
+  v_visitor text := btrim(coalesce(p_visitor_hash, ''));
+  v_now timestamptz := now();
+  v_hour_bucket timestamptz := date_trunc('hour', v_now);
+  v_minute_bucket timestamptz := date_trunc('minute', v_now);
+  v_is_public boolean := false;
+  v_hits integer := 0;
+  v_inserted integer := 0;
 begin
-  if p_slug is null or btrim(p_slug) = '' then return; end if;
+  if p_kind not in ('link', 'brand_kit') or v_slug = '' or char_length(v_visitor) < 16 or char_length(v_visitor) > 128 then
+    return false;
+  end if;
+
+  if p_kind = 'link' then
+    select exists(
+      select 1 from public.arstar_link_pages lp where lp.slug = v_slug and lp.is_public = true
+    ) into v_is_public;
+  else
+    select exists(
+      select 1 from public.arstar_brand_kit_pages kp where kp.slug = v_slug and kp.is_public = true
+    ) into v_is_public;
+  end if;
+
+  if not v_is_public then
+    return false;
+  end if;
+
+  -- Clean stale guard rows older than 48 hours incrementally without unbounded growth.
+  delete from public.arstar_public_view_dedup where window_start < v_now - interval '2 days';
+  delete from public.arstar_public_view_rate where minute_bucket < v_now - interval '2 days';
+
+  -- Hard cap at 60 unique view increments per slug per minute.
+  insert into public.arstar_public_view_rate (kind, slug, minute_bucket, hits)
+  values (p_kind, v_slug, v_minute_bucket, 1)
+  on conflict (kind, slug, minute_bucket)
+    do update set hits = public.arstar_public_view_rate.hits + 1
+  returning hits into v_hits;
+
+  if v_hits > 60 then
+    return false;
+  end if;
+
+  -- Deduplicate identical visitor fingerprints within the same hourly bucket.
+  insert into public.arstar_public_view_dedup (kind, slug, visitor_hash, window_start)
+  values (p_kind, v_slug, v_visitor, v_hour_bucket)
+  on conflict (kind, slug, visitor_hash, window_start) do nothing;
+
+  get diagnostics v_inserted = row_count;
+  if v_inserted = 0 then
+    return false;
+  end if;
+
   if p_kind = 'link' then
     update public.arstar_link_pages
        set views = views + 1
-     where slug = p_slug and is_public = true;
-  elsif p_kind = 'brand_kit' then
+     where slug = v_slug and is_public = true;
+  else
     update public.arstar_brand_kit_pages
        set views = views + 1
-     where slug = p_slug and is_public = true;
+     where slug = v_slug and is_public = true;
   end if;
+
+  return true;
 end;
 $$;
 
-revoke all on function public.arstar_increment_public_page_view(text, text) from public;
-grant execute on function public.arstar_increment_public_page_view(text, text) to anon, authenticated, service_role;
+revoke all on function public.arstar_increment_public_page_view(text, text, text) from public, anon, authenticated;
+grant execute on function public.arstar_increment_public_page_view(text, text, text) to service_role;
 
 create or replace function public.arstar_convert_whatsapp_to_lead(
   p_brand uuid,
@@ -525,17 +645,18 @@ declare
   v_existing_lead uuid;
   v_name text;
 begin
-  if (select auth.role()) = 'authenticated' and (select auth.uid()) is distinct from p_user then
-    raise exception 'Actor mismatch.' using errcode = '42501';
-  end if;
-
-  if not exists (
-    select 1 from public.brands b
-    where b.id = p_brand
-      and b.status <> 'archived'
-      and public.is_workspace_member(b.workspace_id)
-  ) and (select auth.role()) is distinct from 'service_role' then
-    raise exception 'Brand not authorized or archived.' using errcode = '42501';
+  if (select auth.role()) = 'authenticated' then
+    if (select auth.uid()) is distinct from p_user then
+      raise exception 'Actor mismatch.' using errcode = '42501';
+    end if;
+    if not exists (
+      select 1 from public.brands b
+      where b.id = p_brand
+        and b.status <> 'archived'
+        and public.is_workspace_member(b.workspace_id)
+    ) then
+      raise exception 'Brand not authorized or archived.' using errcode = '42501';
+    end if;
   end if;
 
   if not exists (
@@ -661,33 +782,139 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_bytes bigint := 0;
+  v_bytes bigint;
 begin
   if (select auth.role()) = 'authenticated'
      and not public.is_workspace_member(p_workspace_id) then
     raise exception 'Not authorized for workspace.' using errcode = '42501';
   end if;
 
-  begin
-    select coalesce(sum((o.metadata ->> 'size')::bigint), 0)
-      into v_bytes
-    from storage.objects o
-    where o.bucket_id in ('brandmind-media', 'arstar-media-staging')
-      and (
-        (storage.foldername(o.name))[1] = p_workspace_id::text
-        or exists (
-          select 1 from public.brands b
-          where b.workspace_id = p_workspace_id
-            and b.id::text = (storage.foldername(o.name))[1]
-        )
-      );
-  exception when insufficient_privilege or undefined_table then
-    v_bytes := 0;
-  end;
+  if to_regclass('storage.objects') is null then
+    raise exception 'STORAGE_ACCOUNTING_UNAVAILABLE: storage.objects table is unavailable.' using errcode = 'P0001';
+  end if;
 
-  return coalesce(v_bytes, 0);
+  select coalesce(
+    sum(
+      case
+        when (o.metadata ->> 'size') ~ '^[0-9]+$' then (o.metadata ->> 'size')::bigint
+        else 0::bigint
+      end
+    ),
+    0::bigint
+  )
+    into v_bytes
+  from storage.objects o
+  where o.bucket_id in ('brandmind-media', 'arstar-media-staging')
+    and (
+      (storage.foldername(o.name))[1] = p_workspace_id::text
+      or exists (
+        select 1 from public.brands b
+        where b.workspace_id = p_workspace_id
+          and b.id::text = (storage.foldername(o.name))[1]
+      )
+    );
+
+  return coalesce(v_bytes, 0::bigint);
 end;
 $$;
 
 revoke all on function public.arstar_workspace_storage_bytes(uuid) from public, anon;
 grant execute on function public.arstar_workspace_storage_bytes(uuid) to authenticated, service_role;
+
+-- 7. Explicit least-privilege table/view grants (matches both live Supabase & clean fresh DBs)
+-- Revoke all anon access to internal/tenant tables & views
+do $$
+declare
+  t text;
+begin
+  foreach t in array array[
+    'public.arstar_ideas',
+    'public.arstar_competitors',
+    'public.arstar_competitor_snapshots',
+    'public.arstar_reseller_orgs',
+    'public.arstar_usage_counters',
+    'public.arstar_extension_grants',
+    'public.arstar_publication_usage',
+    'public.arstar_publishing_review_queue',
+    'public.arstar_best_times',
+    'public.arstar_public_view_dedup',
+    'public.arstar_public_view_rate',
+    'public.content_items',
+    'public.content_targets',
+    'public.social_accounts'
+  ] loop
+    if to_regclass(t) is not null then
+      execute format('revoke all on %s from anon', t);
+    end if;
+  end loop;
+end $$;
+
+-- Read-only public catalogue & public pages (`is_public = true` enforced via RLS)
+revoke all on public.arstar_plans from public, anon, authenticated;
+grant select on public.arstar_plans to anon, authenticated;
+
+revoke all on public.arstar_provider_capabilities from public, anon, authenticated;
+grant select on public.arstar_provider_capabilities to anon, authenticated;
+
+revoke all on public.arstar_link_pages from public, anon, authenticated;
+grant select on public.arstar_link_pages to anon;
+grant select, insert, update, delete on public.arstar_link_pages to authenticated;
+
+revoke all on public.arstar_brand_kit_pages from public, anon, authenticated;
+grant select on public.arstar_brand_kit_pages to anon;
+grant select, insert, update, delete on public.arstar_brand_kit_pages to authenticated;
+
+-- Authenticated read-only views / server-owned metering tables
+revoke all on public.arstar_usage_counters from public, anon, authenticated;
+grant select on public.arstar_usage_counters to authenticated;
+
+revoke all on public.arstar_reseller_orgs from public, anon, authenticated;
+grant select on public.arstar_reseller_orgs to authenticated;
+
+revoke all on public.arstar_best_times from public, anon, authenticated;
+grant select on public.arstar_best_times to authenticated;
+
+revoke all on public.arstar_publishing_review_queue from public, anon, authenticated;
+grant select on public.arstar_publishing_review_queue to authenticated;
+
+-- Authenticated workspace-scoped growth tables (guarded by RLS + non-archived brand check)
+revoke all on public.arstar_ideas from public, anon, authenticated;
+grant select, insert, update, delete on public.arstar_ideas to authenticated;
+
+revoke all on public.arstar_competitors from public, anon, authenticated;
+grant select, insert, update, delete on public.arstar_competitors to authenticated;
+
+revoke all on public.arstar_competitor_snapshots from public, anon, authenticated;
+grant select, insert, delete on public.arstar_competitor_snapshots to authenticated;
+
+-- Core publishing/social tables: zero anon access; authenticated governed strictly by workspace RLS + history triggers
+revoke all on public.content_items from public, anon, authenticated;
+grant select, insert, update, delete on public.content_items to authenticated;
+
+revoke all on public.content_targets from public, anon, authenticated;
+grant select, insert, update, delete on public.content_targets to authenticated;
+
+revoke all on public.social_accounts from public, anon, authenticated;
+grant select, insert, update, delete on public.social_accounts to authenticated;
+
+revoke all on public.publishing_attempts from public, anon, authenticated;
+grant select on public.publishing_attempts to authenticated;
+
+-- Defense-in-depth privilege sweep after all new tables/views created in this migration
+do $$
+declare
+  rec record;
+begin
+  for rec in
+    select quote_ident(n.nspname) || '.' || quote_ident(c.relname) as fqname
+    from pg_catalog.pg_class c
+    join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm')
+  loop
+    begin
+      execute format('revoke truncate, trigger, references on table %s from anon, authenticated', rec.fqname);
+    exception when insufficient_privilege then
+      null;
+    end;
+  end loop;
+end $$;

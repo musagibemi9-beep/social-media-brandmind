@@ -33,7 +33,7 @@ export async function POST(request:Request){
   if(input.action==="prepare"){
    if(!allowed.includes(input.type)||!Number.isSafeInteger(input.size)||input.size<12||input.size>LIMIT)return fail("Choose supported media up to 25 MB.");
    const storageAllowed=await checkWorkspaceStorageAllowance(brand.workspace_id,input.size);
-   if(!storageAllowed.ok)return fail(storageAllowed.message,413);
+   if(!storageAllowed.ok)return fail(storageAllowed.message,storageAllowed.status);
    const {data:bucket,error:bucketError}=await admin.storage.getBucket(STAGING);
    if(bucketError||!bucket){
     const {error:createError}=await admin.storage.createBucket(STAGING,{public:false,fileSizeLimit:LIMIT,allowedMimeTypes:allowed});

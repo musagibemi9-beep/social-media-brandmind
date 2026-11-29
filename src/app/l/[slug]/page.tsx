@@ -6,6 +6,7 @@ import {
   parseLinkPageItems,
   sanitizeSafePublicHref,
 } from "@/lib/growth/growth-validation";
+import { trackPublicPageView } from "@/lib/growth/public-page-view-server";
 
 export const dynamic = "force-dynamic";
 
@@ -28,14 +29,7 @@ export default async function PublicLinkPage({
 
   if (error || !page) notFound();
 
-  try {
-    await supabase.rpc("arstar_increment_public_page_view", {
-      p_kind: "link",
-      p_slug: cleanSlug,
-    });
-  } catch {
-    // Non-fatal if view-counter RPC is unavailable.
-  }
+  await trackPublicPageView("link", cleanSlug);
 
   const theme =
     page.theme && typeof page.theme === "object" && !Array.isArray(page.theme)

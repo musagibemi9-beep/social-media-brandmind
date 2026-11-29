@@ -66,13 +66,18 @@ begin
   values (v_brand, v_owner, 'Synthetic needs_review fixture', 'Synthetic body.', 'draft')
   returning id into v_content;
 
-  insert into public.content_targets (content_id, social_account_id, status, attempt_count, updated_at, last_error)
-  values (v_content, v_acc_tiktok, 'needs_review', 1, now(), 'Uncertain provider outcome.')
-  returning id into v_target_tiktok;
-
-  insert into public.content_targets (content_id, social_account_id, status, attempt_count, updated_at, last_error)
-  values (v_content, v_acc_threads, 'needs_review', 1, now(), 'Uncertain provider outcome.')
-  returning id into v_target_threads;
+  with ins as (
+    insert into public.content_targets (content_id, social_account_id, status, attempt_count, updated_at, last_error)
+    values
+      (v_content, v_acc_tiktok, 'needs_review', 1, now(), 'Uncertain provider outcome.'),
+      (v_content, v_acc_threads, 'needs_review', 1, now(), 'Uncertain provider outcome.')
+    returning id, social_account_id
+  )
+  select
+    max(case when social_account_id = v_acc_tiktok then id::text end)::uuid,
+    max(case when social_account_id = v_acc_threads then id::text end)::uuid
+  into v_target_tiktok, v_target_threads
+  from ins;
 
   insert into public.publishing_attempts (content_target_id, status)
   values (v_target_tiktok, 'started'), (v_target_threads, 'started');
@@ -234,14 +239,55 @@ begin
 
   v_blocked := false;
   begin
-    update public.content_items set status = 'needs_review' where id = v_draft_content;
+    update public.content_targets set status = 'needs_review' where id = v_target_bsky;
     perform public.claim_immediate_publishing_targets(v_draft_content, array[v_acc_bsky]);
   exception when sqlstate '23505' then
     v_blocked := true;
   end;
   if not v_blocked then
-    raise exception 'claim_immediate_publishing_targets did not block needs_review state.';
+    raise exception 'claim_immediate_publishing_targets did not block needs_review target state.';
   end if;
+
+  v_blocked := false;
+  begin
+    perform public.claim_immediate_publishing_targets(v_content, array[v_acc_tiktok]);
+  exception when sqlstate '23505' then
+    v_blocked := true;
+  end;
+  if not v_blocked then
+    raise exception 'claim_immediate_publishing_targets did not block published parent state.';
+  end if;
+
+  -- 7b. Multi-destination Publish Now batch succeeds and subsequent target append is blocked.
+  declare
+    v_multi_content uuid;
+    v_multi_count integer;
+  begin
+    insert into public.content_items (brand_id, created_by, title, caption, status)
+    values (v_brand, v_owner, 'Multi-destination fixture', 'Initial caption', 'draft')
+    returning id into v_multi_content;
+
+    select count(*) into v_multi_count
+    from public.prepare_immediate_publishing_targets(
+      v_multi_content,
+      array[v_acc_tiktok, v_acc_threads],
+      '{"caption":"Updated atomically for batch"}'::jsonb
+    );
+    if v_multi_count <> 2 then
+      raise exception 'Expected 2 targets from prepare_immediate_publishing_targets, got %', v_multi_count;
+    end if;
+
+    v_blocked := false;
+    begin
+      insert into public.content_targets (content_id, social_account_id, status, attempt_count, updated_at)
+      values (v_multi_content, v_acc_bsky, 'queued', 0, now());
+    exception when sqlstate '23514' then
+      v_blocked := true;
+    end;
+    if not v_blocked then
+      raise exception 'Appending a target after multi-destination claim was not blocked.';
+    end if;
+  end;
 
   -- 8. Privilege assertion across tables, views, and materialized views.
   select c.relname into v_bad_table
@@ -260,7 +306,94 @@ begin
   if v_bad_table is not null then
     raise exception 'Browser role still holds unsafe privilege on %.', v_bad_table;
   end if;
+
+  create temp table _nr_ctx (
+    owner_id uuid not null,
+    member_id uuid not null,
+    brand_id uuid not null,
+    content_locked uuid not null,
+    draft_id uuid not null
+  ) on commit drop;
+  insert into _nr_ctx values (v_owner, v_member, v_brand, v_content, v_draft_content);
 end $test$;
 
+grant select on _nr_ctx to authenticated;
+
+-- 9. Verify `update_editable_content_item` / `delete_safe_content_item` & trigger guards as actual `authenticated` role
+--    (exercises `current_user = 'authenticated'` and `auth.uid()` checks fixed in 20261129120000).
+set local role authenticated;
+select set_config('request.jwt.claim.role', 'authenticated', true);
+
+do $$
+declare
+  c _nr_ctx;
+  v_editable uuid;
+  v_res jsonb;
+  v_blocked boolean := false;
+begin
+  select * into c from _nr_ctx;
+  perform set_config('request.jwt.claim.sub', c.owner_id::text, true);
+
+  -- Create a fresh editable draft via authenticated role
+  insert into public.content_items (brand_id, created_by, title, caption, status)
+  values (c.brand_id, c.owner_id, 'Auth role draft', 'Draft body', 'draft')
+  returning id into v_editable;
+
+  -- Valid owner update via authenticated role succeeds (`current_user = 'authenticated'` matches `auth.uid()`)
+  v_res := public.update_editable_content_item(
+    v_editable,
+    c.owner_id,
+    c.brand_id,
+    '{"title":"Auth role updated draft"}'::jsonb
+  );
+  if v_res->>'title' <> 'Auth role updated draft' then
+    raise exception 'Authenticated update_editable_content_item failed: %', v_res;
+  end if;
+
+  -- Spoofed actor id must fail with 42501 (`Actor mismatch.`)
+  v_blocked := false;
+  begin
+    perform public.update_editable_content_item(
+      v_editable,
+      c.member_id,
+      c.brand_id,
+      '{"title":"Actor spoof"}'::jsonb
+    );
+  exception when sqlstate '42501' then
+    v_blocked := true;
+  end;
+  if not v_blocked then
+    raise exception 'Authenticated update_editable_content_item allowed actor mismatch.';
+  end if;
+
+  -- Direct status tamper on historical (`published`) or attempted (`needs_review` target) post must be blocked by `brandmind_guard_content_items_history`
+  v_blocked := false;
+  begin
+    update public.content_items set status = 'draft' where id = c.content_locked;
+  exception when sqlstate '23514' then
+    v_blocked := true;
+  end;
+  if not v_blocked then
+    raise exception 'Authenticated browser role was able to tamper historical publishing status.';
+  end if;
+
+  v_blocked := false;
+  begin
+    update public.content_items set status = 'published' where id = c.draft_id;
+  exception when sqlstate '23514' then
+    v_blocked := true;
+  end;
+  if not v_blocked then
+    raise exception 'Authenticated browser role was able to forge published status on attempted post.';
+  end if;
+
+  -- Valid owner delete of clean draft succeeds via authenticated role
+  if not public.delete_safe_content_item(v_editable, c.owner_id) then
+    raise exception 'Authenticated delete_safe_content_item returned false.';
+  end if;
+end $$;
+
+reset role;
+
 rollback;
-select 'PASS: isolated synthetic needs_review recovery, TikTok/Threads @handle URLs, atomic history locks, and privilege assertions' as result;
+select 'PASS: isolated synthetic needs_review recovery, TikTok/Threads @handle URLs, atomic history locks, role checks, and privilege assertions' as result;

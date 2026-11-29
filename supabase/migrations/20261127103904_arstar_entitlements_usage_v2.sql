@@ -119,6 +119,25 @@ begin
 end;
 $$;
 
+create or replace function public.arstar_usage_increment(p_workspace_id uuid, p_metric text, p_period_start date, p_qty integer default 1)
+returns bigint
+language plpgsql security definer set search_path = ''
+as $$
+declare v_used bigint;
+begin
+  if p_qty is null or p_qty <= 0 then
+    raise exception 'arstar_usage_increment requires a positive quantity';
+  end if;
+  insert into public.arstar_usage_counters (workspace_id, metric, period_start, used)
+  values (p_workspace_id, p_metric, p_period_start, p_qty)
+  on conflict (workspace_id, metric, period_start)
+    do update set used = public.arstar_usage_counters.used + excluded.used,
+                  updated_at = now()
+  returning used into v_used;
+  return v_used;
+end;
+$$;
+
 grant execute on function public.arstar_plan_for(uuid) to authenticated;
 grant execute on function public.arstar_plan_limit(uuid, text) to authenticated;
 grant execute on function public.arstar_usage_this_period(uuid, text) to authenticated;

@@ -111,3 +111,22 @@ export function nextLocalDateTimeForUtcSlot(dow: number, hour: number, from = ne
   const local = new Date(candidate.getTime() - candidate.getTimezoneOffset() * 60_000);
   return local.toISOString().slice(0, 16);
 }
+
+const BOT_OR_CRAWLER_PATTERN =
+  /\b(bot|crawl|crawler|spider|slurp|mediapartners|headlesschrome|playwright|puppeteer|curl|wget|python-requests|go-http-client|facebookexternalhit|whatsapp|telegrambot|slackbot|discordbot|linkedinbot|twitterbot|pinterestbot|applebot|bingpreview)\b/i;
+
+export function shouldTrackPublicPageView(input: {
+  userAgent?: string | null;
+  purpose?: string | null;
+  xPurpose?: string | null;
+  nextRouterPrefetch?: string | null;
+}): boolean {
+  if (input.nextRouterPrefetch) return false;
+  const purpose = (input.purpose ?? input.xPurpose ?? "").trim().toLowerCase();
+  if (purpose.includes("prefetch") || purpose.includes("preview")) return false;
+  const ua = (input.userAgent ?? "").trim();
+  if (!ua || ua.length < 8) return false;
+  if (BOT_OR_CRAWLER_PATTERN.test(ua)) return false;
+  return true;
+}
+

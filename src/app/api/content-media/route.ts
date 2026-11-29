@@ -75,7 +75,13 @@ export async function POST(request: Request) {
 
     const storageAllowed = await checkWorkspaceStorageAllowance(brand.workspace_id, file.size);
     if (!storageAllowed.ok) {
-      return NextResponse.json({ error: storageAllowed.message, code: "STORAGE_LIMIT_REACHED" }, { status: 413 });
+      return NextResponse.json(
+        {
+          error: storageAllowed.message,
+          code: storageAllowed.reason === "limit_reached" ? "STORAGE_LIMIT_REACHED" : "STORAGE_ACCOUNTING_UNAVAILABLE",
+        },
+        { status: storageAllowed.status },
+      );
     }
 
     const admin = createAdminClient();

@@ -5,6 +5,7 @@ import {
   normalizeHexColor,
   parseLinkPageItems,
   sanitizeSafePublicHref,
+  shouldTrackPublicPageView,
   topBestTimeSlots,
 } from "./growth-validation";
 
@@ -42,5 +43,15 @@ describe("growth validation & public page safety", () => {
 
     const next = nextLocalDateTimeForUtcSlot(3, 14, new Date("2026-11-29T12:00:00Z"));
     expect(next).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
+  });
+
+  it("blocks bots, prefetches, and empty user agents from incrementing public page views", () => {
+    expect(shouldTrackPublicPageView({ userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X) AppleWebKit/537.36 Chrome/128.0 Safari/537.36" })).toBe(true);
+    expect(shouldTrackPublicPageView({ userAgent: "facebookexternalhit/1.1" })).toBe(false);
+    expect(shouldTrackPublicPageView({ userAgent: "Googlebot/2.1 (+http://www.google.com/bot.html)" })).toBe(false);
+    expect(shouldTrackPublicPageView({ userAgent: "curl/8.4.0" })).toBe(false);
+    expect(shouldTrackPublicPageView({ userAgent: "Mozilla/5.0 ...", nextRouterPrefetch: "1" })).toBe(false);
+    expect(shouldTrackPublicPageView({ userAgent: "Mozilla/5.0 ...", purpose: "prefetch" })).toBe(false);
+    expect(shouldTrackPublicPageView({ userAgent: "" })).toBe(false);
   });
 });

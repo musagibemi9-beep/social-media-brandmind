@@ -6,6 +6,7 @@ import {
   normalizeHexColor,
   sanitizeSafePublicHref,
 } from "@/lib/growth/growth-validation";
+import { trackPublicPageView } from "@/lib/growth/public-page-view-server";
 
 export const dynamic = "force-dynamic";
 
@@ -28,14 +29,7 @@ export default async function PublicBrandKitPage({
 
   if (error || !kit) notFound();
 
-  try {
-    await supabase.rpc("arstar_increment_public_page_view", {
-      p_kind: "brand_kit",
-      p_slug: cleanSlug,
-    });
-  } catch {
-    // Non-fatal if view-counter RPC is unavailable.
-  }
+  await trackPublicPageView("brand_kit", cleanSlug);
 
   let brand: {
     name: string;

@@ -299,7 +299,7 @@ begin
     raise exception 'Invalid content update request.' using errcode = '22023';
   end if;
 
-  if pg_catalog.current_user = 'authenticated' and p_actor_id is distinct from auth.uid() then
+  if current_user = 'authenticated' and p_actor_id is distinct from auth.uid() then
     raise exception 'Actor mismatch.' using errcode = '42501';
   end if;
 
@@ -389,7 +389,7 @@ begin
     raise exception 'Invalid content delete request.' using errcode = '22023';
   end if;
 
-  if pg_catalog.current_user = 'authenticated' and p_actor_id is distinct from auth.uid() then
+  if current_user = 'authenticated' and p_actor_id is distinct from auth.uid() then
     raise exception 'Actor mismatch.' using errcode = '42501';
   end if;
 
@@ -489,33 +489,38 @@ security invoker
 set search_path = ''
 as $$
 declare
+  v_cid uuid;
   v_parent_status text;
 begin
-  select c.status into v_parent_status
-  from public.content_items c
-  where c.id = new.content_id
-  for update;
+  for v_cid in select distinct i.content_id from inserted i loop
+    select c.status into v_parent_status
+    from public.content_items c
+    where c.id = v_cid
+    for update;
 
-  if v_parent_status in ('published','partial','publishing','failed','needs_review','archived') then
-    raise exception 'CONTENT_HISTORY_LOCKED: cannot schedule or attach targets to historical or locked content.' using errcode = '23514';
-  end if;
+    if v_parent_status in ('published','partial','publishing','failed','needs_review','archived') then
+      raise exception 'CONTENT_HISTORY_LOCKED: cannot schedule or attach targets to historical or locked content.' using errcode = '23514';
+    end if;
 
-  if exists (
-    select 1 from public.content_targets t
-    where t.content_id = new.content_id
-      and (t.status <> 'queued' or coalesce(t.attempt_count, 0) > 0
-           or t.provider_post_id is not null or t.published_at is not null)
-  ) then
-    raise exception 'CONTENT_HISTORY_LOCKED: cannot attach targets to content with existing publishing attempts.' using errcode = '23514';
-  end if;
-  return new;
+    if exists (
+      select 1 from public.content_targets t
+      where t.content_id = v_cid
+        and not exists (select 1 from inserted i where i.id = t.id)
+        and (t.status <> 'queued' or coalesce(t.attempt_count, 0) > 0
+             or t.provider_post_id is not null or t.published_at is not null)
+    ) then
+      raise exception 'CONTENT_HISTORY_LOCKED: cannot attach targets to content with existing publishing attempts.' using errcode = '23514';
+    end if;
+  end loop;
+  return null;
 end;
 $$;
 
 drop trigger if exists brandmind_guard_content_targets_insert on public.content_targets;
 create trigger brandmind_guard_content_targets_insert
-  before insert on public.content_targets
-  for each row execute function public.brandmind_guard_content_targets_insert();
+  after insert on public.content_targets
+  referencing new table as inserted
+  for each statement execute function public.brandmind_guard_content_targets_insert();
 
 create or replace function public.brandmind_guard_content_items_delete()
 returns trigger
@@ -576,7 +581,7 @@ begin
       raise exception 'CONTENT_HISTORY_LOCKED: published, active, or attempted posts cannot have their copy or identity edited.' using errcode = '23514';
     end if;
 
-    if pg_catalog.current_user in ('anon','authenticated')
+    if current_user in ('anon','authenticated')
        and (
          new.status is distinct from old.status
          or new.scheduled_at is distinct from old.scheduled_at
