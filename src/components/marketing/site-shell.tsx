@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import AppIcon from "@/components/app-icon";
 
 
 
@@ -37,7 +38,7 @@ export default function SiteShell({
             <Link href="/signup" data-save-time className="bm-site-button bm-site-button-small">Start Free</Link>
           </div>
           <details className="bm-site-mobile-nav">
-            <summary aria-label="Toggle navigation"><span aria-hidden="true">☰</span><span>Menu</span></summary>
+            <summary aria-label="Toggle navigation"><AppIcon name="menu" size={16} /><span>Menu</span></summary>
             <nav aria-label="Mobile navigation">
               {nav.map(link => <Link key={link.id} href={link.href}>{link.label}</Link>)}
               <Link href="/login">Sign in</Link>

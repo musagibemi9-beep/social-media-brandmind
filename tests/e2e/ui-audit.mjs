@@ -249,7 +249,10 @@ async function main() {
   );
   const ds = views.find((r) => r.viewport === "desktop" && r.id === "08-design-studio");
   const ps = views.find((r) => r.viewport === "desktop" && r.id === "09-plan-studio");
-  const summaryLine = `Views=${views.length} Fatal=${fatalErrors} Overflows=${overflows.length} AvgIconPct=${avgIconPct}% DesignCanvas=${ds?.canvasHeightPct ?? "?"}% PlanCanvas=${ps?.canvasHeightPct ?? "?"}%`;
+  const darkChecked = views.filter((r) => r.viewport === "desktop" && r.darkVerified !== null && r.darkVerified !== undefined);
+  const darkOk = darkChecked.filter((r) => r.darkVerified === "obsidian");
+  const focusMetric = report.find((r) => r.viewport === "e2e-interaction");
+  const summaryLine = `Views=${views.length} Fatal=${fatalErrors} Overflows=${overflows.length} AvgIconPct=${avgIconPct}% DesignCanvas=${ds?.canvasHeightPct ?? "?"}% DesignFocus=${focusMetric?.designFocusCanvasPct ?? "?"}% PlanCanvas=${ps?.canvasHeightPct ?? "?"}% PlanExpanded=${focusMetric?.planExpandedCanvasPct ?? "?"}% DarkVerified=${darkOk.length}/${darkChecked.length}`;
   console.log(summaryLine);
   if (process.env.GITHUB_ACTIONS) {
     console.log(`::notice title=UI Audit Summary::${summaryLine}`);

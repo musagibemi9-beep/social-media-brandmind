@@ -195,7 +195,8 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
       <div className="bm-calendar-toolbar" aria-label="Calendar display controls">
         <div className="bm-calendar-views" role="group" aria-label="Calendar view">
           {(["month", "week", "day", "agenda"] as const).map((mode) => (
-            <button key={mode} type="button" aria-pressed={viewMode === mode} onClick={() => setViewMode(mode)}>
+            <button key={mode} type="button" aria-pressed={viewMode === mode} onClick={() => setViewMode(mode)} className="inline-flex items-center gap-1.5">
+              <AppIcon name={mode === "agenda" ? "list" : mode === "day" ? "clock" : "calendar"} size={14} />
               {mode[0].toUpperCase() + mode.slice(1)}
             </button>
           ))}
@@ -219,7 +220,7 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
             <option value="published">Published</option><option value="failed">Failed</option><option value="publishing">Publishing</option><option value="needs_review">Needs review</option>
           </select>
         </label>
-        <button type="button" className="bm-calendar-reset" onClick={()=>{setBrandFilter("all");setChannelFilter("all");setStatusFilter("all");}}>Clear filters</button><small className="bm-calendar-local-time">Local time · {Intl.DateTimeFormat().resolvedOptions().timeZone}</small>
+        <button type="button" className="bm-calendar-reset inline-flex items-center gap-1" onClick={()=>{setBrandFilter("all");setChannelFilter("all");setStatusFilter("all");}}><AppIcon name="x" size={13}/> Clear filters</button><small className="bm-calendar-local-time">Local time · {Intl.DateTimeFormat().resolvedOptions().timeZone}</small>
       </div>
     <div className="bm-calendar-layout mt-4 grid gap-5 xl:grid-cols-[minmax(0,1fr)_370px]">
       {viewMode !== "agenda" && viewMode!=="day" && <section className="bm-calendar-panel bm-calendar-month-panel bm-reveal overflow-hidden rounded-[26px] border border-white/[0.08] bg-white/[0.025] shadow-[0_24px_70px_rgba(0,0,0,.18)]">

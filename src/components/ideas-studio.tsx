@@ -290,7 +290,7 @@ return <main className={`bm-photex-ideation bm-plan-studio-v4 arstar-plan-studio
   <button onClick={redo} disabled={!redoStack.length} className="bm-plan-tool-button" title="Redo (Ctrl+Y)" aria-label="Redo"><AppIcon name="redo-2" size={15}/></button>
   <div className="bm-plan-zoom" role="group" aria-label="Canvas zoom controls">
     <button onClick={()=>setZoom(v=>Math.max(20,v-10))} title="Zoom out" aria-label="Zoom out"><AppIcon name="zoom-out" size={14}/></button>
-    <button onClick={fitCanvas} title="Fit all cards" aria-label="Fit all cards">Fit · {zoom}%</button>
+    <button onClick={fitCanvas} title="Fit all cards" aria-label="Fit all cards" className="inline-flex items-center gap-1"><AppIcon name="maximize-2" size={12}/> Fit · {zoom}%</button>
     <button onClick={()=>setZoom(v=>Math.min(150,v+10))} title="Zoom in" aria-label="Zoom in"><AppIcon name="zoom-in" size={14}/></button>
   </div>
   <details className="bm-plan-tools">
