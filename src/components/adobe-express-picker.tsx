@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
+import MediaSourceIcon from "./media-source-icon";
 import {decodeAdobeImage} from "@/lib/integrations/adobe-export";
 export type AdobeExpressConfig={clientId:string;appName:string};
 type PublishParams={asset?:unknown[];exportButtonId?:string};
@@ -9,6 +10,12 @@ const SDK_URL="https://cc-embed.adobe.com/sdk/v4/CCEverywhere.js";
 let initializing:Promise<Sdk>|null=null;
 let initializedKey="";
 let activeSession=false;
+function diagnostic(error:unknown,stage:string){
+ const e=error&&typeof error==="object"?error as Record<string,unknown>:{};
+ const code=[e.code,e.errorCode,e.name,typeof error==="string"?error:null].find(v=>typeof v==="string"&&/^[A-Z][A-Z0-9_]{2,79}$/.test(v));
+ const numeric=[e.status,e.statusCode,e.code].find(v=>typeof v==="number"&&Number.isInteger(v)&&v>=100&&v<=599);
+ return "Adobe Express "+stage+" failed. "+(code?"SDK code: "+code+". ":numeric?"HTTP "+numeric+". ":"No SDK error code returned. ")+"Check Adobe development access and the authorized domain.";
+}
 function loadSDK(config:AdobeExpressConfig):Promise<Sdk>{
  if(initializing){if(initializedKey!==config.clientId)return Promise.reject(Error("Reload the page to open Adobe Express."));return initializing;}
  initializedKey=config.clientId;
@@ -20,7 +27,7 @@ function loadSDK(config:AdobeExpressConfig):Promise<Sdk>{
    script.onload=()=>{clearTimeout(timeout);resolve();};script.onerror=()=>{clearTimeout(timeout);script.remove();reject(Error("Adobe Express SDK could not load."));};document.head.appendChild(script);
   });
   if(!w.CCEverywhere)throw Error("Adobe Express SDK unavailable.");
-  const sdk=await w.CCEverywhere.initialize({clientId:config.clientId,appName:config.appName,appVersion:{major:1,minor:0},platformCategory:"web"},{locale:"en_US",loginMode:"delayed"});
+  const sdk=await w.CCEverywhere.initialize({clientId:config.clientId,appName:config.appName,appVersion:{major:1,minor:0},platformCategory:"web"});
   if(typeof sdk?.editor?.create!=="function")throw Error("Adobe Express editor is unavailable.");
   return sdk;
  })().catch(error=>{initializing=null;initializedKey="";throw error;});
@@ -45,7 +52,7 @@ export default function AdobeExpressPicker({config,maxBytes,onFile,disabled=fals
    const callbacks={
     onLoad:()=>{if(valid())setStatus("");},
     onCancel:()=>finish("Editor closed."),
-    onError:()=>finish("Adobe Express could not open or export. Check SDK access and try again."),
+    onError:(error:unknown)=>finish(diagnostic(error,"editor")),
     onPublish:async(_intent:unknown,params:PublishParams):Promise<{status:"SUCCESS"|"DENIED"}>=>{
      if(finished||!valid()||latest.current.disabled||params.exportButtonId!=="return-image")return {status:"DENIED"};
      try{
@@ -59,8 +66,8 @@ export default function AdobeExpressPicker({config,maxBytes,onFile,disabled=fals
      }catch(error){if(valid())setStatus(error instanceof Error?error.message:"Adobe export could not be read.");return {status:"DENIED"};}
     }
    };
-   await Promise.resolve(sdk.editor.create({canvasSize:{width:1080,height:1080}},{callbacks},[{id:"return-image",label:"Return to ARSTARCOM",action:{target:"publish",publishFileType:"image/png",outputType:"base64",closeTargetOnExport:true,enableByDefault:true},style:{uiType:"button"}}]));
-  }catch(error){finish(error instanceof Error?error.message:"Adobe Express is unavailable.");}
+   await Promise.resolve(sdk.editor.create({canvasSize:{width:1080,height:1080}},{callbacks,multiPage:false,allowedFileTypes:["image/png"]},[{id:"download",label:"Download",action:{target:"download"},style:{uiType:"button"}},{id:"return-image",label:"Return to ARSTARCOM",action:{target:"publish",publishFileType:"image/png",outputType:"base64",closeTargetOnExport:true,enableByDefault:true},style:{uiType:"button"}}]));
+  }catch(error){finish(diagnostic(error,"launch"));}
  }
  async function attach(){
   if(!file||latest.current.disabled||busy)return;setBusy(true);
@@ -69,7 +76,7 @@ export default function AdobeExpressPicker({config,maxBytes,onFile,disabled=fals
   finally{if(mounted.current)setBusy(false);}
  }
  return <section className="min-w-0 self-start">
- <button type="button" className="ar-media-provider-button" disabled={disabled||busy} onClick={()=>void openEditor()}><span className="text-xs font-semibold">Adobe Express</span><span>{busy?"Opening…":"Create design"}</span></button>
+ <button type="button" className="ar-media-provider-button" disabled={disabled||busy} onClick={()=>void openEditor()}><MediaSourceIcon name="adobe" size={22}/><span>{busy?"Opening…":"Adobe Express"}</span></button>
  {file&&<div className="mt-2 space-y-2 rounded-md border p-2"><img src={preview||undefined} alt="Exported design preview" className="max-h-32 w-full object-contain"/><p className="break-words text-xs">{file.name}</p><button type="button" className="rounded-md bg-[#0F52BA] px-2 py-2 text-xs text-white" disabled={disabled||busy} onClick={()=>void attach()}>Add to studio</button><button type="button" className="ml-2 text-xs underline" disabled={busy} onClick={()=>setFile(null)}>Discard</button></div>}
  {status&&<p role="status" className="mt-1 break-words text-xs">{status}</p>}
  </section>;
