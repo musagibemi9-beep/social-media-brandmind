@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import AppIcon from "@/components/app-icon";
 import {createClient as createBrowserSupabaseClient} from "@/lib/supabase/client";
 import CloudFilePicker from "@/components/cloud-file-picker";
 import LinkMediaPicker from "@/components/link-media-picker";
@@ -13,6 +14,8 @@ import type {OneDriveConfig} from "@/components/onedrive-file-picker";
 import SocialPlatformIcon from "@/components/social-platform-icon";
 import { generateLocalStudioContent } from "./local-content";
 import { BLUESKY_MAX_GRAPHEMES, inspectBlueskyText } from "@/lib/social/bluesky-text";
+import { buildProviderCapabilityMap, capabilityBadgeText, type ProviderCapability } from "@/lib/social/provider-capabilities";
+import { nextLocalDateTimeForUtcSlot, topBestTimeSlots, type BestTimeRow } from "@/lib/growth/growth-validation";
 
 type Brand = { id: string; name: string; websiteUrl: string | null };
 type Account = { id: string; brand_id: string; platform: string; account_name: string | null; username: string | null; status: string; provider_account_id: string };
@@ -74,10 +77,11 @@ const platformLabel: Record<string, string> = {
   snapchat: "Snapchat",
 };
 
-export default function ContentStudio({ brands, accounts, initialScheduledAt, onClose, initialBrandId, initialCopy, initialProvider, autoOpenDrive=false, canvaAvailable=false, adobeConfig, driveConfig, dropboxConfig, oneDriveConfig, youtubePublishingEnabled = false }: { brands: Brand[]; accounts: Account[]; initialScheduledAt?: string; onClose?: () => void; initialBrandId?:string; initialCopy?:{title:string;caption:string;sourceUrl?:string}; initialProvider?:string; autoOpenDrive?:boolean; canvaAvailable?:boolean; adobeConfig?:import("@/components/adobe-express-picker").AdobeExpressConfig|null; driveConfig?:DrivePickerConfig|null; dropboxConfig?:DropboxPickerConfig|null; oneDriveConfig?:OneDriveConfig|null; youtubePublishingEnabled?: boolean }) {
+export default function ContentStudio({ brands, accounts, initialScheduledAt, onClose, initialBrandId, initialCopy, initialArstarIdeaId, initialProvider, autoOpenDrive=false, canvaAvailable=false, adobeConfig, driveConfig, dropboxConfig, oneDriveConfig, youtubePublishingEnabled = false, bestTimeSlots = [], providerCapabilities }: { brands: Brand[]; accounts: Account[]; initialScheduledAt?: string; onClose?: () => void; initialBrandId?:string; initialCopy?:{title:string;caption:string;sourceUrl?:string}; initialArstarIdeaId?:string; initialProvider?:string; autoOpenDrive?:boolean; canvaAvailable?:boolean; adobeConfig?:import("@/components/adobe-express-picker").AdobeExpressConfig|null; driveConfig?:DrivePickerConfig|null; dropboxConfig?:DropboxPickerConfig|null; oneDriveConfig?:OneDriveConfig|null; youtubePublishingEnabled?: boolean; bestTimeSlots?: BestTimeRow[]; providerCapabilities?: Record<string, ProviderCapability> }) {
+  const capMap = useMemo(() => providerCapabilities ?? buildProviderCapabilityMap(), [providerCapabilities]);
   const [brandId, setBrandId] = useState(brands.find(brand=>brand.id===initialBrandId)?.id??brands[0]?.id??"");
   const [flowStep, setFlowStep] = useState<"compose" | "accounts" | "schedule" | "legacy">("compose");
-  const [returnTo, setReturnTo] = useState("/dashboard");
+  const [returnTo, setReturnTo] = useState(initialScheduledAt ? "/dashboard/calendar" : "/dashboard");
   const [title, setTitle] = useState("");
   const [caption, setCaption] = useState("");
   const [rationale, setRationale] = useState("");
@@ -86,7 +90,8 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
   const [sourceUrl, setSourceUrl] = useState("");
   const detectedLink=([caption.match(/https:\/\/[^\s<>"']+/i)?.[0],sourceUrl].filter(Boolean) as string[]).map(raw=>raw.replace(/[.,;!?\])}]+$/,"")).find(raw=>{try{const url=new URL(raw);return url.protocol==="https:"&&!url.username&&!url.password&&!url.port&&url.hostname.includes(".");}catch{return false;}})??"";
   const [publishedLink, setPublishedLink] = useState("");
-  const [scheduleAt, setScheduleAt] = useState("");
+  const [scheduleAt, setScheduleAt] = useState(initialScheduledAt ?? "");
+  const [minScheduleDateTime, setMinScheduleDateTime] = useState("");
   const [savedScheduleAt, setSavedScheduleAt] = useState("");
   const [isScheduled, setIsScheduled] = useState(false);
   const [objective, setObjective] = useState("Educate and build trust");
@@ -99,10 +104,11 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
   const [previewPlatform, setPreviewPlatform] = useState("instagram");
   const [media, setMedia] = useState<Media[]>([]);
   const [selectedAccounts, setSelectedAccounts] = useState<string[]>([]);
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState(initialScheduledAt ? `Ready to create a post for ${new Date(initialScheduledAt).toLocaleString()}.` : "");
   const [publishingResults, setPublishingResults] = useState<Array<{ platform: string; accountName: string; status: string; error?: string }> | null>(null);
   const [loading, setLoading] = useState(false);
   const localGeneration = useRef<AbortController|null>(null);
+  const [localGenerating, setLocalGenerating] = useState(false);
   const [writer,setWriter]=useState<"cloud"|"local">("cloud");
   useEffect(()=>()=>localGeneration.current?.abort(),[]);
   const [draftId, setDraftId] = useState<string | null>(null);
@@ -114,9 +120,17 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
   const hydrated = useRef(false);
   const [historicalPost,setHistoricalPost]=useState<string|null>(null);
   const publicationSubmitted=useRef(false);
+  const [submittedForPublish,setSubmittedForPublish]=useState(false);
   const savedSnapshot=useRef<string|null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const temporaryMediaUrls = useRef<string[]>([]);
+
+  useEffect(() => {
+    const updateMin = () => setMinScheduleDateTime(new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16));
+    queueMicrotask(updateMin);
+    const interval = window.setInterval(updateMin, 60_000);
+    return () => window.clearInterval(interval);
+  }, []);
 
   useEffect(() => {
     const urls = temporaryMediaUrls.current;
@@ -124,56 +138,58 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
   }, []);
 
   useEffect(() => {
-    if (initialScheduledAt) {
-      setScheduleAt(initialScheduledAt);
-      setReturnTo("/dashboard/calendar");
-      setStatus(`Ready to create a post for ${new Date(initialScheduledAt).toLocaleString()}.`);
-    }
+    let active = true;
     const params = new URLSearchParams(window.location.search);
     const contentId = params.get("contentId");
     const duplicateFrom = contentId ? null : params.get("duplicateFrom");
     const sourceId = contentId || duplicateFrom;
     const duplicating = Boolean(duplicateFrom);
     const brandFromLink = params.get("brandId");
-    if (!contentId && brandFromLink && brands.some((brand) => brand.id === brandFromLink)) {
-      setBrandId(brandFromLink);
-      setSelectedAccounts([]);
-    }
     const requestedScheduleAt = params.get("scheduledAt");
     const requestedReturnTo = params.get("returnTo");
-    if (requestedReturnTo?.startsWith("/dashboard") && !requestedReturnTo.startsWith("//")) setReturnTo(requestedReturnTo);
     const prefill = params.get("prefill");
     const validLinkedBrand = !brandFromLink || brands.some(brand=>brand.id===brandFromLink);
-    if(!sourceId && !validLinkedBrand){setBrandId("");setStatus("Select an available brand before creating content.");hydrated.current=true;return;}
     const sourceTitleParam = params.get("sourceTitle");
     const sourceTextParam = params.get("sourceText");
     const sourceUrlParam = params.get("sourceUrl");
-    if (requestedScheduleAt && !contentId) {
-      setScheduleAt(requestedScheduleAt);
-      setFlowStep("schedule");
-      setStatus(`Ready to create a post for ${new Date(requestedScheduleAt).toLocaleString()}.`);
-    }
-    if (!sourceId && (prefill === "post" || prefill === "template") && sourceUrlParam && validLinkedBrand) {
-      setSourceUrl(sourceUrlParam);
-      setSourceContent(sourceTextParam ?? "");
-      setTitle(sourceTitleParam ?? "Website post");
-      if (prefill === "post") {
-        setCaption([sourceTitleParam, sourceTextParam?.slice(0, 520), `Read more: ${sourceUrlParam}`].filter(Boolean).join("\n\n"));
-        setStatus("Website content copied into a new draft. Edit it before publishing.");
-      } else if (prefill === "template") {
-        setCaption(`What we want you to know about ${sourceTitleParam ?? "this topic"}:\n\n[Share the key insight]\n\n[Explain why it matters to your audience]\n\nRead more: ${sourceUrlParam}`);
-        setStatus("Template loaded. Replace the prompts with your brand's message.");
+    queueMicrotask(() => {
+      if (!active) return;
+      if (!contentId && brandFromLink && brands.some((brand) => brand.id === brandFromLink)) {
+        setBrandId(brandFromLink);
+        setSelectedAccounts([]);
       }
-    }
-    if (!sourceId&&initialCopy&&validLinkedBrand){setTitle(initialCopy.title);setCaption(initialCopy.caption);setSourceUrl(initialCopy.sourceUrl??"");setStatus("Source copied into a new draft. Review and edit before publishing.");}
+      if (requestedReturnTo?.startsWith("/dashboard") && !requestedReturnTo.startsWith("//")) setReturnTo(requestedReturnTo);
+      if(!sourceId && !validLinkedBrand){setBrandId("");setStatus("Select an available brand before creating content.");hydrated.current=true;return;}
+      if (requestedScheduleAt && !contentId) {
+        setScheduleAt(requestedScheduleAt);
+        setFlowStep("schedule");
+        setStatus(`Ready to create a post for ${new Date(requestedScheduleAt).toLocaleString()}.`);
+      }
+      if (!sourceId && (prefill === "post" || prefill === "template") && sourceUrlParam && validLinkedBrand) {
+        setSourceUrl(sourceUrlParam);
+        setSourceContent(sourceTextParam ?? "");
+        setTitle(sourceTitleParam ?? "Website post");
+        if (prefill === "post") {
+          setCaption([sourceTitleParam, sourceTextParam?.slice(0, 520), `Read more: ${sourceUrlParam}`].filter(Boolean).join("\n\n"));
+          setStatus("Website content copied into a new draft. Edit it before publishing.");
+        } else if (prefill === "template") {
+          setCaption(`What we want you to know about ${sourceTitleParam ?? "this topic"}:\n\n[Share the key insight]\n\n[Explain why it matters to your audience]\n\nRead more: ${sourceUrlParam}`);
+          setStatus("Template loaded. Replace the prompts with your brand's message.");
+        }
+      }
+      if (!sourceId&&initialCopy&&validLinkedBrand){setTitle(initialCopy.title);setCaption(initialCopy.caption);setSourceUrl(initialCopy.sourceUrl??"");setStatus("Source copied into a new draft. Review and edit before publishing.");}
+      if (!sourceId) {
+        hydrated.current = true;
+      }
+    });
     if (!sourceId) {
-      hydrated.current = true;
-      return;
+      return () => { active = false; };
     }
     (async () => {
       try {
         const response = await fetch(`/api/content?contentId=${encodeURIComponent(sourceId)}`, { cache: "no-store" });
         const data = await response.json();
+        if (!active) return;
         if (!response.ok || !data.item) throw new Error(data.error || "Post not found.");
         const item = data.item;
         if (!brands.some((brand) => brand.id === item.brand_id)) {
@@ -182,9 +198,10 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
         if(!duplicating){
           const targetResponse=await fetch(`/api/content-targets?contentId=${encodeURIComponent(item.id)}`,{cache:"no-store"});
           const targetData=await targetResponse.json();
+          if (!active) return;
           if(!targetResponse.ok||!Array.isArray(targetData.targets))throw new Error("Could not verify publishing history. Open the Library and try again.");
           const hasHistory=targetData.targets.some((target:{status?:string;provider_post_id?:string|null;published_at?:string|null})=>target.status!=="queued"||Boolean(target.provider_post_id)||Boolean(target.published_at));
-          if(hasHistory||["published","partial","publishing","failed"].includes(item.status)){
+          if(hasHistory||["published","partial","publishing","failed","needs_review"].includes(item.status)){
             setHistoricalPost(item.id);return;
           }
         }
@@ -251,6 +268,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
           mediaUrls: uploadedMedia.map((item) => item.url),
           status: isScheduled ? "scheduled" : "draft",
           scheduledAt: isScheduled && savedScheduleAt ? new Date(savedScheduleAt).toISOString() : null,
+          ...(!draftId && initialArstarIdeaId ? { arstarIdeaId: initialArstarIdeaId } : {}),
         };
         const response = await fetch("/api/content", {
           method: draftId ? "PUT" : "POST",
@@ -416,6 +434,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
     if (!window.confirm(writer==="cloud"?"Send this brief and approved brand context to Cloudflare AI for a draft?":"Run browser-local AI? First use downloads model files and can use significant data, memory and CPU.")) return;
     const controller=new AbortController();
     localGeneration.current=controller;
+    setLocalGenerating(true);
     setLoading(true);setStatus(writer==="cloud"?"Requesting Cloudflare AI…":"Loading approved brand context for local AI…");setAiIdeas([]);
     try {
       const input={brandId,task:aiTask,prompt:[sourceContent.trim(),aiTask==="rewrite"?rewriteIntent:""].filter(Boolean).join("\n\n"),existingDraft:caption,platform:aiPlatform,objective,sourceUrl};
@@ -431,7 +450,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
     } catch(error) {
       setStatus(controller.signal.aborted?"Local generation cancelled.":error instanceof Error?error.message:"Local AI failed.");
     } finally{
-      if(localGeneration.current===controller)localGeneration.current=null;
+      if(localGeneration.current===controller){localGeneration.current=null;setLocalGenerating(false);}
       setLoading(false);
     }
   }
@@ -510,6 +529,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
     setPublishingResults(null);
     // Do not let draft autosave rewrite the record after a possibly delivered request.
     publicationSubmitted.current=true;
+    setSubmittedForPublish(true);
     setStatus("Submitting to selected provider accounts…");
     if (!publishRequestKey.current) publishRequestKey.current = crypto.randomUUID();
     try {
@@ -578,7 +598,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
     );
     if (!confirmed) return;
     const scheduledAtIso = scheduledDate.toISOString();
-    const payload = { contentId: draftId, brandId, title: postTitle, caption, hashtags: hashtags.split(/[\s,]+/).filter(Boolean), platform: "multi-platform", format: "social-post", objective, sourceContent: sourceContent || null, sourceUrl: sourceUrl || null, rationale: rationale || null, mediaUrls: media.filter((item) => item.status === "uploaded").map((item) => item.url), status: "scheduled", scheduledAt: scheduledAtIso };
+    const payload = { contentId: draftId, brandId, title: postTitle, caption, hashtags: hashtags.split(/[\s,]+/).filter(Boolean), platform: "multi-platform", format: "social-post", objective, sourceContent: sourceContent || null, sourceUrl: sourceUrl || null, rationale: rationale || null, mediaUrls: media.filter((item) => item.status === "uploaded").map((item) => item.url), status: "scheduled", scheduledAt: scheduledAtIso, ...(!draftId && initialArstarIdeaId ? { arstarIdeaId: initialArstarIdeaId } : {}) };
     const contentResponse = await fetch("/api/content", { method: draftId ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(draftId ? payload : { ...payload, contentId: undefined }) });
     const contentData = await contentResponse.json();
     if (!contentResponse.ok) throw new Error(contentData.error || "Could not save scheduled content.");
@@ -617,6 +637,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
         sourceUrl: sourceUrl || null,
         mediaUrls: media.filter((item) => item.status === "uploaded").map((item) => item.url),
         status: "draft",
+        ...(!draftId && initialArstarIdeaId ? { arstarIdeaId: initialArstarIdeaId } : {}),
       };
       const response = await fetch("/api/content", {
         method: draftId ? "PUT" : "POST",
@@ -657,6 +678,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
     setPreviewPlatform("instagram");setSidePanel("preview");setRewriteIntent("");setTemplateQuery("");
     publishRequestKey.current = null;
     publicationSubmitted.current=false;
+    setSubmittedForPublish(false);
     savedSnapshot.current=null;
   }
 
@@ -679,19 +701,22 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
       <div className="bm-studio-phase2-frame mx-auto max-w-[1360px]">
         <header className="bm-studio-phase2-header flex items-center justify-between gap-4 border-b border-white/[0.07] pb-5">
           <div className="ar-composer-heading">
-            {onClose ? <button type="button" onClick={onClose} className="inline-flex items-center gap-1 rounded-lg border border-violet-100 px-2.5 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-50">× Close</button> : <Link href={returnTo} className="inline-flex items-center gap-1 rounded-lg border border-violet-100 px-2.5 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-50">× Close</Link>}
+            {onClose ? <button type="button" onClick={onClose} className="inline-flex items-center gap-1 rounded-lg border border-violet-100 px-2.5 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-50"><AppIcon name="x" size={13}/> Close</button> : <Link href={returnTo} className="inline-flex items-center gap-1 rounded-lg border border-violet-100 px-2.5 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-50"><AppIcon name="arrow-left" size={13}/> Back</Link>}
             <h1 className="text-lg font-semibold tracking-tight">{draftId ? "Edit post" : "New post"}</h1>
             <span className="bm-studio-brand-note">{brandAccounts.length} connected</span>
             
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <label className="bm-studio-brand-selector"><span>Brand</span>
               <select value={brandId} disabled={loading} onChange={(e) => changeBrandSafely(e.target.value)} className="max-w-[190px] rounded-xl border border-violet-100 bg-white px-3 py-2.5 text-sm font-semibold text-[#292644] outline-none" aria-label="Select post brand">
                 {brands.map((brand) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}
               </select>
             </label>
-            <a href="/ideation-studio" target="_blank" rel="noopener noreferrer" aria-label="Open Plan Studio in a new tab" className="rounded-xl border border-violet-200 bg-violet-50 px-3.5 py-2.5 text-xs font-semibold text-violet-800 transition duration-200 hover:-translate-y-0.5 hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600">Plan Studio</a>
-            <Link href="/dashboard/content" className="rounded-xl border border-violet-100 bg-white px-3.5 py-2.5 text-xs font-semibold text-violet-700 hover:bg-violet-50">Library</Link>
+            <a href="/ideation-studio" target="_blank" rel="noopener noreferrer" aria-label="Open Plan Studio in a new tab" className="inline-flex items-center gap-1.5 rounded-xl border border-violet-200 bg-violet-50 px-3.5 py-2.5 text-xs font-semibold text-violet-800 transition duration-200 hover:-translate-y-0.5 hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"><AppIcon name="compass" size={13}/> Plan Studio</a>
+            <Link href={brandId ? `/dashboard/design-studio?brandId=${encodeURIComponent(brandId)}` : "/dashboard/design-studio"} className="inline-flex items-center gap-1.5 rounded-xl border border-violet-100 bg-white px-3.5 py-2.5 text-xs font-semibold text-violet-700 hover:bg-violet-50"><AppIcon name="palette" size={13}/> Design Studio</Link>
+            <Link href="/dashboard/calendar" className="inline-flex items-center gap-1.5 rounded-xl border border-violet-100 bg-white px-3.5 py-2.5 text-xs font-semibold text-violet-700 hover:bg-violet-50"><AppIcon name="calendar" size={13}/> Calendar</Link>
+            <Link href="/dashboard/tools" className="inline-flex items-center gap-1.5 rounded-xl border border-violet-100 bg-white px-3.5 py-2.5 text-xs font-semibold text-violet-700 hover:bg-violet-50"><AppIcon name="folder" size={13}/> Media</Link>
+            <Link href="/dashboard/content" className="inline-flex items-center gap-1.5 rounded-xl border border-violet-100 bg-white px-3.5 py-2.5 text-xs font-semibold text-violet-700 hover:bg-violet-50"><AppIcon name="layers" size={13}/> Library</Link>
           </div>
         </header>
 
@@ -706,17 +731,17 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
               </div>
               <div className="flex items-center gap-3">
                 <span role="status" className="ar-composer-save-state">{autoSaveState === "saving" ? "Saving…" : autoSaveState === "saved" ? "Saved" : autoSaveState==="error"?"Save failed — try Save draft": "Draft"}</span>
-                <button type="button" onClick={() => setSidePanel("ai")} aria-pressed={sidePanel==="ai"} className="ar-composer-secondary">Write with AI</button>
+                <button type="button" onClick={() => setSidePanel("ai")} aria-pressed={sidePanel==="ai"} className="ar-composer-secondary inline-flex items-center gap-1.5"><AppIcon name="sparkles" size={13}/> Write with AI</button>
               </div>
             </div>
             <div className="bm-compose-connected-channels" aria-label="Networks connected to this brand">
               {brandAccounts.length ? <>
                 <span className="bm-channel-heading">Destinations · {selectedAccounts.length} selected</span>
                 <div className="bm-compose-channel-icons">
-                  {brandAccounts.map(account=><button type="button" key={account.id} title={(platformLabel[account.platform]||account.platform)+" · "+(account.account_name||account.username||"Account")} aria-label={(platformLabel[account.platform]||account.platform)+" "+(account.account_name||account.username||"Account")} aria-pressed={selectedAccounts.includes(account.id)} disabled={loading||publicationSubmitted.current||!availableAccounts.some(a=>a.id===account.id)} className="ar-composer-channel" onClick={()=>{toggleAccount(account.id);setPreviewPlatform(account.platform);}}><SocialPlatformIcon platform={account.platform} size={18}/><span>{account.account_name||account.username||platformLabel[account.platform]||account.platform}</span>{selectedAccounts.includes(account.id)&&<span aria-hidden="true">✓</span>}</button>)}
-                  <Link href={`/dashboard/social-accounts?brandId=${encodeURIComponent(brandId)}`} className="bm-compose-add-channel">+ Connect</Link>
+                  {brandAccounts.map(account=><button type="button" key={account.id} title={(platformLabel[account.platform]||account.platform)+" · "+(account.account_name||account.username||"Account")} aria-label={(platformLabel[account.platform]||account.platform)+" "+(account.account_name||account.username||"Account")} aria-pressed={selectedAccounts.includes(account.id)} disabled={loading||submittedForPublish||!availableAccounts.some(a=>a.id===account.id)} className="ar-composer-channel" onClick={()=>{toggleAccount(account.id);setPreviewPlatform(account.platform);}}><SocialPlatformIcon platform={account.platform} size={18}/><span>{account.account_name||account.username||platformLabel[account.platform]||account.platform}</span>{selectedAccounts.includes(account.id)&&<span aria-hidden="true" className="inline-flex"><AppIcon name="check" size={12}/></span>}</button>)}
+                  <Link href={`/dashboard/social-accounts?brandId=${encodeURIComponent(brandId)}`} className="bm-compose-add-channel inline-flex items-center gap-1"><AppIcon name="plus" size={12}/> Connect</Link>
                 </div>
-              </> : <Link href={`/dashboard/social-accounts?brandId=${encodeURIComponent(brandId)}`} className="bm-compose-no-channel">+ Connect a social account for this brand</Link>}
+              </> : <Link href={`/dashboard/social-accounts?brandId=${encodeURIComponent(brandId)}`} className="bm-compose-no-channel inline-flex items-center gap-1"><AppIcon name="plus" size={13}/> Connect a social account for this brand</Link>}
             </div>
             <textarea
               value={caption}
@@ -729,7 +754,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
               aria-label="Post caption" placeholder="Write your post…"
               className="bm-composer-caption mt-3 min-h-[140px] w-full resize-y rounded-2xl border border-white/[0.08] bg-black/10 p-5 text-sm leading-6 text-white outline-none placeholder:text-white/20 focus:border-violet-300/40 focus:ring-2 focus:ring-violet-300/10"
             />
-            {brandId&&detectedLink&&!isScheduled&&!historicalPost&&<LinkMediaPicker key={brandId+":"+detectedLink} brandId={brandId} suggestedUrl={detectedLink} inline disabled={loading||publicationSubmitted.current} onFile={file=>uploadFiles([file])}/>}
+            {brandId&&detectedLink&&!isScheduled&&!historicalPost&&<LinkMediaPicker key={brandId+":"+detectedLink} brandId={brandId} suggestedUrl={detectedLink} inline disabled={loading||submittedForPublish} onFile={file=>uploadFiles([file])}/>}
             <div className="mt-3">
               <label htmlFor="composer-hashtags" className="mb-1.5 block text-[11px] font-semibold text-white/45">Hashtags</label>
               <input id="composer-hashtags" value={hashtags} onChange={(e) => setHashtags(e.target.value)} placeholder="#yourbrand #campaign" className="w-full rounded-xl border border-white/[0.08] bg-black/10 px-3 py-2.5 text-xs text-white outline-none" />
@@ -745,7 +770,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
               )}
             </div>
             <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]">
-              {brandId&&<CloudFilePicker key={brandId} initialProvider={initialProvider} adobeConfig={adobeConfig} canvaAvailable={canvaAvailable} autoOpenDrive={autoOpenDrive} brandId={brandId} driveConfig={driveConfig} dropboxConfig={dropboxConfig} oneDriveConfig={oneDriveConfig} types={["image/jpeg","image/png","image/webp","video/mp4","video/quicktime","video/webm"]} maxBytes={driveConfig?25_000_000:3_900_000} disabled={loading||isScheduled||Boolean(historicalPost)||publicationSubmitted.current} onAsset={attachLibraryAsset} onFile={file=>uploadFiles([file])} onLocal={()=>fileInput.current?.click()} allowLink={!detectedLink} linkUrl={detectedLink}/>}
+              {brandId&&<CloudFilePicker key={brandId} initialProvider={initialProvider} adobeConfig={adobeConfig} canvaAvailable={canvaAvailable} autoOpenDrive={autoOpenDrive} brandId={brandId} driveConfig={driveConfig} dropboxConfig={dropboxConfig} oneDriveConfig={oneDriveConfig} types={["image/jpeg","image/png","image/webp","video/mp4","video/quicktime","video/webm"]} maxBytes={driveConfig?25_000_000:3_900_000} disabled={loading||isScheduled||Boolean(historicalPost)||submittedForPublish} onAsset={attachLibraryAsset} onFile={file=>uploadFiles([file])} onLocal={()=>fileInput.current?.click()} allowLink={!detectedLink} linkUrl={detectedLink}/>}
               <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" multiple hidden onChange={(e) => uploadFiles(e.target.files)} />
               {media.length > 0 && (
                 <div className="flex gap-2 overflow-x-auto rounded-2xl border border-white/[0.08] bg-black/10 p-2">
@@ -760,27 +785,27 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
                       <span className="bm-studio-media-filename" title={item.name}>{item.name}</span>
                       {item.status !== "uploaded" && <span className="bm-studio-media-state" role="status">{item.error || item.status}</span>}
                       <div className="bm-studio-media-actions" aria-label={`Actions for ${item.name}`}>
-                        <button type="button" aria-label={`Move ${item.name} earlier`} disabled={index === 0 || loading} onClick={() => moveMedia(index, -1)}>←</button>
-                        <button type="button" aria-label={`Move ${item.name} later`} disabled={index === media.length - 1 || loading} onClick={() => moveMedia(index, 1)}>→</button>
-                        <button type="button" aria-label={`Remove ${item.name}`} disabled={loading} onClick={() => removeMedia(item.url || item.previewUrl || "")}>×</button>
+                        <button type="button" aria-label={`Move ${item.name} earlier`} disabled={index === 0 || loading} onClick={() => moveMedia(index, -1)}><AppIcon name="arrow-left" size={12}/></button>
+                        <button type="button" aria-label={`Move ${item.name} later`} disabled={index === media.length - 1 || loading} onClick={() => moveMedia(index, 1)}><AppIcon name="arrow-right" size={12}/></button>
+                        <button type="button" aria-label={`Remove ${item.name}`} disabled={loading} onClick={() => removeMedia(item.url || item.previewUrl || "")}><AppIcon name="x" size={12}/></button>
                       </div>
                     </div>
                   ))}                </div>
               )}
             </div>
             <div className="bm-composer-actions ar-creative-composer-actions mt-4 flex flex-wrap gap-2 border-t border-violet-100 pt-4">
-              <button type="button" onClick={() => setFlowStep("accounts")} disabled={loading||publicationSubmitted.current} className="bm-action-primary rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-zinc-950">Review &amp; publish</button>
-              <button type="button" onClick={() => setFlowStep("schedule")} disabled={loading||publicationSubmitted.current} className="rounded-xl border border-violet-200 bg-violet-50 px-4 py-2.5 text-xs font-bold text-violet-800">Schedule</button>
-              <button type="button" onClick={saveDraft} disabled={loading||isScheduled||publicationSubmitted.current} className="rounded-xl border border-violet-100 bg-white px-4 py-2.5 text-xs font-semibold text-[#6f6d86] disabled:opacity-50">Save draft</button>
+              <button type="button" onClick={() => setFlowStep("accounts")} disabled={loading||submittedForPublish} className="bm-action-primary inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-zinc-950"><AppIcon name="check" size={14}/> Review &amp; publish</button>
+              <button type="button" onClick={() => setFlowStep("schedule")} disabled={loading||submittedForPublish} className="inline-flex items-center gap-1.5 rounded-xl border border-violet-200 bg-violet-50 px-4 py-2.5 text-xs font-bold text-violet-800"><AppIcon name="calendar-check" size={14}/> Schedule</button>
+              <button type="button" onClick={saveDraft} disabled={loading||isScheduled||submittedForPublish} className="inline-flex items-center gap-1.5 rounded-xl border border-violet-100 bg-white px-4 py-2.5 text-xs font-semibold text-[#6f6d86] disabled:opacity-50"><AppIcon name="file-text" size={14}/> Save draft</button>
             </div>
           </section>
 
           <aside className="bm-compose-preview ar-composer-side rounded-2xl border border-violet-100 bg-white px-4 py-3" aria-label="Post tools">
             <div className="ar-composer-tabs" role="group" aria-label="Composer panel">{(["preview","templates","ai"] as const).map(panel=><button key={panel} type="button" aria-pressed={sidePanel===panel} onClick={()=>setSidePanel(panel)}>{panel==="ai"?"AI Assistant":panel==="templates"?"Templates":"Preview"}</button>)}</div>
-            {sidePanel==="templates"&&<div className="ar-composer-template-panel"><h2>Explore templates</h2><input value={templateQuery} onChange={e=>setTemplateQuery(e.target.value)} aria-label="Search templates" placeholder="Search templates" maxLength={100}/>{POST_TEMPLATES.filter(t=>(t.name+" "+t.category).toLowerCase().includes(templateQuery.toLowerCase())).map(t=><article key={t.id}><small>{t.category}</small><h3>{t.name}</h3><p>{t.body}</p><button type="button" disabled={loading||isScheduled||publicationSubmitted.current} onClick={()=>applyTemplate(t)}>Use template</button></article>)}<Link href="/dashboard/create?tab=templates">Explore all templates</Link></div>}
+            {sidePanel==="templates"&&<div className="ar-composer-template-panel"><h2>Explore templates</h2><input value={templateQuery} onChange={e=>setTemplateQuery(e.target.value)} aria-label="Search templates" placeholder="Search templates" maxLength={100}/>{POST_TEMPLATES.filter(t=>(t.name+" "+t.category).toLowerCase().includes(templateQuery.toLowerCase())).map(t=><article key={t.id}><small>{t.category}</small><h3>{t.name}</h3><p>{t.body}</p><button type="button" disabled={loading||isScheduled||submittedForPublish} onClick={()=>applyTemplate(t)}>Use template</button></article>)}<Link href="/dashboard/create?tab=templates">Explore all templates</Link></div>}
             {sidePanel==="ai" && (
               <div className="ar-composer-assistant">
-                <h2>AI Assistant</h2><div className="ar-composer-intents">{[{name:"Write more",prompt:"Continue the existing draft with useful relevant detail."},{name:"Rephrase",prompt:"Rephrase the existing draft without changing its meaning."},{name:"Shorten",prompt:"Make the existing draft shorter and retain key facts."},{name:"Expand",prompt:"Expand the existing draft with relevant detail, without inventing facts."},{name:"Improve CTA",prompt:"Improve the call to action while preserving factual claims."}].map(action=><button type="button" key={action.name} disabled={loading||!caption.trim()||isScheduled||publicationSubmitted.current} aria-pressed={rewriteIntent===action.prompt&&aiTask==="rewrite"} onClick={()=>{setAiTask("rewrite");setRewriteIntent(action.prompt);}}>{action.name}</button>)}</div>{rewriteIntent&&aiTask==="rewrite"&&<p className="ar-composer-hint">{rewriteIntent}</p>}
+                <h2>AI Assistant</h2><div className="ar-composer-intents">{[{name:"Write more",prompt:"Continue the existing draft with useful relevant detail."},{name:"Rephrase",prompt:"Rephrase the existing draft without changing its meaning."},{name:"Shorten",prompt:"Make the existing draft shorter and retain key facts."},{name:"Expand",prompt:"Expand the existing draft with relevant detail, without inventing facts."},{name:"Improve CTA",prompt:"Improve the call to action while preserving factual claims."}].map(action=><button type="button" key={action.name} disabled={loading||!caption.trim()||isScheduled||submittedForPublish} aria-pressed={rewriteIntent===action.prompt&&aiTask==="rewrite"} onClick={()=>{setAiTask("rewrite");setRewriteIntent(action.prompt);}}>{action.name}</button>)}</div>{rewriteIntent&&aiTask==="rewrite"&&<p className="ar-composer-hint">{rewriteIntent}</p>}
                 <label className="block text-xs font-semibold text-white/65" htmlFor="ai-source-content">Your idea</label>
                 <textarea id="ai-source-content" value={sourceContent} onChange={(e) => setSourceContent(e.target.value)} placeholder="What should the post say?" className="mt-2 min-h-24 w-full rounded-xl border border-white/[0.08] bg-black/10 p-3 text-sm leading-6 text-white outline-none placeholder:text-white/20" />
                 <label className="mt-3 block text-[11px] text-white/40">Creative task
@@ -801,13 +826,13 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
                   </label>
                 </div>
                 <label className="mt-3 block text-xs">AI engine<select disabled={loading} value={writer} onChange={e=>setWriter(e.target.value as "cloud"|"local")} className="mt-1 block w-full rounded-xl border px-3 py-2"><option value="cloud">Cloudflare AI (administrator-approved pilot)</option><option value="local">Browser-local AI</option></select></label><button type="button" onClick={generate} disabled={loading || (!sourceContent.trim() && !(aiTask === "rewrite" && caption.trim()))} className="bm-action-primary mt-3 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-zinc-950 disabled:opacity-40">{loading ? "AI is working…" : aiTask === "ideas" ? "Generate ideas" : aiTask === "campaign" ? "Plan content series" : aiTask === "rewrite" ? "Improve draft" : "Generate a post"}</button>
-                {loading&&localGeneration.current&&<button type="button" onClick={()=>localGeneration.current?.abort()} className="ml-2 rounded-xl border border-white/15 px-3 py-2 text-xs text-white/70">Stop AI</button>}<details className="mt-2 text-[11px] text-white/55"><summary className="cursor-pointer">AI details</summary><p className="mt-1">Cloudflare mode requires approved pilot access; local mode uses a model download. No automatic paid or local fallback. Review every output.</p></details>
+                {loading&&localGenerating&&<button type="button" onClick={()=>localGeneration.current?.abort()} className="ml-2 rounded-xl border border-white/15 px-3 py-2 text-xs text-white/70">Stop AI</button>}<details className="mt-2 text-[11px] text-white/55"><summary className="cursor-pointer">AI details</summary><p className="mt-1">Cloudflare mode requires approved pilot access; local mode uses a model download. No automatic paid or local fallback. Review every output.</p></details>
                 {aiIdeas.length > 0 && <div className="mt-3 space-y-2"><p className="text-[10px] font-bold uppercase tracking-wider text-violet-100/60">Suggested concepts</p>{aiIdeas.map((idea, index) => <button key={index} type="button" onClick={() => { setSourceContent(idea); setAiTask("draft"); }} className="block w-full rounded-xl border border-white/[0.08] bg-black/10 p-3 text-left text-xs leading-5 text-white/75 hover:border-violet-300/30">{idea}<span className="mt-1 block text-[10px] text-violet-200/50">Use this idea →</span></button>)}</div>}
                 {rationale && <p className="mt-3 rounded-xl border border-violet-300/10 bg-violet-300/[0.04] p-3 text-xs leading-5 text-violet-100/60"><span className="font-semibold text-violet-100/80">Why this draft:</span> {rationale}</p>}
                 {caption.trim() && <div className="mt-3 flex flex-wrap items-center gap-2">
                   <span className="mr-1 text-[10px] text-white/35">Draft quality</span>
-                  <button type="button" onClick={() => sendDraftFeedback("positive")} disabled={loading || draftFeedback === "positive"} className="rounded-lg border border-emerald-300/15 bg-emerald-300/[0.06] px-3 py-2 text-[10px] font-semibold text-emerald-100/75 disabled:opacity-40">{draftFeedback === "positive" ? "✓ Useful" : "👍 Useful"}</button>
-                  <button type="button" onClick={() => sendDraftFeedback("negative")} disabled={loading || draftFeedback === "negative"} className="rounded-lg border border-white/[0.09] bg-white/[0.03] px-3 py-2 text-[10px] font-semibold text-white/55 disabled:opacity-40">{draftFeedback === "negative" ? "✓ Needs work" : "Needs improvement"}</button>
+                  <button type="button" onClick={() => sendDraftFeedback("positive")} disabled={loading || draftFeedback === "positive"} className="inline-flex items-center gap-1 rounded-lg border border-emerald-300/15 bg-emerald-300/[0.06] px-3 py-2 text-[10px] font-semibold text-emerald-100/75 disabled:opacity-40"><AppIcon name="thumbs-up" size={12}/> {draftFeedback === "positive" ? "Useful" : "Useful"}</button>
+                  <button type="button" onClick={() => sendDraftFeedback("negative")} disabled={loading || draftFeedback === "negative"} className="inline-flex items-center gap-1 rounded-lg border border-white/[0.09] bg-white/[0.03] px-3 py-2 text-[10px] font-semibold text-white/55 disabled:opacity-40"><AppIcon name="thumbs-down" size={12}/> Needs improvement</button>
                   {feedbackStatus && <span aria-live="polite" className="text-[10px] text-white/40">{feedbackStatus}</span>}
                 </div>}
               </div>
@@ -844,7 +869,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
                   </div>
                 ) : (
                   <div className="ar-composer-preview-empty flex items-center justify-center px-3 text-center">
-                    <div><span className="mx-auto flex h-7 w-7 items-center justify-center rounded-md border text-base">＋</span><p className="mt-1 text-xs">No media selected</p></div>
+                    <div><span className="mx-auto flex h-7 w-7 items-center justify-center rounded-md border"><AppIcon name="plus" size={14}/></span><p className="mt-1 text-xs">No media selected</p></div>
                   </div>
                 )}
                 <div className="p-4">
@@ -897,6 +922,9 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
                     {account.status !== "connected" && <span className="bm-compose-unavailable">Reconnect required · {account.status}</span>}
                     {account.platform === "youtube" && !youtubePublishingEnabled &&
                       <span className="bm-compose-unavailable">YouTube video publishing pending Google approval and a private test</span>}
+                    {account.status === "connected" && capMap[account.platform] && !capMap[account.platform].publishing && account.platform !== "youtube" && (
+                      <span className="bm-compose-unavailable">{capabilityBadgeText(capMap[account.platform])} · {capMap[account.platform].note}</span>
+                    )}
                   <details className="text-[10px] text-amber-200/65"><summary className="cursor-pointer">Account ID</summary>{account.provider_account_id}</details>
                   </span>
                 </label>
@@ -923,8 +951,29 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
           {flowStep === "schedule" && (
           <section className="rounded-[24px] border border-cyan-200 bg-cyan-50 p-5 sm:p-6">
             <div className="flex items-center justify-between gap-3"><div><h2 className="text-base font-semibold text-[#25213f]">Schedule post</h2></div><button type="button" onClick={() => setFlowStep("compose")} className="rounded-lg border border-cyan-200 bg-white px-3 py-2 text-xs font-semibold text-cyan-800">Back</button></div>
+            {(() => {
+              const recommended = topBestTimeSlots(bestTimeSlots.filter((s) => s.brand_id === brandId), 3);
+              if (!recommended.length) return null;
+              return (
+                <div className="mt-3 rounded-xl border border-cyan-200 bg-white p-3">
+                  <p className="text-[11px] font-semibold text-cyan-900">Best historical posting slots (from your published posts)</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {recommended.map((slot) => (
+                      <button
+                        key={`${slot.platform}-${slot.dow}-${slot.hour}`}
+                        type="button"
+                        onClick={() => setScheduleAt(nextLocalDateTimeForUtcSlot(slot.dow, slot.hour))}
+                        className="rounded-lg border border-cyan-200 bg-cyan-50 px-2.5 py-1.5 text-xs font-semibold text-cyan-900 hover:bg-cyan-100"
+                      >
+                        {slot.platform}: {slot.label} ({slot.published_posts})
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
             <label className="mt-4 block text-xs font-semibold text-[#6f6d86]">Date and time (local)</label>
-            <input type="datetime-local" min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)} value={scheduleAt} onChange={(e) => setScheduleAt(e.target.value)} className="mt-2 w-full rounded-xl border border-violet-100 bg-white px-3 py-3 text-sm text-[#292644]" />
+            <input type="datetime-local" min={minScheduleDateTime || undefined} value={scheduleAt} onChange={(e) => setScheduleAt(e.target.value)} className="mt-2 w-full rounded-xl border border-violet-100 bg-white px-3 py-3 text-sm text-[#292644]" />
             
             <button onClick={async () => { setLoading(true); setStatus("Scheduling…"); try { await scheduleContent(); } catch (error) { setStatus(error instanceof Error ? error.message : "Scheduling failed."); } finally { setLoading(false); } }} disabled={loading || !selectedAccounts.length || !scheduleAt || blueskyCaptionTooLong} className="bm-action-primary mt-4 w-full rounded-xl bg-white px-5 py-3 text-sm font-bold text-zinc-950 disabled:opacity-40">{loading ? "Scheduling…" : "Confirm schedule"}</button>
           </section>
@@ -963,7 +1012,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
             <div className="mt-5 flex flex-col gap-3 sm:flex-row">
               <div className="flex-1">
                 <label htmlFor="schedule-panel" className="mb-1.5 block text-xs text-white/45">Date and time (your local time)</label>
-                <input id="schedule-panel" type="datetime-local" min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)} value={scheduleAt} onChange={(e) => setScheduleAt(e.target.value)} className="w-full rounded-xl border border-white/[0.08] bg-black/10 px-3 py-3 text-sm text-white outline-none [color-scheme:dark]" />
+                <input id="schedule-panel" type="datetime-local" min={minScheduleDateTime || undefined} value={scheduleAt} onChange={(e) => setScheduleAt(e.target.value)} className="w-full rounded-xl border border-white/[0.08] bg-black/10 px-3 py-3 text-sm text-white outline-none [color-scheme:dark]" />
                 <p className="mt-2 text-[11px] text-white/30">{selectedAccounts.length ? `Will publish to ${selectedAccounts.length} selected account${selectedAccounts.length === 1 ? "" : "s"}.` : "Select at least one account before scheduling."}</p>
               </div>
               <button onClick={async () => { setLoading(true); setStatus("Scheduling…"); try { await scheduleContent(); } catch (error) { setStatus(error instanceof Error ? error.message : "Scheduling failed."); } finally { setLoading(false); } }} disabled={loading || !selectedAccounts.length || blueskyCaptionTooLong} className="bm-action-primary rounded-xl border border-white/[0.09] bg-white/[0.035] px-5 py-3 text-sm font-semibold text-white/75 disabled:opacity-40">Schedule post</button>

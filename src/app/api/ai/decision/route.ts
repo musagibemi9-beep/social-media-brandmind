@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { buildBrandContext } from "@/lib/brand/brand-context";
 import { boundedText, classifyAiProviderFailure, CONTENT_TASKS, validateGeneratedBrandContent } from "@/lib/ai/generation-contract";
+import { consumeWorkspaceAiAction } from "@/lib/billing/workspace-usage";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -73,6 +74,14 @@ export async function POST(request: Request) {
     }
     if (task === "rewrite" && !existingDraft.trim() && !prompt) {
       return NextResponse.json({ error: "Provide a draft or instructions for the rewrite." }, { status: 400 });
+    }
+
+    const quota = await consumeWorkspaceAiAction(brandContext.workspaceId, 1);
+    if (!quota.ok) {
+      return NextResponse.json({
+        error: quota.message,
+        code: quota.reason === "limit_reached" ? "AI_LIMIT_REACHED" : "AI_QUOTA_UNAVAILABLE",
+      }, { status: quota.reason === "limit_reached" ? 429 : 503 });
     }
 
     // Bound knowledge size so one brand cannot cause an unexpectedly large request.

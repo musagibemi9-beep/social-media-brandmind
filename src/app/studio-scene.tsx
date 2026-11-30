@@ -1,10 +1,15 @@
 "use client";
 
 import { useRef, useState } from "react";
+import AppIcon from "@/components/app-icon";
 import OrbitGlobe from "./orbit-globe";
 import styles from "./home.module.css";
 
-const views = ["Create", "Schedule", "Measure"] as const;
+const views = [
+  { name: "Create", icon: "sparkles" },
+  { name: "Schedule", icon: "calendar" },
+  { name: "Measure", icon: "chart-no-axes-column" },
+] as const;
 export default function StudioScene() {
   const [view, setView] = useState(0);
   const stage = useRef<HTMLDivElement>(null);
@@ -31,6 +36,6 @@ export default function StudioScene() {
         <div className={styles.deck} aria-hidden="true"><div className={styles.keys}>{Array.from({length:48},(_,i)=><i key={i}/>)}</div><div className={styles.pad}/></div>
       </div>
     </div>
-    <div className={styles.scenePicker} aria-label="Explore the studio preview">{views.map((name,i)=><button key={name} type="button" aria-pressed={i===view} onClick={()=>setView(i)}>{name}</button>)}</div>
+    <div className={styles.scenePicker} aria-label="Explore the studio preview">{views.map((item,i)=><button key={item.name} type="button" aria-pressed={i===view} onClick={()=>setView(i)} className="inline-flex items-center gap-1.5"><AppIcon name={item.icon} size={14}/>{item.name}</button>)}</div>
   </div>;
 }

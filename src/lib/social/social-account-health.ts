@@ -62,8 +62,16 @@ function authFailure(message: string) {
   return /authorization refresh failed|authorization has expired|refresh authorization has expired|no access token|invalid token|token was invalid|invalid_grant|unauthorized|forbidden|oauth session|session not found|session expired|invalid.*session/i.test(message);
 }
 
-async function json(response: Response) {
-  return response.json().catch(() => ({})) as Promise<Record<string, any>>;
+type ProviderHealthJson = {
+  error?: { code?: number | string; message?: string };
+  error_description?: string;
+  message?: string;
+  data?: { user?: Record<string, unknown> | null; scopes?: unknown; is_valid?: boolean; expires_at?: unknown; [key: string]: unknown };
+  [key: string]: unknown;
+};
+
+async function json(response: Response): Promise<ProviderHealthJson> {
+  return response.json().catch(() => ({})) as Promise<ProviderHealthJson>;
 }
 
 async function refreshMetaGrantedScopes(account: HealthAccount, token: string) {
@@ -288,7 +296,7 @@ export async function checkSocialAccountProviderHealth(account: HealthAccount): 
         provider: {
           ok: providerOk,
           status: response.status,
-          profile: providerOk ? data.data.user : null,
+          profile: providerOk ? data.data?.user ?? null : null,
           error: providerOk ? null : data?.error ?? data,
         },
       };

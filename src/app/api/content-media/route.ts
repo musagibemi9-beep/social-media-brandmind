@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sniffMediaSignature } from "@/lib/media/media-readiness";
 import { readImageDimensions } from "@/lib/media/image-dimensions";
+import { checkWorkspaceStorageAllowance } from "@/lib/billing/workspace-usage";
 
 const MAX_BYTES = 512 * 1024 * 1024;
 const ALLOWED = new Set(["image/jpeg", "image/png", "image/webp", "video/mp4", "video/quicktime", "video/webm"]);
@@ -69,8 +70,19 @@ export async function POST(request: Request) {
       code:"MEDIA_PIXEL_LIMIT",
     }, { status: 400 });
 
-    const { data: brand } = await supabase.from("brands").select("id").eq("id", brandId).maybeSingle();
-    if (!brand) return NextResponse.json({ error: "Brand not found." }, { status: 404 });
+    const { data: brand } = await supabase.from("brands").select("id, workspace_id, status").eq("id", brandId).maybeSingle();
+    if (!brand || brand.status === "archived") return NextResponse.json({ error: "Brand not found." }, { status: 404 });
+
+    const storageAllowed = await checkWorkspaceStorageAllowance(brand.workspace_id, file.size);
+    if (!storageAllowed.ok) {
+      return NextResponse.json(
+        {
+          error: storageAllowed.message,
+          code: storageAllowed.reason === "limit_reached" ? "STORAGE_LIMIT_REACHED" : "STORAGE_ACCOUNTING_UNAVAILABLE",
+        },
+        { status: storageAllowed.status },
+      );
+    }
 
     const admin = createAdminClient();
     await ensureMediaBucket(admin);

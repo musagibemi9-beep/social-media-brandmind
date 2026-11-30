@@ -124,10 +124,6 @@ export async function updateMcpContent(userId: string, input: {
   status?: "draft" | "approved" | "archived";
 }) {
   const { item } = await requireContent(userId, input.contentId);
-  if (item.status === "published") {
-    throw new Error("Published content cannot be rewritten through this tool. Create a new draft instead.");
-  }
-
   const updates: Record<string, unknown> = {};
   if (typeof input.title === "string") updates.title = input.title.trim().slice(0, 300) || item.title;
   if (typeof input.caption === "string") updates.caption = input.caption.slice(0, 30000);
@@ -145,31 +141,35 @@ export async function updateMcpContent(userId: string, input: {
   if (!Object.keys(updates).length) throw new Error("No editable content fields were provided.");
 
   const admin = createAdminClient();
-  const { data, error } = await admin
-    .from("content_items")
-    .update(updates)
-    .eq("id", item.id)
-    .select("*")
-    .single();
-  if (error) throw new Error(error.message);
+  const { data, error } = await admin.rpc("update_editable_content_item", {
+    p_content_id: item.id,
+    p_actor_id: userId,
+    p_expected_brand_id: item.brand_id,
+    p_updates: updates,
+  });
+  if (error) {
+    if (error.code === "23514" || error.message.includes("CONTENT_HISTORY_LOCKED")) {
+      throw new Error("This content has publishing history and cannot be rewritten through this tool. Create a new draft instead.");
+    }
+    throw new Error(error.message);
+  }
+  if (!data) throw new Error("Content state changed while saving. Refresh before editing.");
   return { item: data };
 }
 
 export async function deleteMcpContent(userId: string, input: { contentId: string }) {
   const { item } = await requireContent(userId, input.contentId);
   const admin = createAdminClient();
-  const { data: targets, error: targetError } = await admin
-    .from("content_targets")
-    .select("id,status")
-    .eq("content_id", item.id);
-  if (targetError) throw new Error(targetError.message);
-
-  if ((targets ?? []).some((target) => target.status === "publishing")) {
-    throw new Error("This content is currently publishing and cannot be deleted.");
+  const { error } = await admin.rpc("delete_safe_content_item", {
+    p_content_id: item.id,
+    p_actor_id: userId,
+  });
+  if (error) {
+    if (error.code === "23514" || error.code === "23503" || error.message.includes("CONTENT_DELETE_BLOCKED")) {
+      throw new Error("This content has an active or unverified publishing attempt and cannot be deleted until resolved.");
+    }
+    throw new Error(error.message);
   }
-
-  const { error } = await admin.from("content_items").delete().eq("id", item.id);
-  if (error) throw new Error(error.message);
   return {
     deleted: true,
     contentId: item.id,
@@ -234,6 +234,9 @@ export async function getMcpCalendar(userId: string, input: {
 async function validateScheduleInputs(userId: string, contentId: string, socialAccountIds: string[]) {
   if (!socialAccountIds.length) throw new Error("Select at least one social account.");
   const { item } = await requireContent(userId, contentId);
+  if (["published", "partial", "publishing", "failed", "needs_review", "archived"].includes(item.status)) {
+    throw new Error("Published, active, or historical content cannot be scheduled directly. Create a new draft instead.");
+  }
   const admin = createAdminClient();
   const { data: accounts, error } = await admin
     .from("social_accounts")
@@ -288,14 +291,10 @@ export async function scheduleMcpContent(userId: string, input: {
     .from("content_targets")
     .insert(rows)
     .select("id,content_id,social_account_id,status,scheduled_at");
+  if (error?.code === "23514") throw new Error("Published, active, or historical content cannot be scheduled directly. Create a new draft instead.");
   if (error?.code === "23505") throw new Error("A selected destination already has a publishing record. Open its schedule or publishing history.");
   if (error) throw new Error(error.message);
 
-  const { error: contentError } = await admin
-    .from("content_items")
-    .update({ status: "scheduled", scheduled_at: new Date(scheduledAt).toISOString() })
-    .eq("id", item.id);
-  if (contentError) throw new Error(contentError.message);
   await reconcileContentPublishingState(item.id);
   return { scheduled: true, targets: data ?? [] };
 }
@@ -330,7 +329,6 @@ export async function rescheduleMcpTarget(userId: string, input: { targetId: str
   if (error) throw new Error(error.message);
   if (!data) throw new Error("This destination changed. Refresh its publishing history.");
 
-  await admin.from("content_items").update({ status: "scheduled", scheduled_at: value }).eq("id", content.id);
   await reconcileContentPublishingState(content.id);
   return { rescheduled: true, target: data };
 }
@@ -355,15 +353,6 @@ export async function cancelMcpSchedule(userId: string, input: { targetId: strin
   if (error) throw new Error(error.message);
   if (!data) throw new Error("This destination changed. Refresh its publishing history.");
 
-  const { data: active, error: activeError } = await admin
-    .from("content_targets")
-    .select("id,status,scheduled_at")
-    .eq("content_id", content.id)
-    .in("status", ["queued", "publishing", "published"]);
-  if (activeError) throw new Error(activeError.message);
-  if (!(active ?? []).length) {
-    await admin.from("content_items").update({ status: "draft", scheduled_at: null }).eq("id", content.id);
-  }
   await reconcileContentPublishingState(content.id);
   return { canceled: true, target: data };
 }
@@ -595,7 +584,7 @@ export async function getMcpAttentionItems(userId: string, input: { brandId?: st
         .from("content_targets")
         .select("id,content_id,social_account_id,status,scheduled_at,last_error,attempt_count,updated_at,provider_post_id,published_at")
         .in("content_id", contentIds)
-        .in("status", ["failed", "publishing"])
+        .in("status", ["failed", "publishing", "needs_review"])
         .order("updated_at", { ascending: false })
         .limit(limit)
     : { data: [], error: null };
@@ -741,6 +730,7 @@ export async function getMcpAttentionItems(userId: string, input: { brandId?: st
     workers: unhealthyWorkers,
     summary: {
       failedOrPublishingTargets: publishingTargets.length,
+      needsReviewTargets: publishingTargets.filter((target) => target.status === "needs_review").length,
       retryableTargets: publishingTargets.filter((target) => target.recovery.action === "retry_publish").length,
       reconnectRequiredTargets: publishingTargets.filter((target) => target.recovery.action === "reconnect_account").length,
       stuckPublishingTargets: publishingTargets.filter((target) => target.recovery.action === "inspect_stuck_publish").length,

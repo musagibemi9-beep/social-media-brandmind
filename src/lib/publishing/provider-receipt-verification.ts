@@ -1,3 +1,5 @@
+import { validateProviderPostUrl } from "./manual-recovery-validation";
+
 export type ReceiptVisibilityState = "public_visible" | "provider_found" | "not_found" | "unverified";
 export type ReceiptCheck = {
   state: ReceiptVisibilityState;
@@ -37,23 +39,17 @@ export function acceptedPostLink(platform: string, providerPostId: string, provi
   if (platform==="x" && /^\d+$/.test(providerPostId)) {
     return "https://x.com/i/web/status/"+providerPostId;
   }
+  if (platform==="youtube" && /^[A-Za-z0-9_-]{6,64}$/.test(providerPostId)) {
+    return "https://www.youtube.com/watch?v="+encodeURIComponent(providerPostId);
+  }
+  if (platform==="pinterest" && /^\d+$/.test(providerPostId)) {
+    return "https://www.pinterest.com/pin/"+providerPostId+"/";
+  }
   return null;
 }
 
 function validatedPermalink(raw: unknown, platform: string): string | null {
-  if(typeof raw!=="string")return null;
-  try {
-    const u=new URL(raw);
-    const domains:Record<string,string[]>={
-      facebook:["facebook.com","www.facebook.com","m.facebook.com"],
-      instagram:["instagram.com","www.instagram.com"],
-      linkedin:["linkedin.com","www.linkedin.com"],
-      bluesky:["bsky.app"],
-      x:["x.com","www.x.com","twitter.com","www.twitter.com"],
-    };
-    return u.protocol==="https:" && !u.username && !u.password &&
-      (domains[platform]??[]).includes(u.hostname.toLowerCase()) ? u.toString():null;
-  }catch {return null;}
+  return validateProviderPostUrl(platform, raw);
 }
 
 async function json(response: Response): Promise<Record<string,unknown>> {

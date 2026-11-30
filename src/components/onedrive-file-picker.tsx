@@ -2,6 +2,7 @@
 import MediaSourceIcon from "./media-source-icon";
 import {useEffect,useRef,useState} from "react";
 import {authorizeOneDrive,oneDriveList,oneDriveDownload,type OneDriveItem} from "@/lib/integrations/onedrive-browser";
+const currentTimestampMs = () => Date.now();
 export type OneDriveConfig={clientId:string;persistent?:boolean};
 export default function OneDriveFilePicker({config,brandId,types,maxBytes,onFile,disabled=false,className}:{config:OneDriveConfig;brandId:string;types:readonly string[];maxBytes:number;onFile:(file:File)=>void|Promise<void>;disabled?:boolean;className?:string}){
  const [connected,setConnected]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState(""),[items,setItems]=useState<OneDriveItem[]>([]),[path,setPath]=useState<{id:string;name:string}[]>([]),[next,setNext]=useState<string|null>(null);
@@ -12,7 +13,7 @@ export default function OneDriveFilePicker({config,brandId,types,maxBytes,onFile
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;abort.current?.abort();token.current=null;};},[]);
  async function request(action:string,signal?:AbortSignal){const response=await fetch("/api/integrations/onedrive",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,brandId}),signal,cache:"no-store"});const data=await response.json();if(!response.ok)throw Error(data.error||"OneDrive connection unavailable.");return data;}
  useEffect(()=>{if(!config.persistent)return;let active=true;const check=()=>{void fetch("/api/integrations/onedrive",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"status",brandId}),cache:"no-store"}).then(async r=>{if(!r.ok)throw Error("Connection unavailable");return r.json();}).then(data=>{if(active)setSaved(data.connected===true);}).catch(()=>{if(active)setSaved(null);});};check();window.addEventListener("focus",check);return()=>{active=false;window.removeEventListener("focus",check);};},[brandId,config.persistent]);
- async function access(signal:AbortSignal){if(config.persistent&&(!token.current||expires.current<Date.now()+30000)){const result=await request("token",signal);if(!result.connected||typeof result.accessToken!=="string"){setSaved(false);throw Error("Connect OneDrive again.");}token.current=result.accessToken;expires.current=Date.now()+Math.min(3600,Number(result.expiresIn))*1000;setSaved(true);}if(!token.current)throw Error("Connect OneDrive first.");return token.current;}
+ async function access(signal:AbortSignal){if(config.persistent&&(!token.current||expires.current<currentTimestampMs()+30000)){const result=await request("token",signal);if(!result.connected||typeof result.accessToken!=="string"){setSaved(false);throw Error("Connect OneDrive again.");}token.current=result.accessToken;expires.current=currentTimestampMs()+Math.min(3600,Number(result.expiresIn))*1000;setSaved(true);}if(!token.current)throw Error("Connect OneDrive first.");return token.current;}
  function reset(){abort.current?.abort();token.current=null;setConnected(false);setItems([]);setPath([]);setNext(null);setStatus("Disconnected locally.");setBusy(false);}
  async function run(task:(signal:AbortSignal)=>Promise<void>,limit=30000){
   if(abort.current||blocked.current)return;

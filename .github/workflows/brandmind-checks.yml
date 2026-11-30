@@ -12,6 +12,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   verify:
@@ -29,15 +30,103 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Validate browser-local AI worker syntax
         run: node --input-type=module --check < public/ai/local-reasoner.worker.js
-      - name: Run tests
+      - name: Run unit and integration tests
         run: npm test
+      - name: Run isolated PostgreSQL migrations, RLS & SQL regression suite
+        run: |
+          npm install --no-save @electric-sql/pglite@0.6.1
+          node supabase/tests/run-isolated-db-tests.mjs
       - name: Type-check application
         run: npx tsc --noEmit
-      - name: Lint intelligence engine
-        run: >-
-          npx eslint
-          src/lib/ai/decision-loop.ts
-          src/lib/ai/learning-events.ts
-          src/app/api/ai/decision/route.ts
-          src/app/dashboard/intelligence/page.tsx
-          src/app/dashboard/intelligence/intelligence-workbench.tsx
+      - name: Lint source code
+        run: npx eslint src --quiet
+      - name: Build production Next.js bundle
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: build-placeholder-key
+        run: npm run build
+
+  ui-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Install Playwright Core and verify browser
+        run: |
+          npm install --no-save playwright-core
+          if [ ! -x /usr/bin/google-chrome ]; then npx --no-install playwright-core install chromium; fi
+      - name: Build production Next.js bundle for synthetic E2E audit
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: synthetic-e2e-publishable-key
+          SUPABASE_SERVICE_ROLE_KEY: synthetic-e2e-service-role-key
+        run: npm run build
+      - name: Run synthetic Playwright UI audit (desktop + mobile)
+        env:
+          E2E_STRICT: "1"
+        run: node tests/e2e/run-ui-audit.mjs
+      - name: Download c46c70a BEFORE baseline UI audit artifacts
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p test-results/ui-audit/before-baseline
+          gh run download 46313890985 -R "${{ github.repository }}" -n ui-audit-artifacts -D test-results/ui-audit/before-baseline || true
+      - name: Generate before-vs-after visual & DOM delta index
+        if: always()
+        run: |
+          node --input-type=module - <<'EOF'
+          import fs from "node:fs";
+          import path from "node:path";
+          const dir = "test-results/ui-audit";
+          const afterPath = path.join(dir, "report.json");
+          const beforePath = path.join(dir, "before-baseline", "report.json");
+          if (!fs.existsSync(afterPath)) process.exit(0);
+          const after = JSON.parse(fs.readFileSync(afterPath, "utf8"));
+          const before = fs.existsSync(beforePath) ? JSON.parse(fs.readFileSync(beforePath, "utf8")) : [];
+          const beforeMap = new Map(before.map((r) => [`${r.viewport}:${r.id}`, r]));
+          const diffs = after
+            .filter((r) => r.viewport === "desktop" || r.viewport === "mobile")
+            .map((a) => {
+              const b = beforeMap.get(`${a.viewport}:${a.id}`);
+              const img = `${a.viewport}-${a.id}.png`;
+              return {
+                viewport: a.viewport,
+                id: a.id,
+                url: a.url,
+                beforeIconPct: b?.iconCoveragePct ?? null,
+                afterIconPct: a.iconCoveragePct ?? null,
+                iconDelta: b && a.iconCoveragePct != null ? a.iconCoveragePct - b.iconCoveragePct : null,
+                beforeCanvasPct: b?.canvasHeightPct ?? null,
+                afterCanvasPct: a.canvasHeightPct ?? null,
+                afterMainWords: a.mainWords ?? null,
+                afterVerboseParagraphs: a.verboseParagraphCount ?? null,
+                afterOverflowPx: a.overflowPx ?? 0,
+                hasBeforePng: fs.existsSync(path.join(dir, "before-baseline", img)),
+                afterPng: img,
+              };
+            });
+          fs.writeFileSync(path.join(dir, "before-after-diff.json"), JSON.stringify(diffs, null, 2));
+          const rows = diffs
+            .filter((d) => d.viewport === "desktop")
+            .map((d) => `<tr><td>${d.id}</td><td>${d.beforeIconPct ?? "—"}%</td><td>${d.afterIconPct ?? "—"}%</td><td>${d.afterMainWords ?? "—"}</td><td>${d.afterOverflowPx}px</td><td>${d.hasBeforePng ? `<img src="before-baseline/${d.afterPng}" width="320">` : "new route"}</td><td><img src="${d.afterPng}" width="320"></td></tr>`)
+            .join("\n");
+          fs.writeFileSync(path.join(dir, "before-after-index.html"), `<!doctype html><meta charset="utf-8"><title>ARSTARCOM UI Before vs After (c46c70a -> HEAD)</title><style>body{font-family:system-ui;padding:20px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #cbd5e1;padding:8px;text-align:left;vertical-align:top}</style><h1>ARSTARCOM UI Before (c46c70a) vs After</h1><table><thead><tr><th>Route</th><th>Before Icons</th><th>After Icons</th><th>Main Words</th><th>Overflow</th><th>Before (c46c70a)</th><th>After (HEAD)</th></tr></thead><tbody>${rows}</tbody></table>`);
+          console.log(`Generated before-after diff for ${diffs.length} views (${diffs.filter((d) => d.hasBeforePng).length} paired with c46c70a baseline).`);
+          EOF
+      - name: Upload UI audit screenshots & report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4/v7 tag sha
+        with:
+          name: ui-audit-artifacts
+          path: test-results/ui-audit
+          retention-days: 7

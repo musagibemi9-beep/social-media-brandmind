@@ -20,7 +20,8 @@ const groups=[
  {title:"AI Agents",href:"/dashboard/agents",icon:"bot",description:"Explore AI assistance"},
  {title:"CRM",href:"/dashboard/crm",icon:"users",description:"Manage customer opportunities"},
  {title:"Customer inbox",href:"/dashboard/crm/inbox",icon:"mail",description:"Review conversations"},
- {title:"Community",href:"/dashboard/community",icon:"message-circle",description:"Review engagement"}]},
+ {title:"Community",href:"/dashboard/community",icon:"message-circle",description:"Review engagement"},
+ {title:"Growth Pages & Competitors",href:"/dashboard/growth",icon:"globe",description:"Link-in-Bio, Brand Kit & competitors"}]},
  {name:"Connect & configure",items:[
  {title:"Social accounts",href:"/dashboard/social-accounts",icon:"user-round",description:"Connect your channels"},
  {title:"Integrations",href:"/dashboard/integrations",icon:"globe",description:"Connect external tools"},

@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import AppIcon from "@/components/app-icon";
 import SocialPlatformIcon from "@/components/social-platform-icon";
 import ContentStudio from "@/app/dashboard/content-studio/studio";
 
@@ -39,10 +40,11 @@ function platformMark(platform?: string) {
 function statusClass(status: string) {
   if (status === "published") return "border-emerald-200 bg-emerald-50";
   if (status === "failed") return "border-red-200 bg-red-50";
-  if (status === "publishing") return "border-amber-200 bg-amber-50";
+  if (status === "publishing" || status === "needs_review") return "border-amber-200 bg-amber-50";
   if (status === "queued") return "border-blue-200 bg-blue-50";
   return "border-zinc-200 bg-zinc-50";
 }
+const currentTimestampMs = () => Date.now();
 
 function monthLabel(date: Date) {
   return new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(date);
@@ -88,8 +90,8 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
     const current = item.scheduled_at ? new Date(item.scheduled_at) : new Date();
     const target = new Date(date);
     target.setHours(current.getHours(), current.getMinutes(), 0, 0);
-    if (target.getTime() <= Date.now()) target.setHours(23, 0, 0, 0);
-    if (target.getTime() <= Date.now()) { setFeedback("Choose a future day."); return; }
+    if (target.getTime() <= currentTimestampMs()) target.setHours(23, 0, 0, 0);
+    if (target.getTime() <= currentTimestampMs()) { setFeedback("Choose a future day."); return; }
     setBusyId(item.id); setFeedback("");
     try {
       const response = await fetch("/api/content-targets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ targetId: item.id, previousScheduledAt: item.scheduled_at, contentId: item.content_id, socialAccountIds: [item.account.id], scheduledAt: target.toISOString() }) });
@@ -193,16 +195,17 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
       <div className="bm-calendar-toolbar" aria-label="Calendar display controls">
         <div className="bm-calendar-views" role="group" aria-label="Calendar view">
           {(["month", "week", "day", "agenda"] as const).map((mode) => (
-            <button key={mode} type="button" aria-pressed={viewMode === mode} onClick={() => setViewMode(mode)}>
+            <button key={mode} type="button" aria-pressed={viewMode === mode} onClick={() => setViewMode(mode)} className="inline-flex items-center gap-1.5">
+              <AppIcon name={mode === "agenda" ? "list" : mode === "day" ? "clock" : "calendar"} size={14} />
               {mode[0].toUpperCase() + mode.slice(1)}
             </button>
           ))}
         </div>
         {(viewMode === "agenda"||viewMode==="day") && (
           <div className="bm-agenda-navigation" role="group" aria-label="Browse schedule">
-            <button type="button" onClick={() => moveMonth(-1)} aria-label={viewMode==="day"?"Previous day":"Previous seven days"}>←</button>
-            <button type="button" onClick={goToday}>Today</button>
-            <button type="button" onClick={() => moveMonth(1)} aria-label={viewMode==="day"?"Next day":"Next seven days"}>→</button>
+            <button type="button" onClick={() => moveMonth(-1)} aria-label={viewMode==="day"?"Previous day":"Previous seven days"} title={viewMode==="day"?"Previous day":"Previous seven days"}><AppIcon name="arrow-left" size={14}/></button>
+            <button type="button" onClick={goToday} title="Jump to today">Today</button>
+            <button type="button" onClick={() => moveMonth(1)} aria-label={viewMode==="day"?"Next day":"Next seven days"} title={viewMode==="day"?"Next day":"Next seven days"}><AppIcon name="arrow-right" size={14}/></button>
           </div>
         )}
         <label className="bm-calendar-status-filter">Brand<select value={brandFilter} onChange={event=>{setBrandFilter(event.target.value);setChannelFilter("all");}} aria-label="Filter calendar by brand"><option value="all">All brands</option>{brands.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
@@ -217,7 +220,7 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
             <option value="published">Published</option><option value="failed">Failed</option><option value="publishing">Publishing</option><option value="needs_review">Needs review</option>
           </select>
         </label>
-        <button type="button" className="bm-calendar-reset" onClick={()=>{setBrandFilter("all");setChannelFilter("all");setStatusFilter("all");}}>Clear filters</button><small className="bm-calendar-local-time">Local time · {Intl.DateTimeFormat().resolvedOptions().timeZone}</small>
+        <button type="button" className="bm-calendar-reset inline-flex items-center gap-1" onClick={()=>{setBrandFilter("all");setChannelFilter("all");setStatusFilter("all");}}><AppIcon name="x" size={13}/> Clear filters</button><small className="bm-calendar-local-time">Local time · {Intl.DateTimeFormat().resolvedOptions().timeZone}</small>
       </div>
     <div className="bm-calendar-layout mt-4 grid gap-5 xl:grid-cols-[minmax(0,1fr)_370px]">
       {viewMode !== "agenda" && viewMode!=="day" && <section className="bm-calendar-panel bm-calendar-month-panel bm-reveal overflow-hidden rounded-[26px] border border-white/[0.08] bg-white/[0.025] shadow-[0_24px_70px_rgba(0,0,0,.18)]">
@@ -227,9 +230,9 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
             <h2 className="mt-2 text-xl font-semibold tracking-[-0.02em]">{viewMode === "month" ? monthLabel(month) : `Week of ${new Intl.DateTimeFormat("en-UG", { month: "short", day: "numeric" }).format(visibleDays[0])}`}</h2>
           </div>
           <div className="flex items-center gap-2">
-            <button onClick={goToday} className="bm-calendar-nav-button rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2 text-xs font-semibold hover:bg-white/[0.06]">Today</button>
-            <button onClick={() => moveMonth(-1)} aria-label={viewMode === "month" ? "Previous month" : "Previous week"} className="bm-calendar-nav-button rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2 text-sm font-semibold hover:bg-white/[0.06]">←</button>
-            <button onClick={() => moveMonth(1)} aria-label={viewMode === "month" ? "Next month" : "Next week"} className="bm-calendar-nav-button rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2 text-sm font-semibold text-white/60 hover:bg-white/[0.06]">→</button>
+            <button onClick={goToday} className="bm-calendar-nav-button rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2 text-xs font-semibold hover:bg-white/[0.06]" title="Jump to today">Today</button>
+            <button onClick={() => moveMonth(-1)} aria-label={viewMode === "month" ? "Previous month" : "Previous week"} title={viewMode === "month" ? "Previous month" : "Previous week"} className="bm-calendar-nav-button inline-flex items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2 text-sm font-semibold hover:bg-white/[0.06]"><AppIcon name="arrow-left" size={15}/></button>
+            <button onClick={() => moveMonth(1)} aria-label={viewMode === "month" ? "Next month" : "Next week"} title={viewMode === "month" ? "Next month" : "Next week"} className="bm-calendar-nav-button inline-flex items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2 text-sm font-semibold text-white/60 hover:bg-white/[0.06]"><AppIcon name="arrow-right" size={15}/></button>
           </div>
         </div>
 
@@ -287,11 +290,11 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
                     <button
                       type="button"
                       onClick={() => setCreateAt(scheduleValue)}
-                      className="bm-calendar-add"
+                      className="bm-calendar-add inline-flex items-center justify-center"
                       aria-label={`Create a post for ${new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric" }).format(date)}`}
                       title="Create post on this day"
                     >
-                      +
+                      <AppIcon name="plus" size={12} />
                     </button>
                   ) : (
                     <span className="bm-calendar-add cursor-not-allowed opacity-0" aria-hidden="true">+</span>
@@ -305,7 +308,7 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
                 >
                   <span className="block space-y-1">
                     {dayItems.slice(0, 3).map((item) => (
-                      <span key={item.id} draggable={item.status === "queued"} onDragStart={(event) => { event.dataTransfer.setData("text/brandmind-target", item.id); event.dataTransfer.effectAllowed = "move"; }} title={`${item.content?.title || "Untitled"} · ${item.scheduled_at ? formatTime(item.scheduled_at) : ""} · ${item.status === "queued" ? "Scheduled" : item.status}`} data-publishing-status={item.status} className={`bm-calendar-post-chip block truncate rounded-lg border px-1.5 py-1 text-[10px] font-semibold sm:text-xs ${item.status === "published" ? "border-emerald-300/15 bg-emerald-300/[0.07] text-emerald-200" : item.status === "failed" ? "border-red-300/15 bg-red-300/[0.07] text-red-200" : item.status === "publishing" ? "border-amber-300/15 bg-amber-300/[0.07] text-amber-200" : "border-cyan-300/15 bg-cyan-300/[0.07] text-cyan-200"}`}>
+                      <span key={item.id} draggable={item.status === "queued"} onDragStart={(event) => { event.dataTransfer.setData("text/brandmind-target", item.id); event.dataTransfer.effectAllowed = "move"; }} title={`${item.content?.title || "Untitled"} · ${item.scheduled_at ? formatTime(item.scheduled_at) : ""} · ${item.status === "queued" ? "Scheduled" : item.status === "needs_review" ? "Needs verification" : item.status}`} data-publishing-status={item.status} className={`bm-calendar-post-chip block truncate rounded-lg border px-1.5 py-1 text-[10px] font-semibold sm:text-xs ${item.status === "published" ? "border-emerald-300/15 bg-emerald-300/[0.07] text-emerald-200" : item.status === "failed" ? "border-red-300/15 bg-red-300/[0.07] text-red-200" : item.status === "publishing" || item.status === "needs_review" ? "border-amber-300/15 bg-amber-300/[0.07] text-amber-200" : "border-cyan-300/15 bg-cyan-300/[0.07] text-cyan-200"}`}>
                         <span className="mr-1 inline-flex align-middle"><SocialPlatformIcon platform={item.account?.platform || ""} size={12} /></span>
                         {mediaThumbnail(item.content?.media_urls) ? <img src={mediaThumbnail(item.content?.media_urls)!} alt="" draggable={false} loading="lazy" className="bm-calendar-chip-thumb mr-1 inline-block h-5 w-5 rounded align-middle object-contain" /> : null}
                         <span className="bm-calendar-chip-time">{item.scheduled_at ? formatTime(item.scheduled_at) : ""}</span> {item.content?.title || "Untitled"}
@@ -326,7 +329,7 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-blue-600">Daily schedule</p>
             <h2 className="mt-2 text-xl font-semibold tracking-[-0.02em]">{viewMode === "agenda" ? `Agenda · ${new Intl.DateTimeFormat("en-UG", { month: "short", day: "numeric" }).format(selectedDate)} – ${new Intl.DateTimeFormat("en-UG", { month: "short", day: "numeric" }).format(new Date(agendaEnd.getTime() - 86400000))}` : new Intl.DateTimeFormat("en-US", { weekday: "long", month: "short", day: "numeric" }).format(selectedDate)}</h2>
           </div>
-          <button type="button" onClick={() => { const next = new Date(selectedDate); const now = new Date(); next.setHours(sameDay(next, now) ? now.getHours() + 1 : 10, 0, 0, 0); setCreateAt(`${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}-${String(next.getDate()).padStart(2, "0")}T${String(next.getHours()).padStart(2, "0")}:${String(next.getMinutes()).padStart(2, "0")}`); }} className="bm-action-primary rounded-xl bg-white px-3 py-2 text-xs font-bold text-zinc-950">+ Create</button>
+          <button type="button" onClick={() => { const next = new Date(selectedDate); const now = new Date(); next.setHours(sameDay(next, now) ? now.getHours() + 1 : 10, 0, 0, 0); setCreateAt(`${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}-${String(next.getDate()).padStart(2, "0")}T${String(next.getHours()).padStart(2, "0")}:${String(next.getMinutes()).padStart(2, "0")}`); }} className="bm-action-primary inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-bold text-zinc-950" title="Schedule a new post"><AppIcon name="plus" size={14}/> Create</button>
         </div>
 
         {feedback && <p aria-live="polite" className="mt-3 rounded-xl border border-violet-200 bg-violet-50 px-3 py-2 text-xs text-violet-800">{feedback}</p>}
@@ -351,7 +354,7 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
               </div>
               <p className="mt-1 line-clamp-2 text-xs leading-5 text-white/30">{item.content?.caption || "No caption"}</p>
               <div className="mt-3 flex items-center justify-between gap-2">
-                <span className={`inline-flex rounded-lg border px-2.5 py-1 text-[10px] font-bold capitalize ${item.status === "published" ? "border-emerald-300/15 bg-emerald-300/[0.07] text-emerald-200" : item.status === "failed" ? "border-red-300/15 bg-red-300/[0.07] text-red-200" : item.status === "publishing" ? "border-amber-300/15 bg-amber-300/[0.07] text-amber-200" : "border-cyan-300/15 bg-cyan-300/[0.07] text-cyan-200"}`}>{item.status === "published" ? "Provider accepted" : item.status === "queued" ? "Scheduled" : item.status}</span>
+                <span className={`inline-flex rounded-lg border px-2.5 py-1 text-[10px] font-bold capitalize ${item.status === "published" ? "border-emerald-300/15 bg-emerald-300/[0.07] text-emerald-200" : item.status === "failed" ? "border-red-300/15 bg-red-300/[0.07] text-red-200" : item.status === "publishing" || item.status === "needs_review" ? "border-amber-300/15 bg-amber-300/[0.07] text-amber-200" : "border-cyan-300/15 bg-cyan-300/[0.07] text-cyan-200"}`}>{item.status === "published" ? "Provider accepted" : item.status === "queued" ? "Scheduled" : item.status === "needs_review" ? "Needs verification" : item.status}</span>
                 <div className="flex items-center gap-2">
                   <Link href={`/dashboard/content-studio?contentId=${item.content_id}`} className="rounded-lg border border-white/10 px-2.5 py-1.5 text-[10px] font-semibold text-white/60 hover:bg-white/5">Edit</Link>
                   {item.status === "queued" && <button type="button" disabled={busyId === item.id} onClick={() => void removePost(item)} className="rounded-lg border border-red-200 px-2.5 py-1.5 text-[10px] font-semibold text-red-600 disabled:opacity-50">{busyId === item.id ? "…" : "Remove"}</button>}

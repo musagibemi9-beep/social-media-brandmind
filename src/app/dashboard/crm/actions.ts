@@ -36,7 +36,10 @@ export async function createCrmLead(form:FormData){
   const company=textField(form,"company",140);
   const source=textField(form,"source",20);
   const notes=textField(form,"notes",3000);
+  const returnTo=textField(form,"returnTo",120);
+  const safeCommunityReturn=returnTo.startsWith("/dashboard/community")&&!returnTo.includes("//");
   if(name.length<2||(!email&&!phone)||!SOURCES.has(source)|| (email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))){
+    if(safeCommunityReturn)redirect("/dashboard/community?brand="+encodeURIComponent(brandId)+"&leadStatus=invalid");
     back(brandId,"invalid");
   }
   const {error}=await client.from("brandmind_crm_leads").insert({
@@ -44,8 +47,15 @@ export async function createCrmLead(form:FormData){
     email:email||null,phone:phone||null,company:company||null,
     source,notes:notes||null,stage:"new",
   });
-  if(error)back(brandId,"failed");
+  if(error){
+    if(safeCommunityReturn)redirect("/dashboard/community?brand="+encodeURIComponent(brandId)+"&leadStatus=failed");
+    back(brandId,"failed");
+  }
   revalidatePath("/dashboard/crm");
+  if(safeCommunityReturn){
+    revalidatePath("/dashboard/community");
+    redirect("/dashboard/community?brand="+encodeURIComponent(brandId)+"&leadStatus=created");
+  }
   back(brandId,"created");
 }
 
@@ -120,4 +130,41 @@ export async function saveCrmEmailDraft(form:FormData){
  const result=draftId?await client.from("brandmind_crm_email_drafts").update({subject,body,updated_at:new Date().toISOString()}).eq("brand_id",brandId).eq("lead_id",leadId).eq("id",draftId).eq("created_by",userId).select("id").maybeSingle():await client.from("brandmind_crm_email_drafts").insert({brand_id:brandId,lead_id:leadId,subject,body,created_by:userId}).select("id").single();
  if(result.error||!result.data)contactBack(brandId,leadId,"failed");
  revalidatePath("/dashboard/crm");contactBack(brandId,leadId,"saved");
+}
+
+const INBOX_STATES_MUTABLE=new Set(["open","pending","resolved","archived"]);
+function inboxBack(brandId:string,conversationId:string,status:string):never{
+ redirect("/dashboard/crm/inbox?brand="+encodeURIComponent(brandId)+"&conversation="+encodeURIComponent(conversationId)+"&status="+encodeURIComponent(status));
+}
+
+export async function convertWhatsAppConversationToLead(form:FormData){
+ const {client,userId,brandId}=await authorizedBrand(form.get("brandId"));
+ const conversationId=textField(form,"conversationId",36);
+ if(!UUID.test(conversationId))redirect("/dashboard/crm/inbox?brand="+encodeURIComponent(brandId)+"&status=action_invalid");
+ const contactName=textField(form,"contactName",140);
+ const notes=textField(form,"notes",2000);
+ const {data,error}=await client.rpc("arstar_convert_whatsapp_to_lead",{
+  p_brand:brandId,
+  p_conversation:conversationId,
+  p_user:userId,
+  p_contact_name:contactName||null,
+  p_notes:notes||null,
+ });
+ if(error||!data)inboxBack(brandId,conversationId,"action_failed");
+ revalidatePath("/dashboard/crm");
+ revalidatePath("/dashboard/crm/inbox");
+ inboxBack(brandId,conversationId,"lead_linked");
+}
+
+export async function updateWhatsAppConversationState(form:FormData){
+ const {client,brandId}=await authorizedBrand(form.get("brandId"));
+ const conversationId=textField(form,"conversationId",36);
+ const nextState=textField(form,"state",20);
+ if(!UUID.test(conversationId)||!INBOX_STATES_MUTABLE.has(nextState))redirect("/dashboard/crm/inbox?brand="+encodeURIComponent(brandId)+"&status=action_invalid");
+ const {data,error}=await client.from("brandmind_whatsapp_conversations")
+  .update({state:nextState,updated_at:new Date().toISOString()})
+  .eq("brand_id",brandId).eq("id",conversationId).select("id").maybeSingle();
+ if(error||!data)inboxBack(brandId,conversationId,"action_failed");
+ revalidatePath("/dashboard/crm/inbox");
+ inboxBack(brandId,conversationId,"state_updated");
 }

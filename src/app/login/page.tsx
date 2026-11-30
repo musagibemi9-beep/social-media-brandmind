@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import AppIcon from '@/components/app-icon'
 import AuthArtwork from '@/components/marketing/auth-artwork'
 import styles from '../home.module.css'
 import { login,sendEmailSignInLink,sendPhoneCode } from './actions'
@@ -38,7 +39,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
               <input type="hidden" name="next" value={params.next ?? ''} />
               <div><label htmlFor="email" className="mb-2 block text-sm font-semibold text-slate-700">Email address</label><input id="email" name="email" type="email" required autoComplete="email" placeholder="you@company.com" className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#0F52BA] focus:bg-white focus:ring-4 focus:ring-[#0F52BA]/10" /></div>
               <div><label htmlFor="password" className="mb-2 block text-sm font-semibold text-slate-700">Password</label><input id="password" name="password" type="password" required autoComplete="current-password" placeholder="Enter your password" className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#0F52BA] focus:bg-white focus:ring-4 focus:ring-[#0F52BA]/10" /></div>
-              <button data-save-time type="submit" className="group flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F52BA] px-4 py-3.5 text-sm font-bold text-white shadow-lg shadow-[0_10px_30px_rgba(27,55,100,0.20)] transition hover:-translate-y-0.5 hover:shadow-xl focus:outline-none focus:ring-4 focus:ring-[#D4A63A]/20">Sign in</button>
+              <button data-save-time type="submit" className="group flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F52BA] px-4 py-3.5 text-sm font-bold text-white shadow-lg shadow-[0_10px_30px_rgba(27,55,100,0.20)] transition hover:-translate-y-0.5 hover:shadow-xl focus:outline-none focus:ring-4 focus:ring-[#D4A63A]/20">Sign in <AppIcon name="arrow-right" size={15}/></button>
             </form>
             <div className="mt-5">
               <GoogleSignIn next={params.next??""}/>
@@ -65,7 +66,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
             <div className="my-6 h-px bg-slate-200" />
             <p className="text-center text-sm text-slate-500">New here? <Link href="/signup" className="font-bold text-[#0F52BA] hover:text-[#0F52BA]">Create an account</Link></p>
           </div>
-          <p className="mt-6 text-center text-sm text-[#0f52ba] hover:underline"><Link href="/">Back to ARSTARCOM website</Link></p>
+          <p className="mt-6 text-center text-sm text-[#0f52ba] hover:underline"><Link href="/" className="inline-flex items-center gap-1.5"><AppIcon name="arrow-left" size={14}/> Back to ARSTARCOM website</Link></p>
         </div>
       </div>
     </main>

@@ -659,7 +659,16 @@ async function publishTikTok(token: string, content: Content) {
     body: "{}",
     cache: "no-store",
   });
-  const creatorPayload = await creatorResponse.json().catch(() => ({})) as Record<string, any>;
+  const creatorPayload = await creatorResponse.json().catch(() => ({})) as {
+    error?: { code?: string; message?: string };
+    data?: {
+      privacy_level_options?: string[];
+      max_video_post_duration_sec?: number;
+      comment_disabled?: boolean;
+      duet_disabled?: boolean;
+      stitch_disabled?: boolean;
+    };
+  };
   if (!creatorResponse.ok || creatorPayload?.error?.code !== "ok" || !creatorPayload?.data) {
     throw new SocialPublishError(
       `TikTok creator info failed (${creatorResponse.status}). ${creatorPayload?.error?.message || "Unable to read creator settings."}`,
@@ -712,7 +721,10 @@ async function publishTikTok(token: string, content: Content) {
     }),
     cache: "no-store",
   });
-  const initPayload = await initResponse.json().catch(() => ({})) as Record<string, any>;
+  const initPayload = await initResponse.json().catch(() => ({})) as {
+    error?: { code?: string; message?: string };
+    data?: { publish_id?: string; upload_url?: string };
+  };
   if (!initResponse.ok || initPayload?.error?.code !== "ok" || typeof initPayload?.data?.publish_id !== "string" || typeof initPayload?.data?.upload_url !== "string") {
     throw new SocialPublishError(
       `TikTok video initialization failed (${initResponse.status}). ${initPayload?.error?.message || "Unable to initialize upload."}`,
@@ -756,7 +768,10 @@ async function publishTikTok(token: string, content: Content) {
       body: JSON.stringify({ publish_id: publishId }),
       cache: "no-store",
     });
-    const statusPayload = await statusResponse.json().catch(() => ({})) as Record<string, any>;
+    const statusPayload = await statusResponse.json().catch(() => ({})) as {
+      error?: { code?: string; message?: string };
+      data?: { status?: string; publicaly_available_post_id?: unknown[]; fail_reason?: string };
+    };
     if (!statusResponse.ok || statusPayload?.error?.code !== "ok") {
       throw new SocialPublishError(
         `TikTok publish status failed (${statusResponse.status}). ${statusPayload?.error?.message || "Unable to read publish status."}`,

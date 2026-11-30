@@ -62,7 +62,7 @@ export default function TermsPage() {
             </p>
             <p className="leading-7 text-zinc-700">
               Publishing can fail or be delayed because of platform restrictions, authentication problems, media
-              requirements, network failures, moderation, rate limits, or other circumstances outside ARSTARCOM's
+              requirements, network failures, moderation, rate limits, or other circumstances outside ARSTARCOM&apos;s
               control.
             </p>
           </section>

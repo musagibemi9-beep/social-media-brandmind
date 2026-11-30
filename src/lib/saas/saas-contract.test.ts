@@ -21,9 +21,11 @@ describe("BrandMind SaaS launch safeguards",()=>{
  it("offers no fake connections to unapproved providers",()=>{
   const api=source("src/app/api/social/integrations/request/route.ts");
   const ui=source("src/app/dashboard/social-accounts/social-accounts-control.tsx");
+  const catalog=source("src/lib/social/platforms-catalog.ts");
   expect(api).toContain('isRequestableSocialConnector');
   expect(ui).toContain('network.live ? openConnect(network.id) : void requestInterest(network.id)');
-  expect(ui).toContain("official authorization required");
+  expect(ui).toContain("connectorDisclosure");
+  expect(catalog).toContain("official API authorization is available");
  });
  it("does not grant payment or subscription privileges to end users",()=>{
   const sql=source("supabase/migrations/20261113090000_brandmind_saas_plans_account_security.sql");
@@ -74,7 +76,7 @@ describe("BrandMind SaaS launch safeguards",()=>{
   expect(analytics).toContain("/dashboard/social-accounts?brandId=");
   expect(analytics).toContain("encodeURIComponent(account.brandId)");
   expect(verification).toContain("verificationAvailable");
-  expect(verification).toContain("Provider verification unavailable in this preview");
+  expect(verification).toContain("Provider verification is currently unavailable");
   expect(verification).toContain("verificationReadError");
   expect(sync).toContain("disabledReason");
   expect(sync).toContain("disabled={busy || Boolean(disabledReason)}");
@@ -84,7 +86,7 @@ describe("BrandMind SaaS launch safeguards",()=>{
   const css=source("src/app/brandmind-photex-saas.css");
   expect(shell).toContain('aria-current={active ? "page" : undefined}');
   expect(shell).toContain("data-nav-section={navigationCategory(href)}");
-  expect(shell).toContain("open={moreOpen}");
+  expect(shell).toContain("ar-new-actions");
   expect(css).toContain("#1B3764");
   expect(css).toContain("#F39530");
   expect(css).toContain("#087981");

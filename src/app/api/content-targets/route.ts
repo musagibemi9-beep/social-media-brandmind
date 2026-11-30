@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
 import { reconcileContentPublishingState } from "@/lib/publishing/reconcile-content-state";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { validatePublishingPreflight } from "@/lib/social/publishing-preflight";
 import { inspectMediaForPlatform } from "@/lib/media/media-readiness";
 import { getPublishingAuthorizationHealth } from "@/lib/publishing/recovery-guidance";
 import { requireVerifiedStepUp } from "@/lib/auth/require-step-up";
+
+const LOCKED_SCHEDULE_STATUSES = new Set(["published", "partial", "publishing", "failed", "needs_review", "archived"]);
 
 export async function GET(request: Request) {
   try {
@@ -53,11 +56,17 @@ export async function POST(request: Request) {
 
     const { data: content, error: contentLookupError } = await supabase
       .from("content_items")
-      .select("id,brand_id,caption,media_urls")
+      .select("id,brand_id,status,caption,media_urls")
       .eq("id", contentId)
       .maybeSingle();
     if (contentLookupError) throw new Error(contentLookupError.message);
     if (!content) return NextResponse.json({ error: "Content not found or access denied." }, { status: 404 });
+    if (LOCKED_SCHEDULE_STATUSES.has(content.status)) {
+      return NextResponse.json(
+        { error: "Published, processing, or historical content cannot be scheduled directly. Duplicate it to create a new draft.", code: "CONTENT_HISTORY_LOCKED" },
+        { status: 409 },
+      );
+    }
 
     const { data: accounts, error: accountsError } = await supabase
       .from("social_accounts")
@@ -137,18 +146,25 @@ export async function POST(request: Request) {
       write = targets.insert(rows);
     }
     const { data, error } = await write.select("*");
+    if (error?.code === "23514") {
+      return NextResponse.json(
+        { error: "Published, processing, or historical content cannot be scheduled directly. Duplicate it to create a new draft.", code: "CONTENT_HISTORY_LOCKED" },
+        { status: 409 },
+      );
+    }
     if (error?.code === "23505" || (!error && !data?.length)) {
       return NextResponse.json({ error: "This destination already exists or has changed. Refresh the calendar to see its current status." }, { status: 409 });
     }
     if (error) throw new Error(error.message);
 
-    const { error: updateError } = await supabase
-      .from("content_items")
-      .update({ status: scheduledAt ? "scheduled" : "draft", scheduled_at: scheduledAt })
-      .eq("id", contentId)
-      .eq("brand_id", content.brand_id);
-    if (updateError) throw new Error(updateError.message);
-    if (scheduledAt) await reconcileContentPublishingState(contentId);
+    if (scheduledAt) {
+      await reconcileContentPublishingState(contentId);
+    } else {
+      const { error: resetError } = await createAdminClient().rpc("reset_content_draft_if_no_targets", {
+        p_content_id: contentId,
+      });
+      if (resetError) throw new Error(resetError.message);
+    }
     return NextResponse.json({ targets: data ?? [] }, { status: 201 });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to save publishing targets.";
@@ -185,16 +201,10 @@ export async function DELETE(request: Request) {
     if (deleteError) throw new Error(deleteError.message);
     if (!deleted) return NextResponse.json({ error: "This destination changed or has publishing history. Refresh the calendar." }, { status: 409 });
 
-    const { data: remaining, error: remainingError } = await supabase
-      .from("content_targets")
-      .select("id,status")
-      .eq("content_id", target.content_id);
-    if (remainingError) throw new Error(remainingError.message);
-    if (!(remaining ?? []).length) {
-      await supabase.from("content_items").update({ status: "draft", scheduled_at: null }).eq("id", target.content_id);
-    } else {
-      await reconcileContentPublishingState(target.content_id);
-    }
+    const { error: resetError } = await createAdminClient().rpc("reset_content_draft_if_no_targets", {
+      p_content_id: target.content_id,
+    });
+    if (resetError) throw new Error(resetError.message);
     return NextResponse.json({ success: true, contentId: target.content_id });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to remove scheduled post.";

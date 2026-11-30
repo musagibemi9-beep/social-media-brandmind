@@ -42,7 +42,7 @@ export default function PrivacyPage() {
             <h2 className="text-2xl font-bold">3. Connected social accounts</h2>
             <p className="leading-7 text-zinc-700">
               When you connect a social platform, ARSTARCOM receives the information and permissions made available
-              through that platform's authorization flow. TikTok connection information may include the authorized account identifier, profile information, access and refresh credentials, and granted permissions. If you request publishing, ARSTARCOM may transmit the selected media, caption and publishing settings to TikTok and receive publishing status information. Available data and actions depend on the scopes and approvals granted by TikTok.
+              through that platform&apos;s authorization flow. TikTok connection information may include the authorized account identifier, profile information, access and refresh credentials, and granted permissions. If you request publishing, ARSTARCOM may transmit the selected media, caption and publishing settings to TikTok and receive publishing status information. Available data and actions depend on the scopes and approvals granted by TikTok.
             </p>
             <p className="leading-7 text-zinc-700">
               ARSTARCOM uses connected-account information to provide the social management features you request.

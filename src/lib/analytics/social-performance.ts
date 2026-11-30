@@ -367,7 +367,10 @@ async function fetchTikTokMetrics(
     body: JSON.stringify({ filters: { video_ids: [providerPostId] } }),
     cache: "no-store",
   });
-  const payload = await response.json().catch(() => ({})) as Record<string, any>;
+  const payload = await response.json().catch(() => ({})) as {
+    error?: { code?: string; message?: string };
+    data?: { videos?: Record<string, unknown>[] };
+  };
   const errorCode = typeof payload?.error?.code === "string" ? payload.error.code : null;
   if (!response.ok || (errorCode && errorCode !== "ok")) {
     const message =
@@ -435,7 +438,11 @@ async function fetchLinkedInMetric(
     },
     cache: "no-store",
   });
-  const payload = await response.json().catch(() => ({})) as Record<string, any>;
+  const payload = await response.json().catch(() => ({})) as {
+    message?: string;
+    error_description?: string;
+    elements?: Array<{ count?: unknown }>;
+  };
 
   if (!response.ok) {
     const providerMessage =

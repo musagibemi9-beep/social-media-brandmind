@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { cookies } from "next/headers";
 import { slugifyBrandName } from "@/lib/brand/brand-domain";
 import type { ValidatedBrandInput } from "@/lib/brand/brand-validation";
@@ -57,6 +58,18 @@ export async function createWorkspaceAndBrand(input: ValidatedBrandInput) {
     await supabase.from("workspace_members").delete().eq("workspace_id", workspace.id);
     await supabase.from("workspaces").delete().eq("id", workspace.id);
     throw new Error(brandError.message);
+  }
+
+  try {
+    const admin = createAdminClient();
+    await admin
+      .from("brandmind_workspace_subscriptions")
+      .upsert(
+        { workspace_id: workspace.id, plan_key: "free", account_limit: 4, payment_status: "free" },
+        { onConflict: "workspace_id", ignoreDuplicates: true },
+      );
+  } catch {
+    // Do not block brand creation if service-role subscription seeding is unavailable in local tests.
   }
 
   return { workspace, brand };
