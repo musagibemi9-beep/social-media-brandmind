@@ -63,6 +63,7 @@ const ROUTES = [
   { id: "49-crm-messenger", url: "/dashboard/crm/messenger", auth: true, mobile: true },
   { id: "50-settings-replies", url: "/dashboard/settings/replies", auth: true, mobile: true },
   { id: "51-linkedin-pages", url: "/dashboard/linkedin-pages", auth: true, mobile: true },
+  { id: "52-pilot-demos", url: "/dashboard/pilot-demos", auth: true, mobile: true, darkCheck: true },
 ];
 
 const CROSS_STUDIO_EXPECTATIONS = [

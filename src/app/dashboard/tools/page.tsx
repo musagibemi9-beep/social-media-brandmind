@@ -25,6 +25,7 @@ const groups=[
  {name:"Connect & configure",items:[
  {title:"Social accounts",href:"/dashboard/social-accounts",icon:"user-round",description:"Connect your channels"},
  {title:"Integrations",href:"/dashboard/integrations",icon:"globe",description:"Connect external tools"},
+ {title:"Pilot Demos",href:"/dashboard/pilot-demos",icon:"play",description:"Walk through 3 synthetic brand workflows"},
  {title:"Usage & extensions",href:"/dashboard/plans",icon:"chart-no-axes-column",description:"Review capacity"},
  {title:"Developer settings",href:"/dashboard/settings?view=developer",icon:"terminal",description:"Developer connections"},
  {title:"Settings",href:"/dashboard/settings",icon:"user-round",description:"Account and preferences"}]}

@@ -41,8 +41,9 @@ function analyticsStateLabel(status: string) {
   return "Analytics not checked";
 }
 
-export default function BrandSocialAccounts({brandId,brandName,instagramDirectReady,linkedInPagesReady,firstSetup,providerCapabilities}:{brandId:string;brandName:string;instagramDirectReady:boolean;linkedInPagesReady:boolean;firstSetup:boolean;providerCapabilities?:Record<string,ProviderCapability>}) {
+export default function BrandSocialAccounts({brandId,brandName,instagramDirectReady,linkedInPagesReady,firstSetup,initialFilter="all",providerCapabilities}:{brandId:string;brandName:string;instagramDirectReady:boolean;linkedInPagesReady:boolean;firstSetup:boolean;initialFilter?:"all"|"connected"|"attention";providerCapabilities?:Record<string,ProviderCapability>}) {
   const [accounts, setAccounts] = useState<SocialAccountSummary[]>([]);
+  const [accountFilter, setAccountFilter] = useState<"all" | "connected" | "attention">(initialFilter);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [checking, setChecking] = useState<string | null>(null);
@@ -209,6 +210,13 @@ export default function BrandSocialAccounts({brandId,brandName,instagramDirectRe
   }
 
   const connectAccounts=accounts.map(a=>({id:a.id,brand_id:brandId,platform:a.platform,account_name:a.accountName,username:a.username,status:a.status,token_expires_at:a.tokenExpiresAt,analytics_status:a.analyticsStatus,analytics_message:a.analyticsMessage}));
+  const visibleAccounts = accounts.filter((account) => {
+    if (accountFilter === "connected") return account.status === "connected" && account.analyticsStatus !== "permission_required" && account.analyticsStatus !== "error";
+    if (accountFilter === "attention") return account.status !== "connected" || account.analyticsStatus === "permission_required" || account.analyticsStatus === "error";
+    return true;
+  });
+  const attentionCount = accounts.filter((account) => account.status !== "connected" || account.analyticsStatus === "permission_required" || account.analyticsStatus === "error").length;
+
   return (
     <main className="bm-brand-detail-page ar-social-center">
       <header className="ar-directory-heading"><div><h1>Your connected accounts</h1><p className="ar-social-subtitle">{brandName}</p></div>{firstSetup&&<Link className="ar-connect-action" href="/dashboard">Finish setup</Link>}</header>
@@ -241,7 +249,26 @@ export default function BrandSocialAccounts({brandId,brandName,instagramDirectRe
 
       {blueskyOpen&&<section className="ar-social-panel"><label className="text-xs">Bluesky handle<input value={blueskyIdentifier} onChange={e=>setBlueskyIdentifier(e.target.value)} placeholder="yourname.bsky.social" className="block rounded border p-2"/></label><button disabled={!blueskyIdentifier.trim()} onClick={connectBluesky}>Continue</button><button onClick={()=>setBlueskyOpen(false)}>Cancel</button></section>}
       <section className="ar-social-panel"><h2>Account status ({accounts.filter(a=>a.status==="connected").length} connected)</h2><p className="ar-phase4-context">Manage publishing and analytics access separately. Select a network above to add another account.</p>
-        {loading?<p role="status">Loading…</p>:accounts.length===0?<p>No linked accounts.</p>:<div className="ar-social-account-list">{accounts.map(account=><article className="ar-social-account-row" key={account.id} data-platform={account.platform}>
+        {accounts.length > 0 && (
+          <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Filter connected accounts">
+            {([
+              { key: "all", label: `All (${accounts.length})` },
+              { key: "attention", label: `Needs attention (${attentionCount})` },
+              { key: "connected", label: `Healthy (${accounts.length - attentionCount})` },
+            ] as const).map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                aria-pressed={accountFilter === item.key}
+                onClick={() => setAccountFilter(item.key)}
+                className={"inline-flex min-h-9 items-center rounded-md border px-3 py-1.5 text-xs font-semibold " + (accountFilter === item.key ? "border-[#0F52BA] bg-[#0F52BA] text-white" : "border-slate-300 bg-white text-slate-700")}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        )}
+        {loading?<p role="status">Loading…</p>:accounts.length===0?<p>No linked accounts.</p>:visibleAccounts.length===0?<p>No accounts match this filter. <button type="button" className="inline-flex min-h-9 items-center px-2 underline" onClick={() => setAccountFilter("all")}>Show all</button></p>:<div className="ar-social-account-list">{visibleAccounts.map(account=><article className="ar-social-account-row" key={account.id} data-platform={account.platform}>
         <span className="ar-social-logo" data-platform={account.platform}><SocialPlatformIcon platform={account.platform} size={24}/></span>
         <div className="ar-social-name"><strong>{account.accountName??account.username??account.providerAccountId}</strong><small>{account.platform==="google_business"?"Google Business Profile":account.platform}</small></div>
         <span className="ar-social-state" data-state={account.status}>{account.status}</span>
