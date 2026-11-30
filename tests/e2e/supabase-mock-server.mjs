@@ -137,26 +137,6 @@ function buildSeedDb() {
         created_at: "2026-10-03T09:00:00Z",
       },
     ],
-    brand_identities: [
-      {
-        id: "21000000-0000-4000-8000-000000000001",
-        brand_id: SYNTHETIC_BRAND_1_ID,
-        primary_color: "#0F52BA",
-        secondary_color: "#D4A63A",
-        accent_color: "#111111",
-        background_color: "#FFFFFF",
-        text_color: "#15171B",
-        heading_font: "Manrope",
-        body_font: "Roboto",
-        font_heading: "Manrope",
-        font_body: "Roboto",
-        visual_style: "Editorial sapphire and gold",
-        imagery_rules: "Authentic product and studio visuals.",
-        logo_rules: "Preserve clear margin around brand mark.",
-        logo_url: tinyPngDataUrl,
-        updated_at: "2026-11-28T09:00:00Z",
-      },
-    ],
     brand_identity: [
       {
         id: "21000000-0000-4000-8000-000000000001",
@@ -168,12 +148,11 @@ function buildSeedDb() {
         text_color: "#15171B",
         heading_font: "Manrope",
         body_font: "Roboto",
-        font_heading: "Manrope",
-        font_body: "Roboto",
         visual_style: "Editorial sapphire and gold",
         imagery_rules: "Authentic product and studio visuals.",
         logo_rules: "Preserve clear margin around brand mark.",
         logo_url: tinyPngDataUrl,
+        review_status: "approved",
         updated_at: "2026-11-28T09:00:00Z",
       },
     ],
@@ -198,8 +177,8 @@ function buildSeedDb() {
       {
         id: SYNTHETIC_USER_ID,
         email: "synthetic@brandmind.test",
-        full_name: "Arstar Synthetic Lead",
-        avatar_url: null,
+        display_name: "Arstar Synthetic Lead",
+        created_at: "2026-10-01T08:00:00Z",
         updated_at: "2026-11-29T08:00:00Z",
       },
     ],
@@ -432,12 +411,12 @@ function buildSeedDb() {
     design_studio_projects: [
       {
         id: "81000000-0000-4000-8000-000000000001",
+        owner_id: SYNTHETIC_USER_ID,
         brand_id: SYNTHETIC_BRAND_1_ID,
-        workspace_id: SYNTHETIC_WORKSPACE_ID,
         name: "Launch Cover 4:5",
+        revision: 1,
         updated_at: isoOffset(-2),
-        created_at: isoOffset(-24),
-        state: {
+        document: {
           pages: [
             {
               id: "page-1",
@@ -555,6 +534,12 @@ function buildSeedDb() {
         source: "whatsapp",
         notes: "Requested retainer scope for 2 brands.",
         estimated_value: 450,
+        outcome_type: null,
+        outcome_value: null,
+        outcome_currency: null,
+        outcome_notes: null,
+        outcome_recorded_at: null,
+        next_action: "Send Q1 social media schedule proposal",
         owner_id: SYNTHETIC_USER_ID,
         updated_at: isoOffset(-6),
         created_at: isoOffset(-48),
@@ -567,6 +552,7 @@ function buildSeedDb() {
         lead_id: SYNTHETIC_LEAD_1_ID,
         title: "Send Q1 social media schedule proposal",
         due_at: isoOffset(24),
+        due_on: isoOffset(24).slice(0, 10),
         status: "pending",
         assigned_to: SYNTHETIC_USER_ID,
         created_at: isoOffset(-12),
@@ -633,11 +619,120 @@ function buildSeedDb() {
     arstar_plans: [
       {
         key: "free",
-        name: "Free Core",
-        limits: { accounts: 4, brands: 1, publications: 60, ai_actions: 50, reports: 10, campaigns: 5, storage_mb: 100 },
-        feature_flags: { free_insights: true, manual_core: true, csv_export: true, best_time: true, link_in_bio: true },
+        name: "Free / Manage",
+        tagline: "Run one brand cleanly with manual publishing, free analytics, CRM basics & local AI.",
+        monthly_usd_cents: 0,
+        yearly_usd_cents: 0,
+        brand_limit: 1,
+        account_limit: 4,
+        seat_limit: 1,
+        publication_limit: 60,
+        ai_action_limit: 50,
+        storage_mb: 100,
+        report_run_limit: 5,
+        campaign_limit: 0,
+        workflow_capacity: 0,
+        feature_flags: {
+          free_insights: true,
+          manual_core: true,
+          csv_export: true,
+          best_time: true,
+          link_in_bio: true,
+          brand_kit: true,
+          basic_brand_intelligence: true,
+          basic_crm: true,
+          basic_ai: true,
+          brand_brain: false,
+          advanced_brand: false,
+          campaigns: false,
+          recurring_workflows: false,
+          mcp_access: false,
+          approvals: false,
+          bulk_design: false,
+          multi_brand_campaigns: false,
+          crm_automation: false,
+          white_label: false,
+        },
+      },
+      {
+        key: "pro",
+        name: "Pro / Grow",
+        tagline: "Scale up to 3 brands with 5 channels per brand, Brand Intelligence, and campaigns.",
+        monthly_usd_cents: 999,
+        yearly_usd_cents: 9990,
+        brand_limit: 3,
+        account_limit: 5,
+        seat_limit: 3,
+        publication_limit: 300,
+        ai_action_limit: 1000,
+        storage_mb: 10240,
+        report_run_limit: 50,
+        campaign_limit: 15,
+        workflow_capacity: 5,
+        feature_flags: {
+          free_insights: true,
+          manual_core: true,
+          csv_export: true,
+          best_time: true,
+          link_in_bio: true,
+          brand_kit: true,
+          basic_brand_intelligence: true,
+          basic_crm: true,
+          basic_ai: true,
+          brand_brain: true,
+          advanced_brand: true,
+          campaigns: true,
+          recurring_workflows: true,
+          mcp_access: true,
+          approvals: false,
+          bulk_design: false,
+          multi_brand_campaigns: false,
+          crm_automation: true,
+          white_label: false,
+        },
+      },
+      {
+        key: "plus",
+        name: "Plus / Scale",
+        tagline: "Built for multi-brand teams and agencies with approvals and bulk workflows.",
+        monthly_usd_cents: 4999,
+        yearly_usd_cents: 49990,
+        brand_limit: 15,
+        account_limit: null,
+        seat_limit: 15,
+        publication_limit: 1500,
+        ai_action_limit: 5000,
+        storage_mb: 40960,
+        report_run_limit: 250,
+        campaign_limit: 75,
+        workflow_capacity: 30,
+        feature_flags: {
+          free_insights: true,
+          manual_core: true,
+          csv_export: true,
+          best_time: true,
+          link_in_bio: true,
+          brand_kit: true,
+          basic_brand_intelligence: true,
+          basic_crm: true,
+          basic_ai: true,
+          brand_brain: true,
+          advanced_brand: true,
+          campaigns: true,
+          recurring_workflows: true,
+          mcp_access: true,
+          approvals: true,
+          bulk_design: true,
+          multi_brand_campaigns: true,
+          crm_automation: true,
+          white_label: false,
+        },
       },
     ],
+    arstar_customer_success_events: [],
+    arstar_assistant_runs: [],
+    arstar_workspace_custom_policies: [],
+    arstar_storage_reservations: [],
     brandmind_workspace_subscriptions: [
       {
         workspace_id: SYNTHETIC_WORKSPACE_ID,
@@ -650,18 +745,28 @@ function buildSeedDb() {
     arstar_usage_counters: [
       {
         workspace_id: SYNTHETIC_WORKSPACE_ID,
+        metric: "ai_actions",
         period_start: "2026-11-01",
-        publications_used: 12,
-        ai_actions_used: 9,
-        reports_used: 2,
-        campaigns_used: 1,
+        used: 9,
+      },
+      {
+        workspace_id: SYNTHETIC_WORKSPACE_ID,
+        metric: "reports",
+        period_start: "2026-11-01",
+        used: 2,
+      },
+      {
+        workspace_id: SYNTHETIC_WORKSPACE_ID,
+        metric: "campaigns",
+        period_start: "2026-11-01",
+        used: 1,
       },
     ],
     arstar_publication_usage: [
       {
+        target_id: SYNTHETIC_TARGET_2_ID,
         workspace_id: SYNTHETIC_WORKSPACE_ID,
-        period_start: "2026-11-01",
-        publications_used: 12,
+        published_at: isoOffset(-36),
       },
     ],
     arstar_extension_grants: [],
@@ -685,8 +790,8 @@ function buildSeedDb() {
     ],
     arstar_brand_kit_pages: [
       {
-        id: "91000000-0000-4000-8000-000000000001",
         brand_id: SYNTHETIC_BRAND_1_ID,
+        workspace_id: SYNTHETIC_WORKSPACE_ID,
         slug: "demo-kit",
         headline: "Official Photex Studio Brand Guidelines & Voice",
         accent: "#0F52BA",
@@ -780,10 +885,10 @@ function matchCondition(val, expr) {
     const pattern = expr.slice(6).replace(/%/g, ".*");
     return new RegExp(`^${pattern}$`, "i").test(String(val ?? ""));
   }
-  if (expr.startsWith("gte.")) return String(val ?? "") >= expr.slice(4);
-  if (expr.startsWith("lte.")) return String(val ?? "") <= expr.slice(4);
-  if (expr.startsWith("gt.")) return String(val ?? "") > expr.slice(3);
-  if (expr.startsWith("lt.")) return String(val ?? "") < expr.slice(3);
+  if (expr.startsWith("gte.")) return val != null && String(val) >= expr.slice(4);
+  if (expr.startsWith("lte.")) return val != null && String(val) <= expr.slice(4);
+  if (expr.startsWith("gt.")) return val != null && String(val) > expr.slice(3);
+  if (expr.startsWith("lt.")) return val != null && String(val) < expr.slice(3);
   return true;
 }
 
@@ -868,7 +973,7 @@ export function startSyntheticSupabaseServer(port = 54321) {
     const method = req.method || "GET";
 
     res.setHeader("Access-Control-Allow-Origin", "*");
-    res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
+    res.setHeader("Access-Control-Allow-Methods", "GET,HEAD,POST,PUT,PATCH,DELETE,OPTIONS");
     res.setHeader("Access-Control-Allow-Headers", "*");
     if (method === "OPTIONS") {
       res.writeHead(204);
@@ -941,6 +1046,11 @@ export function startSyntheticSupabaseServer(port = 54321) {
       const fn = path.slice("/rest/v1/rpc/".length);
       const body = await readJsonBody(req);
       if (fn === "arstar_plan_for") return send(200, "free");
+      if (fn === "arstar_brand_account_limit") return send(200, 4);
+      if (fn === "arstar_reserve_storage") {
+        return send(200, { reserved: true, deduplicated: false, reservationId: crypto.randomUUID() });
+      }
+      if (fn === "arstar_release_storage_reservation") return send(200, true);
       if (fn === "arstar_plan_limit") {
         const limits = { accounts: 4, brands: 1, publications: 60, ai_actions: 50, reports: 10, campaigns: 5, storage_mb: 100 };
         return send(200, limits[body.p_metric] ?? 50);
@@ -950,6 +1060,21 @@ export function startSyntheticSupabaseServer(port = 54321) {
         return send(200, used[body.p_metric] ?? 0);
       }
       if (fn === "arstar_entitlement") {
+        if (typeof body.p_feature === "string") {
+          const freeFeatures = new Set([
+            "analytics",
+            "free_insights",
+            "manual_core",
+            "csv_export",
+            "best_time",
+            "link_in_bio",
+            "brand_kit",
+            "basic_brand_intelligence",
+            "basic_crm",
+            "basic_ai",
+          ]);
+          return send(200, freeFeatures.has(body.p_feature));
+        }
         const limits = { accounts: 4, brands: 1, publications: 60, ai_actions: 50, reports: 10, campaigns: 5, storage_mb: 100 };
         const used = { accounts: 3, brands: 2, publications: 12, ai_actions: 9, reports: 2, campaigns: 1, storage_mb: 12 };
         const lim = limits[body.p_metric] ?? 50;
@@ -958,7 +1083,7 @@ export function startSyntheticSupabaseServer(port = 54321) {
       }
       if (fn === "arstar_workspace_storage_bytes") return send(200, 12_500_000);
       if (fn === "arstar_increment_public_page_view") return send(200, true);
-      if (fn === "arstar_consume") return send(200, { allowed: true, used: 1, limit: 50 });
+      if (fn === "arstar_consume") return send(200, true);
       if (fn === "arstar_usage_increment") return send(200, 1);
       if (fn === "arstar_promote_idea_to_draft") {
         const idea = db.arstar_ideas.find((i) => i.id === body.p_idea_id);
@@ -1046,7 +1171,7 @@ export function startSyntheticSupabaseServer(port = 54321) {
         return filtered;
       };
 
-      if (method === "GET") {
+      if (method === "GET" || method === "HEAD") {
         const selectParam = url.searchParams.get("select") || "*";
         let filtered = filterRows(rows.map((r) => attachRelations(r, selectParam, db, table)));
 
@@ -1084,6 +1209,11 @@ export function startSyntheticSupabaseServer(port = 54321) {
         const headers = {};
         if (prefer.includes("count=exact")) {
           headers["Content-Range"] = total ? `0-${Math.max(0, filtered.length - 1)}/${total}` : "*/0";
+        }
+        if (method === "HEAD") {
+          res.writeHead(200, { "Content-Type": "application/json", ...headers });
+          res.end();
+          return;
         }
         if (accept.includes("application/vnd.pgrst.object+json")) {
           if (filtered.length !== 1) {

@@ -39,7 +39,7 @@ async function exchangeCode(platform: SocialPlatform, code: string, redirectUri:
   const body = new URLSearchParams({ client_id: config.clientId, code, redirect_uri: redirectUri, grant_type: "authorization_code" });
   if (config.clientSecret) body.set("client_secret", config.clientSecret);
   if (codeVerifier) body.set("code_verifier", codeVerifier);
-  const response = await fetch(config.tokenUrl, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body, cache: "no-store" });
+  const response = await fetch(config.tokenUrl, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body, cache: "no-store", signal: AbortSignal.timeout(15000) });
   const data = await response.json() as Record<string, unknown>;
   if (!response.ok || typeof data.access_token !== "string") throw new Error("Provider token exchange failed.");
   return data;
@@ -59,6 +59,7 @@ async function exchangeInstagramDirectCode(code: string, redirectUri: string) {
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body,
     cache: "no-store",
+    signal: AbortSignal.timeout(15000),
   });
   const data = await response.json() as Record<string, unknown>;
   const rawData = Array.isArray(data.data) ? data.data[0] as Record<string, unknown> | undefined : null;
@@ -74,7 +75,7 @@ async function exchangeInstagramLongLivedToken(shortLivedToken: string) {
   url.searchParams.set("grant_type", "ig_exchange_token");
   url.searchParams.set("client_secret", config.clientSecret);
   url.searchParams.set("access_token", shortLivedToken);
-  const response = await fetch(url, { cache: "no-store" });
+  const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(15000) });
   const data = await response.json() as Record<string, unknown>;
   if (!response.ok || typeof data.access_token !== "string") throw new Error("Unable to create the long-lived Instagram access token.");
   return data;
@@ -84,7 +85,7 @@ async function fetchInstagramDirectProfile(accessToken: string) {
   const url = new URL("https://graph.instagram.com/v24.0/me");
   url.searchParams.set("fields", "user_id,username,name,account_type");
   url.searchParams.set("access_token", accessToken);
-  const response = await fetch(url, { cache: "no-store" });
+  const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(15000) });
   const data = await response.json() as Record<string, unknown>;
   if (!response.ok) throw new Error("Unable to load the direct Instagram profile.");
   const id = typeof data.user_id === "string" ? data.user_id : typeof data.id === "string" ? data.id : null;
@@ -105,7 +106,7 @@ async function exchangeXCode(code: string, redirectUri: string, codeVerifier: st
     headers.Authorization = "Basic " + Buffer.from(config.clientId + ":" + config.clientSecret).toString("base64");
     body.delete("client_secret");
   }
-  const response = await fetch(config.tokenUrl, { method: "POST", headers, body, cache: "no-store" });
+  const response = await fetch(config.tokenUrl, { method: "POST", headers, body, cache: "no-store", signal: AbortSignal.timeout(15000) });
   const data = await response.json() as Record<string, unknown>;
   if (!response.ok || typeof data.access_token !== "string") {
     const detail = typeof data.error_description === "string" ? data.error_description : typeof data.error === "string" ? data.error : null;
@@ -122,7 +123,7 @@ async function exchangeThreadsLongLivedToken(shortToken: string) {
   url.searchParams.set("grant_type", "th_exchange_token");
   url.searchParams.set("client_secret", secret);
   url.searchParams.set("access_token", shortToken);
-  const response = await fetch(url, { cache: "no-store" });
+  const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(15000) });
   const payload = await response.json().catch(() => ({})) as Record<string, unknown>;
   if (!response.ok || typeof payload.access_token !== "string") throw new Error("Threads long-lived token exchange failed.");
   return { accessToken: payload.access_token, expiresAt: typeof payload.expires_in === "number"
@@ -132,7 +133,7 @@ async function exchangeThreadsLongLivedToken(shortToken: string) {
 async function fetchThreadsProfile(accessToken: string) {
   const url = new URL("https://graph.threads.com/me");
   url.searchParams.set("fields", "id,username,name");
-  const response = await fetch(url, { headers: { Authorization: "Bearer " + accessToken }, cache: "no-store" });
+  const response = await fetch(url, { headers: { Authorization: "Bearer " + accessToken }, cache: "no-store", signal: AbortSignal.timeout(15000) });
   const data = await response.json().catch(() => ({})) as Record<string, unknown>;
   if (!response.ok || (typeof data.id !== "string" && typeof data.id !== "number"))
     throw new Error("Threads profile could not be verified.");
@@ -141,7 +142,7 @@ async function fetchThreadsProfile(accessToken: string) {
 }
 
 async function fetchXProfile(accessToken: string) {
-  const response = await fetch("https://api.x.com/2/users/me?user.fields=name,username,profile_image_url", { headers: { Authorization: "Bearer " + accessToken }, cache: "no-store" });
+  const response = await fetch("https://api.x.com/2/users/me?user.fields=name,username,profile_image_url", { headers: { Authorization: "Bearer " + accessToken }, cache: "no-store", signal: AbortSignal.timeout(15000) });
   const data = await response.json() as { data?: Record<string, unknown> };
   if (!response.ok || typeof data.data?.id !== "string") throw new Error("Unable to load X profile.");
   return { id: data.data.id, name: typeof data.data.name === "string" ? data.data.name : null, username: typeof data.data.username === "string" ? data.data.username : null, profileUrl: typeof data.data.username === "string" ? "https://x.com/" + data.data.username : null };
@@ -174,14 +175,14 @@ async function fetchGoogleBusinessLocations(accessToken: string) {
 }
 
 async function fetchLinkedInProfile(accessToken: string) {
-  const response = await fetch("https://api.linkedin.com/v2/userinfo", { headers: { Authorization: "Bearer " + accessToken }, cache: "no-store" });
+  const response = await fetch("https://api.linkedin.com/v2/userinfo", { headers: { Authorization: "Bearer " + accessToken }, cache: "no-store", signal: AbortSignal.timeout(15000) });
   const data = await response.json() as Record<string, unknown>;
   if (!response.ok || typeof data.sub !== "string") throw new Error("Unable to load LinkedIn profile.");
   return { id: data.sub, name: typeof data.name === "string" ? data.name : null, username: null, profileUrl: null };
 }
 
 async function fetchMetaPages(accessToken: string) {
-  const response = await fetch("https://graph.facebook.com/v24.0/me/accounts?fields=id,name,access_token,category,link&access_token=" + encodeURIComponent(accessToken), { cache: "no-store" });
+  const response = await fetch("https://graph.facebook.com/v24.0/me/accounts?fields=id,name,access_token,category,link&access_token=" + encodeURIComponent(accessToken), { cache: "no-store", signal: AbortSignal.timeout(15000) });
   const data = await response.json() as { data?: Array<Record<string, unknown>> };
   if (!response.ok || !Array.isArray(data.data)) throw new Error("Unable to load Meta Pages.");
   return data.data;
@@ -190,7 +191,7 @@ async function fetchMetaPages(accessToken: string) {
 async function fetchMetaGrantedPermissions(accessToken: string) {
   const url = new URL("https://graph.facebook.com/v24.0/me/permissions");
   url.searchParams.set("access_token", accessToken);
-  const response = await fetch(url, { cache: "no-store" });
+  const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(15000) });
   const data = await response.json().catch(() => ({})) as {
     data?: Array<{ permission?: unknown; status?: unknown }>;
     error?: { message?: unknown };
@@ -209,7 +210,7 @@ async function fetchMetaGrantedPermissions(accessToken: string) {
 async function fetchMetaInstagramAccounts(page: Record<string, unknown>, pageAccessToken: string) {
   const pageId = typeof page.id === "string" ? page.id : "";
   if (!pageId) return [];
-  const response = await fetch("https://graph.facebook.com/v24.0/" + pageId + "?fields=instagram_business_account&access_token=" + encodeURIComponent(pageAccessToken), { cache: "no-store" });
+  const response = await fetch("https://graph.facebook.com/v24.0/" + pageId + "?fields=instagram_business_account&access_token=" + encodeURIComponent(pageAccessToken), { cache: "no-store", signal: AbortSignal.timeout(15000) });
   const data = await response.json() as { instagram_business_account?: { id?: string } };
   const igId = data.instagram_business_account?.id;
   return igId ? [igId] : [];
@@ -289,7 +290,7 @@ export async function GET(request: Request, context: { params: Promise<{ provide
         signal: AbortSignal.timeout(12000),
       });
       const profile = await profileResponse.json().catch(() => ({})) as Record<string, unknown>;
-      if (!profileResponse.ok || typeof profile.id !== "string" || !/^\\d+$/.test(profile.id)) {
+      if (!profileResponse.ok || typeof profile.id !== "string" || !/^\d+$/.test(profile.id)) {
         throw new Error("Pinterest did not confirm the account identity. Check permissions and reconnect.");
       }
       const actualScopes = parsePinterestGrantedScopes(token.scope);
@@ -312,7 +313,7 @@ export async function GET(request: Request, context: { params: Promise<{ provide
       });
     } else if (platform === "google_business") {
       if (!refreshToken) throw new Error("Google did not grant offline Business Profile access. Reconnect and approve the requested permissions.");
-      const actualScopes=typeof token.scope==="string"?token.scope.split(/\\s+/).filter(Boolean):[];
+      const actualScopes=typeof token.scope==="string"?token.scope.split(/\s+/).filter(Boolean):[];
       if (!actualScopes.includes("https://www.googleapis.com/auth/business.manage")) throw new Error("Google Business Profile management permission was not granted.");
       const locations=await fetchGoogleBusinessLocations(accessToken);
       if(!locations.length) throw new Error("This Google account has no accessible Business Profile locations, or the API is not approved.");
@@ -390,7 +391,7 @@ export async function GET(request: Request, context: { params: Promise<{ provide
       if(!brand||brand.status==="archived")throw new Error("Brand unavailable.");
       const {data:member}=await supabase.from("workspace_members").select("role").eq("workspace_id",brand.workspace_id).eq("user_id",oauthState.user_id).maybeSingle();
       if(!member||!["owner","admin"].includes(member.role))throw new Error("Administrator access required.");
-      const scopes=typeof token.scope==="string"?token.scope.split(/[\\s,]+/).filter(Boolean):[];
+      const scopes=typeof token.scope==="string"?token.scope.split(/[\s,]+/).filter(Boolean):[];
       if(!hasLinkedInPageScopes(scopes))throw new Error("LinkedIn did not confirm Page permissions.");
       const pages=await discoverLinkedInPages(accessToken);
       if(!pages.length)throw new Error("No eligible LinkedIn Pages were returned.");
@@ -401,7 +402,7 @@ export async function GET(request: Request, context: { params: Promise<{ provide
       return redirectToAccounts(request,oauthState.brand_id,{select:"linkedin"});
     } else if (platform === "linkedin") {
       const profile = await fetchLinkedInProfile(accessToken);
-      await saveSocialAccount({ brandId: oauthState.brand_id, platform, providerAccountId: profile.id, accountName: profile.name, username: profile.username, profileUrl: profile.profileUrl, accessToken, refreshToken, tokenExpiresAt, refreshTokenExpiresAt, scopes: typeof token.scope === "string" ? token.scope.split(/\\s+/).filter(Boolean) : (process.env.LINKEDIN_ENABLE_POST_ANALYTICS === "true" ? ["openid", "profile", "email", "w_member_social", "r_member_postAnalytics"] : ["openid", "profile", "email", "w_member_social"]), metadata: { provider: "linkedin", authorUrn: "urn:li:person:" + profile.id } });
+      await saveSocialAccount({ brandId: oauthState.brand_id, platform, providerAccountId: profile.id, accountName: profile.name, username: profile.username, profileUrl: profile.profileUrl, accessToken, refreshToken, tokenExpiresAt, refreshTokenExpiresAt, scopes: typeof token.scope === "string" ? token.scope.split(/\s+/).filter(Boolean) : (process.env.LINKEDIN_ENABLE_POST_ANALYTICS === "true" ? ["openid", "profile", "email", "w_member_social", "r_member_postAnalytics"] : ["openid", "profile", "email", "w_member_social"]), metadata: { provider: "linkedin", authorUrn: "urn:li:person:" + profile.id } });
     } else {
       const pages = await fetchMetaPages(accessToken);
       if (!pages.length) throw new Error("No Facebook Pages were available for this account.");

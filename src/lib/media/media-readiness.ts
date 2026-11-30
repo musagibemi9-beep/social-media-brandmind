@@ -103,6 +103,19 @@ async function sampleFirstBytes(response: Response): Promise<Uint8Array> {
   } finally { await reader.cancel().catch(()=>undefined); }
 }
 
+export function isEphemeralExternalMediaUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    const host = parsed.hostname.toLowerCase();
+    const path = parsed.pathname.toLowerCase();
+    if (host === "at.adobe.com") return true;
+    if (host === "photoshop-api.adobe.io" && path.includes("/short-url/")) return true;
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 export async function inspectMediaForPlatform(input: {
   platform: string;
   mediaUrls: readonly string[];
@@ -127,6 +140,14 @@ export async function inspectMediaForPlatform(input: {
     catch { return result(index,"blocked","MEDIA_URL_INVALID","Media URL is invalid."); }
     if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.port) {
       return result(index,"blocked","MEDIA_URL_INVALID","Media must use a public HTTPS URL without embedded credentials or a custom port.");
+    }
+    if (isEphemeralExternalMediaUrl(raw)) {
+      return result(
+        index,
+        "blocked",
+        "EPHEMERAL_MEDIA_URL_BLOCKED",
+        "Temporary Adobe/provider short links expire and often reject social platform fetches. Export or upload the file into BrandMind Media Library before publishing.",
+      );
     }
     if (!isTrustedMediaStorageUrl(raw, storageOrigin)) {
       return result(index,"unverified","EXTERNAL_MEDIA_UNVERIFIED",

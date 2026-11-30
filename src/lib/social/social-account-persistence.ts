@@ -85,7 +85,12 @@ export async function saveSocialAccount(input: {
     token_expires_at: input.tokenExpiresAt ?? null, refresh_token_expires_at: input.refreshTokenExpiresAt ?? null,
     scopes: normalizeSocialScopes(input.scopes ?? []), metadata: input.metadata ?? {}, last_error: null,
   }, { onConflict: "brand_id,platform,provider_account_id" }).select("id, platform, provider_account_id, account_name, username, profile_url, status, token_expires_at, scopes, metadata, last_error, created_at, updated_at").single();
-  if (error || !data) throw new Error("Unable to save social account.");
+  if (error || !data) {
+    if (error?.code === "23514" || /Social account limit reached/i.test(error?.message ?? "")) {
+      throw new Error(error?.message || "Social account limit reached for this brand. Existing accounts remain safe.");
+    }
+    throw new Error("Unable to save social account.");
+  }
   // Import after the OAuth/connection response so it cannot delay or break sign-in.
   // A separate scheduled worker also catches missed imports and older pages.
   if (["facebook", "instagram", "bluesky", "youtube"].includes(input.platform)) {

@@ -38,9 +38,9 @@ async function requireBrandAccess(brandId: string) {
   const supabase = await createClient();
   const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
   if (claimsError || !claimsData?.claims?.sub) throw new Error("Authentication required.");
-  const { data: brand, error } = await supabase.from("brands").select("id, workspace_id").eq("id", brandId).maybeSingle();
+  const { data: brand, error } = await supabase.from("brands").select("id, workspace_id, status").eq("id", brandId).maybeSingle();
   if (error) throw new Error("Unable to load brand.");
-  if (!brand) throw new Error("Brand not found.");
+  if (!brand || brand.status === "archived") throw new Error("Brand not found.");
   const { data: membership, error: membershipError } = await supabase.from("workspace_members").select("workspace_id").eq("workspace_id", brand.workspace_id).eq("user_id", claimsData.claims.sub).maybeSingle();
   if (membershipError || !membership) throw new Error("Brand access denied.");
   return { supabase, userId: String(claimsData.claims.sub) };

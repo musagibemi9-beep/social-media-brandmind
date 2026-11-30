@@ -26,7 +26,16 @@ type DecisionBody = {
  */
 export async function POST(request: Request) {
   try {
-    const body = await request.json() as DecisionBody | null;
+    const rawText = await request.text();
+    if (rawText.length > 32_000) {
+      return NextResponse.json({ error: "AI request payload exceeds maximum size." }, { status: 413 });
+    }
+    let body: DecisionBody | null = null;
+    try {
+      body = rawText ? (JSON.parse(rawText) as DecisionBody | null) : null;
+    } catch {
+      return NextResponse.json({ error: "A valid JSON content request is required." }, { status: 400 });
+    }
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       return NextResponse.json({ error: "A valid JSON content request is required." }, { status: 400 });
     }

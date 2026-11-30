@@ -2,9 +2,11 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getPublishingRecoveryGuidance } from "@/lib/publishing/recovery-guidance";
 import { validatePublishingPreflight } from "@/lib/social/publishing-preflight";
+import { inspectMediaForPlatform } from "@/lib/media/media-readiness";
 import { reconcileContentPublishingState } from "@/lib/publishing/reconcile-content-state";
 import { getRecordedRetryBlock } from "@/lib/publishing/uncertain-publish";
 import { requireVerifiedStepUp } from "@/lib/auth/require-step-up";
+import { checkWorkspacePublicationAllowance } from "@/lib/billing/entitlements";
 
 export async function POST(request: Request) {
   const supabase = await createClient();
@@ -71,19 +73,48 @@ export async function POST(request: Request) {
 
   const { data: content, error: contentError } = await supabase
     .from("content_items")
-    .select("id,caption,media_urls")
+    .select("id,caption,media_urls,brands(status,workspace_id)")
     .eq("id", target.content_id)
     .maybeSingle();
   if (contentError || !content) {
     return NextResponse.json({ error: "The post is no longer accessible." }, { status: 404 });
   }
+  const joinedBrand = Array.isArray(content.brands) ? content.brands[0] : content.brands;
+  const brandStatus = joinedBrand && typeof joinedBrand === "object" ? (joinedBrand as { status?: string | null }).status ?? null : null;
+  const workspaceId = joinedBrand && typeof joinedBrand === "object" ? (joinedBrand as { workspace_id?: string | null }).workspace_id ?? null : null;
+  if (brandStatus === "archived") {
+    return NextResponse.json({ error: "Archived brands cannot retry publishing.", code: "BRAND_ARCHIVED" }, { status: 409 });
+  }
+  if (!workspaceId) {
+    return NextResponse.json({ error: "Workspace allowance could not be verified for this brand." }, { status: 503 });
+  }
+  const publicationAllowance = await checkWorkspacePublicationAllowance(workspaceId, 1);
+  if (!publicationAllowance.ok) {
+    return NextResponse.json({
+      error: publicationAllowance.message,
+      code: publicationAllowance.code,
+      used: publicationAllowance.used,
+      limit: publicationAllowance.limit,
+    }, { status: publicationAllowance.status });
+  }
+  const selectedMedia = Array.isArray(content.media_urls)
+    ? content.media_urls.filter((value): value is string => typeof value === "string")
+    : [];
   const validation = validatePublishingPreflight({
     platform: rawAccount?.platform ?? "",
     caption: content.caption ?? "",
-    mediaUrls: Array.isArray(content.media_urls) ? content.media_urls : [],
+    mediaUrls: selectedMedia,
   });
   if (!validation.valid) {
     return NextResponse.json({ error: validation.message, code: validation.code }, { status: 400 });
+  }
+  const readiness = await inspectMediaForPlatform({
+    platform: rawAccount?.platform ?? "",
+    mediaUrls: selectedMedia,
+  });
+  const blockedMedia = readiness.items.find((item) => item.status === "blocked");
+  if (blockedMedia) {
+    return NextResponse.json({ error: blockedMedia.message, code: blockedMedia.code }, { status: 400 });
   }
 
   const now = new Date().toISOString();

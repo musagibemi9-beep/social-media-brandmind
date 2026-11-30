@@ -20,7 +20,10 @@ type OptionKey=typeof VALUE_OPTIONS[number]["key"];
 const byRole:Record<ProfileRole,readonly OptionKey[]>={
  creator:["aiActions","storageMB","recurringWorkflows","bulkDesign"],
  owner:["crm","customerMessaging","conversionAnalytics","campaigns"],
+ entrepreneur:["crm","campaigns","aiActions","storageMB"],
  team:["teamMembers","teamWorkflows","campaigns","recurringWorkflows"],
+ designer:["bulkDesign","aiActions","storageMB","cloudImports"],
+ comms:["campaigns","teamWorkflows","advancedBrand","recurringWorkflows"],
  freelancer:["brands","storageMB","bulkDesign","teamWorkflows"],
  agency:["brands","socialAccounts","teamWorkflows","recurringWorkflows"],
  nonprofit:["campaigns","recurringWorkflows","advancedBrand","teamWorkflows"],
@@ -37,8 +40,15 @@ const byGoal:Record<ReturnType<typeof profileGoals>[number],readonly OptionKey[]
  visibility:["advancedBrand","campaigns"],
  connect:["cloudImports","recurringWorkflows"]
 };
-export function recommendExtensions(input:{role:unknown;goals:unknown;activeKeys?:readonly string[]}){
+const byWorkflow:Record<string,readonly OptionKey[]>={
+ solo:[],
+ "small-team":["teamWorkflows","teamMembers"],
+ agency:["brands","socialAccounts","teamWorkflows"],
+ automated:["recurringWorkflows","campaigns"]
+};
+export function recommendExtensions(input:{role:unknown;goals:unknown;workflow?:unknown;segment?:unknown;activeKeys?:readonly string[]}){
  const role=profileRole(input.role),goals=profileGoals(input.goals),active=new Set(input.activeKeys??[]);
- const ranked=[...new Set([...goals.flatMap(g=>byGoal[g]),...(role?byRole[role]:[])])].filter(key=>!active.has(key));
+ const workflow=typeof input.workflow==="string"&&Object.prototype.hasOwnProperty.call(byWorkflow,input.workflow)?byWorkflow[input.workflow]:[];
+ const ranked=[...new Set([...goals.flatMap(g=>byGoal[g]),...(role?byRole[role]:[]),...workflow])].filter(key=>!active.has(key));
  return ranked.slice(0,4).flatMap(key=>{const item=VALUE_OPTIONS.find(x=>x.key===key);return item?[item]:[]});
 }

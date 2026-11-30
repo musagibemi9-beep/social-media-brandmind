@@ -414,7 +414,11 @@ async function run() {
       'public.prepare_immediate_publishing_targets(uuid,uuid[],jsonb)',
       'public.update_editable_content_item(uuid,uuid,uuid,jsonb)',
       'public.delete_safe_content_item(uuid,uuid)',
-      'public.reset_content_draft_if_no_targets(uuid)'
+      'public.reset_content_draft_if_no_targets(uuid)',
+      'public.arstar_cleanup_stale_auth_and_discovery()',
+      'public.arstar_reserve_storage(uuid,uuid,text,bigint,integer)',
+      'public.arstar_release_storage_reservation(uuid)',
+      'public.arstar_brand_account_limit(uuid)'
     ]) AS signatures(signature)
     WHERE to_regprocedure(signature) IS NOT NULL
   `);
@@ -423,14 +427,17 @@ async function run() {
   }
   console.log("[db-test] PASS: all newly introduced RPC signatures removed after rollback.");
 
-  const reapplyTargets = migrationFiles.filter((f) => f.startsWith("202611291"));
+  const reapplyTargets = migrationFiles.filter((f) => f.startsWith("202611291") || f.startsWith("202611301"));
+  if (!reapplyTargets.includes("20261130122212_brand_level_quotas_storage_reservations_and_entitlement_audit.sql")) {
+    throw new Error("Expected migration 20261130122212_brand_level_quotas_storage_reservations_and_entitlement_audit.sql in supabase/migrations.");
+  }
   for (const file of reapplyTargets) {
     const raw = readFileSync(join(migrationsDir, file), "utf8");
     await db.exec(sanitizeMigrationSql(file, raw));
     console.log(`[db-test] PASS re-applied ${file}`);
   }
 
-  for (const file of testFiles.filter((f) => f.startsWith("20261129_"))) {
+  for (const file of testFiles.filter((f) => f.startsWith("20261129_") || f.startsWith("20261130_"))) {
     const sql = readFileSync(join(testsDir, file), "utf8");
     await db.exec(sql);
     console.log(`[db-test] PASS post-rollback-reapply ${file}`);

@@ -17,8 +17,8 @@ export async function POST(request: Request) {
     const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
     if (claimsError || !claimsData?.claims?.sub) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
 
-    const { data: brand } = await supabase.from("brands").select("id, workspace_id").eq("id", brandId).maybeSingle();
-    if (!brand) return NextResponse.json({ error: "Brand not found." }, { status: 404 });
+    const { data: brand } = await supabase.from("brands").select("id, workspace_id, status").eq("id", brandId).maybeSingle();
+    if (!brand || brand.status === "archived") return NextResponse.json({ error: "Brand not found." }, { status: 404 });
     const { data: membership } = await supabase.from("workspace_members").select("workspace_id").eq("workspace_id", brand.workspace_id).eq("user_id", claimsData.claims.sub).maybeSingle();
     if (!membership) return NextResponse.json({ error: "Brand access denied." }, { status: 403 });
 
@@ -27,6 +27,7 @@ export async function POST(request: Request) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ identifier, password: appPassword }),
       cache: "no-store",
+      signal: AbortSignal.timeout(12_000),
     });
     const data = await response.json().catch(() => ({})) as Record<string, unknown>;
     if (!response.ok || typeof data.accessJwt !== "string" || typeof data.refreshJwt !== "string" || typeof data.did !== "string") {
@@ -48,6 +49,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ connected: true });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Bluesky connection failed." }, { status: 400 });
+    const message = error instanceof Error ? error.message : "Bluesky connection failed.";
+    return NextResponse.json({ error: message }, { status: /limit reached/i.test(message) ? 409 : 400 });
   }
 }

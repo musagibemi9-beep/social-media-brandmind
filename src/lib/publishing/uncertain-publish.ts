@@ -4,13 +4,15 @@ export function isUncertainPublishFailure(error: unknown): boolean {
   if (!error || typeof error !== "object") return true;
   const value = error as {
     status?: unknown;
-    providerResponse?: { code?: unknown } | null;
+    providerResponse?: { code?: unknown; preSubmit?: unknown } | null;
   };
   const status = typeof value.status === "number" ? value.status : null;
   const code = value.providerResponse && typeof value.providerResponse === "object"
     ? value.providerResponse.code : null;
-  // Local validation/authorization rejection is definitive.
-  if (code === "BRAND_MISMATCH" || code === "ACCOUNT_INACTIVE") return false;
+  const preSubmit = value.providerResponse && typeof value.providerResponse === "object"
+    ? value.providerResponse.preSubmit === true : false;
+  // Local validation/authorization rejection or a provable pre-submit abort is definitive.
+  if (preSubmit || code === "BRAND_MISMATCH" || code === "ACCOUNT_INACTIVE") return false;
   // Explicit provider 4xx rejections are definitive except where the provider
   // might have accepted the request (timeout, conflict, rate-limit uncertainty).
   if (status !== null && status >= 400 && status < 500 && ![408, 409, 425, 429].includes(status)) {

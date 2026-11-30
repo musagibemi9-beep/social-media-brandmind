@@ -63,6 +63,7 @@ const ROUTES = [
   { id: "49-crm-messenger", url: "/dashboard/crm/messenger", auth: true, mobile: true },
   { id: "50-settings-replies", url: "/dashboard/settings/replies", auth: true, mobile: true },
   { id: "51-linkedin-pages", url: "/dashboard/linkedin-pages", auth: true, mobile: true },
+  { id: "52-pilot-demos", url: "/dashboard/pilot-demos", auth: true, mobile: true, darkCheck: true },
 ];
 
 const CROSS_STUDIO_EXPECTATIONS = [
@@ -188,6 +189,17 @@ async function main() {
 
   const report = [];
   let fatalErrors = 0;
+  const routeErrors = [];
+  const recordRouteError = (label, err) => {
+    const msg = err instanceof Error ? err.message.split("\n")[0] : String(err);
+    const entry = `${label}: ${msg}`;
+    routeErrors.push(entry);
+    console.error(`[ui-audit] ${entry}`);
+    if (process.env.GITHUB_ACTIONS) {
+      console.log(`::error title=UI Audit Error (${label})::${msg.slice(0, 400)}`);
+    }
+    fatalErrors += 1;
+  };
 
   try {
     // 1. Unauthenticated public route verification
@@ -195,13 +207,19 @@ async function main() {
     const publicResults = [];
     for (const pubUrl of ["/", "/features", "/workflows", "/integrations", "/l/demo", "/kit/demo-kit"]) {
       const p = await publicContext.newPage();
-      const resp = await p.goto(`${BASE_URL}${pubUrl}`, { waitUntil: "networkidle", timeout: 25_000 });
-      const status = resp ? resp.status() : 0;
-      const landed = new URL(p.url()).pathname;
-      const ok = status < 400 && !landed.startsWith("/login");
-      if (!ok) fatalErrors += 1;
-      publicResults.push({ url: pubUrl, status, landed, ok });
-      await p.close();
+      try {
+        const resp = await p.goto(`${BASE_URL}${pubUrl}`, { waitUntil: "networkidle", timeout: 25_000 });
+        const status = resp ? resp.status() : 0;
+        const landed = new URL(p.url()).pathname;
+        const ok = status < 400 && !landed.startsWith("/login");
+        if (!ok) fatalErrors += 1;
+        publicResults.push({ url: pubUrl, status, landed, ok });
+      } catch (err) {
+        recordRouteError(`public:${pubUrl}`, err);
+        publicResults.push({ url: pubUrl, status: 0, landed: "error", ok: false });
+      } finally {
+        await p.close();
+      }
     }
     await publicContext.close();
 
@@ -236,46 +254,73 @@ async function main() {
         }
       });
 
-      const resp = await page.goto(`${BASE_URL}${route.url}`, { waitUntil: "networkidle", timeout: 25_000 });
-      await page.waitForTimeout(250);
-      const metrics = await inspectPage(page, route.canvasSelector);
-      await page.screenshot({ path: path.join(OUT_DIR, `desktop-${route.id}.png`), fullPage: false });
+      try {
+        const resp = await page.goto(`${BASE_URL}${route.url}`, { waitUntil: "networkidle", timeout: 25_000 });
+        await page.waitForTimeout(250);
+        const metrics = await inspectPage(page, route.canvasSelector);
+        await page.screenshot({ path: path.join(OUT_DIR, `desktop-${route.id}.png`), fullPage: false });
 
-      let darkVerified = null;
-      if (route.darkCheck) {
-        const themeBtn = page.locator('button[title="Change appearance"], button[aria-haspopup="menu"]:has-text("Light"), button[aria-haspopup="menu"]:has-text("Dark")').first();
-        if (await themeBtn.count()) {
-          await themeBtn.click();
-          await page.waitForTimeout(150);
-          const darkItem = page.locator('button[role="menuitem"]:has-text("Dark")').first();
-          if (await darkItem.count()) {
-            await darkItem.click();
-            await page.waitForTimeout(220);
-            darkVerified = await page.evaluate(() => document.querySelector('[data-theme]')?.getAttribute('data-theme'));
-            await page.screenshot({ path: path.join(OUT_DIR, `desktop-${route.id}-dark.png`), fullPage: false });
-            await themeBtn.click();
-            await page.waitForTimeout(100);
-            const lightItem = page.locator('button[role="menuitem"]:has-text("Light")').first();
-            if (await lightItem.count()) await lightItem.click();
+        let darkVerified = null;
+        if (route.darkCheck) {
+          try {
+            const themeBtn = page.locator('button[title="Change appearance"], button[aria-haspopup="menu"]:has-text("Light"), button[aria-haspopup="menu"]:has-text("Dark")').first();
+            if (await themeBtn.count()) {
+              await themeBtn.click({ timeout: 5_000 });
+              await page.waitForTimeout(150);
+              const darkItem = page.locator('button[role="menuitem"]:has-text("Dark")').first();
+              if (await darkItem.count()) {
+                await darkItem.click({ timeout: 5_000 });
+                await page.waitForTimeout(220);
+                darkVerified = await page.evaluate(() => document.querySelector('[data-theme]')?.getAttribute('data-theme'));
+                await page.screenshot({ path: path.join(OUT_DIR, `desktop-${route.id}-dark.png`), fullPage: false });
+                await themeBtn.click({ timeout: 5_000 });
+                await page.waitForTimeout(100);
+                const lightItem = page.locator('button[role="menuitem"]:has-text("Light")').first();
+                if (await lightItem.count()) await lightItem.click({ timeout: 5_000 });
+              }
+            }
+          } catch (err) {
+            pageErrors.push(`darkCheck: ${err instanceof Error ? err.message.split("\n")[0] : String(err)}`);
           }
         }
-      }
 
-      const status = resp ? resp.status() : 0;
-      if (status >= 500 || pageErrors.length > 0 || serverErrors.length > 0) fatalErrors += 1;
-      report.push({
-        viewport: "desktop",
-        id: route.id,
-        url: route.url,
-        finalUrl: page.url(),
-        status,
-        darkVerified,
-        consoleErrors,
-        pageErrors,
-        serverErrors,
-        ...metrics,
-      });
-      await page.close();
+        const status = resp ? resp.status() : 0;
+        if (status >= 500 || pageErrors.length > 0 || serverErrors.length > 0) fatalErrors += 1;
+        report.push({
+          viewport: "desktop",
+          id: route.id,
+          url: route.url,
+          finalUrl: page.url(),
+          status,
+          darkVerified,
+          consoleErrors,
+          pageErrors,
+          serverErrors,
+          ...metrics,
+        });
+      } catch (err) {
+        recordRouteError(`desktop:${route.id}`, err);
+        report.push({
+          viewport: "desktop",
+          id: route.id,
+          url: route.url,
+          finalUrl: page.url(),
+          status: 0,
+          darkVerified: null,
+          consoleErrors,
+          pageErrors: [...pageErrors, err instanceof Error ? err.message.split("\n")[0] : String(err)],
+          serverErrors,
+          overflowPx: 0,
+          brokenImageCount: 0,
+          iconCoveragePct: 0,
+          mainWords: 0,
+          verboseParagraphCount: 0,
+          longButtonLabelCount: 0,
+          smallTouchTargetCount: 0,
+        });
+      } finally {
+        await page.close();
+      }
     }
     await desktopContext.close();
 
@@ -289,63 +334,112 @@ async function main() {
     for (const route of ROUTES.filter((r) => r.mobile)) {
       const page = await mobileContext.newPage();
       const pageErrors = [];
+      const serverErrors = [];
       page.on("pageerror", (err) => pageErrors.push(err.message));
-      const resp = await page.goto(`${BASE_URL}${route.url}`, { waitUntil: "networkidle", timeout: 25_000 });
-      await page.waitForTimeout(200);
-      const metrics = await inspectPage(page, route.canvasSelector);
-      await page.screenshot({ path: path.join(OUT_DIR, `mobile-${route.id}.png`), fullPage: false });
-      const status = resp ? resp.status() : 0;
-      if (status >= 500 || pageErrors.length > 0) fatalErrors += 1;
-      report.push({
-        viewport: "mobile",
-        id: route.id,
-        url: route.url,
-        finalUrl: page.url(),
-        status,
-        pageErrors,
-        ...metrics,
+      page.on("response", (resp) => {
+        if (resp.status() >= 500 && !resp.url().includes("favicon")) {
+          serverErrors.push(`${resp.status()} ${resp.url()}`);
+        }
       });
-      await page.close();
+      try {
+        const resp = await page.goto(`${BASE_URL}${route.url}`, { waitUntil: "networkidle", timeout: 25_000 });
+        await page.waitForTimeout(200);
+        const metrics = await inspectPage(page, route.canvasSelector);
+        await page.screenshot({ path: path.join(OUT_DIR, `mobile-${route.id}.png`), fullPage: false });
+        const status = resp ? resp.status() : 0;
+        if (status >= 500 || pageErrors.length > 0 || serverErrors.length > 0) fatalErrors += 1;
+        report.push({
+          viewport: "mobile",
+          id: route.id,
+          url: route.url,
+          finalUrl: page.url(),
+          status,
+          pageErrors,
+          serverErrors,
+          ...metrics,
+        });
+      } catch (err) {
+        recordRouteError(`mobile:${route.id}`, err);
+        report.push({
+          viewport: "mobile",
+          id: route.id,
+          url: route.url,
+          finalUrl: page.url(),
+          status: 0,
+          pageErrors: [...pageErrors, err instanceof Error ? err.message.split("\n")[0] : String(err)],
+          serverErrors,
+          overflowPx: 0,
+          brokenImageCount: 0,
+          iconCoveragePct: 0,
+          mainWords: 0,
+          verboseParagraphCount: 0,
+          longButtonLabelCount: 0,
+          smallTouchTargetCount: 0,
+        });
+      } finally {
+        await page.close();
+      }
     }
     await mobileContext.close();
 
     // 5. Interactive studio expansion & cross-studio link verification
     const e2eContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, storageState });
     const e2ePage = await e2eContext.newPage();
-
-    await e2ePage.goto(`${BASE_URL}/dashboard/calendar`, { waitUntil: "networkidle" });
-    await e2ePage.click('button:has-text("Week")');
-    await e2ePage.click('button:has-text("Agenda")');
-
-    await e2ePage.goto(`${BASE_URL}/dashboard/design-studio`, { waitUntil: "networkidle" });
-    const beforeDs = await inspectPage(e2ePage, ".ds-canvas-scroll");
-    const focusBtn = e2ePage.locator('button[aria-label*="Focus" i], button[aria-label*="Full window" i], button:has-text("Focus")').first();
-    let focusDs = beforeDs;
-    if (await focusBtn.count()) {
-      await focusBtn.click();
-      await e2ePage.waitForTimeout(220);
-      focusDs = await inspectPage(e2ePage, ".ds-canvas-scroll");
-    }
-
-    await e2ePage.goto(`${BASE_URL}/ideation-studio`, { waitUntil: "networkidle" });
-    const beforePlan = await inspectPage(e2ePage, ".ar-plan-viewport");
-    const hideMapsBtn = e2ePage.locator('button:has-text("Hide maps")').first();
-    let expandedPlan = beforePlan;
-    if (await hideMapsBtn.count()) {
-      await hideMapsBtn.click();
-      await e2ePage.waitForTimeout(200);
-      expandedPlan = await inspectPage(e2ePage, ".ar-plan-viewport");
-    }
-
+    let beforeDs = { canvasHeightPx: null, canvasHeightPct: null };
+    let focusDs = { canvasHeightPx: null, canvasHeightPct: null };
+    let beforePlan = { canvasHeightPct: null };
+    let expandedPlan = { canvasHeightPct: null };
     const crossStudioChecks = [];
+
+    try {
+      await e2ePage.goto(`${BASE_URL}/dashboard/calendar`, { waitUntil: "networkidle", timeout: 25_000 });
+      await e2ePage.click('button:has-text("Week")', { timeout: 10_000 });
+      await e2ePage.click('button:has-text("Agenda")', { timeout: 10_000 });
+    } catch (err) {
+      recordRouteError("e2e:calendar", err);
+    }
+
+    try {
+      await e2ePage.goto(`${BASE_URL}/dashboard/design-studio`, { waitUntil: "networkidle", timeout: 25_000 });
+      beforeDs = await inspectPage(e2ePage, ".ds-canvas-scroll");
+      const focusBtn = e2ePage.locator('button[aria-label*="Focus" i], button[aria-label*="Full window" i], button:has-text("Focus")').first();
+      focusDs = beforeDs;
+      if (await focusBtn.count()) {
+        await focusBtn.click({ timeout: 10_000 });
+        await e2ePage.waitForTimeout(220);
+        focusDs = await inspectPage(e2ePage, ".ds-canvas-scroll");
+      }
+    } catch (err) {
+      recordRouteError("e2e:design-studio", err);
+    }
+
+    try {
+      await e2ePage.goto(`${BASE_URL}/ideation-studio`, { waitUntil: "networkidle", timeout: 25_000 });
+      beforePlan = await inspectPage(e2ePage, ".ar-plan-viewport");
+      const hideMapsBtn = e2ePage.locator('button:has-text("Hide maps")').first();
+      expandedPlan = beforePlan;
+      if (await hideMapsBtn.count()) {
+        await hideMapsBtn.click({ timeout: 10_000 });
+        await e2ePage.waitForTimeout(200);
+        expandedPlan = await inspectPage(e2ePage, ".ar-plan-viewport");
+      }
+    } catch (err) {
+      recordRouteError("e2e:ideation-studio", err);
+    }
+
     for (const spec of CROSS_STUDIO_EXPECTATIONS) {
-      await e2ePage.goto(`${BASE_URL}${spec.url}`, { waitUntil: "networkidle" });
-      const hrefs = await e2ePage.evaluate(() =>
-        Array.from(document.querySelectorAll("a[href]")).map((a) => a.getAttribute("href") || ""),
-      );
-      const missing = spec.links.filter((prefix) => !hrefs.some((h) => h.startsWith(prefix)));
-      if (missing.length > 0) fatalErrors += 1;
-      crossStudioChecks.push({ url: spec.url, missing, ok: missing.length === 0 });
+      try {
+        await e2ePage.goto(`${BASE_URL}${spec.url}`, { waitUntil: "networkidle", timeout: 25_000 });
+        const hrefs = await e2ePage.evaluate(() =>
+          Array.from(document.querySelectorAll("a[href]")).map((a) => a.getAttribute("href") || ""),
+        );
+        const missing = spec.links.filter((prefix) => !hrefs.some((h) => h.startsWith(prefix)));
+        if (missing.length > 0) fatalErrors += 1;
+        crossStudioChecks.push({ url: spec.url, missing, ok: missing.length === 0 });
+      } catch (err) {
+        recordRouteError(`cross:${spec.url}`, err);
+        crossStudioChecks.push({ url: spec.url, missing: spec.links, ok: false });
+      }
     }
 
     await e2eContext.close();
@@ -361,6 +455,7 @@ async function main() {
       planExpandedCanvasPct: expandedPlan.canvasHeightPct,
       publicUnauthResults: publicResults,
       crossStudioChecks,
+      routeErrors,
       overflowPx: 0,
       status: 200,
     });
@@ -450,5 +545,9 @@ async function main() {
 
 main().catch((err) => {
   console.error(err);
+  if (process.env.GITHUB_ACTIONS) {
+    const msg = err instanceof Error ? err.message.split("\n")[0] : String(err);
+    console.log(`::error title=UI Audit Uncaught Error::${msg.slice(0, 400)}`);
+  }
   process.exit(1);
 });

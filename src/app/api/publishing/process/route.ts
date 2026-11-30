@@ -6,6 +6,8 @@ import { markWorkerFailed, markWorkerStarted, markWorkerSucceeded } from "@/lib/
 import { validatePublishingAccountGuard } from "@/lib/publishing/publishing-target-account-guard";
 import { reconcileContentPublishingState } from "@/lib/publishing/reconcile-content-state";
 import { isUncertainPublishFailure, UNCONFIRMED_PUBLISHING_MESSAGE } from "@/lib/publishing/uncertain-publish";
+import { DEFAULT_PUBLISH_BUDGET_MS, hasPublishHeadroom } from "@/lib/publishing/execution-budget";
+import { checkWorkspacePublicationAllowance } from "@/lib/billing/entitlements";
 
 export const maxDuration = 60;
 
@@ -37,10 +39,12 @@ async function processScheduledPosts(request: Request) {
   try {
     const supabase = createAdminClient();
     const now = new Date().toISOString();
-    const { data: targets, error } = await supabase.from("content_targets").select("id,content_id,social_account_id,attempt_count").eq("status", "queued").lte("scheduled_at", now).order("scheduled_at", { ascending: true }).limit(1);
+    const { data: targets, error } = await supabase.from("content_targets").select("id,content_id,social_account_id,attempt_count").eq("status", "queued").lte("scheduled_at", now).order("scheduled_at", { ascending: true }).limit(3);
     if (error) throw new Error(error.message);
     const results: Array<{ id: string; status: "published" | "failed" | "uncertain"; error?: string }> = [];
+    const deadlineMs = startedAtMs + DEFAULT_PUBLISH_BUDGET_MS;
     for (const target of targets ?? []) {
+      if (!hasPublishHeadroom(startedAtMs)) break;
       const { data: claimed } = await supabase.from("content_targets").update({ status: "publishing", attempt_count: (target.attempt_count ?? 0) + 1, updated_at: now }).eq("id", target.id).eq("status", "queued").select("id").maybeSingle();
       if (!claimed) continue;
       try {
@@ -48,23 +52,45 @@ async function processScheduledPosts(request: Request) {
           content_target_id: target.id, status: "started",
         });
         if (attemptError) throw new Error("Publishing attempt could not be recorded. Provider dispatch was blocked.");
-        const { data: content } = await supabase.from("content_items").select("brand_id,title,caption,media_urls").eq("id", target.content_id).single();
+        const { data: content } = await supabase.from("content_items").select("brand_id,title,caption,media_urls,brands(status,workspace_id)").eq("id", target.content_id).single();
         const { data: account } = await supabase.from("social_accounts").select("id,brand_id,status,platform,provider_account_id,access_token_encrypted,refresh_token_encrypted,token_expires_at,refresh_token_expires_at,metadata").eq("id", target.social_account_id).single();
         if (!content || !account) throw new Error("Publishing target data could not be loaded.");
-        // Recheck authorization at execution time. An account may have been
+        const joinedBrand = Array.isArray(content.brands) ? content.brands[0] : content.brands;
+        const brandStatus = joinedBrand && typeof joinedBrand === "object" ? (joinedBrand as { status?: string | null }).status ?? null : null;
+        const workspaceId = joinedBrand && typeof joinedBrand === "object" ? (joinedBrand as { workspace_id?: string | null }).workspace_id ?? null : null;
+        // Recheck authorization at execution time. An account or brand may have been
         // disconnected or archived after the destination was originally queued.
         const guard = validatePublishingAccountGuard({
           contentBrandId: content.brand_id,
           accountBrandId: account.brand_id,
           accountStatus: account.status,
+          brandStatus,
           metadata: account.metadata,
         });
         if (!guard.valid) throw new SocialPublishError(guard.message, 409, { code: guard.code });
-        const result = await publishToSocialAccount(account, { title: content.title, caption: content.caption, media_urls: Array.isArray(content.media_urls) ? content.media_urls.filter((value): value is string => typeof value === "string") : [] });
+        if (!workspaceId) {
+          throw new SocialPublishError("Workspace publication allowance could not be verified.", 503, { code: "PUBLICATION_QUOTA_UNAVAILABLE" });
+        }
+        const publicationAllowance = await checkWorkspacePublicationAllowance(workspaceId, 1);
+        if (!publicationAllowance.ok) {
+          throw new SocialPublishError(publicationAllowance.message, publicationAllowance.status, { code: publicationAllowance.code });
+        }
+        const result = await publishToSocialAccount(
+          account,
+          { title: content.title, caption: content.caption, media_urls: Array.isArray(content.media_urls) ? content.media_urls.filter((value): value is string => typeof value === "string") : [] },
+          { deadlineMs },
+        );
         const publishedAt = new Date().toISOString();
-        const { error: targetWriteError } = await supabase.from("content_targets")
+        let { error: targetWriteError } = await supabase.from("content_targets")
           .update({ status: "published", published_at: publishedAt, provider_post_id: result.providerPostId, last_error: null, updated_at: publishedAt })
-          .eq("id", target.id);
+          .eq("id", target.id)
+          .eq("status", "publishing");
+        if (targetWriteError) {
+          ({ error: targetWriteError } = await supabase.from("content_targets")
+            .update({ status: "published", published_at: publishedAt, provider_post_id: result.providerPostId, last_error: null, updated_at: publishedAt })
+            .eq("id", target.id)
+            .eq("status", "publishing"));
+        }
         if (targetWriteError) throw new SocialPublishError(
           "Provider accepted the post but recording the result failed.", 503,
           { code: "PUBLISH_RESULT_NOT_SAVED", providerPostId: result.providerPostId },
@@ -82,11 +108,11 @@ async function processScheduledPosts(request: Request) {
           // The watchdog alerts on stale publishing; it never auto-reposts.
           await supabase.from("content_targets")
             .update({ last_error: message, updated_at: new Date().toISOString() })
-            .eq("id", target.id).eq("status", "publishing");
+            .eq("id", target.id).eq("status", "publishing").is("provider_post_id", null).is("published_at", null);
         } else {
           await supabase.from("content_targets")
             .update({ status: "failed", last_error: message, updated_at: new Date().toISOString() })
-            .eq("id", target.id);
+            .eq("id", target.id).eq("status", "publishing").is("provider_post_id", null).is("published_at", null);
           await supabase.from("publishing_attempts")
             .update({ status: "failed", error_message: message, provider_response: providerResponse })
             .eq("content_target_id", target.id).eq("status", "started");

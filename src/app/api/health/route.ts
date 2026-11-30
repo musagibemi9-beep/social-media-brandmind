@@ -79,22 +79,31 @@ export async function GET() {
   const infrastructureHealthy =
     Object.values(checks).every((check) => check.ok) &&
     workerHealth.every((worker) => worker.ok);
-  const { data: incidents } = await admin
+  const { data: incidents, error: incidentsError } = await admin
     .from("operational_events")
     .select("severity,last_seen_at")
     .eq("status", "open")
     .order("last_seen_at", { ascending: false })
     .limit(100);
 
-  const incidentSummary = {
-    open: incidents?.length ?? 0,
-    critical: (incidents ?? []).filter((item) => item.severity === "critical").length,
-    error: (incidents ?? []).filter((item) => item.severity === "error").length,
-    warning: (incidents ?? []).filter((item) => item.severity === "warning").length,
-    latestAt: incidents?.[0]?.last_seen_at ?? null,
-  };
+  const incidentSummary = incidentsError
+    ? {
+        open: null,
+        critical: 0,
+        error: 0,
+        warning: 0,
+        latestAt: null,
+        unavailable: true,
+      }
+    : {
+        open: incidents?.length ?? 0,
+        critical: (incidents ?? []).filter((item) => item.severity === "critical").length,
+        error: (incidents ?? []).filter((item) => item.severity === "error").length,
+        warning: (incidents ?? []).filter((item) => item.severity === "warning").length,
+        latestAt: incidents?.[0]?.last_seen_at ?? null,
+      };
 
-  const healthy = infrastructureHealthy && incidentsAllowHealthyStatus(incidentSummary);
+  const healthy = !incidentsError && infrastructureHealthy && incidentsAllowHealthyStatus(incidentSummary);
   const commit = process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.GITHUB_SHA ?? null;
 
   return NextResponse.json({

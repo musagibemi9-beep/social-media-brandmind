@@ -121,5 +121,28 @@ describe("workspace usage & sustainable entitlement resolution", () => {
         incomingBytes: 5_000_000,
       }),
     ).toEqual({ ok: true });
+
+    // Staged upload finalisation: exclude staged bytes already counted in storage.objects
+    expect(
+      evaluateWorkspaceStorageAllowance({
+        limitMb: 1,
+        limitAvailable: true,
+        usedBytes: 1_000_000,
+        usedAvailable: true,
+        incomingBytes: 400_000,
+        excludeBytes: 400_000,
+      }),
+    ).toEqual({ ok: true });
+
+    expect(
+      evaluateWorkspaceStorageAllowance({
+        limitMb: 1,
+        limitAvailable: true,
+        usedBytes: 900_000,
+        usedAvailable: true,
+        incomingBytes: 400_000,
+        excludeBytes: 200_000,
+      }),
+    ).toMatchObject({ ok: false, status: 413, reason: "limit_reached" });
   });
 });

@@ -355,7 +355,6 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
         try {
           let data: {url:string};
           if(file.size>3_900_000){
-            if(!driveConfig)throw new Error("This brand currently supports files up to 3.9 MB.");
             if(file.size>25_000_000)throw new Error("Choose a file of 25 MB or smaller.");
             const meta={brandId,name:file.name,type:file.type,size:file.size};
             const request=async(action:string,path?:string)=>{

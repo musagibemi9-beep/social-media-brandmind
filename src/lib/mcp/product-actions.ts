@@ -10,6 +10,7 @@ import { validatePublishingPreflight } from "@/lib/social/publishing-preflight";
 import { reconcileContentPublishingState } from "@/lib/publishing/reconcile-content-state";
 import { evaluateWorkerHeartbeats, type WorkerHeartbeatRow } from "@/lib/operations/health";
 import { inferAnalyticsPermissionState } from "@/lib/social/social-scopes";
+import { checkBrandSocialSlotCapacity, checkWorkspacePublicationAllowance } from "@/lib/billing/entitlements";
 
 type Scope = {
   workspaceIds: string[];
@@ -277,6 +278,12 @@ export async function scheduleMcpContent(userId: string, input: {
 
   const ids = [...new Set(input.socialAccountIds.filter((value) => typeof value === "string" && value.trim()).map((value) => value.trim()))];
   const { item } = await validateScheduleInputs(userId, input.contentId, ids);
+  const scope = await userScope(userId);
+  const workspaceId = scope.brandToWorkspace.get(item.brand_id);
+  if (!workspaceId) throw new Error("Workspace could not be resolved for this brand.");
+  const pubAllowance = await checkWorkspacePublicationAllowance(workspaceId, ids.length);
+  if (!pubAllowance.ok) throw new Error(pubAllowance.message);
+
   const admin = createAdminClient();
   const rows = ids.map((socialAccountId) => ({
     content_id: item.id,
@@ -403,7 +410,7 @@ export async function getMcpPublishingStatus(userId: string, input: {
 }
 
 export async function retryMcpPublishing(userId: string, input: { targetId: string }) {
-  const { target } = await requireTarget(userId, input.targetId);
+  const { scope, target } = await requireTarget(userId, input.targetId);
   if (target.status !== "failed") throw new Error("Only failed publishing destinations can be retried.");
   const retryBlock=getRecordedRetryBlock({providerPostId:target.provider_post_id,publishedAt:target.published_at,lastError:target.last_error});
   if(retryBlock)throw new Error(retryBlock);
@@ -414,6 +421,11 @@ export async function retryMcpPublishing(userId: string, input: { targetId: stri
     mediaUrls: Array.isArray(item.media_urls) ? item.media_urls : [],
   });
   if (!validation.valid) throw new Error(validation.message);
+
+  const workspaceId = scope.brandToWorkspace.get(item.brand_id);
+  if (!workspaceId) throw new Error("Workspace could not be resolved for this brand.");
+  const pubAllowance = await checkWorkspacePublicationAllowance(workspaceId, 1);
+  if (!pubAllowance.ok) throw new Error(pubAllowance.message);
 
   const admin = createAdminClient();
   const now = new Date().toISOString();
@@ -819,7 +831,9 @@ export async function connectMcpConnectionCandidates(userId: string, input: {
   brandId: string;
   candidateIds: string[];
 }) {
-  await requireBrand(userId, input.brandId);
+  const scope = await requireBrand(userId, input.brandId);
+  const workspaceId = scope.brandToWorkspace.get(input.brandId);
+  if (!workspaceId) throw new Error("Workspace could not be resolved for this brand.");
   const ids = [...new Set(
     input.candidateIds
       .filter((value) => typeof value === "string" && value.trim())
@@ -843,14 +857,27 @@ export async function connectMcpConnectionCandidates(userId: string, input: {
 
   const connected: Array<{ id: string; platform: string; accountName: string | null; username: string | null }> = [];
   for (const candidate of candidates) {
+    const slotCapacity = await checkBrandSocialSlotCapacity({
+      brandId: input.brandId,
+      workspaceId,
+      incomingPlatform: candidate.platform,
+      incomingProviderAccountId: candidate.provider_account_id,
+    });
+    if (!slotCapacity.allowed) {
+      throw new Error(slotCapacity.message ?? "Social account limit reached for this brand.");
+    }
+
     if (candidate.platform === "facebook") {
       const token = await decryptSocialToken(candidate.access_token_encrypted);
       const response = await fetch(
         "https://graph.facebook.com/v24.0/" +
           encodeURIComponent(candidate.provider_account_id) +
-          "?fields=id,name&access_token=" +
-          encodeURIComponent(token),
-        { cache: "no-store" },
+          "?fields=id,name",
+        {
+          headers: { Authorization: "Bearer " + token },
+          cache: "no-store",
+          signal: AbortSignal.timeout(12_000),
+        },
       );
       const data = await response.json().catch(() => ({}));
       if (!response.ok || data?.id !== candidate.provider_account_id) {
@@ -883,7 +910,12 @@ export async function connectMcpConnectionCandidates(userId: string, input: {
       }, { onConflict: "brand_id,platform,provider_account_id" })
       .select("id,platform,account_name,username")
       .single();
-    if (accountError || !account) throw new Error(accountError?.message ?? "Unable to connect selected account.");
+    if (accountError || !account) {
+      if (accountError?.code === "23514" || /Social account limit reached/i.test(accountError?.message ?? "")) {
+        throw new Error(accountError?.message || "Social account limit reached for this brand. Existing accounts remain safe.");
+      }
+      throw new Error(accountError?.message ?? "Unable to connect selected account.");
+    }
     connected.push({
       id: account.id,
       platform: account.platform,

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import {requireVerifiedStepUp} from "@/lib/auth/require-step-up";
 import { createTikTokState, getTikTokRedirectUri, requireTikTokClient, TIKTOK_OAUTH_SCOPES } from "@/lib/social/tiktok-oauth";
+import { verifyOAuthStartSocialSlotCapacity } from "@/lib/billing/entitlements";
 
 export async function GET(request: Request) {
   try {
@@ -26,6 +27,26 @@ export async function GET(request: Request) {
     if (!membership||!["owner","admin"].includes(membership.role)) return NextResponse.json({ error:"Only owners and administrators can connect accounts." }, { status: 403 });
 
     if(!(await requireVerifiedStepUp()))return NextResponse.json({error:"Complete two-factor authentication before connecting accounts."},{status:403});
+
+    const slotCapacity = await verifyOAuthStartSocialSlotCapacity({
+      brandId,
+      workspaceId: brand.workspace_id,
+      platform: "tiktok",
+      reconnectAccountId: url.searchParams.get("reconnectAccountId"),
+    });
+    if (!slotCapacity.allowed) {
+      const message = slotCapacity.message ?? "Social account limit reached for this brand.";
+      const wantsHtml =
+        request.headers.get("sec-fetch-mode") === "navigate" ||
+        (request.headers.get("accept") ?? "").includes("text/html");
+      if (wantsHtml) {
+        return NextResponse.redirect(
+          new URL(`/dashboard/brands/${encodeURIComponent(brandId)}/social-accounts?error=${encodeURIComponent(message)}`, url.origin),
+        );
+      }
+      return NextResponse.json({ error: message, code: "SOCIAL_ACCOUNT_LIMIT_REACHED" }, { status: 409 });
+    }
+
     const config = requireTikTokClient();
     const redirectUri = getTikTokRedirectUri(request);
     const authUrl = new URL(config.authorizationUrl);

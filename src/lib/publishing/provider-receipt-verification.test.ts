@@ -90,4 +90,39 @@ describe("provider receipts must not imply public visibility",()=>{
     expect(acceptedPostLink("youtube", "dQw4w9WgXcQ", "UC123")).toBe("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
     expect(acceptedPostLink("pinterest", "987654321", "board-1")).toBe("https://www.pinterest.com/pin/987654321/");
   });
+  it("verifies Threads and YouTube receipts without mutating posts", async () => {
+    const threadsMock = mockJson(200, {
+      id: "1789000111222",
+      username: "brandmind",
+      permalink: "https://www.threads.com/@brandmind/post/C123",
+    });
+    const threadsResult = await verifyProviderReceipt("1789000111222", {
+      platform: "threads",
+      providerAccountId: "260000",
+      accessToken: "th-token",
+    }, { fetchImpl: threadsMock as unknown as typeof fetch });
+    expect(threadsResult).toMatchObject({
+      state: "provider_found",
+      providerIdentity: "brandmind",
+      providerPermalink: "https://www.threads.com/@brandmind/post/C123",
+    });
+
+    const ytMock = mockJson(200, {
+      items: [{
+        id: "dQw4w9WgXcQ",
+        snippet: { channelId: "UC1234567890123456789012", channelTitle: "Brand Channel" },
+        status: { privacyStatus: "public" },
+      }],
+    });
+    const ytResult = await verifyProviderReceipt("dQw4w9WgXcQ", {
+      platform: "youtube",
+      providerAccountId: "UC1234567890123456789012",
+      accessToken: "yt-token",
+    }, { fetchImpl: ytMock as unknown as typeof fetch });
+    expect(ytResult).toMatchObject({
+      state: "public_visible",
+      providerIdentity: "Brand Channel",
+      providerPermalink: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    });
+  });
 });

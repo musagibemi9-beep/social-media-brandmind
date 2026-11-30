@@ -40,3 +40,35 @@ export function getProviderFailureAdvice(platform: string, error: string | null 
     action:"Inspect the recorded error, verify provider account health and run media readiness before considering a new attempt. No automatic retry is recommended.",
     safeToRetry:false};
 }
+
+/**
+ * Identify explicit account token/permission revocation returned during publishing
+ * so social_accounts does not stay falsely labeled "connected".
+ * Never classify content/media validation errors or billing limits (e.g. X 402) as expired OAuth.
+ */
+export function isProviderAuthorizationRevokedError(
+  platform: string,
+  status: number | null | undefined,
+  providerData: unknown,
+  message = "",
+): boolean {
+  if (status === 401) return true;
+  const record = providerData && typeof providerData === "object" ? (providerData as Record<string, unknown>) : null;
+  const nestedError = record?.error && typeof record.error === "object" ? (record.error as Record<string, unknown>) : null;
+  const code = typeof nestedError?.code === "number" ? nestedError.code : typeof record?.code === "number" ? record.code : null;
+  const rawMessage = [
+    typeof nestedError?.message === "string" ? nestedError.message : "",
+    typeof record?.message === "string" ? record.message : "",
+    message,
+  ].join(" ");
+  if (code === 190) return true;
+  if (["facebook", "instagram", "threads"].includes(platform.toLowerCase())) {
+    if (/pages_read_engagement|pages_manage_posts|instagram_content_publish|error validating access token|session has expired|user access token.*not active|permissions error/i.test(rawMessage)) {
+      return true;
+    }
+  }
+  if (/revoked token|token has expired|invalid oauth.*token|unauthorized/i.test(rawMessage) && status !== 402) {
+    return true;
+  }
+  return false;
+}

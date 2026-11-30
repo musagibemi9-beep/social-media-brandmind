@@ -6,6 +6,7 @@ import { validatePublishingPreflight } from "@/lib/social/publishing-preflight";
 import { inspectMediaForPlatform } from "@/lib/media/media-readiness";
 import { getPublishingAuthorizationHealth } from "@/lib/publishing/recovery-guidance";
 import { requireVerifiedStepUp } from "@/lib/auth/require-step-up";
+import { checkWorkspacePublicationAllowance } from "@/lib/billing/entitlements";
 
 const LOCKED_SCHEDULE_STATUSES = new Set(["published", "partial", "publishing", "failed", "needs_review", "archived"]);
 
@@ -56,7 +57,7 @@ export async function POST(request: Request) {
 
     const { data: content, error: contentLookupError } = await supabase
       .from("content_items")
-      .select("id,brand_id,status,caption,media_urls")
+      .select("id,brand_id,status,caption,media_urls,brands(workspace_id)")
       .eq("id", contentId)
       .maybeSingle();
     if (contentLookupError) throw new Error(contentLookupError.message);
@@ -120,6 +121,26 @@ export async function POST(request: Request) {
         return NextResponse.json({
           error: blocked.message, code: blocked.code, platform,
         }, { status: 400 });
+      }
+    }
+
+    if (body.targetId === undefined) {
+      const joinedBrand = Array.isArray(content.brands) ? content.brands[0] : content.brands;
+      const workspaceId =
+        joinedBrand && typeof joinedBrand === "object"
+          ? (joinedBrand as { workspace_id?: string | null }).workspace_id ?? null
+          : null;
+      if (!workspaceId) {
+        return NextResponse.json({ error: "Workspace allowance could not be verified for this brand." }, { status: 503 });
+      }
+      const publicationAllowance = await checkWorkspacePublicationAllowance(workspaceId, accountIds.length);
+      if (!publicationAllowance.ok) {
+        return NextResponse.json({
+          error: publicationAllowance.message,
+          code: publicationAllowance.code,
+          used: publicationAllowance.used,
+          limit: publicationAllowance.limit,
+        }, { status: publicationAllowance.status });
       }
     }
 

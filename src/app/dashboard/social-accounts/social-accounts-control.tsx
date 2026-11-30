@@ -427,7 +427,7 @@ export default function SocialAccountsControl({
                       : platformPresence.has(network.id)
                         ? "Connected · add another"
                         : network.live
-                          ? "Ready to connect"
+                          ? "OAuth ready · provider rules apply"
                           : "Coming soon";
                 return (
                 <button key={network.id} type="button" disabled={Boolean(requestingPlatform)} onClick={() => network.live ? openConnect(network.id) : void requestInterest(network.id)} className="flex items-center gap-3 rounded-xl border border-[#D8E3ED] bg-white p-3 text-left transition hover:border-[#F39530] hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-45">

@@ -2,11 +2,14 @@ import {redirect} from "next/navigation";
 import Link from "next/link";
 import AppIcon from "@/components/app-icon";
 import WorkflowLauncher from "./workflow-launcher";
+import CustomerSuccessWidget from "@/components/success/customer-success-widget";
 import PlanUsageMeter from "@/components/billing/plan-usage-meter";
+import { generateCustomerSuccessRecommendations } from "@/lib/success/customer-success-engine";
 import PostCardMedia from "@/components/post-card-media";
 import {POST_TEMPLATES} from "@/lib/content/create-hub";
 import SocialPlatformIcon from "@/components/social-platform-icon";
 import {createClient} from "@/lib/supabase/server";
+import {createAdminClient} from "@/lib/supabase/admin";
 import {listMyWorkspacesAndBrands,getActiveWorkspace} from "@/lib/workspaces/workspace-service";
 import {getWorkspaceUsageSummary} from "@/lib/billing/workspace-usage";
 import {prioritizeTools,focusLabels,goalRecommendations,firstRunStep} from "@/lib/workspaces/experience-profile";
@@ -14,6 +17,17 @@ import {prioritizeTools,focusLabels,goalRecommendations,firstRunStep} from "@/li
 const countValue=(r:{count:number|null;error:unknown})=>r.error||r.count===null?null:r.count;
 const dateLabel=(value:string|null)=>{if(!value)return "—";const date=new Date(value);return Number.isNaN(date.getTime())?"—":new Intl.DateTimeFormat("en-UG",{dateStyle:"medium",timeStyle:"short",timeZone:"Africa/Kampala"}).format(date)+" EAT"};
 const platformNames:Record<string,string>={facebook:"Facebook",instagram:"Instagram",linkedin:"LinkedIn",x:"X",bluesky:"Bluesky",threads:"Threads",tiktok:"TikTok",youtube:"YouTube",pinterest:"Pinterest"};
+
+async function countOpenOperationalEvents(brandIds:string[]){
+ if(!brandIds.length)return {count:0,error:null};
+ try{
+  const admin=createAdminClient();
+  const res=await admin.from("operational_events").select("id",{count:"exact",head:true}).in("brand_id",brandIds).eq("status","open");
+  return {count:res.error?null:res.count,error:res.error?res.error.message:null};
+ }catch{
+  return {count:null,error:"Operational monitoring unavailable"};
+ }
+}
 
 export default async function DashboardPage(){
  const supabase=await createClient();
@@ -25,11 +39,12 @@ export default async function DashboardPage(){
  const anyBrand=workspaces.some(w=>w.brands.some(b=>b.status!=="archived"));
  const onboardingStep=firstRunStep(session.user.user_metadata,anyBrand);
  if(onboardingStep)redirect("/dashboard/onboarding?step="+onboardingStep);
- const ids=brands.map(b=>b.id), now=new Date(), iso=now.toISOString(), since=new Date(now.getTime()-7*86400000).toISOString(),cutoff=new Date(now.getTime()-10*60000).toISOString();
+ const ids=brands.map(b=>b.id), now=new Date(), iso=now.toISOString(), since=new Date(now.getTime()-7*86400000).toISOString(),cutoff=new Date(now.getTime()-10*60000).toISOString(),tokenSoonCutoff=now.getTime()+7*86400000;
+ const todayKampala=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Kampala"}).format(now);
  const zero={count:0,error:null};
  const empty={data:[],error:null};
- const [accountsResult,draftsResult,upcomingResult,draftTotal,queuedTotal,weeklyTotal,uncertainResult,failedResult,overdueResult]=ids.length?await Promise.all([
-  supabase.from("social_accounts").select("id,brand_id,platform,account_name,username,status,metadata").in("brand_id",ids),
+ const [accountsResult,draftsResult,upcomingResult,draftTotal,queuedTotal,weeklyTotal,uncertainResult,failedResult,overdueResult,followupsDueResult,knowledgePendingResult,openOpsResult,dismissedSuccessResult,openLeadsNoOutcomeResult]=ids.length?await Promise.all([
+  supabase.from("social_accounts").select("id,brand_id,platform,account_name,username,status,token_expires_at,analytics_status,metadata").in("brand_id",ids),
   supabase.from("content_items").select("id,brand_id,title,caption,media_urls,status,updated_at").in("brand_id",ids).eq("status","draft").order("updated_at",{ascending:false}).limit(2),
   supabase.from("content_targets").select("id,content_id,social_account_id,scheduled_at,content_items!inner(brand_id,title)").in("content_items.brand_id",ids).eq("status","queued").gte("scheduled_at",iso).order("scheduled_at",{ascending:true}).limit(3),
   supabase.from("content_items").select("id",{count:"exact",head:true}).in("brand_id",ids).eq("status","draft"),
@@ -37,15 +52,89 @@ export default async function DashboardPage(){
   supabase.from("content_targets").select("id,content_items!inner(brand_id)",{count:"exact",head:true}).in("content_items.brand_id",ids).eq("status","published").gte("published_at",since).lte("published_at",iso),
   supabase.from("content_targets").select("id,content_items!inner(brand_id)",{count:"exact",head:true}).in("content_items.brand_id",ids).or("status.eq.needs_review,and(status.eq.publishing,updated_at.lte."+cutoff+")"),
   supabase.from("content_targets").select("id,content_items!inner(brand_id)",{count:"exact",head:true}).in("content_items.brand_id",ids).eq("status","failed"),
-  supabase.from("content_targets").select("id,content_items!inner(brand_id)",{count:"exact",head:true}).in("content_items.brand_id",ids).eq("status","queued").lt("scheduled_at",iso)
- ]):[empty,empty,empty,zero,zero,zero,zero,zero,zero] as const;
- const accounts=accountsResult.data??[],connected=accounts.filter(a=>a.status==="connected"&&a.metadata?.brandmindArchived!==true);
+  supabase.from("content_targets").select("id,content_items!inner(brand_id)",{count:"exact",head:true}).in("content_items.brand_id",ids).eq("status","queued").lt("scheduled_at",iso),
+  supabase.from("brandmind_crm_followups").select("id",{count:"exact",head:true}).in("brand_id",ids).eq("status","open").lte("due_on",todayKampala),
+  supabase.from("brand_knowledge").select("id",{count:"exact",head:true}).in("brand_id",ids).eq("approved",false),
+  countOpenOperationalEvents(ids),
+  activeWorkspace?supabase.from("arstar_customer_success_events").select("target_key").eq("workspace_id",activeWorkspace.id).eq("event_type","recommendation_dismissed"):Promise.resolve({data:[],error:null}),
+  supabase.from("brandmind_crm_leads").select("id",{count:"exact",head:true}).in("brand_id",ids).is("outcome_type",null).not("stage","in","(won,lost)"),
+ ]):[empty,empty,empty,zero,zero,zero,zero,zero,zero,zero,zero,zero,empty,zero] as const;
+ const accounts=accountsResult.data??[],activeAccounts=accounts.filter(a=>a.metadata?.brandmindArchived!==true),connected=activeAccounts.filter(a=>a.status==="connected");
+ const accountsAttention=accountsResult.error?null:activeAccounts.filter(a=>{
+  if(a.status!=="connected")return true;
+  if(a.analytics_status==="permission_required"||a.analytics_status==="error")return true;
+  if(a.token_expires_at){const exp=new Date(a.token_expires_at).getTime();if(!Number.isNaN(exp)&&exp<=tokenSoonCutoff)return true;}
+  return false;
+ }).length;
  const usageSummary=activeWorkspace&&brands.length?await getWorkspaceUsageSummary(activeWorkspace.id):null;
  const planName=usageSummary?usageSummary.planLabel:"Free / Manage";
  const accountMap=new Map(accounts.map(a=>[a.id,a])),brandMap=new Map(brands.map(b=>[b.id,b.name]));
  const drafts=countValue(draftTotal),queued=countValue(queuedTotal),weekly=countValue(weeklyTotal),uncertain=countValue(uncertainResult),failed=countValue(failedResult),overdue=countValue(overdueResult);
- const recoveryUnknown=[uncertain,failed,overdue].some(v=>v===null);
- const needsRecovery=recoveryUnknown||(uncertain??0)+(failed??0)+(overdue??0)>0;
+ const followupsDue=countValue(followupsDueResult),knowledgePending=countValue(knowledgePendingResult),openOps=countValue(openOpsResult);
+ const recoveryUnknown=[uncertain,failed,overdue,openOps].some(v=>v===null);
+ const publishingIssueCount=(uncertain??0)+(failed??0)+(overdue??0);
+ const needsRecovery=recoveryUnknown||publishingIssueCount>0||(openOps??0)>0;
+
+ const exceptions:Array<{id:string;icon:string;title:string;detail:string;href:string;action:string}>=[];
+ if(needsRecovery){
+  exceptions.push({
+   id:"publishing-recovery",
+   icon:"shield",
+   title:"Publishing & operations exceptions",
+   detail:recoveryUnknown
+    ?`Operational status unavailable${openOps===null?" (monitoring service unavailable)":""} — refresh or inspect recovery log.`
+    :`${uncertain??0} to review · ${failed??0} failed · ${overdue??0} overdue${(openOps??0)>0?` · ${openOps} open operational events`:""}`,
+   href:"/dashboard/publishing/recovery",
+   action:"Resolve",
+  });
+ }
+ if(accountsAttention!==null&&accountsAttention>0){
+  exceptions.push({
+   id:"social-accounts-attention",
+   icon:"users",
+   title:"Channels needing reconnect or token review",
+   detail:`${accountsAttention} social account${accountsAttention===1?"":"s"} disconnected, erroring, or expiring soon.`,
+   href:"/dashboard/social-accounts?filter=attention",
+   action:"Inspect",
+  });
+ }
+ if(followupsDue!==null&&followupsDue>0){
+  exceptions.push({
+   id:"crm-followups-due",
+   icon:"briefcase",
+   title:"Due CRM follow-ups",
+   detail:`${followupsDue} open follow-up${followupsDue===1?"":"s"} due today or overdue.`,
+   href:"/dashboard/crm?view=followups",
+   action:"Review",
+  });
+ }
+ if(knowledgePending!==null&&knowledgePending>0){
+  exceptions.push({
+   id:"brand-knowledge-pending",
+   icon:"brain",
+   title:"Unapproved Brand Brain items",
+   detail:`${knowledgePending} extracted knowledge item${knowledgePending===1?"":"s"} waiting for review.`,
+   href:"/dashboard/intelligence",
+   action:"Approve",
+  });
+ }
+
+ const dismissedKeys=(dismissedSuccessResult.data??[]).map(r=>String(r.target_key));
+ const leadsWithoutOutcome=countValue(openLeadsNoOutcomeResult)??0;
+ const aiPct=usageSummary&&usageSummary.usage.ai_actions!==null&&usageSummary.limits.ai_actions!==null&&usageSummary.limits.ai_actions>0?Math.round((usageSummary.usage.ai_actions/usageSummary.limits.ai_actions)*100):null;
+ const successRecs=generateCustomerSuccessRecommendations({
+  brandCount:brands.length,
+  connectedAccounts:connected.length,
+  draftCount:drafts??0,
+  scheduledCount:queued??0,
+  recoveryIssuesCount:publishingIssueCount,
+  followupsDueCount:followupsDue??0,
+  unapprovedKnowledgeCount:knowledgePending??0,
+  leadsWithoutOutcomeCount:leadsWithoutOutcome,
+  aiUsagePct:aiPct,
+  storageUsagePct:usageSummary?.storageThreshold.usedPct??null,
+  dismissedKeys,
+ });
  const role=session.user.user_metadata.arstar_profile_role;
  const goals=session.user.user_metadata.arstar_profile_goals;
  const focus=focusLabels(role,goals);
@@ -57,6 +146,7 @@ export default async function DashboardPage(){
   {label:"Library",href:"/dashboard/content",description:"Find your content and drafts"},
   {label:"CRM",href:"/dashboard/crm",description:"Manage customer opportunities"},
   {label:"AI Agents",href:"/dashboard/agents",description:"Explore authorized assistants"},
+  {label:"Pilot Demos",href:"/dashboard/pilot-demos",description:"Walk through 3 realistic workflows"},
   {label:"Brands",href:"/dashboard/brands",description:"Manage brand profiles"},
   {label:"Usage & extensions",href:"/dashboard/plans",description:"Review capacity and optional value"},
   {label:"Create",href:"/dashboard/create",description:"Develop content ideas"},
@@ -76,11 +166,34 @@ export default async function DashboardPage(){
   {title:"Create a post",description:"Write a draft or design your first graphic.",done:weekly!==null&&weekly>0||drafts!==null&&drafts>0||queued!==null&&queued>0?true:null,href:"/dashboard/content-studio",action:"Create post"}
  ];
  return <div className="ar-flow-page">
- <header className="ar-flow-heading"><div><p className="ar-flow-date">{day}</p><h1>{brands.length?greeting:"Welcome to ARSTARCOM"}</h1><p>{brands.length?"Plan your next post and keep your channels moving.":"Set up your first brand to start creating."}</p></div><Link className="ar-flow-primary" href={brands.length?"/dashboard/content-studio":"/dashboard/brands?setup=1"}><AppIcon name="plus" size={18}/>{brands.length?"Create post":"Create brand"}</Link></header>
+ <header className="ar-flow-heading"><div><p className="ar-flow-date">{day}</p><h1>{brands.length?greeting:"Welcome to ARSTARCOM"}</h1><p>{brands.length?"Exceptions and actions appear first so nothing slips.":"Set up your first brand to start creating."}</p></div><Link className="ar-flow-primary" href={brands.length?"/dashboard/content-studio":"/dashboard/brands?setup=1"}><AppIcon name="plus" size={18}/>{brands.length?"Create post":"Create brand"}</Link></header>
  {(!brands.length||(!accountsResult.error&&!connected.length))&&<section className="ar-flow-panel"><div className="ar-flow-section-head"><h2>Get started</h2></div><div className="ar-flow-list">{steps.map(s=><Link key={s.title} href={s.href} className="ar-flow-task"><AppIcon name={s.done===true?"calendar-check":"plus"} size={19}/><div><strong>{s.title}</strong><small>{s.description}</small></div><span>{s.done===true?"Done":s.action}</span></Link>)}</div></section>}
  <WorkflowLauncher key={activeWorkspace?.id??"no-brand"} brands={brands.map(b=>({id:b.id,name:b.name}))}/>
  {brands.length>0&&<>
- {needsRecovery&&<div className="ar-flow-notice" role="status"><AppIcon name="shield" size={18}/><div><strong>Publishing needs attention</strong><small>{recoveryUnknown?"Some publishing statuses could not be loaded.":(uncertain??0)+" to review · "+(failed??0)+" failed · "+(overdue??0)+" overdue"}</small></div><Link href="/dashboard/publishing/recovery">Review</Link></div>}
+ <section className="ar-flow-panel" aria-label="Exception triage">
+  <div className="ar-flow-section-head">
+   <div><h2>Attention first</h2><small>{exceptions.length?`${exceptions.length} active exception queue${exceptions.length===1?"":"s"}`:"No blockers across publishing, channels, CRM, or Brand Brain"}</small></div>
+   <Link href="/dashboard/pilot-demos">Pilot demos</Link>
+  </div>
+  {exceptions.length>0?(
+   <div className="ar-flow-list">
+    {exceptions.map(item=>(
+     <Link key={item.id} href={item.href} className="ar-flow-task">
+      <AppIcon name={item.icon} size={18}/>
+      <div><strong>{item.title}</strong><small>{item.detail}</small></div>
+      <span>{item.action}</span>
+     </Link>
+    ))}
+   </div>
+  ):(
+   <div className="ar-flow-notice" role="status">
+    <AppIcon name="calendar-check" size={18}/>
+    <div><strong>All queues healthy</strong><small>Zero failed publishes, reconnect alerts, due follow-ups, or unapproved Brand Brain items.</small></div>
+    <Link href="/dashboard/publishing/recovery">Audit log</Link>
+   </div>
+  )}
+ </section>
+ {activeWorkspace&&successRecs.length>0&&<CustomerSuccessWidget workspaceId={activeWorkspace.id} recommendations={successRecs}/>}
  <div className="ar-flow-columns">
  <section className="ar-flow-panel"><div className="ar-flow-section-head"><div><h2>Up next</h2><small>{queued===null?"Schedule unavailable":queued+" scheduled destinations"}</small></div><Link href="/dashboard/calendar">Calendar</Link></div>
  <div className="ar-flow-list">{upcomingResult.error?<p role="alert" className="ar-flow-empty">Upcoming posts could not be loaded.</p>:upcomingResult.data?.length?upcomingResult.data.map(t=>{const a=accountMap.get(t.social_account_id),item=Array.isArray(t.content_items)?t.content_items[0]:t.content_items;return <Link href={"/dashboard/content-studio?contentId="+encodeURIComponent(t.content_id)} key={t.id} className="ar-flow-task"><SocialPlatformIcon platform={a?.platform??""} size={22}/><div><strong>{item?.title||"Untitled post"}</strong><small>{dateLabel(t.scheduled_at)} · {platformNames[a?.platform??""]||a?.platform||"Channel"}</small></div><span>Edit</span></Link>}):<div className="ar-flow-empty"><AppIcon name="calendar-check" size={28}/><strong>Your queue is clear</strong><p>Schedule a post to get your content moving.</p></div>}

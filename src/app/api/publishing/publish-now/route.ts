@@ -12,10 +12,14 @@ import { allowLocalMcpDevelopmentToken } from "@/lib/oauth/dev-token-policy";
 import { verifyAccessToken } from "@/lib/oauth/server";
 import { isAuthorizedToPublish, readOAuthBearer } from "@/lib/oauth/publishing-delegation";
 import { canUserPublishForBrand } from "@/lib/publishing/publish-now-authorization";
+import { DEFAULT_PUBLISH_BUDGET_MS, hasPublishHeadroom } from "@/lib/publishing/execution-budget";
+import { checkWorkspacePublicationAllowance } from "@/lib/billing/entitlements";
 
 export const maxDuration = 60;
 
 export async function POST(request: Request) {
+  const startedAtMs = Date.now();
+  const deadlineMs = startedAtMs + DEFAULT_PUBLISH_BUDGET_MS;
   try {
     const supabase = await createClient();
     const authorization = request.headers.get("authorization");
@@ -82,7 +86,7 @@ export async function POST(request: Request) {
 
     const { data: brand } = await db
       .from("brands")
-      .select("id,workspace_id,workspaces!inner(owner_id)")
+      .select("id,workspace_id,status,workspaces!inner(owner_id)")
       .eq("id", brandId)
       .maybeSingle();
     const ownerId = brand?.workspaces && typeof brand.workspaces === "object" && !Array.isArray(brand.workspaces)
@@ -96,7 +100,7 @@ export async function POST(request: Request) {
           .eq("user_id", userId)
           .maybeSingle()
       : { data: null };
-    if (!brand || !canUserPublishForBrand({ userId, workspaceOwnerId: ownerId, memberRole: membership?.role })) {
+    if (!brand || brand.status === "archived" || !canUserPublishForBrand({ userId, workspaceOwnerId: ownerId, memberRole: membership?.role })) {
       return NextResponse.json({ error: "Brand not found or access denied." }, { status: 404 });
     }
 
@@ -136,6 +140,17 @@ export async function POST(request: Request) {
         }, { status: 400 });
       }
     }
+
+    const publicationAllowance = await checkWorkspacePublicationAllowance(brand.workspace_id, socialAccountIds.length);
+    if (!publicationAllowance.ok) {
+      return NextResponse.json({
+        error: publicationAllowance.message,
+        code: publicationAllowance.code,
+        used: publicationAllowance.used,
+        limit: publicationAllowance.limit,
+      }, { status: publicationAllowance.status });
+    }
+
     const contentId = typeof body.contentId === "string" && body.contentId.trim() ? body.contentId.trim() : null;
     const idempotencyKey = typeof body.idempotencyKey === "string" ? body.idempotencyKey.trim() : "";
     if (idempotencyKey && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey)) {
@@ -234,15 +249,38 @@ export async function POST(request: Request) {
     for (const account of accounts) {
       const target = targetRows?.find((t: { id: string; social_account_id: string; attempt_count: number }) => t.social_account_id === account.id);
       if (!target || !allowedIds.has(account.id)) continue;
+      if (!hasPublishHeadroom(startedAtMs)) {
+        const budgetMessage = "Execution deadline reached before contacting this destination; no post was sent.";
+        await db.from("content_targets")
+          .update({ status: "failed", last_error: budgetMessage, updated_at: new Date().toISOString() })
+          .eq("id", target.id).eq("status", "publishing").is("provider_post_id", null).is("published_at", null);
+        results.push({
+          targetId: target.id, accountId: account.id, platform: account.platform,
+          accountName: account.account_name || account.username || "Account",
+          status: "failed", error: budgetMessage,
+        });
+        continue;
+      }
       try {
         const { error: attemptError } = await db.from("publishing_attempts")
           .insert({ content_target_id: target.id, status: "started" });
         if (attemptError) throw new Error("Could not record the publishing attempt. No provider request was sent.");
-        const result = await publishToSocialAccount(account, { title: content.title, caption: content.caption, media_urls: mediaUrls });
+        const result = await publishToSocialAccount(
+          account,
+          { title: content.title, caption: content.caption, media_urls: mediaUrls },
+          { deadlineMs },
+        );
         const publishedAt = new Date().toISOString();
-        const { error: targetWriteError } = await db.from("content_targets")
+        let { error: targetWriteError } = await db.from("content_targets")
           .update({ status: "published", published_at: publishedAt, provider_post_id: result.providerPostId, last_error: null, updated_at: publishedAt })
-          .eq("id", target.id);
+          .eq("id", target.id)
+          .eq("status", "publishing");
+        if (targetWriteError) {
+          ({ error: targetWriteError } = await db.from("content_targets")
+            .update({ status: "published", published_at: publishedAt, provider_post_id: result.providerPostId, last_error: null, updated_at: publishedAt })
+            .eq("id", target.id)
+            .eq("status", "publishing"));
+        }
         if (targetWriteError) throw new SocialPublishError(
           "Provider accepted the post but recording the result failed.", 503,
           { code: "PUBLISH_RESULT_NOT_SAVED", providerPostId: result.providerPostId },
@@ -259,11 +297,11 @@ export async function POST(request: Request) {
           // Preserve 'publishing', never make an unknown outcome retryable.
           await db.from("content_targets")
             .update({ last_error: message, updated_at: new Date().toISOString() })
-            .eq("id", target.id).eq("status", "publishing");
+            .eq("id", target.id).eq("status", "publishing").is("provider_post_id", null).is("published_at", null);
         } else {
           await db.from("content_targets")
             .update({ status: "failed", last_error: message, updated_at: new Date().toISOString() })
-            .eq("id", target.id);
+            .eq("id", target.id).eq("status", "publishing").is("provider_post_id", null).is("published_at", null);
           await db.from("publishing_attempts")
             .update({ status: "failed", error_message: message, provider_response: providerResponse })
             .eq("content_target_id", target.id).eq("status", "started");
@@ -336,9 +374,9 @@ export async function POST(request: Request) {
         // Never overwrite a successful social result due to observability.
       }
       return NextResponse.json({
-        contentId: content.id, published, failed, results,
+        contentId: content.id, published, failed, uncertain, results,
         libraryStatusError: "Publishing destinations were processed, but content status reconciliation needs attention.",
-      }, { status: published > 0 ? 200 : 502 });
+      }, { status: published > 0 ? 200 : uncertain > 0 ? 202 : 502 });
     }
 
     if (published > 0 && userId) {

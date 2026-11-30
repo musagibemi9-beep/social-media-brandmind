@@ -1,7 +1,8 @@
 import { brandDisplayStatus } from "@/lib/brand/brand-display-status";
 import Link from "next/link";
 import { createBrandAction } from "./actions";
-import { listMyWorkspacesAndBrands } from "@/lib/workspaces/workspace-service";
+import { getActiveWorkspace, listMyWorkspacesAndBrands } from "@/lib/workspaces/workspace-service";
+import { getWorkspaceUsageSummary } from "@/lib/billing/workspace-usage";
 import { createClient } from "@/lib/supabase/server";
 import AppIcon from "@/components/app-icon";
 import SocialPlatformIcon from "@/components/social-platform-icon";
@@ -9,8 +10,16 @@ import SocialPlatformIcon from "@/components/social-platform-icon";
 export default async function BrandsPage({searchParams}:{searchParams:Promise<{setup?:string;error?:string;created?:string}>}) {
   const params = await searchParams;
   const setup = params.setup === "1";
-  const creationError = params.error === "invalid" ? "Enter a brand name and a valid website URL." : params.error ? "Your brand could not be created. Please try again." : null;
+  const creationError = params.error === "invalid"
+    ? "Enter a brand name and a valid website URL."
+    : params.error === "limit"
+      ? "Workspace brand limit reached. Existing brands remain safe; add brand capacity or archive an unused brand."
+      : params.error
+        ? "Your brand could not be created. Please try again."
+        : null;
   const workspaces = await listMyWorkspacesAndBrands();
+  const activeWorkspace = await getActiveWorkspace(workspaces);
+  const usageSummary = activeWorkspace ? await getWorkspaceUsageSummary(activeWorkspace.id) : null;
   const brandIds = [...new Set(workspaces.flatMap((workspace) => workspace.brands.map((brand) => brand.id)))];
   const supabase = await createClient();
   const {data:profile}=await supabase.auth.getUser();
@@ -30,9 +39,9 @@ export default async function BrandsPage({searchParams}:{searchParams:Promise<{s
             <h1 className="mt-2 text-2xl font-semibold tracking-tight">{setup?"Create your first brand":"Brands"}</h1>
             
             <div className="bm-brand-hero-stats">
-              <span><strong>{brandIds.length}</strong> brands</span>
+              <span><strong>{brandIds.length}</strong>{usageSummary?.limits.brands !== null && usageSummary?.limits.brands !== undefined ? ` / ${usageSummary.limits.brands}` : ""} brands</span>
               <span><strong>{connections.filter((account) => account.status === "connected").length}</strong> linked channels</span>
-              
+              {usageSummary && <span><strong>{usageSummary.perBrandAccountLimit === null ? "Unlimited" : usageSummary.perBrandAccountLimit}</strong> channels / brand ({usageSummary.planLabel})</span>}
             </div>
 
           </div>

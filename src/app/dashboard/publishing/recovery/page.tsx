@@ -20,7 +20,7 @@ export default async function PublishingRecoveryPage() {
   if(authError||!claims?.claims?.sub)return <main className="p-8">Sign in to review publishing recovery.</main>;
   const workspaces=await listMyWorkspacesAndBrands();
   const workspace=await getActiveWorkspace(workspaces);
-  const brandIds=(workspace?.brands??[]).map(brand=>brand.id);
+  const brandIds=(workspace?.brands??[]).filter(brand=>brand.status!=="archived").map(brand=>brand.id);
   if(!workspace||!brandIds.length)return (
     <main className="p-8 text-zinc-900">
       <h1 className="text-xl font-bold">No brand in this workspace</h1>
@@ -74,10 +74,12 @@ export default async function PublishingRecoveryPage() {
         {targetError?<p className="ar-recovery-empty">Unavailable</p>:!targets?.length?<p className="ar-recovery-empty">All clear.</p>:targets.map(target=>{
           const item=byId.get(target.content_id);
           const account=(Array.isArray(target.social_accounts)?target.social_accounts[0]:target.social_accounts) as AccountRow|null;
+          const advice=getProviderFailureAdvice(account?.platform??"",target.last_error);
+          const contentHref="/dashboard/content-studio?contentId="+encodeURIComponent(target.content_id);
           const profileUrl=account?.profile_url&&/^https:\/\//i.test(account.profile_url)?account.profile_url:null;
           return <article className="ar-recovery-item" key={target.id}>
-            <div className="ar-recovery-row"><div><p className="ar-recovery-meta">{account?.platform??"Channel"} · {account?.account_name??account?.username??"Account"}</p><h3>{item?.title??"Untitled post"}</h3><p className="ar-recovery-meta">{date(target.updated_at)}</p></div><span className="ar-recovery-status" data-kind="check">Check post</span></div>
-            <div className="ar-recovery-actions">{profileUrl&&<a href={profileUrl} target="_blank" rel="noopener noreferrer" className={actionClass}><AppIcon name="external-link" size={14}/> Open profile</a>}{!canResolve&&<span className="ar-recovery-meta">Ask your workspace admin to confirm.</span>}</div>
+            <div className="ar-recovery-row"><div><p className="ar-recovery-meta">{account?.platform??"Channel"} · {account?.account_name??account?.username??"Account"}</p><h3>{item?.title??"Untitled post"}</h3><p className="ar-recovery-meta">{date(target.updated_at)}</p>{advice.category!=="unknown"&&<p className="ar-recovery-meta">{advice.headline}</p>}</div><span className="ar-recovery-status" data-kind="check">Check post</span></div>
+            <div className="ar-recovery-actions">{profileUrl&&<a href={profileUrl} target="_blank" rel="noopener noreferrer" className={actionClass}><AppIcon name="external-link" size={14}/> Open profile</a>}<Link href={contentHref} className={actionClass}><AppIcon name="pencil" size={14}/> {advice.category==="media"?"Fix media":"View post"}</Link>{!canResolve&&<span className="ar-recovery-meta">Ask your workspace admin to confirm.</span>}</div>
             {canResolve&&<details className="ar-recovery-confirm"><summary>Confirm status</summary><UncertainPublishingResolutionForm targetId={target.id} platform={account?.platform??""}/></details>}
           </article>;
         })}
@@ -96,7 +98,7 @@ export default async function PublishingRecoveryPage() {
           const contentHref="/dashboard/content-studio?contentId="+encodeURIComponent(target.content_id);
           const profileUrl=account?.profile_url&&/^https:\/\//i.test(account.profile_url)?account.profile_url:null;
           return <article key={target.id} className="ar-recovery-item">
-            <div className="ar-recovery-row"><div><p className="ar-recovery-meta">{account?.platform??"Channel"} · {account?.account_name??account?.username??"Account"}</p><h3>{item?.title??"Saved post"}</h3><p className="ar-recovery-meta">{date(target.updated_at)}</p></div><span className="ar-recovery-status" data-kind={check?"check":"failed"}>{status}</span></div>
+            <div className="ar-recovery-row"><div><p className="ar-recovery-meta">{account?.platform??"Channel"} · {account?.account_name??account?.username??"Account"}</p><h3>{item?.title??"Saved post"}</h3><p className="ar-recovery-meta">{date(target.updated_at)}</p>{advice.category!=="unknown"&&<p className="ar-recovery-meta">{advice.headline}</p>}</div><span className="ar-recovery-status" data-kind={check?"check":"failed"}>{status}</span></div>
             <div className="ar-recovery-actions">{check?(profileUrl?<a href={profileUrl} target="_blank" rel="noopener noreferrer" className={actionClass}><AppIcon name="external-link" size={14}/> Open profile</a>:<Link href="/dashboard/social-accounts" className={actionClass}><AppIcon name="users" size={14}/> Accounts</Link>):authorization?<Link href="/dashboard/social-accounts" className={actionClass}><AppIcon name="shield" size={14}/> Check connection</Link>:advice.category==="media"?<Link href={contentHref} className={actionClass}><AppIcon name="pencil" size={14}/> Edit post</Link>:<Link href={contentHref} className={actionClass}><AppIcon name="eye" size={14}/> View post</Link>}</div>
           </article>;
         })}

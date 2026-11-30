@@ -100,7 +100,7 @@ async function youtube(account:Account,token:string,cursor:string|null):Promise<
      for(const video of body.items||[])counts.set(video.id,video.statistics||{});
    }
  }
- const numberOrNull=(s:unknown)=>typeof s==="string"&&/^\\d+$/.test(s)?Number(s):null;
+ const numberOrNull=(s:unknown)=>typeof s==="string"&&/^\d+$/.test(s)?Number(s):null;
  return {posts:videos.flatMap(video=>{
    const id=video.contentDetails?.videoId;if(!id)return[];
    const stats=counts.get(id);

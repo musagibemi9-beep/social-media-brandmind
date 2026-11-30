@@ -54,13 +54,14 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
                 </label>
                 <button type="submit" className="w-full rounded-lg bg-[#0F52BA] p-3 text-xs font-bold text-white">Send email sign-in link</button>
               </form>
-              <form action={sendPhoneCode} className="mt-5 space-y-3 border-t border-slate-200 pt-5">
-                <label className="block text-xs font-semibold text-slate-700">Phone number with country code
-                  <input name="phone" type="tel" required autoComplete="tel" placeholder="+256…" className="mt-2 w-full rounded-lg border border-slate-200 p-3 text-sm text-slate-900"/>
-                </label>
-                <button type="submit" className="w-full rounded-lg border border-[#0F52BA] p-3 text-xs font-bold text-[#0F52BA]">Send phone security code</button>
-                <p className="text-xs leading-5 text-slate-500">Requires a separately configured SMS provider. Phone verification is not active until that is enabled.</p>
-              </form>
+              {process.env.NEXT_PUBLIC_PHONE_AUTH_ENABLED === 'true' && (
+                <form action={sendPhoneCode} className="mt-5 space-y-3 border-t border-slate-200 pt-5">
+                  <label className="block text-xs font-semibold text-slate-700">Phone number with country code
+                    <input name="phone" type="tel" required autoComplete="tel" placeholder="+256…" className="mt-2 w-full rounded-lg border border-slate-200 p-3 text-sm text-slate-900"/>
+                  </label>
+                  <button type="submit" className="w-full rounded-lg border border-[#0F52BA] p-3 text-xs font-bold text-[#0F52BA]">Send phone security code</button>
+                </form>
+              )}
             </details>
             {params.message === 'signin-email'&&<p role="status" className="mt-4 rounded-lg bg-[#FFF8E8] p-3 text-sm text-[#0F52BA]">If that account is eligible, a sign-in link has been sent. Check your inbox.</p>}
             <div className="my-6 h-px bg-slate-200" />
