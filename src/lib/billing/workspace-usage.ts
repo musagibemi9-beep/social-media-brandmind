@@ -162,15 +162,15 @@ export async function getWorkspaceUsageSummary(workspaceId: string): Promise<Wor
     ? Math.max(subRes.data?.account_limit ?? 0, planRecord.account_limit ?? 0) || planRecord.account_limit
     : planRecord.account_limit;
 
+  const effectiveBrandLimit = computeEffectiveLimit(planRecord.brand_limit, "brands", activeExtensions);
+
   const workspacePoolBase =
     perBrandBase === null
       ? null
-      : resolved.key === "pro"
-        ? 15
-        : perBrandBase * (planRecord.brand_limit ?? 1);
+      : perBrandBase * (effectiveBrandLimit ?? (resolved.key === "pro" ? 3 : 1));
 
   const limits: Record<UsageMetricKey, number | null> = {
-    brands: computeEffectiveLimit(planRecord.brand_limit, "brands", activeExtensions),
+    brands: effectiveBrandLimit,
     accounts: computeEffectiveLimit(workspacePoolBase, "accounts", activeExtensions),
     seats: computeEffectiveLimit(planRecord.seat_limit, "seats", activeExtensions),
     publications: computeEffectiveLimit(planRecord.publication_limit, "publications", activeExtensions),
@@ -226,6 +226,13 @@ export async function consumeWorkspaceAiAction(
       p_qty: qty,
     });
     if (!error) {
+      if (data === false) {
+        return {
+          ok: false,
+          reason: "limit_reached",
+          message: "Monthly cloud AI action allowance reached for this workspace. Use the free on-device browser writer or add AI capacity.",
+        };
+      }
       return { ok: true, used: typeof data === "number" ? data : null, metered: true };
     }
     if (error.code === "P0001") {
@@ -234,9 +241,6 @@ export async function consumeWorkspaceAiAction(
         reason: "limit_reached",
         message: "Monthly cloud AI action allowance reached for this workspace. Use the free on-device browser writer or add AI capacity.",
       };
-    }
-    if (error.code === "42883" || error.code === "PGRST202") {
-      return { ok: true, used: null, metered: false };
     }
     return { ok: false, reason: "unavailable", message: "Cloud AI usage metering is temporarily unavailable." };
   } catch {

@@ -137,26 +137,6 @@ function buildSeedDb() {
         created_at: "2026-10-03T09:00:00Z",
       },
     ],
-    brand_identities: [
-      {
-        id: "21000000-0000-4000-8000-000000000001",
-        brand_id: SYNTHETIC_BRAND_1_ID,
-        primary_color: "#0F52BA",
-        secondary_color: "#D4A63A",
-        accent_color: "#111111",
-        background_color: "#FFFFFF",
-        text_color: "#15171B",
-        heading_font: "Manrope",
-        body_font: "Roboto",
-        font_heading: "Manrope",
-        font_body: "Roboto",
-        visual_style: "Editorial sapphire and gold",
-        imagery_rules: "Authentic product and studio visuals.",
-        logo_rules: "Preserve clear margin around brand mark.",
-        logo_url: tinyPngDataUrl,
-        updated_at: "2026-11-28T09:00:00Z",
-      },
-    ],
     brand_identity: [
       {
         id: "21000000-0000-4000-8000-000000000001",
@@ -168,12 +148,11 @@ function buildSeedDb() {
         text_color: "#15171B",
         heading_font: "Manrope",
         body_font: "Roboto",
-        font_heading: "Manrope",
-        font_body: "Roboto",
         visual_style: "Editorial sapphire and gold",
         imagery_rules: "Authentic product and studio visuals.",
         logo_rules: "Preserve clear margin around brand mark.",
         logo_url: tinyPngDataUrl,
+        review_status: "approved",
         updated_at: "2026-11-28T09:00:00Z",
       },
     ],
@@ -198,8 +177,8 @@ function buildSeedDb() {
       {
         id: SYNTHETIC_USER_ID,
         email: "synthetic@brandmind.test",
-        full_name: "Arstar Synthetic Lead",
-        avatar_url: null,
+        display_name: "Arstar Synthetic Lead",
+        created_at: "2026-10-01T08:00:00Z",
         updated_at: "2026-11-29T08:00:00Z",
       },
     ],
@@ -432,12 +411,12 @@ function buildSeedDb() {
     design_studio_projects: [
       {
         id: "81000000-0000-4000-8000-000000000001",
+        owner_id: SYNTHETIC_USER_ID,
         brand_id: SYNTHETIC_BRAND_1_ID,
-        workspace_id: SYNTHETIC_WORKSPACE_ID,
         name: "Launch Cover 4:5",
+        revision: 1,
         updated_at: isoOffset(-2),
-        created_at: isoOffset(-24),
-        state: {
+        document: {
           pages: [
             {
               id: "page-1",
@@ -766,18 +745,28 @@ function buildSeedDb() {
     arstar_usage_counters: [
       {
         workspace_id: SYNTHETIC_WORKSPACE_ID,
+        metric: "ai_actions",
         period_start: "2026-11-01",
-        publications_used: 12,
-        ai_actions_used: 9,
-        reports_used: 2,
-        campaigns_used: 1,
+        used: 9,
+      },
+      {
+        workspace_id: SYNTHETIC_WORKSPACE_ID,
+        metric: "reports",
+        period_start: "2026-11-01",
+        used: 2,
+      },
+      {
+        workspace_id: SYNTHETIC_WORKSPACE_ID,
+        metric: "campaigns",
+        period_start: "2026-11-01",
+        used: 1,
       },
     ],
     arstar_publication_usage: [
       {
+        target_id: SYNTHETIC_TARGET_2_ID,
         workspace_id: SYNTHETIC_WORKSPACE_ID,
-        period_start: "2026-11-01",
-        publications_used: 12,
+        published_at: isoOffset(-36),
       },
     ],
     arstar_extension_grants: [],
@@ -801,8 +790,8 @@ function buildSeedDb() {
     ],
     arstar_brand_kit_pages: [
       {
-        id: "91000000-0000-4000-8000-000000000001",
         brand_id: SYNTHETIC_BRAND_1_ID,
+        workspace_id: SYNTHETIC_WORKSPACE_ID,
         slug: "demo-kit",
         headline: "Official Photex Studio Brand Guidelines & Voice",
         accent: "#0F52BA",
@@ -1057,6 +1046,11 @@ export function startSyntheticSupabaseServer(port = 54321) {
       const fn = path.slice("/rest/v1/rpc/".length);
       const body = await readJsonBody(req);
       if (fn === "arstar_plan_for") return send(200, "free");
+      if (fn === "arstar_brand_account_limit") return send(200, 4);
+      if (fn === "arstar_reserve_storage") {
+        return send(200, { reserved: true, deduplicated: false, reservationId: crypto.randomUUID() });
+      }
+      if (fn === "arstar_release_storage_reservation") return send(200, true);
       if (fn === "arstar_plan_limit") {
         const limits = { accounts: 4, brands: 1, publications: 60, ai_actions: 50, reports: 10, campaigns: 5, storage_mb: 100 };
         return send(200, limits[body.p_metric] ?? 50);
@@ -1089,7 +1083,7 @@ export function startSyntheticSupabaseServer(port = 54321) {
       }
       if (fn === "arstar_workspace_storage_bytes") return send(200, 12_500_000);
       if (fn === "arstar_increment_public_page_view") return send(200, true);
-      if (fn === "arstar_consume") return send(200, { allowed: true, used: 1, limit: 50 });
+      if (fn === "arstar_consume") return send(200, true);
       if (fn === "arstar_usage_increment") return send(200, 1);
       if (fn === "arstar_promote_idea_to_draft") {
         const idea = db.arstar_ideas.find((i) => i.id === body.p_idea_id);

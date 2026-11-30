@@ -348,7 +348,10 @@ describe("brand media asset registry", () => {
         if (table === "content_items") {
           return createQueryChain({ data: contentRows, error: null });
         }
-        return createQueryChain({ data: table === "brands" ? null : [], error: null });
+        if (table === "arstar_brand_kit_pages" || table === "brand_identity" || table === "brands") {
+          return createQueryChain({ data: null, error: null });
+        }
+        return createQueryChain({ data: [], error: null });
       }),
       storage: {
         from: vi.fn().mockReturnValue({
@@ -383,27 +386,59 @@ describe("brand media asset registry", () => {
     expect(remove).toHaveBeenCalledWith([storagePath]);
   });
 
-  it("blocks deletion when referenced by brand kit pages and fails closed on query errors", async () => {
+  it("blocks deletion when referenced by brand identity logo + public kit page, active storage reservation, or query errors", async () => {
     const storagePath = "brand-1/sha256/kit-logo.png";
     const publicUrl = `https://example.supabase.co/storage/v1/object/public/brandmind-media/${storagePath}`;
     const remove = vi.fn().mockResolvedValue({ error: null });
+    const fakeHash = "deadbeef".repeat(8);
 
-    const makeFailAdmin = (opts: { kitRows?: unknown[]; kitError?: { message: string } | null }) => ({
+    const makeFailAdmin = (opts: {
+      kitRow?: unknown;
+      kitError?: { message: string } | null;
+      identityRow?: unknown;
+      reservations?: unknown[];
+      studioProjects?: unknown[];
+    }) => ({
       from: vi.fn().mockImplementation((table: string) => {
         if (table === "brand_assets") {
           return {
             select: vi.fn().mockReturnValue(
               createQueryChain({
-                data: { id: "asset-kit", brand_id: "brand-1", name: "kit.png", storage_path: storagePath, metadata: { publicUrl } },
+                data: {
+                  id: "asset-kit",
+                  brand_id: "brand-1",
+                  name: "kit.png",
+                  storage_path: storagePath,
+                  metadata: { publicUrl, sha256: fakeHash },
+                },
                 error: null,
               }),
             ),
           };
         }
-        if (table === "arstar_brand_kit_pages") {
-          return createQueryChain({ data: opts.kitRows ?? [], error: opts.kitError ?? null });
+        if (table === "arstar_storage_reservations") {
+          const chain: Record<string, unknown> = {
+            select: vi.fn().mockReturnThis(),
+            eq: vi.fn().mockReturnThis(),
+            is: vi.fn().mockReturnThis(),
+            gt: vi.fn().mockReturnThis(),
+            limit: vi.fn().mockResolvedValue({ data: opts.reservations ?? [], error: null }),
+          };
+          return chain;
         }
-        return createQueryChain({ data: table === "brands" ? null : [], error: null });
+        if (table === "brand_identity") {
+          return createQueryChain({ data: opts.identityRow ?? null, error: null });
+        }
+        if (table === "arstar_brand_kit_pages") {
+          return createQueryChain({ data: opts.kitRow ? [opts.kitRow] : [], error: opts.kitError ?? null });
+        }
+        if (table === "design_studio_projects") {
+          return createQueryChain({ data: opts.studioProjects ?? [], error: null });
+        }
+        if (table === "brands") {
+          return createQueryChain({ data: { id: "brand-1", name: "Acme", workspace_id: "ws-1" }, error: null });
+        }
+        return createQueryChain({ data: [], error: null });
       }),
       storage: {
         from: vi.fn().mockReturnValue({
@@ -413,18 +448,51 @@ describe("brand media asset registry", () => {
       },
     });
 
-    const blockedByKit = await deleteBrandMediaAsset({
-      admin: makeFailAdmin({ kitRows: [{ id: "kit-1", slug: "acme", logo_url: publicUrl, assets: [] }] }) as never,
+    const blockedByReservation = await deleteBrandMediaAsset({
+      admin: makeFailAdmin({ reservations: [{ id: "res-active" }] }) as never,
       brandId: "brand-1",
+      workspaceId: "ws-1",
       assetId: "asset-kit",
     });
-    expect(blockedByKit).toMatchObject({ deleted: false, status: 409, reason: "ASSET_IN_USE" });
+    expect(blockedByReservation).toMatchObject({ deleted: false, status: 409, reason: "ASSET_IN_USE" });
+    expect(remove).not.toHaveBeenCalled();
+
+    const blockedByIdentityAndKit = await deleteBrandMediaAsset({
+      admin: makeFailAdmin({
+        identityRow: { id: "ident-1", brand_id: "brand-1", logo_url: publicUrl },
+        kitRow: { brand_id: "brand-1", slug: "acme", is_public: true },
+      }) as never,
+      brandId: "brand-1",
+      workspaceId: "ws-1",
+      assetId: "asset-kit",
+    });
+    expect(blockedByIdentityAndKit).toMatchObject({ deleted: false, status: 409, reason: "ASSET_IN_USE" });
+    if (!blockedByIdentityAndKit.deleted) {
+      expect(blockedByIdentityAndKit.references).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ type: "brand_identity" }),
+          expect.objectContaining({ type: "brand_kit_page", label: expect.stringContaining("/kit/acme") }),
+        ]),
+      );
+    }
+    expect(remove).not.toHaveBeenCalled();
+
+    const blockedByStudio = await deleteBrandMediaAsset({
+      admin: makeFailAdmin({
+        studioProjects: [{ id: "proj-1", name: "Hero Deck", document: { pages: [{ objects: [{ src: publicUrl }] }] } }],
+      }) as never,
+      brandId: "brand-1",
+      workspaceId: "ws-1",
+      assetId: "asset-kit",
+    });
+    expect(blockedByStudio).toMatchObject({ deleted: false, status: 409, reason: "ASSET_IN_USE" });
     expect(remove).not.toHaveBeenCalled();
 
     await expect(
       deleteBrandMediaAsset({
         admin: makeFailAdmin({ kitError: { message: "transient db error" } }) as never,
         brandId: "brand-1",
+        workspaceId: "ws-1",
         assetId: "asset-kit",
       }),
     ).rejects.toThrow(/Unable to verify brand kit page references/);

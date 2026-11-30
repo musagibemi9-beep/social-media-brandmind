@@ -13,6 +13,7 @@ import { verifyAccessToken } from "@/lib/oauth/server";
 import { isAuthorizedToPublish, readOAuthBearer } from "@/lib/oauth/publishing-delegation";
 import { canUserPublishForBrand } from "@/lib/publishing/publish-now-authorization";
 import { DEFAULT_PUBLISH_BUDGET_MS, hasPublishHeadroom } from "@/lib/publishing/execution-budget";
+import { checkWorkspacePublicationAllowance } from "@/lib/billing/entitlements";
 
 export const maxDuration = 60;
 
@@ -139,6 +140,17 @@ export async function POST(request: Request) {
         }, { status: 400 });
       }
     }
+
+    const publicationAllowance = await checkWorkspacePublicationAllowance(brand.workspace_id, socialAccountIds.length);
+    if (!publicationAllowance.ok) {
+      return NextResponse.json({
+        error: publicationAllowance.message,
+        code: publicationAllowance.code,
+        used: publicationAllowance.used,
+        limit: publicationAllowance.limit,
+      }, { status: publicationAllowance.status });
+    }
+
     const contentId = typeof body.contentId === "string" && body.contentId.trim() ? body.contentId.trim() : null;
     const idempotencyKey = typeof body.idempotencyKey === "string" ? body.idempotencyKey.trim() : "";
     if (idempotencyKey && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey)) {

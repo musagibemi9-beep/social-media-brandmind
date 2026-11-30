@@ -6,6 +6,7 @@ import { inspectMediaForPlatform } from "@/lib/media/media-readiness";
 import { reconcileContentPublishingState } from "@/lib/publishing/reconcile-content-state";
 import { getRecordedRetryBlock } from "@/lib/publishing/uncertain-publish";
 import { requireVerifiedStepUp } from "@/lib/auth/require-step-up";
+import { checkWorkspacePublicationAllowance } from "@/lib/billing/entitlements";
 
 export async function POST(request: Request) {
   const supabase = await createClient();
@@ -72,7 +73,7 @@ export async function POST(request: Request) {
 
   const { data: content, error: contentError } = await supabase
     .from("content_items")
-    .select("id,caption,media_urls,brands(status)")
+    .select("id,caption,media_urls,brands(status,workspace_id)")
     .eq("id", target.content_id)
     .maybeSingle();
   if (contentError || !content) {
@@ -80,8 +81,21 @@ export async function POST(request: Request) {
   }
   const joinedBrand = Array.isArray(content.brands) ? content.brands[0] : content.brands;
   const brandStatus = joinedBrand && typeof joinedBrand === "object" ? (joinedBrand as { status?: string | null }).status ?? null : null;
+  const workspaceId = joinedBrand && typeof joinedBrand === "object" ? (joinedBrand as { workspace_id?: string | null }).workspace_id ?? null : null;
   if (brandStatus === "archived") {
     return NextResponse.json({ error: "Archived brands cannot retry publishing.", code: "BRAND_ARCHIVED" }, { status: 409 });
+  }
+  if (!workspaceId) {
+    return NextResponse.json({ error: "Workspace allowance could not be verified for this brand." }, { status: 503 });
+  }
+  const publicationAllowance = await checkWorkspacePublicationAllowance(workspaceId, 1);
+  if (!publicationAllowance.ok) {
+    return NextResponse.json({
+      error: publicationAllowance.message,
+      code: publicationAllowance.code,
+      used: publicationAllowance.used,
+      limit: publicationAllowance.limit,
+    }, { status: publicationAllowance.status });
   }
   const selectedMedia = Array.isArray(content.media_urls)
     ? content.media_urls.filter((value): value is string => typeof value === "string")

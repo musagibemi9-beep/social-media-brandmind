@@ -194,6 +194,16 @@ export async function checkBrandSocialSlotCapacity(input: {
     admin.from("social_accounts").select("id,platform,provider_account_id,metadata").eq("brand_id", input.brandId),
   ]);
 
+  if (brandAccRes.error) {
+    return {
+      allowed: false,
+      used: 0,
+      limit: null,
+      sharedPoolAvailable: false,
+      message: "Social account capacity verification is temporarily unavailable. Please try again.",
+    };
+  }
+
   const activeBrandAccounts = (brandAccRes.data ?? []).filter((acc) => {
     const meta = acc.metadata && typeof acc.metadata === "object" && !Array.isArray(acc.metadata)
       ? (acc.metadata as Record<string, unknown>)
@@ -212,50 +222,116 @@ export async function checkBrandSocialSlotCapacity(input: {
     return {
       allowed: true,
       used: activeBrandAccounts.length,
-      limit: typeof limitRes.data === "number" ? limitRes.data : null,
+      limit: !limitRes.error && typeof limitRes.data === "number" ? limitRes.data : null,
       sharedPoolAvailable: false,
     };
   }
 
+  if (limitRes.error) {
+    return {
+      allowed: false,
+      used: activeBrandAccounts.length,
+      limit: null,
+      sharedPoolAvailable: false,
+      message: "Social account capacity verification is temporarily unavailable. Please try again.",
+    };
+  }
+
   const used = activeBrandAccounts.length;
-  const brandLimit = limitRes.error ? 4 : (limitRes.data as number | null);
+  const brandLimit = limitRes.data as number | null;
 
   if (brandLimit === null || used < brandLimit) {
     return { allowed: true, used, limit: brandLimit, sharedPoolAvailable: false };
   }
 
   // Check explicit shared-capacity extensions across the workspace.
-  const { data: sharedGrants } = await admin
+  const { data: sharedGrants, error: sharedGrantError } = await admin
     .from("arstar_extension_grants")
     .select("id,extension_key,units,starts_at,expires_at,revoked_at,scope_type,target_brand_id")
     .eq("workspace_id", input.workspaceId)
     .eq("extension_key", "socialAccounts")
     .eq("scope_type", "shared_capacity");
 
+  if (sharedGrantError) {
+    return {
+      allowed: false,
+      used,
+      limit: brandLimit,
+      sharedPoolAvailable: false,
+      message: "Social account capacity verification is temporarily unavailable. Please try again.",
+    };
+  }
+
   const activeShared = filterActiveExtensions((sharedGrants ?? []) as ExtensionGrantRecord[]);
   const sharedUnits = activeShared.reduce((s, g) => s + g.units, 0);
 
   if (sharedUnits > 0) {
-    const { data: poolRes } = await admin.rpc("arstar_plan_limit", {
-      p_workspace_id: input.workspaceId,
-      p_metric: "accounts",
-    });
-    const { data: wsBrands } = await admin
-      .from("brands")
-      .select("id")
-      .eq("workspace_id", input.workspaceId)
-      .neq("status", "archived");
-    const ids = (wsBrands ?? []).map((b) => b.id);
-    const { data: wsAccs } = ids.length
+    const [poolRes, subRes, wsBrandsRes] = await Promise.all([
+      admin.rpc("arstar_plan_limit", {
+        p_workspace_id: input.workspaceId,
+        p_metric: "accounts",
+      }),
+      admin
+        .from("brandmind_workspace_subscriptions")
+        .select("plan_key,payment_status,trial_ends_at,grace_ends_at")
+        .eq("workspace_id", input.workspaceId)
+        .maybeSingle(),
+      admin
+        .from("brands")
+        .select("id")
+        .eq("workspace_id", input.workspaceId)
+        .neq("status", "archived"),
+    ]);
+
+    if (poolRes.error || subRes.error || wsBrandsRes.error) {
+      return {
+        allowed: false,
+        used,
+        limit: brandLimit,
+        sharedPoolAvailable: false,
+        message: "Social account capacity verification is temporarily unavailable. Please try again.",
+      };
+    }
+
+    const ids = (wsBrandsRes.data ?? []).map((b) => b.id);
+    const { data: wsAccs, error: wsAccError } = ids.length
       ? await admin.from("social_accounts").select("id,metadata").in("brand_id", ids)
-      : { data: [] };
+      : { data: [], error: null };
+
+    if (wsAccError) {
+      return {
+        allowed: false,
+        used,
+        limit: brandLimit,
+        sharedPoolAvailable: false,
+        message: "Social account capacity verification is temporarily unavailable. Please try again.",
+      };
+    }
+
     const wsActiveCount = (wsAccs ?? []).filter((a) => {
       const m = a.metadata && typeof a.metadata === "object" && !Array.isArray(a.metadata)
         ? (a.metadata as Record<string, unknown>)
         : null;
       return m?.brandmindArchived !== true;
     }).length;
-    if (poolRes === null || (typeof poolRes === "number" && wsActiveCount < poolRes)) {
+
+    const resolved = resolveEffectivePlanKey({
+      planKey: subRes.data?.plan_key ?? "free",
+      paymentStatus: subRes.data?.payment_status ?? "free",
+      trialEndsAt: subRes.data?.trial_ends_at ?? null,
+      graceEndsAt: subRes.data?.grace_ends_at ?? null,
+    });
+
+    const rawPool = poolRes.data as number | null;
+    // Match DB trigger brandmind_guard_social_account_slots: Pro baseline pool is 15 + sharedUnits.
+    const effectivePool =
+      rawPool === null
+        ? null
+        : resolved.key === "pro"
+          ? Math.max(rawPool, 15 + sharedUnits)
+          : rawPool;
+
+    if (effectivePool === null || wsActiveCount < effectivePool) {
       return { allowed: true, used, limit: brandLimit, sharedPoolAvailable: true };
     }
   }
@@ -267,6 +343,137 @@ export async function checkBrandSocialSlotCapacity(input: {
     sharedPoolAvailable: false,
     message: `This brand has reached its ${brandLimit} social account limit (${used}/${brandLimit}). Add a brand social-account extension or upgrade without affecting your existing connections.`,
   };
+}
+
+export async function checkWorkspacePublicationAllowance(
+  workspaceId: string,
+  incomingCount = 1,
+): Promise<
+  | { ok: true; used: number; limit: number | null; remaining: number | null }
+  | {
+      ok: false;
+      status: 429 | 503;
+      reason: "limit_reached" | "unavailable";
+      code: "PUBLICATION_LIMIT_REACHED" | "PUBLICATION_QUOTA_UNAVAILABLE";
+      used: number | null;
+      limit: number | null;
+      message: string;
+    }
+> {
+  try {
+    const admin = createAdminClient();
+    const now = new Date();
+    const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
+    const monthEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString();
+
+    const [limitRes, usageRes] = await Promise.all([
+      admin.rpc("arstar_plan_limit", { p_workspace_id: workspaceId, p_metric: "publications" }),
+      admin
+        .from("arstar_publication_usage")
+        .select("target_id", { count: "exact", head: true })
+        .eq("workspace_id", workspaceId)
+        .gte("published_at", monthStart)
+        .lt("published_at", monthEnd),
+    ]);
+
+    if (limitRes.error || usageRes.error) {
+      return {
+        ok: false,
+        status: 503,
+        reason: "unavailable",
+        code: "PUBLICATION_QUOTA_UNAVAILABLE",
+        used: null,
+        limit: null,
+        message: "Monthly publication allowance verification is temporarily unavailable. No post was sent.",
+      };
+    }
+
+    const used = usageRes.count ?? 0;
+    const limit = limitRes.data === null ? null : Number(limitRes.data);
+    if (limit !== null && (!Number.isFinite(limit) || limit < 0)) {
+      return {
+        ok: false,
+        status: 503,
+        reason: "unavailable",
+        code: "PUBLICATION_QUOTA_UNAVAILABLE",
+        used,
+        limit: null,
+        message: "Monthly publication allowance verification returned an invalid limit.",
+      };
+    }
+
+    if (limit !== null && used + Math.max(1, incomingCount) > limit) {
+      const remaining = Math.max(0, limit - used);
+      return {
+        ok: false,
+        status: 429,
+        reason: "limit_reached",
+        code: "PUBLICATION_LIMIT_REACHED",
+        used,
+        limit,
+        message:
+          remaining === 0
+            ? `Monthly publication allowance (${limit}/month UTC) reached (${used}/${limit}). Existing scheduled and published posts remain safe; add publication capacity or upgrade to publish more.`
+            : `Only ${remaining} monthly publication${remaining === 1 ? "" : "s"} remain out of ${limit} (${used}/${limit} used this UTC month), fewer than the ${incomingCount} selected destination${incomingCount === 1 ? "" : "s"}.`,
+      };
+    }
+
+    return {
+      ok: true,
+      used,
+      limit,
+      remaining: limit === null ? null : Math.max(0, limit - used),
+    };
+  } catch {
+    return {
+      ok: false,
+      status: 503,
+      reason: "unavailable",
+      code: "PUBLICATION_QUOTA_UNAVAILABLE",
+      used: null,
+      limit: null,
+      message: "Monthly publication allowance verification is temporarily unavailable. No post was sent.",
+    };
+  }
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export async function verifyOAuthStartSocialSlotCapacity(input: {
+  brandId: string;
+  workspaceId: string;
+  platform: string;
+  reconnectAccountId?: string | null;
+}): Promise<{ allowed: boolean; used?: number; limit?: number | null; message?: string }> {
+  const admin = createAdminClient();
+  const reconnectId = typeof input.reconnectAccountId === "string" ? input.reconnectAccountId.trim() : "";
+
+  if (reconnectId && UUID_RE.test(reconnectId)) {
+    const { data: existing, error } = await admin
+      .from("social_accounts")
+      .select("id,brand_id,platform,metadata")
+      .eq("id", reconnectId)
+      .eq("brand_id", input.brandId)
+      .maybeSingle();
+
+    if (!error && existing) {
+      const meta =
+        existing.metadata && typeof existing.metadata === "object" && !Array.isArray(existing.metadata)
+          ? (existing.metadata as Record<string, unknown>)
+          : null;
+      const compatiblePlatform =
+        existing.platform === input.platform ||
+        (input.platform === "facebook" && existing.platform === "instagram");
+      if (meta?.brandmindArchived !== true && compatiblePlatform) {
+        return { allowed: true };
+      }
+    }
+  }
+
+  return checkBrandSocialSlotCapacity({
+    brandId: input.brandId,
+    workspaceId: input.workspaceId,
+  });
 }
 
 export async function checkWorkspaceBrandCreationCapacity(workspaceId: string): Promise<{

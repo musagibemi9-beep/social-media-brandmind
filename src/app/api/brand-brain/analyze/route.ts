@@ -25,13 +25,25 @@ export async function POST(request: Request) {
       }, { status: 400 });
     }
 
-    const { data: brandRow } = await supabase.from("brands").select("workspace_id,status").eq("id", body.brandId).maybeSingle();
-    if (brandRow?.workspace_id && brandRow.status !== "archived") {
-      // Server-side metering for persisted Brand Brain synthesis runs (free 50/mo starter included).
-      const quota = await consumeWorkspaceAiAction(brandRow.workspace_id, 1);
-      if (!quota.ok && quota.reason === "limit_reached") {
-        return NextResponse.json({ error: quota.message, code: "AI_QUOTA_REACHED" }, { status: 429 });
-      }
+    const { data: brandRow, error: brandLookupError } = await supabase
+      .from("brands")
+      .select("workspace_id,status")
+      .eq("id", body.brandId)
+      .maybeSingle();
+    if (brandLookupError) {
+      return NextResponse.json({ error: "Unable to verify brand workspace." }, { status: 503 });
+    }
+    if (!brandRow || brandRow.status === "archived") {
+      return NextResponse.json({ error: "Brand not found or archived." }, { status: 404 });
+    }
+
+    // Server-side metering for persisted Brand Brain synthesis runs (free 50/mo starter included).
+    const quota = await consumeWorkspaceAiAction(brandRow.workspace_id, 1);
+    if (!quota.ok) {
+      return NextResponse.json(
+        { error: quota.message, code: quota.reason === "limit_reached" ? "AI_QUOTA_REACHED" : "AI_QUOTA_UNAVAILABLE" },
+        { status: quota.reason === "limit_reached" ? 429 : 503 },
+      );
     }
 
     const result = normalizeBrandBrainAutoSetup(body.result);

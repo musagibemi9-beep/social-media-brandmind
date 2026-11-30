@@ -38,6 +38,8 @@ export default async function PlansPage() {
   const suggestions = recommendExtensions({
     role: profile.user?.user_metadata?.arstar_profile_role,
     goals: profile.user?.user_metadata?.arstar_profile_goals,
+    workflow: profile.user?.user_metadata?.arstar_profile_workflow,
+    segment: profile.user?.user_metadata?.arstar_onboarding_segment,
     activeKeys: activeExtensions.map((g) => g.extension_key),
   });
 

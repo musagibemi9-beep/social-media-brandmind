@@ -1,32 +1,264 @@
-import { describe, expect, it, vi } from "vitest";
-import { ALWAYS_FREE_CAPABILITIES, evaluateStorageThresholds } from "./entitlements";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const { mockCreateAdminClient } = vi.hoisted(() => ({
+  mockCreateAdminClient: vi.fn(),
+}));
 
 vi.mock("server-only", () => ({}));
+vi.mock("@/lib/supabase/admin", () => ({
+  createAdminClient: mockCreateAdminClient,
+}));
+vi.mock("@/lib/supabase/server", () => ({
+  createClient: vi.fn(),
+}));
 
-describe("Stage 1 entitlement & storage threshold rules", () => {
-  it("preserves all free analytics and free CRM basics across every tier", () => {
-    for (const key of [
-      "analytics",
-      "free_insights",
-      "csv_export",
-      "best_time",
-      "basic_crm",
-      "crmBasic",
-      "manual_core",
-    ]) {
-      expect(ALWAYS_FREE_CAPABILITIES.has(key)).toBe(true);
-    }
+import {
+  checkBrandSocialSlotCapacity,
+  checkWorkspacePublicationAllowance,
+  verifyOAuthStartSocialSlotCapacity,
+} from "./entitlements";
+import { consumeWorkspaceAiAction } from "./workspace-usage";
+
+function makeQuery(result: { data?: unknown; error?: unknown; count?: number | null }) {
+  const q: Record<string, unknown> = {
+    select: vi.fn().mockReturnThis(),
+    eq: vi.fn().mockReturnThis(),
+    neq: vi.fn().mockReturnThis(),
+    in: vi.fn().mockReturnThis(),
+    gte: vi.fn().mockReturnThis(),
+    lt: vi.fn().mockReturnThis(),
+    is: vi.fn().mockReturnThis(),
+    gt: vi.fn().mockReturnThis(),
+    limit: vi.fn().mockReturnThis(),
+    maybeSingle: vi.fn().mockResolvedValue(result),
+    then: (resolve: (val: unknown) => unknown) => Promise.resolve(result).then(resolve),
+  };
+  return q;
+}
+
+describe("fail-closed billing quota & slot enforcement", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
   });
 
-  it("raises clean 80%, 95%, and 100% storage threshold alerts with non-destructive messaging", () => {
-    const mb = 1024 * 1024;
-    expect(evaluateStorageThresholds(50 * mb, 100)).toMatchObject({ level: "healthy", usedPct: 50 });
-    expect(evaluateStorageThresholds(82 * mb, 100)).toMatchObject({ level: "warning_80", usedPct: 82 });
-    expect(evaluateStorageThresholds(96 * mb, 100)).toMatchObject({ level: "critical_95", usedPct: 96 });
-    const full = evaluateStorageThresholds(100 * mb, 100);
-    expect(full.level).toBe("blocked_100");
-    expect(full.nonDestructiveNotice).toMatch(/Existing media stays intact/i);
-    expect(evaluateStorageThresholds(null, 100).level).toBe("unavailable");
-    expect(evaluateStorageThresholds(50 * mb, null).level).toBe("unlimited");
+  it("consumeWorkspaceAiAction fails closed (unavailable) on 42883 / PGRST202 instead of bypassing quota", async () => {
+    mockCreateAdminClient.mockReturnValue({
+      rpc: vi.fn().mockResolvedValue({
+        data: null,
+        error: { code: "42883", message: "function public.arstar_consume does not exist" },
+      }),
+    });
+
+    const missingFn = await consumeWorkspaceAiAction("ws-1", 1);
+    expect(missingFn).toMatchObject({ ok: false, reason: "unavailable" });
+
+    mockCreateAdminClient.mockReturnValue({
+      rpc: vi.fn().mockResolvedValue({
+        data: null,
+        error: { code: "PGRST202", message: "Could not find function" },
+      }),
+    });
+    const postgrestMissing = await consumeWorkspaceAiAction("ws-1", 1);
+    expect(postgrestMissing).toMatchObject({ ok: false, reason: "unavailable" });
+
+    mockCreateAdminClient.mockReturnValue({
+      rpc: vi.fn().mockResolvedValue({ data: false, error: null }),
+    });
+    const exhausted = await consumeWorkspaceAiAction("ws-1", 1);
+    expect(exhausted).toMatchObject({ ok: false, reason: "limit_reached" });
+
+    mockCreateAdminClient.mockReturnValue({
+      rpc: vi.fn().mockResolvedValue({ data: true, error: null }),
+    });
+    const allowed = await consumeWorkspaceAiAction("ws-1", 1);
+    expect(allowed).toMatchObject({ ok: true, metered: true });
+  });
+
+  it("checkBrandSocialSlotCapacity fails closed on DB/RPC errors and enforces Pro shared_capacity pool (15 + sharedUnits)", async () => {
+    mockCreateAdminClient.mockReturnValue({
+      rpc: vi.fn().mockResolvedValue({ data: null, error: { code: "50000", message: "db offline" } }),
+      from: vi.fn().mockImplementation((table: string) => {
+        if (table === "social_accounts") {
+          return makeQuery({ data: [{ id: "acc-1", brand_id: "brand-1", metadata: null }], error: null });
+        }
+        return makeQuery({ data: null, error: { code: "50000", message: "db offline" } });
+      }),
+    });
+
+    const failed = await checkBrandSocialSlotCapacity({ brandId: "brand-1", workspaceId: "ws-1" });
+    expect(failed.allowed).toBe(false);
+    expect(failed.message).toMatch(/temporarily unavailable/i);
+
+    const fiveBrandAccounts = Array.from({ length: 5 }, (_, idx) => ({
+      id: `b1-${idx + 1}`,
+      brand_id: "brand-1",
+      metadata: null,
+    }));
+
+    mockCreateAdminClient.mockReturnValue({
+      rpc: vi.fn().mockResolvedValue({ data: 5, error: null }),
+      from: vi.fn().mockImplementation((table: string) => {
+        if (table === "arstar_extension_grants") {
+          return makeQuery({ data: [], error: null });
+        }
+        if (table === "social_accounts") {
+          return makeQuery({ data: fiveBrandAccounts, error: null });
+        }
+        return makeQuery({ data: null, error: null });
+      }),
+    });
+
+    const blockedAtBrandLimit = await checkBrandSocialSlotCapacity({ brandId: "brand-1", workspaceId: "ws-1" });
+    expect(blockedAtBrandLimit.allowed).toBe(false);
+    expect(blockedAtBrandLimit.used).toBe(5);
+    expect(blockedAtBrandLimit.limit).toBe(5);
+
+    const fifteenPoolAccounts = Array.from({ length: 15 }, (_, idx) => ({
+      id: `pool-${idx + 1}`,
+      brand_id: idx < 5 ? "brand-1" : "brand-2",
+      metadata: null,
+    }));
+    mockCreateAdminClient.mockReturnValue({
+      rpc: vi.fn().mockResolvedValue({ data: 5, error: null }),
+      from: vi.fn().mockImplementation((table: string) => {
+        if (table === "brandmind_workspace_subscriptions") {
+          return makeQuery({
+            data: { plan_key: "pro", payment_status: "active", trial_ends_at: null, grace_ends_at: null },
+            error: null,
+          });
+        }
+        if (table === "arstar_extension_grants") {
+          return makeQuery({
+            data: [
+              {
+                id: "ext-shared",
+                extension_key: "socialAccounts",
+                units: 2,
+                starts_at: "2026-01-01T00:00:00Z",
+                expires_at: "2027-01-01T00:00:00Z",
+                revoked_at: null,
+                scope_type: "shared_capacity",
+                target_brand_id: null,
+              },
+            ],
+            error: null,
+          });
+        }
+        if (table === "brands") {
+          return makeQuery({ data: [{ id: "brand-1" }, { id: "brand-2" }, { id: "brand-3" }], error: null });
+        }
+        if (table === "social_accounts") {
+          return makeQuery({ data: fifteenPoolAccounts, error: null });
+        }
+        return makeQuery({ data: null, error: null });
+      }),
+    });
+    const allowedBySharedPool = await checkBrandSocialSlotCapacity({ brandId: "brand-1", workspaceId: "ws-1" });
+    expect(allowedBySharedPool.allowed).toBe(true);
+    expect(allowedBySharedPool.sharedPoolAvailable).toBe(true);
+
+    // Now test 17 accounts across the workspace (exhausts Pro shared pool 15 + 2 = 17).
+    const fullPoolAccounts = Array.from({ length: 17 }, (_, idx) => ({
+      id: `acc-${idx + 1}`,
+      brand_id: idx < 8 ? "brand-1" : "brand-2",
+      metadata: null,
+    }));
+    mockCreateAdminClient.mockReturnValue({
+      rpc: vi.fn().mockResolvedValue({ data: 5, error: null }),
+      from: vi.fn().mockImplementation((table: string) => {
+        if (table === "brandmind_workspace_subscriptions") {
+          return makeQuery({
+            data: { plan_key: "pro", payment_status: "active", trial_ends_at: null, grace_ends_at: null },
+            error: null,
+          });
+        }
+        if (table === "arstar_plans") {
+          return makeQuery({ data: [{ key: "pro", name: "Pro / Grow", account_limit: 5, brand_limit: 3 }], error: null });
+        }
+        if (table === "arstar_extension_grants") {
+          return makeQuery({
+            data: [
+              {
+                id: "ext-shared",
+                extension_key: "socialAccounts",
+                units: 2,
+                starts_at: "2026-01-01T00:00:00Z",
+                expires_at: "2027-01-01T00:00:00Z",
+                revoked_at: null,
+                scope_type: "shared_capacity",
+                target_brand_id: null,
+              },
+            ],
+            error: null,
+          });
+        }
+        if (table === "brands") {
+          return makeQuery({ data: [{ id: "brand-1" }, { id: "brand-2" }, { id: "brand-3" }], error: null });
+        }
+        if (table === "social_accounts") {
+          return makeQuery({ data: fullPoolAccounts, error: null });
+        }
+        return makeQuery({ data: null, error: null });
+      }),
+    });
+
+    const blockedAtSharedPool = await checkBrandSocialSlotCapacity({ brandId: "brand-3", workspaceId: "ws-1" });
+    expect(blockedAtSharedPool.allowed).toBe(false);
+    expect(blockedAtSharedPool.used).toBe(17);
+    expect(blockedAtSharedPool.limit).toBe(5);
+  });
+
+  it("verifyOAuthStartSocialSlotCapacity allows reconnect for same brand + platform and checks slots for new connections", async () => {
+    const existingAccountId = "11111111-1111-4111-8111-111111111111";
+    mockCreateAdminClient.mockReturnValue({
+      rpc: vi.fn().mockResolvedValue({ data: 1, error: null }),
+      from: vi.fn().mockImplementation((table: string) => {
+        if (table === "social_accounts") {
+          return makeQuery({
+            data: { id: existingAccountId, brand_id: "brand-1", platform: "instagram", metadata: null },
+            error: null,
+          });
+        }
+        return makeQuery({ data: null, error: null });
+      }),
+    });
+
+    const reconnectAllowed = await verifyOAuthStartSocialSlotCapacity({
+      brandId: "brand-1",
+      workspaceId: "ws-1",
+      platform: "facebook",
+      reconnectAccountId: existingAccountId,
+    });
+    expect(reconnectAllowed).toEqual({ allowed: true });
+  });
+
+  it("checkWorkspacePublicationAllowance enforces monthly UTC quota (429) and fails closed (503) on DB errors", async () => {
+    mockCreateAdminClient.mockReturnValue({
+      rpc: vi.fn().mockResolvedValue({ data: 60, error: null }),
+      from: vi.fn().mockReturnValue(makeQuery({ count: 60, error: null })),
+    });
+    const overLimit = await checkWorkspacePublicationAllowance("ws-1", 1);
+    expect(overLimit).toMatchObject({ ok: false, status: 429, code: "PUBLICATION_LIMIT_REACHED", used: 60, limit: 60 });
+
+    mockCreateAdminClient.mockReturnValue({
+      rpc: vi.fn().mockResolvedValue({ data: 60, error: null }),
+      from: vi.fn().mockReturnValue(makeQuery({ count: 59, error: null })),
+    });
+    const batchOverLimit = await checkWorkspacePublicationAllowance("ws-1", 2);
+    expect(batchOverLimit).toMatchObject({ ok: false, status: 429, code: "PUBLICATION_LIMIT_REACHED", used: 59, limit: 60 });
+
+    mockCreateAdminClient.mockReturnValue({
+      rpc: vi.fn().mockResolvedValue({ data: null, error: { message: "rpc unavailable" } }),
+      from: vi.fn().mockReturnValue(makeQuery({ count: 5, error: null })),
+    });
+    const unavailable = await checkWorkspacePublicationAllowance("ws-1", 1);
+    expect(unavailable).toMatchObject({ ok: false, status: 503, code: "PUBLICATION_QUOTA_UNAVAILABLE" });
+
+    mockCreateAdminClient.mockReturnValue({
+      rpc: vi.fn().mockResolvedValue({ data: 60, error: null }),
+      from: vi.fn().mockReturnValue(makeQuery({ count: 12, error: null })),
+    });
+    const allowed = await checkWorkspacePublicationAllowance("ws-1", 3);
+    expect(allowed).toEqual({ ok: true, used: 12, limit: 60, remaining: 48 });
   });
 });

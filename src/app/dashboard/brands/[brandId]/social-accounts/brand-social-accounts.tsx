@@ -54,6 +54,7 @@ export default function BrandSocialAccounts({brandId,brandName,instagramDirectRe
   const [selecting, setSelecting] = useState(false);
   const [blueskyOpen, setBlueskyOpen] = useState(false);
   const [blueskyIdentifier, setBlueskyIdentifier] = useState("");
+  const [blueskyReconnectAccountId, setBlueskyReconnectAccountId] = useState<string | null>(null);
   const [nowMs] = useState(() => Date.now());
 
   async function loadAccounts() {
@@ -142,31 +143,35 @@ export default function BrandSocialAccounts({brandId,brandName,instagramDirectRe
     }
   }
 
-  function connect(platform: SocialPlatform) {
+  function connect(platform: SocialPlatform, reconnectAccountId?: string) {
     if (platform === "pinterest") {
       window.location.assign("/dashboard/brands/"+encodeURIComponent(brandId)+"/social-accounts?setup=pinterest");
       return;
     }
     if (platform === "bluesky") {
+      setBlueskyReconnectAccountId(reconnectAccountId ?? null);
       setBlueskyOpen(true);
       return;
     }
-    window.location.assign(`/api/social/oauth/${platform}/start?brandId=${encodeURIComponent(brandId)}`);
+    const reconnectParam = reconnectAccountId ? `&reconnectAccountId=${encodeURIComponent(reconnectAccountId)}` : "";
+    window.location.assign(`/api/social/oauth/${platform}/start?brandId=${encodeURIComponent(brandId)}${reconnectParam}`);
   }
 
   function reconnect(account: SocialAccountSummary) {
     setError("");
     if (account.platform === "bluesky") {
       setBlueskyIdentifier(account.username ?? "");
+      setBlueskyReconnectAccountId(account.id);
       setBlueskyOpen(true);
       return;
     }
-    connect(account.platform);
+    connect(account.platform, account.id);
   }
 
   function connectBluesky() {
     if (!blueskyIdentifier.trim()) return;
-    window.location.href = `/api/social/oauth/bluesky/start?brandId=${encodeURIComponent(brandId)}&handle=${encodeURIComponent(blueskyIdentifier.trim())}`;
+    const reconnectParam = blueskyReconnectAccountId ? `&reconnectAccountId=${encodeURIComponent(blueskyReconnectAccountId)}` : "";
+    window.location.href = `/api/social/oauth/bluesky/start?brandId=${encodeURIComponent(brandId)}&handle=${encodeURIComponent(blueskyIdentifier.trim())}${reconnectParam}`;
   }
 
   async function disconnect(accountId: string) {
@@ -271,7 +276,12 @@ export default function BrandSocialAccounts({brandId,brandName,instagramDirectRe
                 type="button"
                 aria-pressed={accountFilter === item.key}
                 onClick={() => setAccountFilter(item.key)}
-                className={"inline-flex min-h-9 items-center rounded-md border px-3 py-1.5 text-xs font-semibold " + (accountFilter === item.key ? "border-[#0F52BA] bg-[#0F52BA] text-white" : "border-slate-300 bg-white text-slate-700")}
+                className="inline-flex min-h-9 items-center rounded-md border px-3 py-1.5 text-xs font-semibold"
+                style={
+                  accountFilter === item.key
+                    ? { background: "var(--ar-ui-action)", borderColor: "var(--ar-ui-action)", color: "#FFFFFF" }
+                    : { background: "var(--ar-ui-panel)", borderColor: "var(--ar-ui-line)", color: "var(--ar-ui-ink)" }
+                }
               >
                 {item.label}
               </button>
@@ -284,7 +294,7 @@ export default function BrandSocialAccounts({brandId,brandName,instagramDirectRe
         <span className="ar-social-state" data-state={account.status}>{account.status}</span>
         {tokenExpiryHint(account.tokenExpiresAt)&&<span className="rounded bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">{tokenExpiryHint(account.tokenExpiresAt)}</span>}
         <span className="ar-social-state" data-state={account.analyticsStatus}>{analyticsStateLabel(account.analyticsStatus)}</span>
-        <div className="ar-social-actions"><button type="button" disabled={checking!==null||busy!==null} onClick={()=>void checkConnection(account.id)} title="Check connection" aria-label="Check connection"><AppIcon name="refresh-cw" size={14}/>Check</button>{account.status!=="connected"&&<button type="button" onClick={()=>account.platform==="instagram"||account.platform==="facebook"?connect("facebook"):reconnect(account)} title="Reconnect" aria-label="Reconnect"><AppIcon name="plus" size={14}/>Reconnect</button>}<button type="button" disabled={busy!==null||checking!==null} onClick={()=>void disconnect(account.id)} title="Disconnect account" aria-label="Disconnect account"><AppIcon name="unlink" size={14}/>Disconnect</button></div>
+        <div className="ar-social-actions"><button type="button" disabled={checking!==null||busy!==null} onClick={()=>void checkConnection(account.id)} title="Check connection" aria-label="Check connection"><AppIcon name="refresh-cw" size={14}/>Check</button>{account.status!=="connected"&&<button type="button" onClick={()=>account.platform==="instagram"||account.platform==="facebook"?connect("facebook",account.id):reconnect(account)} title="Reconnect" aria-label="Reconnect"><AppIcon name="plus" size={14}/>Reconnect</button>}<button type="button" disabled={busy!==null||checking!==null} onClick={()=>void disconnect(account.id)} title="Disconnect account" aria-label="Disconnect account"><AppIcon name="unlink" size={14}/>Disconnect</button></div>
         {(account.lastError||account.analyticsMessage||account.analyticsStatus==="permission_required")&&<details className="ar-social-details"><summary>Connection details</summary>{account.analyticsStatus==="permission_required"&&<p>Additional provider permission is required for analytics.</p>}{account.analyticsMessage&&<p>{account.analyticsMessage}</p>}{account.lastError&&<p>{account.lastError}</p>}</details>}
         {account.platform==="pinterest"&&account.status==="connected"&&<div className="ar-social-details"><PinterestBoardPicker brandId={brandId} accountId={account.id}/></div>}
         </article>)}</div>}

@@ -97,6 +97,7 @@ export async function DELETE(request: Request) {
       admin: createAdminClient(),
       brandId,
       assetId,
+      workspaceId: workspace.id,
     });
     if (!result.deleted) {
       return json(

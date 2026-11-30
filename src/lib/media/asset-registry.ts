@@ -458,162 +458,206 @@ export async function deleteBrandMediaAsset(input: {
   admin: SupabaseClient;
   brandId: string;
   assetId: string;
+  workspaceId?: string;
 }): Promise<DeleteMediaAssetResult> {
-  const { data: asset, error: lookupError } = await input.admin
-    .from("brand_assets")
-    .select("id,brand_id,name,storage_path,metadata")
-    .eq("id", input.assetId)
-    .eq("brand_id", input.brandId)
-    .maybeSingle();
-
-  if (lookupError) {
-    throw new Error("Could not look up media asset: " + lookupError.message);
-  }
-  if (!asset) {
-    return {
-      deleted: false,
-      status: 404,
-      reason: "NOT_FOUND",
-      message: "Media asset not found in this brand.",
-    };
-  }
-
-  const storage = input.admin.storage.from(MEDIA_PUBLIC_BUCKET);
-  const storagePath = typeof asset.storage_path === "string" ? asset.storage_path : null;
-  const meta = asset.metadata && typeof asset.metadata === "object" && !Array.isArray(asset.metadata)
-    ? (asset.metadata as Record<string, unknown>)
-    : {};
-  const tokens = new Set<string>();
-  if (storagePath) {
-    tokens.add(storagePath);
-    const { data: pub } = storage.getPublicUrl(storagePath);
-    if (pub?.publicUrl) tokens.add(pub.publicUrl);
-  }
-  if (typeof meta.publicUrl === "string" && meta.publicUrl) {
-    tokens.add(meta.publicUrl);
-  }
-  const matchTokens = Array.from(tokens);
-  const references: Array<{ type: MediaReferenceType; id: string; label: string }> = [];
-
-  if (matchTokens.length > 0) {
-    // Fail closed if ANY of the 5 reference queries errors so live references are never bypassed.
-    const [contentRows, designRows, linkRows, kitRows, brandRes] = await Promise.all([
-      fetchAllPaginatedRows(
-        () => input.admin.from("content_items").select("id,title,media_urls").eq("brand_id", input.brandId),
-        "content",
-      ),
-      fetchAllPaginatedRows(
-        () => input.admin.from("design_studio_projects").select("id,name,document").eq("brand_id", input.brandId),
-        "design",
-      ),
-      fetchAllPaginatedRows(
-        () => input.admin.from("arstar_link_pages").select("id,slug,avatar_url,links").eq("brand_id", input.brandId),
-        "link page",
-      ),
-      fetchAllPaginatedRows(
-        () => input.admin.from("arstar_brand_kit_pages").select("id,slug,logo_url,assets").eq("brand_id", input.brandId),
-        "brand kit page",
-      ),
-      input.admin.from("brands").select("id,name,visual_identity").eq("id", input.brandId).maybeSingle(),
-    ]);
-
-    if (brandRes.error) {
-      throw new Error("Unable to verify brand identity references before deletion: " + brandRes.error.message);
-    }
-
-    for (const row of contentRows) {
-      if (matchesAssetTokens(row.media_urls, matchTokens)) {
-        references.push({
-          type: "content",
-          id: String(row.id),
-          label: typeof row.title === "string" && row.title ? row.title : "Content post",
-        });
-      }
-    }
-
-    for (const row of designRows) {
-      if (matchesAssetTokens(row.document, matchTokens)) {
-        references.push({
-          type: "design",
-          id: String(row.id),
-          label: typeof row.name === "string" && row.name ? row.name : "Design project",
-        });
-      }
-    }
-
-    for (const row of linkRows) {
-      if (matchesAssetTokens(row.avatar_url, matchTokens) || matchesAssetTokens(row.links, matchTokens)) {
-        references.push({
-          type: "link_page",
-          id: String(row.id),
-          label: typeof row.slug === "string" ? `Link page /l/${row.slug}` : "Link page",
-        });
-      }
-    }
-
-    for (const row of kitRows) {
-      if (matchesAssetTokens(row.logo_url, matchTokens) || matchesAssetTokens(row.assets, matchTokens)) {
-        references.push({
-          type: "brand_kit_page",
-          id: String(row.id),
-          label: typeof row.slug === "string" ? `Brand kit /brand/${row.slug}` : "Brand kit page",
-        });
-      }
-    }
-
-    if (brandRes.data && matchesAssetTokens(brandRes.data.visual_identity, matchTokens)) {
-      references.push({
-        type: "brand_identity",
-        id: String(brandRes.data.id),
-        label: typeof brandRes.data.name === "string" ? `${brandRes.data.name} visual identity` : "Brand visual identity",
-      });
+  let lockKey = input.workspaceId || input.brandId;
+  if (!input.workspaceId) {
+    const { data: brandScope } = await input.admin
+      .from("brands")
+      .select("workspace_id")
+      .eq("id", input.brandId)
+      .maybeSingle();
+    if (typeof brandScope?.workspace_id === "string" && brandScope.workspace_id) {
+      lockKey = brandScope.workspace_id;
     }
   }
 
-  if (references.length > 0) {
-    return {
-      deleted: false,
-      status: 409,
-      reason: "ASSET_IN_USE",
-      message: `This asset is currently referenced by ${references.length} item${references.length === 1 ? "" : "s"} and cannot be deleted while in use.`,
-      referenceCount: references.length,
-      references: references.slice(0, 10),
-    };
-  }
-
-  const { error: deleteRowError } = await input.admin
-    .from("brand_assets")
-    .delete()
-    .eq("id", input.assetId)
-    .eq("brand_id", input.brandId);
-
-  if (deleteRowError) {
-    throw new Error("Could not delete media catalog record: " + deleteRowError.message);
-  }
-
-  let storageRemoved = false;
-  if (storagePath) {
-    // Check across ALL brands for any remaining catalog rows referencing the same storage_path before deleting blob.
-    const { data: siblingRows, error: siblingError } = await input.admin
+  return withWorkspaceMediaLock(lockKey, async () => {
+    const { data: asset, error: lookupError } = await input.admin
       .from("brand_assets")
-      .select("id")
-      .eq("storage_path", storagePath)
-      .limit(1);
+      .select("id,brand_id,name,storage_path,metadata")
+      .eq("id", input.assetId)
+      .eq("brand_id", input.brandId)
+      .maybeSingle();
 
-    if (siblingError) {
-      throw new Error("Could not verify sibling asset references before storage cleanup: " + siblingError.message);
+    if (lookupError) {
+      throw new Error("Could not look up media asset: " + lookupError.message);
+    }
+    if (!asset) {
+      return {
+        deleted: false,
+        status: 404,
+        reason: "NOT_FOUND",
+        message: "Media asset not found in this brand.",
+      };
     }
 
-    if ((siblingRows ?? []).length === 0) {
-      const { error: removeError } = await storage.remove([storagePath]);
-      storageRemoved = !removeError;
-    }
-  }
+    const storage = input.admin.storage.from(MEDIA_PUBLIC_BUCKET);
+    const storagePath = typeof asset.storage_path === "string" ? asset.storage_path : null;
+    const meta = asset.metadata && typeof asset.metadata === "object" && !Array.isArray(asset.metadata)
+      ? (asset.metadata as Record<string, unknown>)
+      : {};
+    const assetSha256 = typeof meta.sha256 === "string" && meta.sha256 ? meta.sha256 : null;
 
-  return {
-    deleted: true,
-    assetId: input.assetId,
-    path: storagePath,
-    storageRemoved,
-  };
+    if (assetSha256) {
+      const { data: activeReservations, error: reservationError } = await input.admin
+        .from("arstar_storage_reservations")
+        .select("id")
+        .eq("brand_id", input.brandId)
+        .eq("sha256", assetSha256)
+        .is("released_at", null)
+        .gt("expires_at", new Date().toISOString())
+        .limit(1);
+
+      if (reservationError) {
+        throw new Error("Unable to verify in-flight upload reservations before deletion: " + reservationError.message);
+      }
+      if ((activeReservations ?? []).length > 0) {
+        return {
+          deleted: false,
+          status: 409,
+          reason: "ASSET_IN_USE",
+          message: "A concurrent upload is currently finalizing this media asset. Please wait a moment and try again.",
+          referenceCount: 1,
+          references: [{ type: "content", id: input.assetId, label: "In-flight upload reservation" }],
+        };
+      }
+    }
+
+    const tokens = new Set<string>();
+    if (storagePath) {
+      tokens.add(storagePath);
+      const { data: pub } = storage.getPublicUrl(storagePath);
+      if (pub?.publicUrl) tokens.add(pub.publicUrl);
+    }
+    if (typeof meta.publicUrl === "string" && meta.publicUrl) {
+      tokens.add(meta.publicUrl);
+    }
+    const matchTokens = Array.from(tokens);
+    const references: Array<{ type: MediaReferenceType; id: string; label: string }> = [];
+
+    if (matchTokens.length > 0) {
+      // Fail closed if ANY reference query errors so live references are never bypassed.
+      const [contentRows, designRows, linkRows, kitRows, identityRes, brandRes] = await Promise.all([
+        fetchAllPaginatedRows(
+          () => input.admin.from("content_items").select("id,title,media_urls").eq("brand_id", input.brandId),
+          "content",
+        ),
+        fetchAllPaginatedRows(
+          () => input.admin.from("design_studio_projects").select("id,name,document").eq("brand_id", input.brandId),
+          "design",
+        ),
+        fetchAllPaginatedRows(
+          () => input.admin.from("arstar_link_pages").select("id,slug,avatar_url,links").eq("brand_id", input.brandId),
+          "link page",
+        ),
+        fetchAllPaginatedRows(
+          () => input.admin.from("arstar_brand_kit_pages").select("brand_id,slug,is_public").eq("brand_id", input.brandId),
+          "brand kit page",
+        ),
+        input.admin.from("brand_identity").select("id,brand_id,logo_url").eq("brand_id", input.brandId).maybeSingle(),
+        input.admin.from("brands").select("id,name,workspace_id").eq("id", input.brandId).maybeSingle(),
+      ]);
+
+      if (identityRes.error) {
+        throw new Error("Unable to verify brand identity references before deletion: " + identityRes.error.message);
+      }
+      if (brandRes.error) {
+        throw new Error("Unable to verify brand references before deletion: " + brandRes.error.message);
+      }
+
+      for (const row of contentRows) {
+        if (matchesAssetTokens(row.media_urls, matchTokens)) {
+          references.push({
+            type: "content",
+            id: String(row.id),
+            label: typeof row.title === "string" && row.title ? row.title : "Content post",
+          });
+        }
+      }
+
+      for (const row of designRows) {
+        if (matchesAssetTokens(row.document, matchTokens)) {
+          references.push({
+            type: "design",
+            id: String(row.id),
+            label: typeof row.name === "string" && row.name ? row.name : "Design project",
+          });
+        }
+      }
+
+      for (const row of linkRows) {
+        if (matchesAssetTokens(row.avatar_url, matchTokens) || matchesAssetTokens(row.links, matchTokens)) {
+          references.push({
+            type: "link_page",
+            id: String(row.id),
+            label: typeof row.slug === "string" ? `Link page /l/${row.slug}` : "Link page",
+          });
+        }
+      }
+
+      if (identityRes.data && matchesAssetTokens(identityRes.data.logo_url, matchTokens)) {
+        references.push({
+          type: "brand_identity",
+          id: String(identityRes.data.id ?? input.brandId),
+          label: typeof brandRes.data?.name === "string" ? `${brandRes.data.name} brand identity logo` : "Brand identity logo",
+        });
+
+        for (const kit of kitRows) {
+          references.push({
+            type: "brand_kit_page",
+            id: String(kit.brand_id ?? input.brandId),
+            label: typeof kit.slug === "string" ? `Brand kit /kit/${kit.slug}` : "Brand kit page",
+          });
+        }
+      }
+    }
+
+    if (references.length > 0) {
+      return {
+        deleted: false,
+        status: 409,
+        reason: "ASSET_IN_USE",
+        message: `This asset is currently referenced by ${references.length} item${references.length === 1 ? "" : "s"} and cannot be deleted while in use.`,
+        referenceCount: references.length,
+        references: references.slice(0, 10),
+      };
+    }
+
+    const { error: deleteRowError } = await input.admin
+      .from("brand_assets")
+      .delete()
+      .eq("id", input.assetId)
+      .eq("brand_id", input.brandId);
+
+    if (deleteRowError) {
+      throw new Error("Could not delete media catalog record: " + deleteRowError.message);
+    }
+
+    let storageRemoved = false;
+    if (storagePath) {
+      // Check across ALL brands for any remaining catalog rows referencing the same storage_path before deleting blob.
+      const { data: siblingRows, error: siblingError } = await input.admin
+        .from("brand_assets")
+        .select("id")
+        .eq("storage_path", storagePath)
+        .limit(1);
+
+      if (siblingError) {
+        throw new Error("Could not verify sibling asset references before storage cleanup: " + siblingError.message);
+      }
+
+      if ((siblingRows ?? []).length === 0) {
+        const { error: removeError } = await storage.remove([storagePath]);
+        storageRemoved = !removeError;
+      }
+    }
+
+    return {
+      deleted: true,
+      assetId: input.assetId,
+      path: storagePath,
+      storageRemoved,
+    };
+  });
 }

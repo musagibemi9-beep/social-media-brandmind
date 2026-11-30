@@ -7,6 +7,7 @@ import { validatePublishingAccountGuard } from "@/lib/publishing/publishing-targ
 import { reconcileContentPublishingState } from "@/lib/publishing/reconcile-content-state";
 import { isUncertainPublishFailure, UNCONFIRMED_PUBLISHING_MESSAGE } from "@/lib/publishing/uncertain-publish";
 import { DEFAULT_PUBLISH_BUDGET_MS, hasPublishHeadroom } from "@/lib/publishing/execution-budget";
+import { checkWorkspacePublicationAllowance } from "@/lib/billing/entitlements";
 
 export const maxDuration = 60;
 
@@ -51,11 +52,12 @@ async function processScheduledPosts(request: Request) {
           content_target_id: target.id, status: "started",
         });
         if (attemptError) throw new Error("Publishing attempt could not be recorded. Provider dispatch was blocked.");
-        const { data: content } = await supabase.from("content_items").select("brand_id,title,caption,media_urls,brands(status)").eq("id", target.content_id).single();
+        const { data: content } = await supabase.from("content_items").select("brand_id,title,caption,media_urls,brands(status,workspace_id)").eq("id", target.content_id).single();
         const { data: account } = await supabase.from("social_accounts").select("id,brand_id,status,platform,provider_account_id,access_token_encrypted,refresh_token_encrypted,token_expires_at,refresh_token_expires_at,metadata").eq("id", target.social_account_id).single();
         if (!content || !account) throw new Error("Publishing target data could not be loaded.");
         const joinedBrand = Array.isArray(content.brands) ? content.brands[0] : content.brands;
         const brandStatus = joinedBrand && typeof joinedBrand === "object" ? (joinedBrand as { status?: string | null }).status ?? null : null;
+        const workspaceId = joinedBrand && typeof joinedBrand === "object" ? (joinedBrand as { workspace_id?: string | null }).workspace_id ?? null : null;
         // Recheck authorization at execution time. An account or brand may have been
         // disconnected or archived after the destination was originally queued.
         const guard = validatePublishingAccountGuard({
@@ -66,6 +68,13 @@ async function processScheduledPosts(request: Request) {
           metadata: account.metadata,
         });
         if (!guard.valid) throw new SocialPublishError(guard.message, 409, { code: guard.code });
+        if (!workspaceId) {
+          throw new SocialPublishError("Workspace publication allowance could not be verified.", 503, { code: "PUBLICATION_QUOTA_UNAVAILABLE" });
+        }
+        const publicationAllowance = await checkWorkspacePublicationAllowance(workspaceId, 1);
+        if (!publicationAllowance.ok) {
+          throw new SocialPublishError(publicationAllowance.message, publicationAllowance.status, { code: publicationAllowance.code });
+        }
         const result = await publishToSocialAccount(
           account,
           { title: content.title, caption: content.caption, media_urls: Array.isArray(content.media_urls) ? content.media_urls.filter((value): value is string => typeof value === "string") : [] },

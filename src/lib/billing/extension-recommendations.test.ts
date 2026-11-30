@@ -6,4 +6,5 @@ describe("optional value recommendations",()=>{
  it("does not sell access to social performance",()=>{for(const role of ["creator","owner","agency","nonprofit","team","developer"])expect(recommendExtensions({role,goals:["audience","engagement"]}).some(r=>r.key==="advancedAnalytics" as string)).toBe(false)});
  it("does not guess interests from invalid or missing preferences",()=>{expect(recommendExtensions({role:"admin",goals:["unknown"]})).toEqual([])});
  it("returns unique bounded recommendations",()=>{const r=recommendExtensions({role:"creator",goals:["creative","creative","sales"]});expect(r.length).toBeLessThanOrEqual(4);expect(new Set(r.map(x=>x.key)).size).toBe(r.length)});
+ it("incorporates workflow context without guessing from invalid preferences",()=>{expect(recommendExtensions({role:"other",goals:[],workflow:"small-team"}).some(r=>r.key==="teamWorkflows"||r.key==="teamMembers")).toBe(true);expect(recommendExtensions({role:"other",goals:[],workflow:"automated"}).some(r=>r.key==="recurringWorkflows"||r.key==="campaigns")).toBe(true);expect(recommendExtensions({role:"admin",goals:["unknown"],workflow:"unknown"})).toEqual([])});
 });

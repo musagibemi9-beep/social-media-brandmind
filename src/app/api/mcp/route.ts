@@ -1232,10 +1232,10 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
     const { data: brand, error: brandError } = await admin.from("brands").select("name,workspace_id").eq("id", brandId).single();
     if (brandError || !brand) throw new Error("Brand unavailable.");
     const aiQuota = await consumeWorkspaceAiAction(brand.workspace_id, 1);
-    if (!aiQuota.ok && aiQuota.reason === "limit_reached") {
+    if (!aiQuota.ok) {
       throw new Error(aiQuota.message);
     }
-    const { data: identity } = await admin.from("brand_identities").select("primary_color,secondary_color,accent_color").eq("brand_id",brandId).maybeSingle();
+    const { data: identity } = await admin.from("brand_identity").select("primary_color,secondary_color,accent_color").eq("brand_id",brandId).maybeSingle();
     const palette = [identity?.primary_color,identity?.secondary_color,identity?.accent_color]
       .filter((v): v is string => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v));
     const brief = buildPhotoBrief(prompt,brand.name,palette,Number(width),Number(height));

@@ -4,6 +4,7 @@ import { createOAuthState, createPKCEChallenge, createPKCEVerifier, getOAuthRedi
 import type { SocialPlatform } from "@/lib/social/social-account-types";
 import { PINTEREST_SCOPES } from "@/lib/social/pinterest";
 import {requireVerifiedStepUp} from "@/lib/auth/require-step-up";
+import { verifyOAuthStartSocialSlotCapacity } from "@/lib/billing/entitlements";
 
 import {LINKEDIN_PAGE_SCOPES} from "@/lib/social/linkedin-pages-policy";
 
@@ -41,6 +42,27 @@ export async function GET(request: Request, context: { params: Promise<{ provide
     if (!membership||!["owner","admin"].includes(membership.role)) return NextResponse.json({error:"Only workspace owners and administrators can connect accounts."},{status:403});
 
     if(!(await requireVerifiedStepUp()))return NextResponse.json({error:"Complete two-factor authentication before connecting social accounts."},{status:403});
+
+    const reconnectAccountId = requestUrl.searchParams.get("reconnectAccountId");
+    const slotCapacity = await verifyOAuthStartSocialSlotCapacity({
+      brandId,
+      workspaceId: brand.workspace_id,
+      platform,
+      reconnectAccountId,
+    });
+    if (!slotCapacity.allowed) {
+      const message = slotCapacity.message ?? "Social account limit reached for this brand.";
+      const wantsHtml =
+        request.headers.get("sec-fetch-mode") === "navigate" ||
+        (request.headers.get("accept") ?? "").includes("text/html");
+      if (wantsHtml) {
+        return NextResponse.redirect(
+          new URL(`/dashboard/brands/${encodeURIComponent(brandId)}/social-accounts?error=${encodeURIComponent(message)}`, requestUrl.origin),
+        );
+      }
+      return NextResponse.json({ error: message, code: "SOCIAL_ACCOUNT_LIMIT_REACHED" }, { status: 409 });
+    }
+
     const config = directInstagram ? requireInstagramDirectProvider() : requireProviderClient(platform);
     const state = directInstagram ? "igdirect_" + createOAuthState() : linkedInPages?"lipages_"+createOAuthState():createOAuthState();
     const xPKCEVerifier = platform === "x" ? createPKCEVerifier() : null;

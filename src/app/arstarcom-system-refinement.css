@@ -78,8 +78,14 @@ body .bm-app.arstar-dashboard[data-theme="obsidian"] .ar-recovery .ar-recovery-a
 body .bm-app.arstar-dashboard[data-theme="obsidian"] :is(.ar-growth-page,.ar-crm-compact,.bm-social-history,.bm-brands-page) :is(section,article,form.grid,div.rounded-xl,div.rounded-2xl)[class*="bg-white"],
 body .bm-app.arstar-dashboard[data-theme="obsidian"] :is(.ar-growth-page,.ar-crm-compact,.bm-social-history,.bm-brands-page) :is(section,article,form,div)[class*="bg-slate-50"],
 body .bm-app.arstar-dashboard[data-theme="obsidian"] :is(.ar-growth-page,.ar-crm-compact,.bm-social-history,.bm-brands-page) li[class*="bg-slate-50"]{background:var(--ar-ui-panel)!important;border-color:var(--ar-ui-line)!important;color:var(--ar-ui-ink)!important}
-body .bm-app.arstar-dashboard[data-theme="obsidian"] :is(.ar-growth-page,.ar-crm-compact,.ar-plans-compact,.bm-social-history,.bm-brands-page) :is(h1,h2,h3,strong,label,dt,dd,td,th):not([class*="text-rose-"]){color:var(--ar-ui-ink)!important}
-body .bm-app.arstar-dashboard[data-theme="obsidian"] :is(.ar-growth-page,.ar-crm-compact,.bm-social-history,.bm-brands-page) :is(p,span,small,li)[class*="text-slate-"]{color:var(--ar-ui-muted)!important}
+body .bm-app.arstar-dashboard[data-theme="obsidian"] :is(.ar-growth-page,.ar-crm-compact,.ar-plans-compact,.bm-social-history,.bm-brands-page) :is(h1,h2,h3,h4,strong,summary,label,dt,dd,td,th):not([class*="text-rose-"]){color:var(--ar-ui-ink)!important}
+body .bm-app.arstar-dashboard[data-theme="obsidian"] :is(.ar-growth-page,.ar-crm-compact,.ar-plans-compact,.bm-social-history,.bm-brands-page) :is(p,span,small,li)[class*="text-slate-"]{color:var(--ar-ui-muted)!important}
+body .bm-app.arstar-dashboard[data-theme="obsidian"] .ar-plans-compact :is(details,tr)[class*="border-slate"]{border-color:var(--ar-ui-line)!important}
+body .bm-app.arstar-dashboard[data-theme="obsidian"] .ar-plans-compact :is(a,strong)[class*="text-[#0F52BA]"]{color:var(--p1-focus)!important;border-color:var(--p1-focus)!important}
+body .bm-app.arstar-dashboard[data-theme="obsidian"] .ar-plans-compact [class*="bg-slate-100"],
+body .bm-app.arstar-dashboard[data-theme="obsidian"] .ar-plans-compact [class*="bg-slate-50"]{background:var(--ar-ui-soft)!important;color:var(--ar-ui-ink)!important;border-color:var(--ar-ui-line)!important}
+body .bm-app.arstar-dashboard[data-theme="obsidian"] .ar-plans-compact [class*="bg-amber-50"]{background:rgba(212,166,58,.16)!important;color:var(--ar-ui-ink)!important}
+body .bm-app.arstar-dashboard[data-theme="obsidian"] .ar-plans-compact [class*="bg-emerald-50"]{background:rgba(16,185,129,.16)!important;color:#6ee7b7!important}
 body .bm-app.arstar-dashboard[data-theme="obsidian"] :is(.ar-growth-page,.ar-crm-compact,.ar-plans-compact,.bm-social-history,.bm-brands-page) :is(input:not([type=checkbox]):not([type=radio]):not([type=color]),select,textarea){background:var(--ar-ui-soft)!important;color:var(--ar-ui-ink)!important;border-color:var(--ar-ui-line)!important}
 body .bm-app.arstar-dashboard[data-theme="obsidian"] :is(.ar-growth-page,.ar-crm-compact) a[class*="bg-white"],
 body .bm-app.arstar-dashboard[data-theme="obsidian"] :is(.ar-growth-page,.ar-crm-compact) button[class*="bg-slate-50"],
