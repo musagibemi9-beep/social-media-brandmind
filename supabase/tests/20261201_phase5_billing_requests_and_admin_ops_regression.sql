@@ -14,6 +14,8 @@ DECLARE
   v_pending_cnt integer;
   v_sub_plan text;
   v_ext_units integer;
+  v_grant_count_before bigint;
+  v_grant_count_after bigint;
 BEGIN
   SELECT workspace_id INTO v_ws
     FROM public.workspace_members
@@ -92,7 +94,21 @@ BEGIN
   IF v_ext_units IS DISTINCT FROM 10240 THEN
     RAISE EXCEPTION 'Expected 10240 MB extension grant from storage_10gb approval, got %', v_ext_units;
   END IF;
-END $$;
+  SELECT count(*) INTO v_grant_count_before FROM public.arstar_extension_grants WHERE workspace_id=v_ws;
+  PERFORM public.arstar_admin_review_upgrade_tx(
+    v_admin, 'super_admin', v_req_storage, 'approved', 'Repeated request',
+    true, 'Repeat identical approval', 'hash123', 'pg-test'
+  );
+  SELECT count(*) INTO v_grant_count_after FROM public.arstar_extension_grants WHERE workspace_id=v_ws;
+  IF v_grant_count_after <> v_grant_count_before THEN
+    RAISE EXCEPTION 'Repeated approval duplicated capacity';
+  END IF;
+  IF has_table_privilege('authenticated','public.brandmind_upgrade_requests','INSERT')
+    OR has_column_privilege('authenticated','public.brandmind_upgrade_requests','status','INSERT')
+    OR has_column_privilege('authenticated','public.brandmind_upgrade_requests','requested_units','UPDATE') THEN
+    RAISE EXCEPTION 'Customer role can still mutate billing requests directly';
+  END IF;
+END $;
 
 SELECT 'PHASE5_BILLING_REQUESTS_AND_ADMIN_OPS_OK' AS result;
 
