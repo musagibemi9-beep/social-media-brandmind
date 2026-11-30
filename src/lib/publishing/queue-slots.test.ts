@@ -39,4 +39,17 @@ describe("queue-slots automation engine", () => {
       "2026-12-09T12:00:00.000Z", // Wed 15:00 EAT
     ]);
   });
+
+  it("handles US DST spring-forward transitions cleanly and supports 36 candidate slots", () => {
+    // 2026-03-08 is US DST spring-forward in America/New_York (EDT starts 02:00)
+    const afterMs = Date.parse("2026-03-08T12:00:00.000Z");
+    const slots = computeUpcomingSlots({
+      config: { timezone: "America/New_York", slotDays: [1, 3, 5], slotTimes: ["09:00"] },
+      afterMs,
+      count: 36,
+    });
+    expect(slots.length).toBe(36);
+    // Monday 2026-03-09 09:00 EDT = 13:00Z (UTC-4)
+    expect(slots[0]).toBe("2026-03-09T13:00:00.000Z");
+  });
 });

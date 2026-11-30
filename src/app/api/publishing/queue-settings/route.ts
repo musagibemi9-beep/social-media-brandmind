@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getActiveWorkspace, listMyWorkspacesAndBrands } from "@/lib/workspaces/workspace-service";
+import { canUserPublishForBrand } from "@/lib/publishing/publish-now-authorization";
+import { getPublishingAuthorizationHealth } from "@/lib/publishing/recovery-guidance";
 import {
   DEFAULT_QUEUE_CONFIG,
   computeUpcomingSlots,
@@ -28,7 +30,7 @@ export async function GET(request: Request) {
       : brands[0] ?? null;
 
     if (!brand) {
-      return NextResponse.json({ error: "Brand not found or inaccessible." }, { status: 404 });
+      return NextResponse.json({ error: "Brand not found, archived, or inaccessible." }, { status: 404 });
     }
 
     const [{ data: row }, { data: queuedTargets }] = await Promise.all([
@@ -68,6 +70,13 @@ export async function GET(request: Request) {
 
 export async function PUT(request: Request) {
   try {
+    if (
+      request.headers.get("origin") !== new URL(request.url).origin ||
+      request.headers.get("sec-fetch-site") === "cross-site"
+    ) {
+      return NextResponse.json({ error: "Invalid origin." }, { status: 403 });
+    }
+
     const supabase = await createClient();
     const { data: auth, error: authError } = await supabase.auth.getClaims();
     const userId = auth?.claims?.sub;
@@ -91,9 +100,36 @@ export async function PUT(request: Request) {
       return NextResponse.json({ error: "Select a valid brand." }, { status: 400 });
     }
 
-    const workspace = await getActiveWorkspace(await listMyWorkspacesAndBrands());
-    if (!workspace?.brands.some((b) => b.id === brandId && b.status !== "archived")) {
-      return NextResponse.json({ error: "Brand not found in the active workspace." }, { status: 403 });
+    const { data: brand, error: brandErr } = await supabase
+      .from("brands")
+      .select("id,workspace_id,status,workspaces!inner(owner_id)")
+      .eq("id", brandId)
+      .maybeSingle();
+
+    if (brandErr) throw new Error(brandErr.message);
+    if (!brand) {
+      return NextResponse.json({ error: "Brand not found or inaccessible." }, { status: 404 });
+    }
+    if (brand.status === "archived") {
+      return NextResponse.json({ error: "Restore this archived brand before configuring automation rules." }, { status: 409 });
+    }
+
+    const joinedWs = Array.isArray(brand.workspaces) ? brand.workspaces[0] : brand.workspaces;
+    const workspaceOwnerId = joinedWs && typeof joinedWs === "object"
+      ? (joinedWs as { owner_id?: string | null }).owner_id ?? null
+      : null;
+    const { data: membership } = await supabase
+      .from("workspace_members")
+      .select("role")
+      .eq("workspace_id", brand.workspace_id)
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    if (!canUserPublishForBrand({ userId, workspaceOwnerId, memberRole: membership?.role })) {
+      return NextResponse.json(
+        { error: "Only workspace owners and administrators can manage publishing queue rules." },
+        { status: 403 },
+      );
     }
 
     const timezone = typeof body?.timezone === "string" && isValidTimezone(body.timezone.trim())
@@ -114,10 +150,27 @@ export async function PUT(request: Request) {
     if (requestedAccountIds.length) {
       const { data: ownedAccounts } = await supabase
         .from("social_accounts")
-        .select("id")
+        .select("id,status,token_expires_at,refresh_token_encrypted,refresh_token_expires_at,metadata")
         .eq("brand_id", brandId)
         .in("id", requestedAccountIds);
-      verifiedAccountIds = (ownedAccounts ?? []).map((a) => a.id);
+
+      verifiedAccountIds = (ownedAccounts ?? [])
+        .filter((account) => {
+          const archived = Boolean(
+            account.metadata &&
+            typeof account.metadata === "object" &&
+            !Array.isArray(account.metadata) &&
+            (account.metadata as Record<string, unknown>).brandmindArchived === true,
+          );
+          if (archived) return false;
+          return getPublishingAuthorizationHealth({
+            accountStatus: account.status,
+            tokenExpiresAt: account.token_expires_at,
+            hasRefreshToken: Boolean(account.refresh_token_encrypted),
+            refreshTokenExpiresAt: account.refresh_token_expires_at,
+          }).usable;
+        })
+        .map((a) => a.id);
     }
 
     const payload = {
@@ -138,7 +191,15 @@ export async function PUT(request: Request) {
       .select("*")
       .single();
 
-    if (error) throw new Error(error.message);
+    if (error) {
+      if (error.code === "42501") {
+        return NextResponse.json(
+          { error: "Only workspace owners and administrators can manage publishing queue rules." },
+          { status: 403 },
+        );
+      }
+      throw new Error(error.message);
+    }
 
     const { data: queuedTargets } = await supabase
       .from("content_targets")

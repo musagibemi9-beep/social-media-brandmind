@@ -433,7 +433,10 @@ async function run() {
       'public.arstar_admin_set_platform_admin_tx(uuid,text,text,uuid,text,text,text,text)',
       'public.arstar_admin_update_ticket_tx(uuid,text,uuid,text,text,uuid,boolean,text,boolean,text,boolean,text,text,text)',
       'public.arstar_admin_reply_ticket_tx(uuid,text,uuid,text,boolean,text,text,text,text)',
-      'public.arstar_admin_upsert_storage_research_tx(uuid,text,text,integer,text,text,text,text)'
+      'public.arstar_admin_upsert_storage_research_tx(uuid,text,text,integer,text,text,text,text)',
+      'public.arstar_queue_content_atomic(uuid,uuid,uuid,jsonb,uuid[],timestamptz[],boolean,integer,integer)',
+      'public.arstar_clone_evergreen_cycle(uuid,timestamptz[],integer)',
+      'public.arstar_cancel_evergreen_automation(uuid,uuid,boolean)'
     ]) AS signatures(signature)
     WHERE to_regprocedure(signature) IS NOT NULL
   `);

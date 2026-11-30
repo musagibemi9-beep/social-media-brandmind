@@ -24,43 +24,41 @@ export async function GET(request: Request) {
   const q = new URL(request.url).searchParams.get("q")?.trim().toLowerCase().slice(0, 100) || "";
 
   try {
-    const [{ data: workspaces, error: wsErr }, { data: subs }, { data: restrictions }, { data: brands }] = await Promise.all([
-      guard.admin
-        .from("workspaces")
-        .select("id, name, slug, owner_id, is_internal_test, created_at")
-        .order("created_at", { ascending: false })
-        .limit(80),
-      guard.admin
-        .from("brandmind_workspace_subscriptions")
-        .select("workspace_id, plan_key, payment_status, access_grant_source, provider_subscription_id, payment_verified_at, trial_ends_at, grace_ends_at, updated_at"),
-      guard.admin
-        .from("arstar_workspace_restrictions")
-        .select("id, workspace_id, restriction_type, reason, active, created_at")
-        .eq("active", true),
-      guard.admin
-        .from("brands")
-        .select("id, workspace_id, status")
-        .neq("status", "archived"),
+    const rawPage = Number(new URL(request.url).searchParams.get("page") ?? "1");
+    const page = Number.isSafeInteger(rawPage) ? Math.max(1, Math.min(rawPage, 100000)) : 1;
+    const pageSize = 25;
+    let query = guard.admin.from("workspaces")
+      .select("id, name, slug, owner_id, is_internal_test, created_at", { count: "exact" });
+    if (q) {
+      // Remove PostgREST filter grammar and wildcard metacharacters from search input.
+      const term = q.replace(/[\\\"(),%_*]/g, " ").trim();
+      if (!term) return NextResponse.json({ workspaces: [], page, pageSize, total: 0 }, { headers });
+      const filters = [`name.ilike."%${term}%"`, `slug.ilike."%${term}%"`];
+      if (UUID_RE.test(term)) filters.push(`id.eq.${term}`, `owner_id.eq.${term}`);
+      query = query.or(filters.join(","));
+    }
+    const { data: workspaces, error: wsErr, count } = await query
+      .order("created_at", { ascending: false }).order("id", { ascending: false })
+      .range((page - 1) * pageSize, page * pageSize - 1);
+    if (wsErr || count === null) throw wsErr ?? Error("Workspace count unavailable");
+    const filtered = workspaces ?? [];
+    const ids = filtered.map((w) => w.id);
+    if (!ids.length) return NextResponse.json({ workspaces: [], page, pageSize, total: count }, { headers });
+    const [subsRes, restrictionsRes] = await Promise.all([
+      guard.admin.from("brandmind_workspace_subscriptions")
+        .select("workspace_id, plan_key, payment_status, access_grant_source, provider_subscription_id, payment_verified_at, trial_ends_at, grace_ends_at, updated_at").in("workspace_id", ids),
+      guard.admin.from("arstar_workspace_restrictions")
+        .select("id, workspace_id, restriction_type, reason, active, created_at").eq("active", true).in("workspace_id", ids),
     ]);
-
-    if (wsErr) throw wsErr;
-
-    const subMap = new Map((subs ?? []).map((s) => [s.workspace_id, s]));
+    if (subsRes.error || restrictionsRes.error) throw Error("Customer details unavailable");
+    const subMap = new Map((subsRes.data ?? []).map((s) => [s.workspace_id, s]));
+    const restrictions = restrictionsRes.data ?? [];
     const restrictionMap = new Map<string, typeof restrictions>();
-    for (const r of restrictions ?? []) {
+    for (const r of restrictions) {
       const list = restrictionMap.get(r.workspace_id) ?? [];
       list.push(r);
       restrictionMap.set(r.workspace_id, list);
     }
-    const brandCountMap = new Map<string, number>();
-    for (const b of brands ?? []) {
-      brandCountMap.set(b.workspace_id, (brandCountMap.get(b.workspace_id) ?? 0) + 1);
-    }
-
-    const filtered = (workspaces ?? []).filter((w) => {
-      if (!q) return true;
-      return [w.id, w.name, w.slug, w.owner_id].some((v) => typeof v === "string" && v.toLowerCase().includes(q));
-    });
 
     const enriched = await Promise.all(
       filtered.slice(0, 25).map(async (w) => {
@@ -68,7 +66,7 @@ export async function GET(request: Request) {
         const usage = await getAdminWorkspaceUsageSummary(guard.admin, w.id).catch(() => null);
         return {
           ...w,
-          activeBrands: brandCountMap.get(w.id) ?? 0,
+          activeBrands: usage?.usage.brands ?? null,
           subscription: sub
             ? {
                 ...sub,
@@ -89,7 +87,7 @@ export async function GET(request: Request) {
       }),
     );
 
-    return NextResponse.json({ workspaces: enriched }, { headers });
+    return NextResponse.json({ workspaces: enriched, page, pageSize, total: count }, { headers });
   } catch {
     return NextResponse.json({ error: "Unable to load workspace directory." }, { status: 503, headers });
   }

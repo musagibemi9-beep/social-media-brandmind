@@ -97,6 +97,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
   const [isScheduled, setIsScheduled] = useState(false);
   const [evergreenEnabled, setEvergreenEnabled] = useState(false);
   const [evergreenRepeatDays, setEvergreenRepeatDays] = useState(21);
+  const [evergreenRemainingCycles, setEvergreenRemainingCycles] = useState(0);
   const [nextQueuePreview, setNextQueuePreview] = useState<string | null>(null);
   const [objective, setObjective] = useState("Educate and build trust");
   const [sidePanel,setSidePanel]=useState<"preview"|"ai"|"templates">("preview");
@@ -225,6 +226,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
         setSavedScheduleAt(loadedScheduleAt);
         setIsScheduled(!duplicating && item.status === "scheduled" && Boolean(loadedScheduleAt));
         setEvergreenEnabled(Boolean(item.evergreen_enabled));
+        setEvergreenRemainingCycles(typeof item.evergreen_remaining_cycles === "number" ? item.evergreen_remaining_cycles : 0);
         if (typeof item.evergreen_repeat_days === "number" && item.evergreen_repeat_days >= 7) {
           setEvergreenRepeatDays(item.evergreen_repeat_days);
         }
@@ -646,11 +648,12 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
       setStatus("One or more media files failed. Re-upload or remove them before queuing.");
       return;
     }
-    const targetAccountIds = selectedAccounts.length ? selectedAccounts : availableAccounts.map((a) => a.id);
-    if (!targetAccountIds.length) {
-      setStatus("Connect a social account before adding to the publishing queue.");
+    if (!selectedAccounts.length) {
+      setFlowStep("accounts");
+      setStatus("Select at least one social account destination before adding to the queue.");
       return;
     }
+    const targetAccountIds = selectedAccounts;
     const destinations = targetAccountIds.map((id) => brandAccounts.find((a) => a.id === id)).filter((a): a is Account => Boolean(a));
     const slotText = nextQueuePreview ? new Date(nextQueuePreview).toLocaleString() : "the next open brand queue slot";
     const confirmed = window.confirm(
@@ -664,55 +667,77 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
     try {
       const postTitle = title.trim() || caption.trim().slice(0, 80) || "Social post";
       const uploadedUrls = media.filter((item) => item.status === "uploaded" && /^https?:\/\//i.test(item.url)).map((item) => item.url);
-      let activeContentId = draftId;
-      const contentPayload = {
-        contentId: activeContentId,
-        brandId,
-        title: postTitle,
-        caption,
-        hashtags: hashtags.split(/[\s,]+/).filter(Boolean),
-        platform: "multi-platform",
-        format: "social-post",
-        objective,
-        sourceContent: sourceContent || null,
-        sourceUrl: sourceUrl || null,
-        rationale: rationale || null,
-        mediaUrls: uploadedUrls,
-        status: "draft",
-        evergreenEnabled,
-        evergreenRepeatDays,
-        ...(!activeContentId && initialArstarIdeaId ? { arstarIdeaId: initialArstarIdeaId } : {}),
-      };
-      const saveResp = await fetch("/api/content", {
-        method: activeContentId ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(activeContentId ? contentPayload : { ...contentPayload, contentId: undefined }),
-      });
-      const saveJson = await saveResp.json();
-      if (!saveResp.ok || !saveJson.item?.id) throw new Error(saveJson.error || "Could not save draft before queuing.");
-      activeContentId = saveJson.item.id;
-      setDraftId(activeContentId);
+      const parsedHashtags = hashtags.split(/[\s,]+/).filter(Boolean);
+      let queueRequestBody: Record<string, unknown>;
 
-      const queueResp = await fetch("/api/publishing/queue-next", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contentId: activeContentId,
+      if (draftId) {
+        const saveResp = await fetch("/api/content", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contentId: draftId,
+            brandId,
+            title: postTitle,
+            caption,
+            hashtags: parsedHashtags,
+            platform: "multi-platform",
+            format: "social-post",
+            objective,
+            sourceContent: sourceContent || null,
+            sourceUrl: sourceUrl || null,
+            rationale: rationale || null,
+            mediaUrls: uploadedUrls,
+            status: "draft",
+          }),
+        });
+        const saveJson = await saveResp.json();
+        if (!saveResp.ok || !saveJson.item?.id) throw new Error(saveJson.error || "Could not save draft before queuing.");
+        queueRequestBody = {
+          contentId: draftId,
           brandId,
           socialAccountIds: targetAccountIds,
           evergreenEnabled,
           evergreenRepeatDays,
           evergreenCycles: 3,
-        }),
+        };
+      } else {
+        queueRequestBody = {
+          newContent: {
+            brandId,
+            title: postTitle,
+            caption,
+            hashtags: parsedHashtags,
+            platform: "multi-platform",
+            format: "social-post",
+            objective,
+            sourceContent: sourceContent || null,
+            sourceUrl: sourceUrl || null,
+            rationale: rationale || null,
+            mediaUrls: uploadedUrls,
+            ...(initialArstarIdeaId ? { arstarIdeaId: initialArstarIdeaId } : {}),
+          },
+          socialAccountIds: targetAccountIds,
+          evergreenEnabled,
+          evergreenRepeatDays,
+          evergreenCycles: 3,
+        };
+      }
+
+      const queueResp = await fetch("/api/publishing/queue-next", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(queueRequestBody),
       });
       const queueJson = await queueResp.json();
       if (!queueResp.ok || !queueJson.scheduledAt) throw new Error(queueJson.error || "Could not queue post.");
 
+      if (typeof queueJson.contentId === "string") setDraftId(queueJson.contentId);
       const localAt = toLocalDateTimeInput(queueJson.scheduledAt);
       setSelectedAccounts(targetAccountIds);
       setScheduleAt(localAt);
       setSavedScheduleAt(localAt);
       setIsScheduled(true);
+      if (evergreenEnabled) setEvergreenRemainingCycles(typeof queueJson.evergreen_remaining_cycles === "number" ? queueJson.evergreen_remaining_cycles : 3);
       setAutoSaveState("saved");
       if (queueJson.nextAvailableAfter) setNextQueuePreview(queueJson.nextAvailableAfter);
       setStatus(
@@ -722,6 +747,28 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
       );
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Could not queue post.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function pauseEvergreenAutomation() {
+    if (!draftId || loading) return;
+    setLoading(true);
+    setStatus("Stopping Evergreen automation…");
+    try {
+      const resp = await fetch("/api/publishing/evergreen", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contentId: draftId, cancelQueuedTargets: false }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || "Could not pause Evergreen automation.");
+      setEvergreenEnabled(false);
+      setEvergreenRemainingCycles(0);
+      setStatus("Evergreen auto-repeat paused for this post.");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Could not pause Evergreen automation.");
     } finally {
       setLoading(false);
     }
@@ -925,6 +972,11 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
                     <option value={30}>30 days</option>
                   </select>
                 </label>
+              )}
+              {draftId && (evergreenEnabled || evergreenRemainingCycles > 0) && (
+                <button type="button" disabled={loading} onClick={() => void pauseEvergreenAutomation()} className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-50">
+                  Pause repeats
+                </button>
               )}
               {nextQueuePreview && <span className="ml-auto text-[11px] text-slate-500">Next slot: <strong>{new Date(nextQueuePreview).toLocaleString()}</strong></span>}
             </div>

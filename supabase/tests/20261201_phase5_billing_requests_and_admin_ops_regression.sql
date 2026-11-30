@@ -14,6 +14,8 @@ DECLARE
   v_pending_cnt integer;
   v_sub_plan text;
   v_ext_units integer;
+  v_grant_count_before bigint;
+  v_grant_count_after bigint;
 BEGIN
   SELECT workspace_id INTO v_ws
     FROM public.workspace_members
@@ -91,6 +93,37 @@ BEGIN
 
   IF v_ext_units IS DISTINCT FROM 10240 THEN
     RAISE EXCEPTION 'Expected 10240 MB extension grant from storage_10gb approval, got %', v_ext_units;
+  END IF;
+
+  -- Idempotent repeat approval on an already fulfilled request must not duplicate extension grants
+  SELECT count(*) INTO v_grant_count_before FROM public.arstar_extension_grants WHERE workspace_id = v_ws;
+  PERFORM public.arstar_admin_review_upgrade_tx(
+    v_admin, 'super_admin', v_req_storage, 'approved', 'Repeated request',
+    true, 'Repeat identical approval', 'hash123', 'pg-test'
+  );
+  SELECT count(*) INTO v_grant_count_after FROM public.arstar_extension_grants WHERE workspace_id = v_ws;
+  IF v_grant_count_after <> v_grant_count_before THEN
+    RAISE EXCEPTION 'Repeated approval duplicated capacity (% vs %)', v_grant_count_before, v_grant_count_after;
+  END IF;
+
+  -- Changing a fulfilled decision must be rejected with UPGRADE_ALREADY_REVIEWED
+  BEGIN
+    PERFORM public.arstar_admin_review_upgrade_tx(
+      v_admin, 'super_admin', v_req_storage, 'rejected', 'Try overriding fulfilled decision',
+      false, 'Override attempt', 'hash123', 'pg-test'
+    );
+    RAISE EXCEPTION 'Expected UPGRADE_ALREADY_REVIEWED error';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM NOT LIKE '%UPGRADE_ALREADY_REVIEWED%' THEN
+      RAISE;
+    END IF;
+  END;
+
+  -- Customer role must not be able to insert or mutate billing requests directly
+  IF has_table_privilege('authenticated', 'public.brandmind_upgrade_requests', 'INSERT')
+     OR has_column_privilege('authenticated', 'public.brandmind_upgrade_requests', 'status', 'INSERT')
+     OR has_column_privilege('authenticated', 'public.brandmind_upgrade_requests', 'requested_units', 'UPDATE') THEN
+    RAISE EXCEPTION 'Customer role can still mutate billing requests directly';
   END IF;
 END $$;
 

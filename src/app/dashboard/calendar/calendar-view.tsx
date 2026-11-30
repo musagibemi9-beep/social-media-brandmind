@@ -23,6 +23,9 @@ export type CalendarItem = {
     caption: string;
     status: string;
     media_urls: unknown;
+    evergreen_enabled?: boolean;
+    evergreen_repeat_days?: number | null;
+    evergreen_remaining_cycles?: number | null;
   } | null;
   brand: { name: string } | null;
 };
@@ -91,6 +94,7 @@ export default function CalendarView({ items, brands, accounts, drafts = [] }: {
   const [queueAutoCrm, setQueueAutoCrm] = useState(true);
   const [queueNextSlot, setQueueNextSlot] = useState<string | null>(null);
   const [queueSaving, setQueueSaving] = useState(false);
+  const [quickQueueAccountIds, setQuickQueueAccountIds] = useState<string[]>([]);
   const router = useRouter();
   const connectedAccounts=accounts.filter(a=>a.status==="connected"&&!(a.metadata&&typeof a.metadata==="object"&&!Array.isArray(a.metadata)&&(a.metadata as Record<string,unknown>).brandmindArchived===true));
 
@@ -149,14 +153,25 @@ export default function CalendarView({ items, brands, accounts, drafts = [] }: {
 
   async function quickQueueDraft(draft: { id: string; title: string | null; brandId: string }) {
     if (busyId) return;
-    const targets = connectedAccounts.filter((a) => a.brand_id === draft.brandId);
-    if (!targets.length) {
+    const brandTargets = connectedAccounts.filter((a) => a.brand_id === draft.brandId);
+    if (!brandTargets.length) {
       setFeedback("Connect a social account for that brand before queueing a draft.");
+      return;
+    }
+    const explicitlySelected = brandTargets.filter((a) => quickQueueAccountIds.includes(a.id));
+    const chosen = explicitlySelected.length
+      ? explicitlySelected
+      : brandTargets.length === 1
+        ? brandTargets
+        : [];
+    if (!chosen.length) {
+      setQueueBrandId(draft.brandId);
+      setFeedback("Select at least one destination account above for this brand before queueing.");
       return;
     }
     const ok = window.confirm(
       `Queue "${draft.title || "Untitled draft"}" into the next open brand slot?\n\nDestinations:\n` +
-      targets.map((a) => `${a.platform.toUpperCase()} — ${a.account_name || a.username || "Account"}`).join("\n")
+      chosen.map((a) => `${a.platform.toUpperCase()} — ${a.account_name || a.username || "Account"}`).join("\n")
     );
     if (!ok) return;
     setBusyId(draft.id);
@@ -168,7 +183,7 @@ export default function CalendarView({ items, brands, accounts, drafts = [] }: {
         body: JSON.stringify({
           contentId: draft.id,
           brandId: draft.brandId,
-          socialAccountIds: targets.map((a) => a.id),
+          socialAccountIds: chosen.map((a) => a.id),
         }),
       });
       const data = await res.json();
@@ -177,6 +192,27 @@ export default function CalendarView({ items, brands, accounts, drafts = [] }: {
       router.refresh();
     } catch (error) {
       setFeedback(error instanceof Error ? error.message : "Could not queue draft.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function stopEvergreen(item: CalendarItem) {
+    if (!item.content_id || busyId) return;
+    setBusyId(item.id);
+    setFeedback("");
+    try {
+      const res = await fetch("/api/publishing/evergreen", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contentId: item.content_id, cancelQueuedTargets: false }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not pause Evergreen repeats.");
+      setFeedback("Evergreen auto-repeat stopped for this post.");
+      router.refresh();
+    } catch (error) {
+      setFeedback(error instanceof Error ? error.message : "Could not pause Evergreen repeats.");
     } finally {
       setBusyId(null);
     }
@@ -410,18 +446,34 @@ export default function CalendarView({ items, brands, accounts, drafts = [] }: {
               </div>
             </div>
           </div>
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
-            <div className="flex flex-wrap items-center gap-2">
-              {drafts.length > 0 && <span className="font-semibold text-slate-600">Quick-queue draft:</span>}
-              {drafts.slice(0, 3).map((d) => (
-                <button key={d.id} type="button" disabled={busyId === d.id} onClick={() => void quickQueueDraft(d)} className="inline-flex items-center gap-1 rounded-lg border border-violet-200 bg-violet-50 px-2.5 py-1 font-semibold text-[#6500D4] hover:border-[#6500D4] disabled:opacity-50">
-                  <AppIcon name="zap" size={11} /> {busyId === d.id ? "Queuing…" : (d.title || "Untitled").slice(0, 24)}
-                </button>
-              ))}
+          <div className="mt-3 space-y-2 border-t border-slate-100 pt-3">
+            {connectedAccounts.filter((a) => a.brand_id === queueBrandId).length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Quick-queue destination channels">
+                <span className="text-[11px] font-semibold text-slate-600">Destinations for quick-queue:</span>
+                {connectedAccounts.filter((a) => a.brand_id === queueBrandId).map((acc) => {
+                  const selected = quickQueueAccountIds.includes(acc.id);
+                  return (
+                    <button key={acc.id} type="button" aria-pressed={selected} onClick={() => setQuickQueueAccountIds((curr) => selected ? curr.filter((id) => id !== acc.id) : [...curr, acc.id])} className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${selected ? "border-[#6500D4] bg-[#6500D4] text-white" : "border-slate-200 bg-white text-slate-700 hover:border-[#6500D4]"}`}>
+                      <SocialPlatformIcon platform={acc.platform} size={11} />
+                      <span>{acc.account_name || acc.username || acc.platform}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {drafts.filter((d) => !queueBrandId || d.brandId === queueBrandId).length > 0 && <span className="font-semibold text-slate-600">Quick-queue draft:</span>}
+                {drafts.filter((d) => !queueBrandId || d.brandId === queueBrandId).slice(0, 3).map((d) => (
+                  <button key={d.id} type="button" disabled={busyId === d.id} onClick={() => void quickQueueDraft(d)} className="inline-flex items-center gap-1 rounded-lg border border-violet-200 bg-violet-50 px-2.5 py-1 font-semibold text-[#6500D4] hover:border-[#6500D4] disabled:opacity-50">
+                    <AppIcon name="zap" size={11} /> {busyId === d.id ? "Queuing…" : (d.title || "Untitled").slice(0, 24)}
+                  </button>
+                ))}
+              </div>
+              <button type="button" disabled={queueSaving} onClick={() => void saveQueueRules()} className="rounded-lg bg-[#6500D4] px-3 py-1.5 font-semibold text-white disabled:opacity-50">
+                {queueSaving ? "Saving…" : "Save queue rules"}
+              </button>
             </div>
-            <button type="button" disabled={queueSaving} onClick={() => void saveQueueRules()} className="rounded-lg bg-[#6500D4] px-3 py-1.5 font-semibold text-white disabled:opacity-50">
-              {queueSaving ? "Saving…" : "Save queue rules"}
-            </button>
           </div>
         </section>
       )}
@@ -586,9 +638,21 @@ export default function CalendarView({ items, brands, accounts, drafts = [] }: {
                 <p className="min-w-0 font-semibold text-white/85">{item.content?.title || "Untitled content"}</p>
               </div>
               <p className="mt-1 line-clamp-2 text-xs leading-5 text-white/30">{item.content?.caption || "No caption"}</p>
-              <div className="mt-3 flex items-center justify-between gap-2">
-                <span className={`inline-flex rounded-lg border px-2.5 py-1 text-[10px] font-bold capitalize ${item.status === "published" ? "border-emerald-300/15 bg-emerald-300/[0.07] text-emerald-200" : item.status === "failed" ? "border-red-300/15 bg-red-300/[0.07] text-red-200" : item.status === "publishing" || item.status === "needs_review" ? "border-amber-300/15 bg-amber-300/[0.07] text-amber-200" : "border-cyan-300/15 bg-cyan-300/[0.07] text-cyan-200"}`}>{item.status === "published" ? "Provider accepted" : item.status === "queued" ? "Scheduled" : item.status === "needs_review" ? "Needs verification" : item.status}</span>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className={`inline-flex rounded-lg border px-2.5 py-1 text-[10px] font-bold capitalize ${item.status === "published" ? "border-emerald-300/15 bg-emerald-300/[0.07] text-emerald-200" : item.status === "failed" ? "border-red-300/15 bg-red-300/[0.07] text-red-200" : item.status === "publishing" || item.status === "needs_review" ? "border-amber-300/15 bg-amber-300/[0.07] text-amber-200" : "border-cyan-300/15 bg-cyan-300/[0.07] text-cyan-200"}`}>{item.status === "published" ? "Provider accepted" : item.status === "queued" ? "Scheduled" : item.status === "needs_review" ? "Needs verification" : item.status}</span>
+                  {item.content?.evergreen_enabled && (item.content.evergreen_remaining_cycles ?? 0) > 0 && (
+                    <span className="inline-flex rounded-lg border border-violet-300/20 bg-violet-400/10 px-2 py-1 text-[10px] font-semibold text-violet-200">
+                      Evergreen · {item.content.evergreen_remaining_cycles}× every {item.content.evergreen_repeat_days ?? 21}d
+                    </span>
+                  )}
+                </div>
                 <div className="flex items-center gap-2">
+                  {item.content?.evergreen_enabled && (
+                    <button type="button" disabled={busyId === item.id} onClick={() => void stopEvergreen(item)} className="rounded-lg border border-amber-300/30 px-2.5 py-1.5 text-[10px] font-semibold text-amber-200 hover:bg-amber-400/10 disabled:opacity-50">
+                      Stop repeats
+                    </button>
+                  )}
                   <Link href={`/dashboard/content-studio?contentId=${item.content_id}`} className="rounded-lg border border-white/10 px-2.5 py-1.5 text-[10px] font-semibold text-white/60 hover:bg-white/5">Edit</Link>
                   {item.status === "queued" && <button type="button" disabled={busyId === item.id} onClick={() => void removePost(item)} className="rounded-lg border border-red-200 px-2.5 py-1.5 text-[10px] font-semibold text-red-600 disabled:opacity-50">{busyId === item.id ? "…" : "Remove"}</button>}
                 </div>

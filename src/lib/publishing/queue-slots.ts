@@ -126,7 +126,7 @@ export function computeUpcomingSlots(params: {
   const nowMs = params.afterMs ?? Date.now();
   const minLeadMs = params.minLeadMs ?? 10 * 60_000;
   const collisionWindowMs = params.collisionWindowMs ?? 20 * 60_000;
-  const targetCount = Math.max(1, Math.min(20, params.count ?? 3));
+  const targetCount = Math.max(1, Math.min(48, params.count ?? 3));
 
   const occupied = (params.existingScheduledIsos ?? [])
     .map((iso) => (typeof iso === "string" ? Date.parse(iso) : NaN))

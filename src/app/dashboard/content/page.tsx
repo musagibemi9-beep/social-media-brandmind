@@ -66,6 +66,9 @@ type LibraryContentItem = {
   updated_at: string;
   created_at: string;
   media_urls: unknown;
+  evergreen_enabled?: boolean | null;
+  evergreen_repeat_days?: number | null;
+  evergreen_remaining_cycles?: number | null;
   brands?: LibraryContentBrand | LibraryContentBrand[] | null;
 };
 
@@ -223,7 +226,7 @@ export default async function ContentLibraryPage({
   let contentQuery = supabase
     .from("content_items")
     .select(
-      "id,title,caption,platform,format,status,scheduled_at,updated_at,created_at,media_urls,brands(id,name)",
+      "id,title,caption,platform,format,status,scheduled_at,updated_at,created_at,media_urls,evergreen_enabled,evergreen_repeat_days,evergreen_remaining_cycles,brands(id,name)",
       { count: "exact" },
     )
     .order("updated_at", { ascending: false })
@@ -370,6 +373,7 @@ export default async function ContentLibraryPage({
                         <span className="rounded-lg bg-white/[0.05] px-2.5 py-1 text-[10px] font-semibold text-white/45">{itemBrand?.name ?? "Brand"}</span>
                         <span className="rounded-lg bg-white/[0.05] px-2.5 py-1 text-[10px] font-semibold text-white/45">{platformLabel(item.platform)}</span>
                         <span data-post-status={item.status} className={`bm-library-status rounded-lg border px-2.5 py-1 text-[10px] font-semibold capitalize ${statusTone(item.status)}`}>{item.status === "published" ? "Published" : item.status}</span>
+                        {item.evergreen_enabled && <span className="rounded-lg border border-violet-300/20 bg-violet-400/10 px-2.5 py-1 text-[10px] font-semibold text-violet-200">Evergreen{(item.evergreen_remaining_cycles ?? 0) > 0 ? ` · ${item.evergreen_remaining_cycles}× / ${item.evergreen_repeat_days ?? 21}d` : ""}</span>}
                       </div>
                       <h2 className="mt-2 line-clamp-2 text-sm font-semibold text-white/90">{item.title}</h2>
                       <p className="mt-2 line-clamp-2 whitespace-pre-wrap break-words text-xs leading-5 text-white/45">{item.caption || "No caption yet."}</p>
@@ -415,7 +419,7 @@ export default async function ContentLibraryPage({
                         <Link href={`/dashboard/content-studio?contentId=${item.id}`} className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.09] bg-white/[0.025] px-3.5 py-2.5 text-xs font-semibold text-white/65 hover:bg-white/[0.06]"><AppIcon name="pencil" size={13} /> Edit</Link>
                         {item.status === "draft" && <Link href={`/dashboard/content-studio?contentId=${item.id}&action=publish`} className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2.5 text-xs font-bold text-zinc-950"><AppIcon name="send" size={13} /> Publish</Link>}
                         <Link href={`/dashboard/content-studio?duplicateFrom=${encodeURIComponent(item.id)}`} className="bm-library-reuse inline-flex items-center gap-1.5 rounded-xl border border-white/[0.09] bg-white/[0.025] px-3.5 py-2.5 text-xs font-semibold text-white/65 hover:bg-white/[0.06]" title="Make a new draft for this brand without reusing scheduled times or channels"><AppIcon name="copy" size={13} /> Reuse</Link>
-                        <ContentLibraryActions contentId={item.id} />
+                        <ContentLibraryActions contentId={item.id} evergreenEnabled={Boolean(item.evergreen_enabled)} status={item.status} />
                       </div>
                     </div>
                     <details className="bm-library-row-preview group rounded-lg border border-white/[0.06] bg-white/[0.02] p-2">

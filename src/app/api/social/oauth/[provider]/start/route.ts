@@ -36,14 +36,42 @@ export async function GET(request: Request, context: { params: Promise<{ provide
     const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
     if (claimsError || !claimsData?.claims?.sub) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
 
-    const { data: brand, error: brandError } = await supabase.from("brands").select("id, workspace_id").eq("id", brandId).maybeSingle();
+    const { data: brand, error: brandError } = await supabase.from("brands").select("id, workspace_id, status").eq("id", brandId).maybeSingle();
     if (brandError || !brand) return NextResponse.json({ error: "Brand not found." }, { status: 404 });
+    if (brand.status === "archived") {
+      const archivedMsg = "Restore this archived brand before connecting social accounts.";
+      const wantsHtml =
+        request.headers.get("sec-fetch-mode") === "navigate" ||
+        (request.headers.get("accept") ?? "").includes("text/html");
+      if (wantsHtml) {
+        return NextResponse.redirect(
+          new URL(`/dashboard/brands/${encodeURIComponent(brandId)}/social-accounts?error=${encodeURIComponent(archivedMsg)}`, requestUrl.origin),
+        );
+      }
+      return NextResponse.json({ error: archivedMsg, code: "BRAND_ARCHIVED" }, { status: 409 });
+    }
     const { data: membership } = await supabase.from("workspace_members").select("workspace_id,role").eq("workspace_id", brand.workspace_id).eq("user_id", claimsData.claims.sub).maybeSingle();
     if (!membership||!["owner","admin"].includes(membership.role)) return NextResponse.json({error:"Only workspace owners and administrators can connect accounts."},{status:403});
 
     if(!(await requireVerifiedStepUp()))return NextResponse.json({error:"Complete two-factor authentication before connecting social accounts."},{status:403});
 
-    const reconnectAccountId = requestUrl.searchParams.get("reconnectAccountId");
+    const reconnectAccountIdRaw = requestUrl.searchParams.get("reconnectAccountId");
+    const reconnectAccountId = reconnectAccountIdRaw?.trim() || null;
+    if (reconnectAccountId) {
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(reconnectAccountId)) {
+        return NextResponse.json({ error: "Invalid reconnectAccountId." }, { status: 400 });
+      }
+      const { data: targetAccount } = await supabase
+        .from("social_accounts")
+        .select("id")
+        .eq("id", reconnectAccountId)
+        .eq("brand_id", brandId)
+        .eq("platform", platform)
+        .maybeSingle();
+      if (!targetAccount) {
+        return NextResponse.json({ error: "Reconnect account not found for this brand and provider." }, { status: 404 });
+      }
+    }
     const slotCapacity = await verifyOAuthStartSocialSlotCapacity({
       brandId,
       workspaceId: brand.workspace_id,

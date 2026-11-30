@@ -19,15 +19,21 @@ export default async function ContentStudioPage({searchParams}:{searchParams:Pro
   if(params.brandId&&!activeWorkspace) return <section className="bm-oh-panel p-5"><h1>Brand unavailable</h1><p>Select an available brand before creating content.</p><Link href="/dashboard/brands">Choose brand</Link></section>;
   const brands = (activeWorkspace?.brands ?? []).filter(brand=>brand.status!=="archived").map((brand) => ({ id: brand.id, name: brand.name, websiteUrl: brand.website_url }));
   const brandIds = brands.map((brand) => brand.id);
-  const [{ data: accounts }, { data: bestTimesRows }, providerCapabilities] = await Promise.all([
+  const [{ data: rawAccounts }, { data: bestTimesRows }, providerCapabilities] = await Promise.all([
     brandIds.length
-      ? supabase.from("social_accounts").select("id,brand_id,platform,account_name,username,status,provider_account_id,metadata").in("brand_id", brandIds).eq("status", "connected").order("created_at", { ascending: false })
+      ? supabase.from("social_accounts").select("id,brand_id,platform,account_name,username,status,provider_account_id,token_expires_at,refresh_token_encrypted,refresh_token_expires_at,metadata").in("brand_id", brandIds).eq("status", "connected").order("created_at", { ascending: false })
       : Promise.resolve({ data: [] }),
     brandIds.length
       ? supabase.from("arstar_best_times").select("brand_id,platform,dow,hour,published_posts").in("brand_id", brandIds).order("published_posts", { ascending: false }).limit(30)
       : Promise.resolve({ data: [] }),
     loadProviderCapabilityMap(),
   ]);
+  const accounts = (rawAccounts ?? []).filter((account) => {
+    const meta = account.metadata && typeof account.metadata === "object" && !Array.isArray(account.metadata)
+      ? (account.metadata as Record<string, unknown>)
+      : null;
+    return meta?.brandmindArchived !== true;
+  });
   let initialCopy:{title:string;caption:string;sourceUrl?:string}|undefined;
   let resolvedBrandId=params.brandId;
   if(!params.contentId&&!params.duplicateFrom&&(params.templateId||params.ideaId||params.arstarIdeaId||params.findingId)){
