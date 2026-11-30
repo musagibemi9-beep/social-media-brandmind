@@ -323,6 +323,8 @@ export default function AdminConsole({
 
   const [workspaces, setWorkspaces] = useState<WorkspaceItem[]>([]);
   const [wsSearch, setWsSearch] = useState("");
+  const [wsPage, setWsPage] = useState(1);
+  const [wsTotal, setWsTotal] = useState<number | null>(null);
   const [restrictType, setRestrictType] = useState("support_hold");
   const [wsReason, setWsReason] = useState("");
 
@@ -391,14 +393,15 @@ export default function AdminConsole({
   }, []);
 
   const loadWorkspaces = useCallback(async () => {
-    const res = await fetch(`/api/admin/workspaces?q=${encodeURIComponent(wsSearch)}`, { cache: "no-store" });
+    const res = await fetch(`/api/admin/workspaces?q=${encodeURIComponent(wsSearch)}&page=${wsPage}`, { cache: "no-store" });
     if (res.ok) {
       const data = await res.json();
       setWorkspaces(data.workspaces ?? []);
+      setWsTotal(typeof data.total === "number" ? data.total : null);
       if (!grantWorkspaceId && data.workspaces?.[0]?.id) setGrantWorkspaceId(data.workspaces[0].id);
       if (!backupWsId && data.workspaces?.[0]?.id) setBackupWsId(data.workspaces[0].id);
     }
-  }, [wsSearch, grantWorkspaceId, backupWsId]);
+  }, [wsSearch, wsPage, grantWorkspaceId, backupWsId]);
 
   const loadResearch = useCallback(async () => {
     const res = await fetch("/api/admin/research", { cache: "no-store" });
@@ -482,11 +485,12 @@ export default function AdminConsole({
         }
       });
     } else if (tab === "workspaces") {
-      void fetch(`/api/admin/workspaces?q=${encodeURIComponent(wsSearch)}`, { cache: "no-store" })
+      void fetch(`/api/admin/workspaces?q=${encodeURIComponent(wsSearch)}&page=${wsPage}`, { cache: "no-store" })
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
           if (!cancelled && data) {
             setWorkspaces(data.workspaces ?? []);
+            setWsTotal(typeof data.total === "number" ? data.total : null);
             if (data.workspaces?.[0]?.id) {
               setGrantWorkspaceId((prev) => prev || data.workspaces[0].id);
             }
@@ -527,7 +531,7 @@ export default function AdminConsole({
     return () => {
       cancelled = true;
     };
-  }, [tab, ticketStatusFilter, ticketUnreadOnly, wsSearch]);
+  }, [tab, ticketStatusFilter, ticketUnreadOnly, wsSearch, wsPage]);
 
   async function runTicketUpdate(e: React.FormEvent, assignToMe?: boolean) {
     e.preventDefault();
@@ -1469,7 +1473,7 @@ export default function AdminConsole({
               <input
                 type="search"
                 value={wsSearch}
-                onChange={(e) => setWsSearch(e.target.value)}
+                onChange={(e) => { setWsSearch(e.target.value); setWsPage(1); }}
                 placeholder="Search workspace name, slug, or UUID..."
                 className="min-h-9 flex-1 rounded-lg border border-slate-300 px-3 text-xs"
               />
@@ -1481,6 +1485,7 @@ export default function AdminConsole({
                 <AppIcon name="search" size={13} /> Search
               </button>
             </div>
+            <div className="flex items-center justify-between gap-3 text-sm"><span>{wsTotal === null ? "Results unavailable" : `${wsTotal} workspaces · Page ${wsPage}`}</span><div className="flex gap-2"><button type="button" disabled={wsPage <= 1} onClick={() => setWsPage(p => p - 1)} className="rounded border px-3 py-2 disabled:opacity-40">Previous</button><button type="button" disabled={wsTotal === null || wsPage * 25 >= wsTotal} onClick={() => setWsPage(p => p + 1)} className="rounded border px-3 py-2 disabled:opacity-40">Next</button></div></div>
 
             <div className="rounded-xl border border-slate-200 bg-white p-4 grid gap-2 sm:grid-cols-2">
               <select
@@ -1522,25 +1527,25 @@ export default function AdminConsole({
                       </span>
                     </div>
                     <p className="mt-1 font-mono text-slate-500">
-                      {ws.id} · {ws.activeBrands} brands · {ws.subscription?.plan_key ?? "free"} ({ws.subscription?.payment_status ?? "free"})
+                      {ws.id} · {ws.activeBrands ?? "Unavailable"} brands · {ws.subscription?.plan_key ?? "free"} ({ws.subscription?.payment_status ?? "free"})
                     </p>
                     {ws.usageSummary && (
                       <div className="mt-2 flex flex-wrap gap-2 text-[11px] text-slate-700">
                         <span className="rounded bg-slate-100 px-2 py-0.5">
-                          Brands: {ws.usageSummary.usage.brands ?? "—"}/{ws.usageSummary.limits.brands ?? "∞"}
+                          Brands: {ws.usageSummary.usage.brands ?? "—"}/{ws.usageSummary.limits.brands ?? "—"}
                         </span>
                         <span className="rounded bg-slate-100 px-2 py-0.5">
-                          Channels: {ws.usageSummary.usage.accounts ?? "—"}/{ws.usageSummary.limits.accounts ?? "∞"}
+                          Channels: {ws.usageSummary.usage.accounts ?? "—"}/{ws.usageSummary.limits.accounts ?? "—"}
                         </span>
                         <span className="rounded bg-slate-100 px-2 py-0.5">
-                          Storage: {ws.usageSummary.usage.storage_mb ?? "—"} MiB/{ws.usageSummary.limits.storage_mb ?? "∞"} MiB
+                          Storage: {ws.usageSummary.usage.storage_mb ?? "—"} MiB/{ws.usageSummary.limits.storage_mb ?? "—"} MiB
                           {ws.usageSummary.storageThreshold.usedPct !== null ? ` (${ws.usageSummary.storageThreshold.usedPct}%)` : ""}
                         </span>
                         <span className="rounded bg-slate-100 px-2 py-0.5">
-                          Posts: {ws.usageSummary.usage.publications ?? "—"}/{ws.usageSummary.limits.publications ?? "∞"}
+                          Posts: {ws.usageSummary.usage.publications ?? "—"}/{ws.usageSummary.limits.publications ?? "—"}
                         </span>
                         <span className="rounded bg-slate-100 px-2 py-0.5">
-                          AI: {ws.usageSummary.usage.ai_actions ?? "—"}/{ws.usageSummary.limits.ai_actions ?? "∞"}
+                          AI: {ws.usageSummary.usage.ai_actions ?? "—"}/{ws.usageSummary.limits.ai_actions ?? "—"}
                         </span>
                       </div>
                     )}
