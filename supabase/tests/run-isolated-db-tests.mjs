@@ -418,7 +418,22 @@ async function run() {
       'public.arstar_cleanup_stale_auth_and_discovery()',
       'public.arstar_reserve_storage(uuid,uuid,text,bigint,integer)',
       'public.arstar_release_storage_reservation(uuid)',
-      'public.arstar_brand_account_limit(uuid)'
+      'public.arstar_brand_account_limit(uuid)',
+      'public.arstar_reserve_publication_slots(uuid,uuid[],uuid,integer)',
+      'public.arstar_settle_publication_reservation(uuid,uuid,text)',
+      'public.arstar_acquire_media_delete_lock(uuid,uuid,uuid,text,integer)',
+      'public.arstar_release_media_lock(uuid)',
+      'public.arstar_admin_overview_stats()',
+      'public.arstar_admin_review_upgrade_tx(uuid,text,uuid,text,text,boolean,text,text,text)',
+      'public.arstar_admin_set_subscription_tx(uuid,text,uuid,text,text,text,integer,jsonb,text,text,text)',
+      'public.arstar_admin_grant_extension_tx(uuid,text,uuid,text,integer,integer,text,uuid,text,text,text,text)',
+      'public.arstar_admin_revoke_extension_tx(uuid,text,uuid,text,text,text)',
+      'public.arstar_admin_resolve_complaint_tx(uuid,text,uuid,text,text,text,text,text)',
+      'public.arstar_admin_manage_restriction_tx(uuid,text,text,uuid,text,uuid,text,text,text)',
+      'public.arstar_admin_set_platform_admin_tx(uuid,text,text,uuid,text,text,text,text)',
+      'public.arstar_admin_update_ticket_tx(uuid,text,uuid,text,text,uuid,boolean,text,boolean,text,boolean,text,text,text)',
+      'public.arstar_admin_reply_ticket_tx(uuid,text,uuid,text,boolean,text,text,text,text)',
+      'public.arstar_admin_upsert_storage_research_tx(uuid,text,text,integer,text,text,text,text)'
     ]) AS signatures(signature)
     WHERE to_regprocedure(signature) IS NOT NULL
   `);

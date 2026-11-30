@@ -1,9 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { listBrandKnowledge } from "@/lib/brand/brand-knowledge-service";
+import {
+  listBrandKnowledge,
+  listBrandKnowledgeVersionsForBrand,
+} from "@/lib/brand/brand-knowledge-service";
 import {
   createKnowledgeAction,
   deleteKnowledgeAction,
+  restoreKnowledgeVersionAction,
   reviewKnowledgeAction,
   updateKnowledgeAction,
 } from "./actions";
@@ -24,6 +28,7 @@ export default async function BrandKnowledgePage({
     if (error instanceof Error && error.message === "Brand not found.") notFound();
     throw error;
   }
+  const versionsByKnowledgeId = await listBrandKnowledgeVersionsForBrand(brandId).catch(() => new Map());
 
   const review = ["approved", "pending", "rejected"].includes(query.review ?? "") ? query.review : "all";
   const term = (typeof query.q === "string" ? query.q : "").trim().slice(0, 100).toLowerCase();
@@ -167,7 +172,13 @@ export default async function BrandKnowledgePage({
                   item.metadata && typeof item.metadata === "object" && !Array.isArray(item.metadata)
                     ? (item.metadata as Record<string, unknown>)
                     : {};
-                const version = typeof meta.version === "number" ? meta.version : 1;
+                const version =
+                  typeof (item as { version_no?: number }).version_no === "number"
+                    ? (item as { version_no: number }).version_no
+                    : typeof meta.version === "number"
+                      ? meta.version
+                      : 1;
+                const history = versionsByKnowledgeId.get(item.id) ?? [];
                 return (
                   <article key={item.id} className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-6 shadow-[0_18px_50px_rgba(0,0,0,.12)]">
                     <div className="flex flex-wrap items-start justify-between gap-4">
@@ -208,31 +219,54 @@ export default async function BrandKnowledgePage({
                           <option value="rejected">Rejected</option>
                         </select>
                         <textarea name="content" required defaultValue={item.content} rows={3} className="rounded border px-2 py-1.5" />
-                        <button type="submit" className="min-h-8 rounded bg-[#0F52BA] px-3 py-1.5 text-xs font-semibold text-white">
+                        <input name="changeReason" placeholder="Optional change reason" className="rounded border px-2 py-1.5" />
+                        <button type="submit" className="min-h-9 rounded bg-[#0F52BA] px-3 py-1.5 text-xs font-semibold text-white">
                           Save new version
                         </button>
                       </form>
+                      {history.length > 0 && (
+                        <div className="mt-3 space-y-2 border-t border-white/10 pt-2 text-xs">
+                          <p className="font-semibold text-white/70">Previous snapshots</p>
+                          {history.slice(0, 5).map((ver: {
+                            id: string;
+                            version_no: number;
+                            change_reason: string | null;
+                            created_at: string;
+                          }) => (
+                            <div key={ver.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-white/10 px-2 py-1.5">
+                              <span className="text-white/60">
+                                v{ver.version_no} · {ver.change_reason || "Snapshot"}
+                              </span>
+                              <form action={restoreKnowledgeVersionAction.bind(null, brandId, item.id, ver.id)}>
+                                <button type="submit" className="min-h-9 rounded border border-white/25 px-2.5 py-1 text-[11px] font-semibold text-white">
+                                  Restore v{ver.version_no}
+                                </button>
+                              </form>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </details>
                     <div className="mt-5 flex flex-wrap gap-2">
                       {item.review_status !== "approved" && (
                         <form action={reviewKnowledgeAction.bind(null, brandId, item.id, "approved")}>
-                          <button className="min-h-8 rounded-lg border border-white/[0.09] bg-white/[0.03] px-3 py-2 text-xs font-semibold text-white/55 transition hover:bg-white/[0.08] hover:text-white">
+                          <button className="min-h-9 rounded-lg border border-white/[0.09] bg-white/[0.03] px-3 py-2 text-xs font-semibold text-white/55 transition hover:bg-white/[0.08] hover:text-white">
                             Approve
                           </button>
                         </form>
                       )}
                       {item.review_status !== "pending" && (
                         <form action={reviewKnowledgeAction.bind(null, brandId, item.id, "pending")}>
-                          <button className="min-h-8 rounded-lg border px-3 py-2 text-xs font-semibold">Mark pending</button>
+                          <button className="min-h-9 rounded-lg border px-3 py-2 text-xs font-semibold">Mark pending</button>
                         </form>
                       )}
                       {item.review_status !== "rejected" && (
                         <form action={reviewKnowledgeAction.bind(null, brandId, item.id, "rejected")}>
-                          <button className="min-h-8 rounded-lg border px-3 py-2 text-xs font-semibold">Reject</button>
+                          <button className="min-h-9 rounded-lg border px-3 py-2 text-xs font-semibold">Reject</button>
                         </form>
                       )}
                       <form action={deleteKnowledgeAction.bind(null, brandId, item.id)}>
-                        <button className="min-h-8 rounded-lg border border-red-400/30 px-3 py-2 text-xs font-semibold text-red-200">
+                        <button className="min-h-9 rounded-lg border border-red-400/30 px-3 py-2 text-xs font-semibold text-red-200">
                           Delete
                         </button>
                       </form>

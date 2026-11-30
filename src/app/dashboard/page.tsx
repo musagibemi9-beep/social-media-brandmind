@@ -43,7 +43,7 @@ export default async function DashboardPage(){
  const todayKampala=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Kampala"}).format(now);
  const zero={count:0,error:null};
  const empty={data:[],error:null};
- const [accountsResult,draftsResult,upcomingResult,draftTotal,queuedTotal,weeklyTotal,uncertainResult,failedResult,overdueResult,followupsDueResult,knowledgePendingResult,openOpsResult,dismissedSuccessResult,openLeadsNoOutcomeResult]=ids.length?await Promise.all([
+ const [accountsResult,draftsResult,upcomingResult,draftTotal,queuedTotal,weeklyTotal,uncertainResult,failedResult,overdueResult,followupsDueResult,knowledgePendingResult,openOpsResult,dismissedSuccessResult,openLeadsNoOutcomeResult,userPrefsResult]=ids.length?await Promise.all([
   supabase.from("social_accounts").select("id,brand_id,platform,account_name,username,status,token_expires_at,analytics_status,metadata").in("brand_id",ids),
   supabase.from("content_items").select("id,brand_id,title,caption,media_urls,status,updated_at").in("brand_id",ids).eq("status","draft").order("updated_at",{ascending:false}).limit(2),
   supabase.from("content_targets").select("id,content_id,social_account_id,scheduled_at,content_items!inner(brand_id,title)").in("content_items.brand_id",ids).eq("status","queued").gte("scheduled_at",iso).order("scheduled_at",{ascending:true}).limit(3),
@@ -58,7 +58,8 @@ export default async function DashboardPage(){
   countOpenOperationalEvents(ids),
   activeWorkspace?supabase.from("arstar_customer_success_events").select("target_key").eq("workspace_id",activeWorkspace.id).eq("event_type","recommendation_dismissed"):Promise.resolve({data:[],error:null}),
   supabase.from("brandmind_crm_leads").select("id",{count:"exact",head:true}).in("brand_id",ids).is("outcome_type",null).not("stage","in","(won,lost)"),
- ]):[empty,empty,empty,zero,zero,zero,zero,zero,zero,zero,zero,zero,empty,zero] as const;
+  supabase.from("arstar_user_preferences").select("cse_opt_out,dismissed_rec_keys").eq("user_id",session.user.id).maybeSingle(),
+ ]):[empty,empty,empty,zero,zero,zero,zero,zero,zero,zero,zero,zero,empty,zero,{data:null,error:null}] as const;
  const accounts=accountsResult.data??[],activeAccounts=accounts.filter(a=>a.metadata?.brandmindArchived!==true),connected=activeAccounts.filter(a=>a.status==="connected");
  const accountsAttention=accountsResult.error?null:activeAccounts.filter(a=>{
   if(a.status!=="connected")return true;
@@ -119,10 +120,12 @@ export default async function DashboardPage(){
   });
  }
 
- const dismissedKeys=(dismissedSuccessResult.data??[]).map(r=>String(r.target_key));
+ const cseOptOut=Boolean(userPrefsResult?.data?.cse_opt_out);
+ const prefDismissed=Array.isArray(userPrefsResult?.data?.dismissed_rec_keys)?userPrefsResult.data.dismissed_rec_keys:[];
+ const dismissedKeys=[...new Set([...(dismissedSuccessResult.data??[]).map(r=>String(r.target_key)),...prefDismissed])];
  const leadsWithoutOutcome=countValue(openLeadsNoOutcomeResult)??0;
  const aiPct=usageSummary&&usageSummary.usage.ai_actions!==null&&usageSummary.limits.ai_actions!==null&&usageSummary.limits.ai_actions>0?Math.round((usageSummary.usage.ai_actions/usageSummary.limits.ai_actions)*100):null;
- const successRecs=generateCustomerSuccessRecommendations({
+ const successRecs=cseOptOut?[]:generateCustomerSuccessRecommendations({
   brandCount:brands.length,
   connectedAccounts:connected.length,
   draftCount:drafts??0,

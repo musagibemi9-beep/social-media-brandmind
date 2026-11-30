@@ -7,7 +7,10 @@ import { validatePublishingAccountGuard } from "@/lib/publishing/publishing-targ
 import { reconcileContentPublishingState } from "@/lib/publishing/reconcile-content-state";
 import { isUncertainPublishFailure, UNCONFIRMED_PUBLISHING_MESSAGE } from "@/lib/publishing/uncertain-publish";
 import { DEFAULT_PUBLISH_BUDGET_MS, hasPublishHeadroom } from "@/lib/publishing/execution-budget";
-import { checkWorkspacePublicationAllowance } from "@/lib/billing/entitlements";
+import {
+  reserveWorkspacePublicationQuota,
+  settleWorkspacePublicationQuota,
+} from "@/lib/billing/entitlements";
 
 export const maxDuration = 60;
 
@@ -47,6 +50,10 @@ async function processScheduledPosts(request: Request) {
       if (!hasPublishHeadroom(startedAtMs)) break;
       const { data: claimed } = await supabase.from("content_targets").update({ status: "publishing", attempt_count: (target.attempt_count ?? 0) + 1, updated_at: now }).eq("id", target.id).eq("status", "queued").select("id").maybeSingle();
       if (!claimed) continue;
+      let pubWorkspaceId: string | null = null;
+      const pubRequestKey = crypto.randomUUID();
+      let pubReserved = false;
+      let pubSettlementState: "committed" | "released" = "released";
       try {
         const { error: attemptError } = await supabase.from("publishing_attempts").insert({
           content_target_id: target.id, status: "started",
@@ -58,6 +65,7 @@ async function processScheduledPosts(request: Request) {
         const joinedBrand = Array.isArray(content.brands) ? content.brands[0] : content.brands;
         const brandStatus = joinedBrand && typeof joinedBrand === "object" ? (joinedBrand as { status?: string | null }).status ?? null : null;
         const workspaceId = joinedBrand && typeof joinedBrand === "object" ? (joinedBrand as { workspace_id?: string | null }).workspace_id ?? null : null;
+        pubWorkspaceId = workspaceId;
         // Recheck authorization at execution time. An account or brand may have been
         // disconnected or archived after the destination was originally queued.
         const guard = validatePublishingAccountGuard({
@@ -71,15 +79,22 @@ async function processScheduledPosts(request: Request) {
         if (!workspaceId) {
           throw new SocialPublishError("Workspace publication allowance could not be verified.", 503, { code: "PUBLICATION_QUOTA_UNAVAILABLE" });
         }
-        const publicationAllowance = await checkWorkspacePublicationAllowance(workspaceId, 1);
-        if (!publicationAllowance.ok) {
-          throw new SocialPublishError(publicationAllowance.message, publicationAllowance.status, { code: publicationAllowance.code });
+        const publicationReservation = await reserveWorkspacePublicationQuota({
+          workspaceId,
+          targetIds: [target.id],
+          requestKey: pubRequestKey,
+          ttlSeconds: 180,
+        });
+        if (!publicationReservation.ok) {
+          throw new SocialPublishError(publicationReservation.message, publicationReservation.status, { code: publicationReservation.code });
         }
+        pubReserved = true;
         const result = await publishToSocialAccount(
           account,
           { title: content.title, caption: content.caption, media_urls: Array.isArray(content.media_urls) ? content.media_urls.filter((value): value is string => typeof value === "string") : [] },
           { deadlineMs },
         );
+        pubSettlementState = "committed";
         const publishedAt = new Date().toISOString();
         let { error: targetWriteError } = await supabase.from("content_targets")
           .update({ status: "published", published_at: publishedAt, provider_post_id: result.providerPostId, last_error: null, updated_at: publishedAt })
@@ -100,6 +115,9 @@ async function processScheduledPosts(request: Request) {
         results.push({ id: target.id, status: "published" });
       } catch (publishError) {
         const uncertain = isUncertainPublishFailure(publishError);
+        if (uncertain) {
+          pubSettlementState = "committed";
+        }
         const message = uncertain ? UNCONFIRMED_PUBLISHING_MESSAGE
           : publishError instanceof Error ? publishError.message : "Publishing failed.";
         const providerResponse = publishError instanceof SocialPublishError ? publishError.providerResponse : null;
@@ -141,6 +159,13 @@ async function processScheduledPosts(request: Request) {
         });
         results.push({ id: target.id, status: uncertain ? "uncertain" : "failed", error: message });
       } finally {
+        if (pubReserved && pubWorkspaceId) {
+          await settleWorkspacePublicationQuota({
+            workspaceId: pubWorkspaceId,
+            requestKey: pubRequestKey,
+            state: pubSettlementState,
+          });
+        }
         // Reconciliation failures must never reclassify a provider success as a
         // failed social post, or cause the worker to blindly republish it.
         try {

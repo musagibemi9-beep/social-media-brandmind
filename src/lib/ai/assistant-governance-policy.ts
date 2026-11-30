@@ -2,6 +2,8 @@ export const ASSISTANT_EXTERNAL_PUBLISH_TOOLS = new Set([
   "brandmind_publish_now",
   "brandmind_schedule_content",
   "brandmind_retry_publishing",
+  "publish_post",
+  "schedule_post",
 ]);
 
 export type AssistantRiskLevel = "read" | "write" | "external_publish";
@@ -18,22 +20,28 @@ export function evaluateAssistantApprovalBoundary(
   toolName: string,
   requiredScope: string,
 ): AssistantApprovalBoundary {
-  if (ASSISTANT_EXTERNAL_PUBLISH_TOOLS.has(toolName) || requiredScope === "brandmind:publish" || requiredScope === "brandmind:schedule") {
+  if (
+    ASSISTANT_EXTERNAL_PUBLISH_TOOLS.has(toolName) ||
+    requiredScope === "brandmind:publish" ||
+    requiredScope === "brandmind:schedule" ||
+    requiredScope.includes("publish") ||
+    requiredScope.includes("schedule")
+  ) {
     return {
       toolName,
       requiredScope,
       riskLevel: "external_publish",
       requiresExplicitUserApproval: true,
-      reason: "Publishes, schedules, or retries external social provider requests; requires explicit user confirmation and idempotency.",
+      reason: "Publishes, schedules, or retries external social provider requests; requires explicit user confirmation, owner/admin approval, MFA AAL2, and quota verification.",
     };
   }
-  if (requiredScope !== "brandmind:read") {
+  if (requiredScope !== "brandmind:read" && requiredScope !== "read") {
     return {
       toolName,
       requiredScope,
       riskLevel: "write",
       requiresExplicitUserApproval: true,
-      reason: "Modifies workspace drafts, plans, brand profile, or knowledge.",
+      reason: "Modifies workspace drafts, plans, brand profile, or knowledge; requires explicit user approval before execution.",
     };
   }
   return {
@@ -78,4 +86,30 @@ export function buildMcpRunAuditRow(input: AssistantRunRecordInput) {
     started_at: now,
     completed_at: now,
   };
+}
+
+export type AssistantAuthorizationChecks = {
+  allowed: boolean;
+  membership: { ok: boolean; role: string | null; reason?: string };
+  brandOwnership: { ok: boolean; brandId: string | null; brandName: string | null; reason?: string };
+  rolePermission: { ok: boolean; reason?: string };
+  workspaceRestrictions: { ok: boolean; active: string[] };
+  entitlement: { ok: boolean; feature: string | null; reason?: string };
+  quota: { ok: boolean; metric: string | null; reason?: string };
+};
+
+export function evaluateWorkspaceRolePermission(input: {
+  role: string | null;
+  riskLevel: AssistantRiskLevel;
+}): { ok: boolean; reason?: string } {
+  if (!input.role) {
+    return { ok: false, reason: "Workspace membership could not be confirmed." };
+  }
+  if (input.riskLevel === "external_publish" && input.role !== "owner" && input.role !== "admin") {
+    return {
+      ok: false,
+      reason: `Workspace role '${input.role}' cannot authorize or run external publish/schedule actions (owner or admin required).`,
+    };
+  }
+  return { ok: true };
 }

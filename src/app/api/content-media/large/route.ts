@@ -4,6 +4,7 @@ import {createAdminClient} from "@/lib/supabase/admin";
 import {sniffMediaSignature} from "@/lib/media/media-readiness";
 import {readImageDimensions} from "@/lib/media/image-dimensions";
 import {saveOrReuseBrandMediaAsset} from "@/lib/media/asset-registry";
+import {recordStorageTransferEvent} from "@/lib/media/storage-telemetry";
 import {checkWorkspaceStorageAllowance,StorageQuotaError} from "@/lib/billing/workspace-usage";
 
 export const runtime="nodejs";
@@ -87,6 +88,16 @@ export async function POST(request:Request){
      source:"content-media-large",
      workspaceId:brand.workspace_id,
      stagedBytesToExclude:file.size,
+    });
+    await recordStorageTransferEvent({
+     admin,
+     workspaceId:brand.workspace_id,
+     brandId,
+     assetId:saved.assetId,
+     operation:"upload",
+     bytesTransferred:saved.deduplicated?0:file.size,
+     cacheStatus:saved.deduplicated?"hit":"origin",
+     deliveryChannel:"staging",
     });
    }catch(err){
     if(err instanceof StorageQuotaError)return fail(err.message,err.status);

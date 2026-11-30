@@ -7,7 +7,6 @@ import {
   filterActiveExtensions,
   resolveEffectivePlanKey,
   computeEffectiveLimit,
-  computeEffectiveFeatureFlags,
   type ExtensionGrantRecord,
   type PlanKey,
   type PlanRecord,
@@ -79,7 +78,13 @@ export function evaluateStorageThresholds(usedBytes: number | null, limitMb: num
 
 export type EntitlementCheckResult =
   | { allowed: true; planKey: PlanKey; reason: "free_core" | "plan_included" | "active_extension" | "legacy" }
-  | { allowed: false; status: 403; code: "ENTITLEMENT_REQUIRED"; planKey: PlanKey; message: string };
+  | {
+      allowed: false;
+      status: 403 | 503;
+      code: "ENTITLEMENT_REQUIRED" | "ENTITLEMENT_VERIFICATION_UNAVAILABLE";
+      planKey: PlanKey;
+      message: string;
+    };
 
 export async function requireWorkspaceFeatureEntitlement(input: {
   workspaceId: string;
@@ -92,69 +97,43 @@ export async function requireWorkspaceFeatureEntitlement(input: {
 
   try {
     const admin = createAdminClient();
-    const { data: rpcAllowed, error: rpcError } = await admin.rpc("arstar_entitlement", {
-      p_workspace_id: input.workspaceId,
-      p_feature: input.feature,
-    });
-
-    const [subRes, plansRes, extRes, customRes] = await Promise.all([
+    const [{ data: rpcAllowed, error: rpcError }, subRes] = await Promise.all([
+      admin.rpc("arstar_entitlement", {
+        p_workspace_id: input.workspaceId,
+        p_feature: input.feature,
+      }),
       admin
         .from("brandmind_workspace_subscriptions")
         .select("plan_key,payment_status,trial_ends_at,grace_ends_at")
         .eq("workspace_id", input.workspaceId)
         .maybeSingle(),
-      admin.from("arstar_plans").select("*"),
-      admin
-        .from("arstar_extension_grants")
-        .select("id,extension_key,units,starts_at,expires_at,revoked_at,scope_type,target_brand_id")
-        .eq("workspace_id", input.workspaceId),
-      admin
-        .from("arstar_workspace_custom_policies")
-        .select("*")
-        .eq("workspace_id", input.workspaceId)
-        .maybeSingle(),
     ]);
 
-    const resolved = resolveEffectivePlanKey({
-      planKey: subRes.data?.plan_key ?? "free",
-      paymentStatus: subRes.data?.payment_status ?? "free",
-      trialEndsAt: subRes.data?.trial_ends_at ?? null,
-      graceEndsAt: subRes.data?.grace_ends_at ?? null,
-    });
+    const resolved = subRes.error
+      ? { key: "free" as PlanKey, isPaidActive: false }
+      : resolveEffectivePlanKey({
+          planKey: subRes.data?.plan_key ?? "free",
+          paymentStatus: subRes.data?.payment_status ?? "free",
+          trialEndsAt: subRes.data?.trial_ends_at ?? null,
+          graceEndsAt: subRes.data?.grace_ends_at ?? null,
+        });
 
-    if (!rpcError && rpcAllowed === true) {
+    if (rpcError) {
+      // Production always fails closed when authoritative DB entitlement RPC is unavailable.
+      return {
+        allowed: false,
+        status: 503,
+        code: "ENTITLEMENT_VERIFICATION_UNAVAILABLE",
+        planKey: resolved.key,
+        message: `${input.customLabel ?? input.feature} entitlement verification is temporarily unavailable. Action blocked safely.`,
+      };
+    }
+
+    if (rpcAllowed === true) {
       return {
         allowed: true,
         planKey: resolved.key,
         reason: resolved.key === "legacy" ? "legacy" : "plan_included",
-      };
-    }
-
-    if (!rpcError && rpcAllowed === false) {
-      return {
-        allowed: false,
-        status: 403,
-        code: "ENTITLEMENT_REQUIRED",
-        planKey: resolved.key,
-        message: `${input.customLabel ?? input.feature} requires an active entitlement or approved extension grant on this workspace.`,
-      };
-    }
-
-    // Fallback when DB RPC signature is unavailable in isolated/local mode.
-    const planRecord = ((plansRes.data ?? []) as PlanRecord[]).find((p) => p.key === resolved.key) ?? DEFAULT_FREE_PLAN;
-    const mergedFlags = {
-      ...(planRecord.feature_flags ?? {}),
-      ...(resolved.key === "custom" && customRes.data?.feature_flags
-        ? (customRes.data.feature_flags as Record<string, boolean>)
-        : {}),
-    };
-    const activeExt = filterActiveExtensions((extRes.data ?? []) as ExtensionGrantRecord[]);
-    const effectiveFlags = computeEffectiveFeatureFlags(mergedFlags, activeExt);
-    if (effectiveFlags[input.feature] === true || resolved.key === "legacy") {
-      return {
-        allowed: true,
-        planKey: resolved.key,
-        reason: resolved.key === "legacy" ? "legacy" : activeExt.length ? "active_extension" : "plan_included",
       };
     }
 
@@ -168,10 +147,10 @@ export async function requireWorkspaceFeatureEntitlement(input: {
   } catch {
     return {
       allowed: false,
-      status: 403,
-      code: "ENTITLEMENT_REQUIRED",
+      status: 503,
+      code: "ENTITLEMENT_VERIFICATION_UNAVAILABLE",
       planKey: "free",
-      message: `${input.customLabel ?? input.feature} could not be verified for this workspace.`,
+      message: `${input.customLabel ?? input.feature} entitlement verification is temporarily unavailable.`,
     };
   }
 }
@@ -266,16 +245,11 @@ export async function checkBrandSocialSlotCapacity(input: {
   const sharedUnits = activeShared.reduce((s, g) => s + g.units, 0);
 
   if (sharedUnits > 0) {
-    const [poolRes, subRes, wsBrandsRes] = await Promise.all([
+    const [poolRes, wsBrandsRes] = await Promise.all([
       admin.rpc("arstar_plan_limit", {
         p_workspace_id: input.workspaceId,
         p_metric: "accounts",
       }),
-      admin
-        .from("brandmind_workspace_subscriptions")
-        .select("plan_key,payment_status,trial_ends_at,grace_ends_at")
-        .eq("workspace_id", input.workspaceId)
-        .maybeSingle(),
       admin
         .from("brands")
         .select("id")
@@ -283,7 +257,7 @@ export async function checkBrandSocialSlotCapacity(input: {
         .neq("status", "archived"),
     ]);
 
-    if (poolRes.error || subRes.error || wsBrandsRes.error) {
+    if (poolRes.error || wsBrandsRes.error) {
       return {
         allowed: false,
         used,
@@ -315,21 +289,16 @@ export async function checkBrandSocialSlotCapacity(input: {
       return m?.brandmindArchived !== true;
     }).length;
 
-    const resolved = resolveEffectivePlanKey({
-      planKey: subRes.data?.plan_key ?? "free",
-      paymentStatus: subRes.data?.payment_status ?? "free",
-      trialEndsAt: subRes.data?.trial_ends_at ?? null,
-      graceEndsAt: subRes.data?.grace_ends_at ?? null,
-    });
-
-    const rawPool = poolRes.data as number | null;
-    // Match DB trigger brandmind_guard_social_account_slots: Pro baseline pool is 15 + sharedUnits.
-    const effectivePool =
-      rawPool === null
-        ? null
-        : resolved.key === "pro"
-          ? Math.max(rawPool, 15 + sharedUnits)
-          : rawPool;
+    const effectivePool = poolRes.data === null ? null : Number(poolRes.data);
+    if (effectivePool !== null && (!Number.isFinite(effectivePool) || effectivePool < 0)) {
+      return {
+        allowed: false,
+        used,
+        limit: brandLimit,
+        sharedPoolAvailable: false,
+        message: "Social account pool verification returned an invalid limit.",
+      };
+    }
 
     if (effectivePool === null || wsActiveCount < effectivePool) {
       return { allowed: true, used, limit: brandLimit, sharedPoolAvailable: true };
@@ -363,10 +332,11 @@ export async function checkWorkspacePublicationAllowance(
   try {
     const admin = createAdminClient();
     const now = new Date();
+    const nowIso = now.toISOString();
     const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
     const monthEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString();
 
-    const [limitRes, usageRes] = await Promise.all([
+    const [limitRes, usageRes, reservedRes] = await Promise.all([
       admin.rpc("arstar_plan_limit", { p_workspace_id: workspaceId, p_metric: "publications" }),
       admin
         .from("arstar_publication_usage")
@@ -374,6 +344,12 @@ export async function checkWorkspacePublicationAllowance(
         .eq("workspace_id", workspaceId)
         .gte("published_at", monthStart)
         .lt("published_at", monthEnd),
+      admin
+        .from("arstar_publication_reservations")
+        .select("units")
+        .eq("workspace_id", workspaceId)
+        .eq("state", "reserved")
+        .gt("expires_at", nowIso),
     ]);
 
     if (limitRes.error || usageRes.error) {
@@ -388,7 +364,23 @@ export async function checkWorkspacePublicationAllowance(
       };
     }
 
-    const used = usageRes.count ?? 0;
+    if (reservedRes.error && reservedRes.error.code !== "42P01" && reservedRes.error.code !== "PGRST205") {
+      return {
+        ok: false,
+        status: 503,
+        reason: "unavailable",
+        code: "PUBLICATION_QUOTA_UNAVAILABLE",
+        used: null,
+        limit: null,
+        message: "Active publication reservation verification is temporarily unavailable. No post was sent.",
+      };
+    }
+
+    const reservedUnits = (reservedRes.data ?? []).reduce(
+      (sum, row) => sum + (typeof row.units === "number" && row.units > 0 ? row.units : 0),
+      0,
+    );
+    const used = (usageRes.count ?? 0) + reservedUnits;
     const limit = limitRes.data === null ? null : Number(limitRes.data);
     if (limit !== null && (!Number.isFinite(limit) || limit < 0)) {
       return {
@@ -434,6 +426,96 @@ export async function checkWorkspacePublicationAllowance(
       limit: null,
       message: "Monthly publication allowance verification is temporarily unavailable. No post was sent.",
     };
+  }
+}
+
+export async function reserveWorkspacePublicationQuota(input: {
+  workspaceId: string;
+  targetIds: string[];
+  requestKey: string;
+  ttlSeconds?: number;
+}): Promise<
+  | { ok: true; reservationId: string | null; idempotent: boolean }
+  | {
+      ok: false;
+      status: 429 | 503;
+      code: "PUBLICATION_LIMIT_REACHED" | "PUBLICATION_QUOTA_UNAVAILABLE";
+      message: string;
+    }
+> {
+  if (!input.workspaceId || !input.targetIds.length || !input.requestKey) {
+    return {
+      ok: false,
+      status: 503,
+      code: "PUBLICATION_QUOTA_UNAVAILABLE",
+      message: "Invalid publication reservation parameters.",
+    };
+  }
+  try {
+    const admin = createAdminClient();
+    const { data, error } = await admin.rpc("arstar_reserve_publication_slots", {
+      p_workspace_id: input.workspaceId,
+      p_target_ids: input.targetIds,
+      p_request_key: input.requestKey,
+      p_ttl_seconds: input.ttlSeconds ?? 300,
+    });
+    if (error) {
+      if (error.code === "P0001" || /PUBLICATION_LIMIT_REACHED/i.test(error.message ?? "")) {
+        return {
+          ok: false,
+          status: 429,
+          code: "PUBLICATION_LIMIT_REACHED",
+          message:
+            error.message ||
+            "Monthly publication allowance reached for this workspace. Existing posts remain safe; add capacity or upgrade to publish more.",
+        };
+      }
+      return {
+        ok: false,
+        status: 503,
+        code: "PUBLICATION_QUOTA_UNAVAILABLE",
+        message: "Authoritative publication reservation is temporarily unavailable. No post was sent.",
+      };
+    }
+    const obj = data && typeof data === "object" && !Array.isArray(data) ? (data as Record<string, unknown>) : {};
+    if (obj.reserved !== true) {
+      return {
+        ok: false,
+        status: 429,
+        code: "PUBLICATION_LIMIT_REACHED",
+        message: "Monthly publication allowance reached for this workspace.",
+      };
+    }
+    return {
+      ok: true,
+      reservationId: typeof obj.reservationId === "string" ? obj.reservationId : null,
+      idempotent: obj.idempotent === true,
+    };
+  } catch {
+    return {
+      ok: false,
+      status: 503,
+      code: "PUBLICATION_QUOTA_UNAVAILABLE",
+      message: "Authoritative publication reservation is temporarily unavailable. No post was sent.",
+    };
+  }
+}
+
+export async function settleWorkspacePublicationQuota(input: {
+  workspaceId: string;
+  requestKey: string;
+  state: "committed" | "released";
+}): Promise<void> {
+  if (!input.workspaceId || !input.requestKey) return;
+  try {
+    const admin = createAdminClient();
+    await admin.rpc("arstar_settle_publication_reservation", {
+      p_workspace_id: input.workspaceId,
+      p_request_key: input.requestKey,
+      p_state: input.state,
+    });
+  } catch {
+    // TTL expiration in Postgres safely frees uncommitted reservations on unexpected crashes.
   }
 }
 
@@ -497,6 +579,15 @@ export async function checkWorkspaceBrandCreationCapacity(workspaceId: string): 
     admin.from("arstar_workspace_custom_policies").select("brand_limit").eq("workspace_id", workspaceId).maybeSingle(),
     admin.from("brands").select("id").eq("workspace_id", workspaceId).neq("status", "archived"),
   ]);
+
+  if (subRes.error || plansRes.error || extRes.error || customRes.error || brandsRes.error) {
+    return {
+      allowed: false,
+      used: 0,
+      limit: null,
+      message: "Workspace brand capacity verification is temporarily unavailable. Existing brands remain safe.",
+    };
+  }
 
   const resolved = resolveEffectivePlanKey({
     planKey: subRes.data?.plan_key ?? "free",

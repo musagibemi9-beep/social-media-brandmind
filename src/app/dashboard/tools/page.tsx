@@ -19,7 +19,7 @@ const CATEGORIES: readonly ("All" | ToolCategory)[] = [
   "Connect & configure",
 ];
 
-function loadPrefs(): UserToolPreferences {
+function loadLocalPrefs(): UserToolPreferences {
   if (typeof window === "undefined") return DEFAULT_TOOL_PREFERENCES;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -41,12 +41,45 @@ export default function ToolsPage() {
   const [showHidden, setShowHidden] = useState(false);
   const [customizeMode, setCustomizeMode] = useState(false);
   const [prefs, setPrefs] = useState<UserToolPreferences>(DEFAULT_TOOL_PREFERENCES);
+  const [syncState, setSyncState] = useState<"idle" | "synced" | "saving">("idle");
 
   useEffect(() => {
     let active = true;
+    const local = loadLocalPrefs();
     queueMicrotask(() => {
-      if (active) setPrefs(loadPrefs());
+      if (active) setPrefs(local);
     });
+    void fetch("/api/preferences", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data?.preferences) return;
+        const p = data.preferences as {
+          pinnedToolIds?: string[];
+          hiddenToolIds?: string[];
+          toolOrderIds?: string[];
+        };
+        const serverPrefs: UserToolPreferences = {
+          pinnedIds: Array.isArray(p.pinnedToolIds) ? p.pinnedToolIds : local.pinnedIds,
+          hiddenIds: Array.isArray(p.hiddenToolIds) ? p.hiddenToolIds : local.hiddenIds,
+          orderIds: Array.isArray(p.toolOrderIds) ? p.toolOrderIds : local.orderIds,
+        };
+        if (
+          serverPrefs.pinnedIds.length > 0 ||
+          serverPrefs.hiddenIds.length > 0 ||
+          serverPrefs.orderIds.length > 0
+        ) {
+          setPrefs(serverPrefs);
+          try {
+            window.localStorage.setItem(STORAGE_KEY, JSON.stringify(serverPrefs));
+          } catch {
+            // Ignore storage write quota errors
+          }
+          setSyncState("synced");
+        }
+      })
+      .catch(() => {
+        // Offline/localStorage fallback preserved
+      });
     return () => {
       active = false;
     };
@@ -59,6 +92,22 @@ export default function ToolsPage() {
     } catch {
       // Ignore storage write quota errors
     }
+    setSyncState("saving");
+    void fetch("/api/preferences", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        pinnedToolIds: next.pinnedIds,
+        hiddenToolIds: next.hiddenIds,
+        toolOrderIds: next.orderIds,
+      }),
+    })
+      .then((res) => {
+        if (res.ok) setSyncState("synced");
+      })
+      .catch(() => {
+        setSyncState("idle");
+      });
   }
 
   function togglePin(id: string) {
@@ -98,7 +147,10 @@ export default function ToolsPage() {
       <header className="ar-flow-heading">
         <div>
           <h1>All tools</h1>
-          <p>Search, pin, hide, or rearrange tools while keeping everything accessible.</p>
+          <p>
+            Search, pin, hide, or rearrange tools.{" "}
+            {syncState === "synced" ? "Synced across sessions." : ""}
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <label>
@@ -114,16 +166,18 @@ export default function ToolsPage() {
           <button
             type="button"
             onClick={() => setCustomizeMode((v) => !v)}
-            className="min-h-9 rounded-lg border border-[#0F52BA] px-3 py-1.5 text-xs font-semibold text-[#0F52BA]"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#0F52BA] px-3 py-1.5 text-xs font-semibold text-[#0F52BA]"
           >
+            <AppIcon name="sliders-horizontal" size={14} />
             {customizeMode ? "Done customizing" : "Customize tools"}
           </button>
           {prefs.hiddenIds.length > 0 && (
             <button
               type="button"
               onClick={() => setShowHidden((v) => !v)}
-              className="min-h-9 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700"
             >
+              <AppIcon name="eye" size={14} />
               {showHidden ? "Hide hidden" : `Show hidden (${prefs.hiddenIds.length})`}
             </button>
           )}
@@ -131,8 +185,9 @@ export default function ToolsPage() {
             <button
               type="button"
               onClick={() => updatePrefs(DEFAULT_TOOL_PREFERENCES)}
-              className="min-h-9 rounded-lg border border-[#D4A63A] px-3 py-1.5 text-xs font-semibold text-slate-900"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#D4A63A] px-3 py-1.5 text-xs font-semibold text-slate-900"
             >
+              <AppIcon name="refresh-cw" size={14} />
               Restore defaults
             </button>
           )}
@@ -147,7 +202,7 @@ export default function ToolsPage() {
             role="tab"
             aria-selected={category === cat}
             onClick={() => setCategory(cat)}
-            className={`min-h-8 rounded-full border px-3 py-1 text-xs font-medium ${
+            className={`inline-flex min-h-9 items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium ${
               category === cat
                 ? "border-[#0F52BA] bg-[#0F52BA] text-white"
                 : "border-slate-300 bg-white text-slate-700"
@@ -189,30 +244,30 @@ export default function ToolsPage() {
                 <button
                   type="button"
                   onClick={() => togglePin(tool.id)}
-                  className="min-h-8 rounded border border-slate-300 px-2 text-[11px] font-medium"
+                  className="inline-flex min-h-9 items-center gap-1 rounded border border-slate-300 px-2.5 text-[11px] font-medium"
                 >
-                  {tool.pinned ? "Unpin" : "Pin"}
+                  <AppIcon name="pin" size={12} /> {tool.pinned ? "Unpin" : "Pin"}
                 </button>
                 <button
                   type="button"
                   onClick={() => toggleHide(tool.id)}
-                  className="min-h-8 rounded border border-slate-300 px-2 text-[11px] font-medium"
+                  className="inline-flex min-h-9 items-center gap-1 rounded border border-slate-300 px-2.5 text-[11px] font-medium"
                 >
-                  {tool.hidden ? "Unhide" : "Hide"}
+                  <AppIcon name="eye-off" size={12} /> {tool.hidden ? "Unhide" : "Hide"}
                 </button>
                 <button
                   type="button"
                   onClick={() => moveTool(tool.id, -1)}
-                  className="min-h-8 rounded border border-slate-300 px-2 text-[11px] font-medium"
+                  className="inline-flex min-h-9 items-center gap-1 rounded border border-slate-300 px-2.5 text-[11px] font-medium"
                 >
-                  Move up
+                  <AppIcon name="arrow-up" size={12} /> Up
                 </button>
                 <button
                   type="button"
                   onClick={() => moveTool(tool.id, 1)}
-                  className="min-h-8 rounded border border-slate-300 px-2 text-[11px] font-medium"
+                  className="inline-flex min-h-9 items-center gap-1 rounded border border-slate-300 px-2.5 text-[11px] font-medium"
                 >
-                  Move down
+                  <AppIcon name="arrow-down" size={12} /> Down
                 </button>
               </div>
             )}
@@ -233,7 +288,7 @@ export default function ToolsPage() {
               setCategory("All");
             }}
           >
-            Clear search
+            <AppIcon name="x" size={14} /> Clear search
           </button>
         </div>
       )}

@@ -40,7 +40,108 @@ export type UsageMetricKey =
   | "reports"
   | "campaigns";
 
-const ACTIVE_PAYMENT_STATUSES = new Set(["active", "grandfathered"]);
+const PAID_ACTIVE_STATUSES = new Set(["active"]);
+const GRANTED_ACCESS_STATUSES = new Set(["admin_granted", "grandfathered"]);
+
+export type SubscriptionAccessClassification = {
+  accessSource: "verified_payment" | "admin_grant" | "trial" | "legacy_grandfather" | "free_default";
+  isVerifiedPaid: boolean;
+  accessActive: boolean;
+  displayBadge: string;
+  detailLabel: string;
+};
+
+export function classifySubscriptionAccess(input: {
+  planKey?: string | null;
+  paymentStatus?: string | null;
+  accessGrantSource?: string | null;
+  providerSubscriptionId?: string | null;
+  paymentVerifiedAt?: string | null;
+  trialEndsAt?: string | null;
+  graceEndsAt?: string | null;
+  nowMs?: number;
+}): SubscriptionAccessClassification {
+  const key = input.planKey ?? "free";
+  const status = input.paymentStatus ?? "free";
+  const now = input.nowMs ?? Date.now();
+  const trialEnds = input.trialEndsAt ? Date.parse(input.trialEndsAt) : NaN;
+  const graceEnds = input.graceEndsAt ? Date.parse(input.graceEndsAt) : NaN;
+
+  if (key === "legacy" || status === "grandfathered" || input.accessGrantSource === "legacy_grandfather") {
+    return {
+      accessSource: "legacy_grandfather",
+      isVerifiedPaid: false,
+      accessActive: true,
+      displayBadge: "Legacy grant (not billed)",
+      detailLabel: "Grandfathered workspace capacity; no active payment subscription.",
+    };
+  }
+
+  if (status === "trialing") {
+    const active = Number.isNaN(trialEnds) || trialEnds > now;
+    return {
+      accessSource: "trial",
+      isVerifiedPaid: false,
+      accessActive: active,
+      displayBadge: active ? "Trial access (unpaid)" : "Trial expired",
+      detailLabel: active
+        ? "Time-limited evaluation trial — not a paid subscription."
+        : "Evaluation trial ended; workspace reverted to Free baseline.",
+    };
+  }
+
+  if (status === "admin_granted" || input.accessGrantSource === "admin_grant" || input.accessGrantSource === "reseller_manual") {
+    return {
+      accessSource: "admin_grant",
+      isVerifiedPaid: false,
+      accessActive: true,
+      displayBadge: "Admin grant (not paid)",
+      detailLabel: "Operator-granted access for approved testing or support — no verified payment taken.",
+    };
+  }
+
+  if (status === "active") {
+    const hasProviderProof =
+      Boolean(input.providerSubscriptionId) ||
+      Boolean(input.paymentVerifiedAt) ||
+      input.accessGrantSource === "verified_payment";
+    if (!hasProviderProof) {
+      return {
+        accessSource: "admin_grant",
+        isVerifiedPaid: false,
+        accessActive: true,
+        displayBadge: "Unverified active (treat as grant)",
+        detailLabel: "No provider subscription ID recorded — treated as operator grant rather than confirmed payment.",
+      };
+    }
+    return {
+      accessSource: "verified_payment",
+      isVerifiedPaid: true,
+      accessActive: true,
+      displayBadge: "Verified paid subscription",
+      detailLabel: "Confirmed active billing provider subscription.",
+    };
+  }
+
+  if (status === "past_due") {
+    const inGrace = !Number.isNaN(graceEnds) && graceEnds > now;
+    return {
+      accessSource: "verified_payment",
+      isVerifiedPaid: false,
+      accessActive: inGrace,
+      displayBadge: inGrace ? "Past due (grace window)" : "Past due (paused to Free)",
+      detailLabel: inGrace ? "Payment past due within temporary grace period." : "Grace window expired; limits match Free baseline.",
+    };
+  }
+
+  return {
+    accessSource: "free_default",
+    isVerifiedPaid: false,
+    accessActive: key === "free",
+    displayBadge: "Free / Manage baseline",
+    detailLabel: "Starter workspace plan with free analytics, CRM basics, and local AI.",
+  };
+}
 
 export const DEFAULT_FREE_PLAN: PlanRecord = {
   key: "free",
@@ -94,16 +195,27 @@ export function resolveEffectivePlanKey(input: {
 
   const trialEnds = input.trialEndsAt ? Date.parse(input.trialEndsAt) : NaN;
   const graceEnds = input.graceEndsAt ? Date.parse(input.graceEndsAt) : NaN;
+  const isPaidActive = PAID_ACTIVE_STATUSES.has(status);
   const active =
-    ACTIVE_PAYMENT_STATUSES.has(status)
+    isPaidActive
+    || GRANTED_ACCESS_STATUSES.has(status)
     || (status === "trialing" && (Number.isNaN(trialEnds) || trialEnds > now))
     || (status === "past_due" && !Number.isNaN(graceEnds) && graceEnds > now);
 
-  if (active && (key === "pro" || key === "plus" || key === "custom" || key === "reseller")) {
-    return { key, isPaidActive: true };
+  const normalizedKey: PlanKey | null =
+    key === "pro" || key === "plus" || key === "custom" || key === "reseller"
+      ? key
+      : key === "creator"
+        ? "pro"
+        : key === "studio"
+          ? "plus"
+          : null;
+
+  if (active && normalizedKey) {
+    return isPaidActive
+      ? { key: normalizedKey, isPaidActive: true }
+      : { key: normalizedKey, isPaidActive: false, statusReason: status };
   }
-  if (active && key === "creator") return { key: "pro", isPaidActive: true };
-  if (active && key === "studio") return { key: "plus", isPaidActive: true };
   return { key: "free", isPaidActive: false };
 }
 

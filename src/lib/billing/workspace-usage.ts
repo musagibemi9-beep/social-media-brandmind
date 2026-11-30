@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { evaluateStorageThresholds, type StorageAlertLevel } from "./entitlements";
 import {
+  classifySubscriptionAccess,
   computeEffectiveFeatureFlags,
   computeEffectiveLimit,
   DEFAULT_FREE_PLAN,
@@ -12,6 +13,7 @@ import {
   type ExtensionGrantRecord,
   type PlanKey,
   type PlanRecord,
+  type SubscriptionAccessClassification,
   type UsageMetricKey,
 } from "./workspace-usage-math";
 
@@ -23,7 +25,11 @@ export type WorkspaceUsageSummary = {
   planLabel: string;
   rawPlanKey: string | null;
   paymentStatus: string | null;
+  accessGrantSource: string | null;
+  accessClassification: SubscriptionAccessClassification;
   isPaidActive: boolean;
+  degraded: boolean;
+  unavailableMetrics: UsageMetricKey[];
   featureFlags: Record<string, boolean>;
   activeExtensions: ExtensionGrantRecord[];
   usage: Record<UsageMetricKey, number | null>;
@@ -51,7 +57,7 @@ export async function getWorkspaceUsageSummary(workspaceId: string): Promise<Wor
   const [subRes, plansRes, extRes, customRes, brandsRes, membersRes, pubUsageRes, countersRes, storageRes] = await Promise.all([
     supabase
       .from("brandmind_workspace_subscriptions")
-      .select("plan_key,account_limit,payment_status,trial_ends_at,grace_ends_at")
+      .select("plan_key,account_limit,payment_status,access_grant_source,provider_subscription_id,payment_verified_at,trial_ends_at,grace_ends_at")
       .eq("workspace_id", workspaceId)
       .maybeSingle(),
     supabase.from("arstar_plans").select("*"),
@@ -91,6 +97,7 @@ export async function getWorkspaceUsageSummary(workspaceId: string): Promise<Wor
   });
 
   const planList = (plansRes.data ?? []) as PlanRecord[];
+  const plansUnavailable = Boolean(plansRes.error) || Boolean(subRes.error) || Boolean(extRes.error) || Boolean(customRes.error);
   const rawPlan = planList.find((p) => p.key === resolved.key);
   const basePlan: PlanRecord = rawPlan
     ? {
@@ -165,24 +172,35 @@ export async function getWorkspaceUsageSummary(workspaceId: string): Promise<Wor
   const effectiveBrandLimit = computeEffectiveLimit(planRecord.brand_limit, "brands", activeExtensions);
 
   const workspacePoolBase =
-    perBrandBase === null
+    perBrandBase === null || effectiveBrandLimit === null
       ? null
-      : perBrandBase * (effectiveBrandLimit ?? (resolved.key === "pro" ? 3 : 1));
+      : perBrandBase * effectiveBrandLimit;
 
-  const limits: Record<UsageMetricKey, number | null> = {
-    brands: effectiveBrandLimit,
-    accounts: computeEffectiveLimit(workspacePoolBase, "accounts", activeExtensions),
-    seats: computeEffectiveLimit(planRecord.seat_limit, "seats", activeExtensions),
-    publications: computeEffectiveLimit(planRecord.publication_limit, "publications", activeExtensions),
-    ai_actions: computeEffectiveLimit(planRecord.ai_action_limit, "ai_actions", activeExtensions),
-    storage_mb: computeEffectiveLimit(planRecord.storage_mb, "storage_mb", activeExtensions),
-    reports: computeEffectiveLimit(planRecord.report_run_limit, "reports", activeExtensions),
-    campaigns: computeEffectiveLimit(planRecord.campaign_limit, "campaigns", activeExtensions),
-  };
+  const limits: Record<UsageMetricKey, number | null> = plansUnavailable
+    ? {
+        brands: null,
+        accounts: null,
+        seats: null,
+        publications: null,
+        ai_actions: null,
+        storage_mb: null,
+        reports: null,
+        campaigns: null,
+      }
+    : {
+        brands: effectiveBrandLimit,
+        accounts: computeEffectiveLimit(workspacePoolBase, "accounts", activeExtensions),
+        seats: computeEffectiveLimit(planRecord.seat_limit, "seats", activeExtensions),
+        publications: computeEffectiveLimit(planRecord.publication_limit, "publications", activeExtensions),
+        ai_actions: computeEffectiveLimit(planRecord.ai_action_limit, "ai_actions", activeExtensions),
+        storage_mb: computeEffectiveLimit(planRecord.storage_mb, "storage_mb", activeExtensions),
+        reports: computeEffectiveLimit(planRecord.report_run_limit, "reports", activeExtensions),
+        campaigns: computeEffectiveLimit(planRecord.campaign_limit, "campaigns", activeExtensions),
+      };
 
   const usage: Record<UsageMetricKey, number | null> = {
     brands: brandsRes.error ? null : activeBrandCount,
-    accounts: activeAccountCount,
+    accounts: brandsRes.error ? null : activeAccountCount,
     seats: membersRes.error ? null : membersRes.count ?? 0,
     publications: pubUsageRes.error ? null : pubUsageRes.count ?? 0,
     ai_actions: countersRes.error ? null : counterMap.get("ai_actions") ?? 0,
@@ -191,24 +209,40 @@ export async function getWorkspaceUsageSummary(workspaceId: string): Promise<Wor
     campaigns: countersRes.error ? null : counterMap.get("campaigns") ?? 0,
   };
 
+  const unavailableMetrics = (Object.keys(usage) as UsageMetricKey[]).filter((k) => usage[k] === null || plansUnavailable);
+
   return {
     workspaceId,
     planKey: resolved.key,
-    planLabel: resolveWorkspacePlanLabel({
+    planLabel: plansUnavailable
+      ? "Unavailable"
+      : resolveWorkspacePlanLabel({
+          planKey: rawPlanKey,
+          paymentStatus,
+          planName: planRecord.name,
+          trialEndsAt: subRes.data?.trial_ends_at ?? null,
+          graceEndsAt: subRes.data?.grace_ends_at ?? null,
+        }),
+    rawPlanKey,
+    paymentStatus,
+    accessGrantSource: subRes.data?.access_grant_source ?? null,
+    accessClassification: classifySubscriptionAccess({
       planKey: rawPlanKey,
       paymentStatus,
-      planName: planRecord.name,
+      accessGrantSource: subRes.data?.access_grant_source ?? null,
+      providerSubscriptionId: subRes.data?.provider_subscription_id ?? null,
+      paymentVerifiedAt: subRes.data?.payment_verified_at ?? null,
       trialEndsAt: subRes.data?.trial_ends_at ?? null,
       graceEndsAt: subRes.data?.grace_ends_at ?? null,
     }),
-    rawPlanKey,
-    paymentStatus,
     isPaidActive: resolved.isPaidActive,
-    featureFlags: computeEffectiveFeatureFlags(planRecord.feature_flags, activeExtensions),
+    degraded: plansUnavailable || unavailableMetrics.length > 0,
+    unavailableMetrics,
+    featureFlags: plansUnavailable ? {} : computeEffectiveFeatureFlags(planRecord.feature_flags, activeExtensions),
     activeExtensions,
     usage,
     limits,
-    perBrandAccountLimit: perBrandBase,
+    perBrandAccountLimit: plansUnavailable ? null : perBrandBase,
     storageBytes,
     storageThreshold: evaluateStorageThresholds(storageBytes, limits.storage_mb),
   };
@@ -249,20 +283,25 @@ export async function consumeWorkspaceAiAction(
 }
 
 export class StorageQuotaError extends Error {
-  status: 413 | 503;
-  code: "STORAGE_LIMIT_REACHED" | "STORAGE_ACCOUNTING_UNAVAILABLE";
-  reason: "limit_reached" | "accounting_unavailable";
+  status: 409 | 413 | 503;
+  code: "STORAGE_LIMIT_REACHED" | "STORAGE_ACCOUNTING_UNAVAILABLE" | "MEDIA_OPERATION_CONFLICT";
+  reason: "limit_reached" | "accounting_unavailable" | "media_locked";
 
   constructor(
     message: string,
-    status: 413 | 503,
-    reason: "limit_reached" | "accounting_unavailable",
+    status: 409 | 413 | 503,
+    reason: "limit_reached" | "accounting_unavailable" | "media_locked",
   ) {
     super(message);
     this.name = "StorageQuotaError";
     this.status = status;
     this.reason = reason;
-    this.code = reason === "limit_reached" ? "STORAGE_LIMIT_REACHED" : "STORAGE_ACCOUNTING_UNAVAILABLE";
+    this.code =
+      reason === "limit_reached"
+        ? "STORAGE_LIMIT_REACHED"
+        : reason === "media_locked"
+          ? "MEDIA_OPERATION_CONFLICT"
+          : "STORAGE_ACCOUNTING_UNAVAILABLE";
   }
 }
 
