@@ -54,6 +54,7 @@ export default function BrandSocialAccounts({brandId,brandName,instagramDirectRe
   const [selecting, setSelecting] = useState(false);
   const [blueskyOpen, setBlueskyOpen] = useState(false);
   const [blueskyIdentifier, setBlueskyIdentifier] = useState("");
+  const [nowMs] = useState(() => Date.now());
 
   async function loadAccounts() {
     setLoading(true);
@@ -210,6 +211,15 @@ export default function BrandSocialAccounts({brandId,brandName,instagramDirectRe
   }
 
   const connectAccounts=accounts.map(a=>({id:a.id,brand_id:brandId,platform:a.platform,account_name:a.accountName,username:a.username,status:a.status,token_expires_at:a.tokenExpiresAt,analytics_status:a.analyticsStatus,analytics_message:a.analyticsMessage}));
+  function tokenExpiryHint(iso: string | null | undefined): string | null {
+    if (!iso) return null;
+    const ms = Date.parse(iso);
+    if (!Number.isFinite(ms)) return null;
+    const days = Math.ceil((ms - nowMs) / 86_400_000);
+    if (days <= 0) return "Token expired — reconnect";
+    if (days <= 7) return `Token expires in ${days}d`;
+    return null;
+  }
   const visibleAccounts = accounts.filter((account) => {
     if (accountFilter === "connected") return account.status === "connected" && account.analyticsStatus !== "permission_required" && account.analyticsStatus !== "error";
     if (accountFilter === "attention") return account.status !== "connected" || account.analyticsStatus === "permission_required" || account.analyticsStatus === "error";
@@ -270,8 +280,9 @@ export default function BrandSocialAccounts({brandId,brandName,instagramDirectRe
         )}
         {loading?<p role="status">Loading…</p>:accounts.length===0?<p>No linked accounts.</p>:visibleAccounts.length===0?<p>No accounts match this filter. <button type="button" className="inline-flex min-h-9 items-center px-2 underline" onClick={() => setAccountFilter("all")}>Show all</button></p>:<div className="ar-social-account-list">{visibleAccounts.map(account=><article className="ar-social-account-row" key={account.id} data-platform={account.platform}>
         <span className="ar-social-logo" data-platform={account.platform}><SocialPlatformIcon platform={account.platform} size={24}/></span>
-        <div className="ar-social-name"><strong>{account.accountName??account.username??account.providerAccountId}</strong><small>{account.platform==="google_business"?"Google Business Profile":account.platform}</small></div>
+        <div className="ar-social-name"><strong>{account.accountName??account.username??account.providerAccountId}</strong><small>{account.platform==="google_business"?"Google Business Profile":account.platform}{providerCapabilities?.[account.platform]?` · ${providerCapabilities[account.platform].status}`:""}</small></div>
         <span className="ar-social-state" data-state={account.status}>{account.status}</span>
+        {tokenExpiryHint(account.tokenExpiresAt)&&<span className="rounded bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">{tokenExpiryHint(account.tokenExpiresAt)}</span>}
         <span className="ar-social-state" data-state={account.analyticsStatus}>{analyticsStateLabel(account.analyticsStatus)}</span>
         <div className="ar-social-actions"><button type="button" disabled={checking!==null||busy!==null} onClick={()=>void checkConnection(account.id)} title="Check connection" aria-label="Check connection"><AppIcon name="refresh-cw" size={14}/>Check</button>{account.status!=="connected"&&<button type="button" onClick={()=>account.platform==="instagram"||account.platform==="facebook"?connect("facebook"):reconnect(account)} title="Reconnect" aria-label="Reconnect"><AppIcon name="plus" size={14}/>Reconnect</button>}<button type="button" disabled={busy!==null||checking!==null} onClick={()=>void disconnect(account.id)} title="Disconnect account" aria-label="Disconnect account"><AppIcon name="unlink" size={14}/>Disconnect</button></div>
         {(account.lastError||account.analyticsMessage||account.analyticsStatus==="permission_required")&&<details className="ar-social-details"><summary>Connection details</summary>{account.analyticsStatus==="permission_required"&&<p>Additional provider permission is required for analytics.</p>}{account.analyticsMessage&&<p>{account.analyticsMessage}</p>}{account.lastError&&<p>{account.lastError}</p>}</details>}

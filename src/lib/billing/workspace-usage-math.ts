@@ -25,6 +25,9 @@ export type ExtensionGrantRecord = {
   starts_at: string;
   expires_at: string;
   revoked_at: string | null;
+  scope_type?: "workspace" | "brand" | "shared_capacity" | null;
+  target_brand_id?: string | null;
+  renewal_status?: string | null;
 };
 
 export type UsageMetricKey =
@@ -37,12 +40,12 @@ export type UsageMetricKey =
   | "reports"
   | "campaigns";
 
-const ACTIVE_PAYMENT_STATUSES = new Set(["active", "trialing", "grandfathered"]);
+const ACTIVE_PAYMENT_STATUSES = new Set(["active", "grandfathered"]);
 
 export const DEFAULT_FREE_PLAN: PlanRecord = {
   key: "free",
   name: "Free / Manage",
-  tagline: "Everything you need to run one brand well.",
+  tagline: "Run one brand cleanly with manual publishing, free analytics, CRM basics & local AI.",
   monthly_usd_cents: 0,
   yearly_usd_cents: 0,
   brand_limit: 1,
@@ -60,9 +63,19 @@ export const DEFAULT_FREE_PLAN: PlanRecord = {
     csv_export: true,
     best_time: true,
     link_in_bio: true,
+    brand_kit: true,
+    basic_brand_intelligence: true,
+    basic_crm: true,
+    basic_ai: true,
     brand_brain: false,
-    approvals: false,
+    advanced_brand: false,
+    campaigns: false,
+    recurring_workflows: false,
     mcp_access: false,
+    approvals: false,
+    bulk_design: false,
+    multi_brand_campaigns: false,
+    crm_automation: false,
     white_label: false,
   },
 };
@@ -70,11 +83,22 @@ export const DEFAULT_FREE_PLAN: PlanRecord = {
 export function resolveEffectivePlanKey(input: {
   planKey?: string | null;
   paymentStatus?: string | null;
-}): { key: PlanKey; isPaidActive: boolean } {
+  trialEndsAt?: string | null;
+  graceEndsAt?: string | null;
+  nowMs?: number;
+}): { key: PlanKey; isPaidActive: boolean; statusReason?: string } {
   const key = input.planKey ?? "free";
   const status = input.paymentStatus ?? "not_configured";
+  const now = input.nowMs ?? Date.now();
   if (key === "legacy") return { key: "legacy", isPaidActive: false };
-  const active = ACTIVE_PAYMENT_STATUSES.has(status);
+
+  const trialEnds = input.trialEndsAt ? Date.parse(input.trialEndsAt) : NaN;
+  const graceEnds = input.graceEndsAt ? Date.parse(input.graceEndsAt) : NaN;
+  const active =
+    ACTIVE_PAYMENT_STATUSES.has(status)
+    || (status === "trialing" && (Number.isNaN(trialEnds) || trialEnds > now))
+    || (status === "past_due" && !Number.isNaN(graceEnds) && graceEnds > now);
+
   if (active && (key === "pro" || key === "plus" || key === "custom" || key === "reseller")) {
     return { key, isPaidActive: true };
   }
@@ -87,6 +111,8 @@ export function resolveWorkspacePlanLabel(input: {
   planKey?: string | null;
   paymentStatus?: string | null;
   planName?: string | null;
+  trialEndsAt?: string | null;
+  graceEndsAt?: string | null;
 }): string {
   const resolved = resolveEffectivePlanKey(input);
   if (input.planName && resolved.key !== "free") return input.planName;
@@ -147,11 +173,21 @@ export function computeEffectiveFeatureFlags(
 ): Record<string, boolean> {
   const out: Record<string, boolean> = { ...(planFlags ?? {}) };
   const keys = new Set(activeExtensions.map((g) => g.extension_key));
-  if (keys.has("advancedBrand")) out.brand_brain = true;
+  if (keys.has("advancedBrand")) {
+    out.brand_brain = true;
+    out.advanced_brand = true;
+  }
   if (keys.has("campaigns")) out.campaigns = true;
-  if (keys.has("crm")) out.crm = true;
+  if (keys.has("crm")) {
+    out.crm = true;
+    out.crm_automation = true;
+  }
   if (keys.has("teamWorkflows")) out.approvals = true;
-  for (const key of keys) out[key] = true;
+  for (const key of keys) {
+    if (!["storageMB", "brands", "socialAccounts", "publications", "teamMembers", "aiActions"].includes(key)) {
+      out[key] = true;
+    }
+  }
   return out;
 }
 
@@ -198,9 +234,8 @@ export function evaluateWorkspaceStorageAllowance(input: {
       ok: false,
       status: 413,
       reason: "limit_reached",
-      message: `Workspace storage allowance (${input.limitMb} MB) reached. Remove unused media or add storage capacity in Usage & extensions.`,
+      message: `Workspace storage allowance (${input.limitMb} MB) reached. Existing media remains safe; remove unused files or add storage capacity before uploading more.`,
     };
   }
   return { ok: true };
 }
-

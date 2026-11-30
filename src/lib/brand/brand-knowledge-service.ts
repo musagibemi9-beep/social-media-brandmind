@@ -79,6 +79,11 @@ export async function createBrandKnowledge(brandId: string, input: BrandKnowledg
       review_status: validated.reviewStatus,
       approved: validated.reviewStatus === "approved",
       created_by: userId,
+      metadata: {
+        version: 1,
+        updatedBy: userId,
+        updatedAt: new Date().toISOString(),
+      },
     })
     .select("id")
     .single();
@@ -92,7 +97,19 @@ export async function updateBrandKnowledge(
   input: BrandKnowledgeInput,
 ) {
   const supabase = await requireUser();
+  const userId = (await supabase.auth.getClaims()).data?.claims?.sub ?? null;
   const validated = validateBrandKnowledgeInput(input);
+  const { data: existing } = await supabase
+    .from("brand_knowledge")
+    .select("metadata, content")
+    .eq("id", knowledgeId)
+    .eq("brand_id", brandId)
+    .maybeSingle();
+  const prevMeta =
+    existing?.metadata && typeof existing.metadata === "object" && !Array.isArray(existing.metadata)
+      ? (existing.metadata as Record<string, unknown>)
+      : {};
+  const currentVersion = typeof prevMeta.version === "number" ? prevMeta.version : 1;
   const { data, error } = await supabase
     .from("brand_knowledge")
     .update({
@@ -103,12 +120,33 @@ export async function updateBrandKnowledge(
       source_type: validated.sourceType,
       review_status: validated.reviewStatus,
       approved: validated.reviewStatus === "approved",
+      metadata: {
+        ...prevMeta,
+        version: currentVersion + 1,
+        updatedBy: userId,
+        updatedAt: new Date().toISOString(),
+        previousContentSnippet:
+          typeof existing?.content === "string" ? existing.content.slice(0, 300) : null,
+      },
     })
     .eq("id", knowledgeId)
     .eq("brand_id", brandId)
     .select("id")
     .maybeSingle();
   if (error || !data) throw new Error("Unable to update brand knowledge.");
+  return data;
+}
+
+export async function deleteBrandKnowledge(brandId: string, knowledgeId: string) {
+  const supabase = await requireUser();
+  const { data, error } = await supabase
+    .from("brand_knowledge")
+    .delete()
+    .eq("id", knowledgeId)
+    .eq("brand_id", brandId)
+    .select("id")
+    .maybeSingle();
+  if (error || !data) throw new Error("Unable to delete brand knowledge.");
   return data;
 }
 

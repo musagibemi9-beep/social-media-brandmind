@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { normalizeBrandBrainAutoSetup } from "@/lib/brand/brand-brain-auto-setup";
 import { saveBrandBrainAnalysis } from "@/lib/brand/brand-brain-persistence";
+import { consumeWorkspaceAiAction } from "@/lib/billing/workspace-usage";
 import { createClient } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
@@ -22,6 +23,15 @@ export async function POST(request: Request) {
       return NextResponse.json({
         error: "Local Brand Brain analysis is required. Run the browser-local AI before saving.",
       }, { status: 400 });
+    }
+
+    const { data: brandRow } = await supabase.from("brands").select("workspace_id,status").eq("id", body.brandId).maybeSingle();
+    if (brandRow?.workspace_id && brandRow.status !== "archived") {
+      // Server-side metering for persisted Brand Brain synthesis runs (free 50/mo starter included).
+      const quota = await consumeWorkspaceAiAction(brandRow.workspace_id, 1);
+      if (!quota.ok && quota.reason === "limit_reached") {
+        return NextResponse.json({ error: quota.message, code: "AI_QUOTA_REACHED" }, { status: 429 });
+      }
     }
 
     const result = normalizeBrandBrainAutoSetup(body.result);

@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { evaluateStorageThresholds, type StorageAlertLevel } from "./entitlements";
 import {
   computeEffectiveFeatureFlags,
   computeEffectiveLimit,
@@ -27,7 +28,14 @@ export type WorkspaceUsageSummary = {
   activeExtensions: ExtensionGrantRecord[];
   usage: Record<UsageMetricKey, number | null>;
   limits: Record<UsageMetricKey, number | null>;
+  perBrandAccountLimit: number | null;
   storageBytes: number | null;
+  storageThreshold: {
+    level: StorageAlertLevel;
+    usedPct: number | null;
+    limitBytes: number | null;
+    nonDestructiveNotice: string | null;
+  };
 };
 
 export async function getWorkspaceUsageSummary(workspaceId: string): Promise<WorkspaceUsageSummary | null> {
@@ -40,18 +48,23 @@ export async function getWorkspaceUsageSummary(workspaceId: string): Promise<Wor
   const monthEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString();
   const periodDate = monthStart.slice(0, 10);
 
-  const [subRes, plansRes, extRes, brandsRes, membersRes, pubUsageRes, countersRes, storageRes] = await Promise.all([
+  const [subRes, plansRes, extRes, customRes, brandsRes, membersRes, pubUsageRes, countersRes, storageRes] = await Promise.all([
     supabase
       .from("brandmind_workspace_subscriptions")
-      .select("plan_key,account_limit,payment_status")
+      .select("plan_key,account_limit,payment_status,trial_ends_at,grace_ends_at")
       .eq("workspace_id", workspaceId)
       .maybeSingle(),
     supabase.from("arstar_plans").select("*"),
     supabase
       .from("arstar_extension_grants")
-      .select("id,extension_key,units,starts_at,expires_at,revoked_at")
+      .select("id,extension_key,units,starts_at,expires_at,revoked_at,scope_type,target_brand_id,renewal_status")
       .eq("workspace_id", workspaceId)
       .order("expires_at", { ascending: true }),
+    supabase
+      .from("arstar_workspace_custom_policies")
+      .select("*")
+      .eq("workspace_id", workspaceId)
+      .maybeSingle(),
     supabase.from("brands").select("id,status").eq("workspace_id", workspaceId),
     supabase.from("workspace_members").select("user_id", { count: "exact", head: true }).eq("workspace_id", workspaceId),
     supabase
@@ -70,10 +83,35 @@ export async function getWorkspaceUsageSummary(workspaceId: string): Promise<Wor
 
   const rawPlanKey = subRes.data?.plan_key ?? "free";
   const paymentStatus = subRes.data?.payment_status ?? "free";
-  const resolved = resolveEffectivePlanKey({ planKey: rawPlanKey, paymentStatus });
+  const resolved = resolveEffectivePlanKey({
+    planKey: rawPlanKey,
+    paymentStatus,
+    trialEndsAt: subRes.data?.trial_ends_at ?? null,
+    graceEndsAt: subRes.data?.grace_ends_at ?? null,
+  });
 
   const planList = (plansRes.data ?? []) as PlanRecord[];
-  const planRecord = planList.find((p) => p.key === resolved.key) ?? DEFAULT_FREE_PLAN;
+  const basePlan = planList.find((p) => p.key === resolved.key) ?? DEFAULT_FREE_PLAN;
+  const custom = resolved.key === "custom" ? customRes.data : null;
+  const planRecord: PlanRecord = custom
+    ? {
+        ...basePlan,
+        brand_limit: custom.brand_limit ?? basePlan.brand_limit,
+        account_limit: custom.account_limit_per_brand ?? basePlan.account_limit,
+        seat_limit: custom.seat_limit ?? basePlan.seat_limit,
+        storage_mb: custom.storage_mb ?? basePlan.storage_mb,
+        publication_limit: custom.publication_limit ?? basePlan.publication_limit,
+        ai_action_limit: custom.ai_action_limit ?? basePlan.ai_action_limit,
+        report_run_limit: custom.report_run_limit ?? basePlan.report_run_limit,
+        campaign_limit: custom.campaign_limit ?? basePlan.campaign_limit,
+        workflow_capacity: custom.workflow_capacity ?? basePlan.workflow_capacity,
+        feature_flags: {
+          ...(basePlan.feature_flags ?? {}),
+          ...((custom.feature_flags as Record<string, boolean> | null) ?? {}),
+        },
+      }
+    : basePlan;
+
   const activeExtensions = extRes.error ? [] : filterActiveExtensions(extRes.data as ExtensionGrantRecord[], now.getTime());
 
   const brandRows = brandsRes.data ?? [];
@@ -104,13 +142,21 @@ export async function getWorkspaceUsageSummary(workspaceId: string): Promise<Wor
     : null;
   const storageMbUsed = storageBytes !== null ? Math.round((storageBytes / (1024 * 1024)) * 10) / 10 : null;
 
-  const baseAccountLimit = resolved.key === "legacy" || resolved.isPaidActive
+  // Plan-level per-brand account cap (Plus = null unlimited; Pro = 5/brand -> 15 standard across 3 brands; Free = 4/brand)
+  const perBrandBase = resolved.key === "legacy"
     ? Math.max(subRes.data?.account_limit ?? 0, planRecord.account_limit ?? 0) || planRecord.account_limit
     : planRecord.account_limit;
 
+  const workspacePoolBase =
+    perBrandBase === null
+      ? null
+      : resolved.key === "pro"
+        ? 15
+        : perBrandBase * (planRecord.brand_limit ?? 1);
+
   const limits: Record<UsageMetricKey, number | null> = {
     brands: computeEffectiveLimit(planRecord.brand_limit, "brands", activeExtensions),
-    accounts: computeEffectiveLimit(baseAccountLimit, "accounts", activeExtensions),
+    accounts: computeEffectiveLimit(workspacePoolBase, "accounts", activeExtensions),
     seats: computeEffectiveLimit(planRecord.seat_limit, "seats", activeExtensions),
     publications: computeEffectiveLimit(planRecord.publication_limit, "publications", activeExtensions),
     ai_actions: computeEffectiveLimit(planRecord.ai_action_limit, "ai_actions", activeExtensions),
@@ -133,7 +179,13 @@ export async function getWorkspaceUsageSummary(workspaceId: string): Promise<Wor
   return {
     workspaceId,
     planKey: resolved.key,
-    planLabel: resolveWorkspacePlanLabel({ planKey: rawPlanKey, paymentStatus, planName: planRecord.name }),
+    planLabel: resolveWorkspacePlanLabel({
+      planKey: rawPlanKey,
+      paymentStatus,
+      planName: planRecord.name,
+      trialEndsAt: subRes.data?.trial_ends_at ?? null,
+      graceEndsAt: subRes.data?.grace_ends_at ?? null,
+    }),
     rawPlanKey,
     paymentStatus,
     isPaidActive: resolved.isPaidActive,
@@ -141,7 +193,9 @@ export async function getWorkspaceUsageSummary(workspaceId: string): Promise<Wor
     activeExtensions,
     usage,
     limits,
+    perBrandAccountLimit: perBrandBase,
     storageBytes,
+    storageThreshold: evaluateStorageThresholds(storageBytes, limits.storage_mb),
   };
 }
 

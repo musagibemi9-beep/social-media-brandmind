@@ -39,6 +39,8 @@ export type RegisteredMediaAsset = {
   assetId: string | null;
 };
 
+export type MediaReferenceType = "content" | "design" | "link_page" | "brand_kit_page" | "brand_identity";
+
 export type DeleteMediaAssetResult =
   | { deleted: true; assetId: string; path: string | null; storageRemoved: boolean }
   | {
@@ -47,7 +49,7 @@ export type DeleteMediaAssetResult =
       reason: "NOT_FOUND" | "ASSET_IN_USE";
       message: string;
       referenceCount?: number;
-      references?: Array<{ type: "content" | "design" | "link_page" | "brand_identity"; id: string; label: string }>;
+      references?: Array<{ type: MediaReferenceType; id: string; label: string }>;
     };
 
 const MIME_EXTENSIONS: Record<string, string> = {
@@ -61,6 +63,7 @@ const MIME_EXTENSIONS: Record<string, string> = {
   "video/webm": "webm",
 };
 
+const PAGE_SIZE = 500;
 const inFlightDedups = new Map<string, Promise<RegisteredMediaAsset>>();
 const workspaceQueues = new Map<string, Promise<unknown>>();
 
@@ -153,7 +156,7 @@ async function findExistingAssetBySha256(
 
   const { data: pub } = storage.getPublicUrl(existing.storage_path);
   const existingMeta = existing.metadata && typeof existing.metadata === "object" && !Array.isArray(existing.metadata)
-    ? existing.metadata as Record<string, unknown>
+    ? (existing.metadata as Record<string, unknown>)
     : {};
 
   return {
@@ -174,11 +177,60 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+async function reserveDistributedStorage(
+  input: RegisterMediaAssetInput,
+  sha256: string,
+): Promise<{ reservationId: string | null }> {
+  if (!input.workspaceId || typeof input.admin.rpc !== "function") {
+    return { reservationId: null };
+  }
+  const { data, error } = await input.admin.rpc("arstar_reserve_storage", {
+    p_workspace_id: input.workspaceId,
+    p_brand_id: input.brandId,
+    p_sha256: sha256,
+    p_bytes: Math.max(0, input.bytes.byteLength - (input.stagedBytesToExclude ?? 0)),
+    p_ttl_seconds: 120,
+  });
+
+  if (error) {
+    if (error.code === "P0001" || /STORAGE_LIMIT_REACHED/i.test(error.message ?? "")) {
+      throw new StorageQuotaError(
+        error.message || "Workspace storage allowance reached. Upload paused without removing existing files.",
+        413,
+        "limit_reached",
+      );
+    }
+    if (error.code === "42883" || error.code === "PGRST202") {
+      return { reservationId: null };
+    }
+    throw new StorageQuotaError(
+      "Distributed workspace storage reservation is temporarily unavailable. Upload paused safely.",
+      503,
+      "accounting_unavailable",
+    );
+  }
+
+  const resId = data && typeof data === "object" && typeof (data as Record<string, unknown>).reservationId === "string"
+    ? String((data as Record<string, unknown>).reservationId)
+    : null;
+  return { reservationId: resId };
+}
+
+async function releaseDistributedStorage(admin: SupabaseClient, reservationId: string | null): Promise<void> {
+  if (!reservationId || typeof admin.rpc !== "function") return;
+  try {
+    await admin.rpc("arstar_release_storage_reservation", { p_reservation_id: reservationId });
+  } catch {
+    // TTL cleanup in SQL also expires un-released reservations automatically.
+  }
+}
+
 async function runSaveOrReuseBrandMediaAsset(input: RegisterMediaAssetInput): Promise<RegisteredMediaAsset> {
   const safeName = sanitizeMediaFilename(input.filename);
   const sha256 = createHash("sha256").update(input.bytes).digest("hex");
   const storage = input.admin.storage.from(MEDIA_PUBLIC_BUCKET);
-  const capacityCheck: StorageAllowanceCheck | null = input.checkCapacity
+  const customCheckCapacity = input.checkCapacity ?? null;
+  const capacityCheck: StorageAllowanceCheck | null = customCheckCapacity
     ?? (input.workspaceId
       ? (bytes, opts) => checkWorkspaceStorageAllowance(input.workspaceId!, bytes, opts)
       : null);
@@ -188,149 +240,155 @@ async function runSaveOrReuseBrandMediaAsset(input: RegisterMediaAssetInput): Pr
   const initialHit = await findExistingAssetBySha256(input, sha256, safeName, storage);
   if (initialHit) return initialHit;
 
-  // Step 2: Check capacity strictly before uploading a net-new storage blob.
-  if (capacityCheck) {
-    const precheck = await capacityCheck(input.bytes.byteLength, { excludeBytes });
-    if (!precheck.ok) {
-      throw new StorageQuotaError(precheck.message, precheck.status, precheck.reason);
-    }
+  // Step 2: Acquire distributed workspace storage reservation (atomic cross-serverless lock) or precheck.
+  let reservationId: string | null = null;
+  if (!customCheckCapacity && input.workspaceId) {
+    const reserved = await reserveDistributedStorage(input, sha256);
+    reservationId = reserved.reservationId;
   }
 
-  // Step 3: Upload to a canonical content-addressed path with upsert:false so concurrent
-  // uploads across processes cannot create duplicate blobs in storage.objects.
-  const ext = extensionForAsset(input.mimeType, safeName);
-  const canonicalPath = `${input.brandId}/sha256/${sha256}.${ext}`;
-  const { error: uploadError } = await storage.upload(canonicalPath, input.bytes, {
-    contentType: input.mimeType,
-    upsert: false,
-    cacheControl: "31536000",
-  });
-
-  if (uploadError) {
-    if (isStorageDuplicateError(uploadError)) {
-      for (const delay of [40, 80, 140, 220]) {
-        await sleep(delay);
-        const raced = await findExistingAssetBySha256(input, sha256, safeName, storage);
-        if (raced) return raced;
+  try {
+    if (capacityCheck && !reservationId) {
+      const precheck = await capacityCheck(input.bytes.byteLength, { excludeBytes });
+      if (!precheck.ok) {
+        throw new StorageQuotaError(precheck.message, precheck.status, precheck.reason);
       }
-      // Storage has the canonical object from an interrupted earlier attempt without a catalog row.
-      const existsInStorage = await storageObjectExists(storage, canonicalPath);
-      if (existsInStorage) {
-        const { data: pub } = storage.getPublicUrl(canonicalPath);
-        const { data: recovered, error: recoverErr } = await input.admin
-          .from("brand_assets")
-          .insert({
-            brand_id: input.brandId,
-            name: safeName,
-            asset_type: inferAssetType(input.mimeType),
-            storage_path: canonicalPath,
-            mime_type: input.mimeType,
-            metadata: {
-              sha256,
-              size: input.bytes.byteLength,
-              width: input.width ?? null,
-              height: input.height ?? null,
-              source: input.source ?? "upload",
-              publicUrl: pub.publicUrl,
-            },
-            created_by: input.userId,
-          })
-          .select("id")
-          .maybeSingle();
+    }
 
-        if (!recoverErr && recovered?.id) {
-          return {
-            url: pub.publicUrl,
-            path: canonicalPath,
-            name: safeName,
-            type: input.mimeType,
-            size: input.bytes.byteLength,
-            width: input.width ?? null,
-            height: input.height ?? null,
-            sha256,
-            deduplicated: true,
-            assetId: String(recovered.id),
-          };
-        }
-        if (isDbUniqueViolation(recoverErr)) {
+    // Step 3: Upload to canonical content-addressed path with upsert:false.
+    const ext = extensionForAsset(input.mimeType, safeName);
+    const canonicalPath = `${input.brandId}/sha256/${sha256}.${ext}`;
+    const { error: uploadError } = await storage.upload(canonicalPath, input.bytes, {
+      contentType: input.mimeType,
+      upsert: false,
+      cacheControl: "31536000",
+    });
+
+    if (uploadError) {
+      if (isStorageDuplicateError(uploadError)) {
+        for (const delay of [40, 80, 140, 220]) {
+          await sleep(delay);
           const raced = await findExistingAssetBySha256(input, sha256, safeName, storage);
           if (raced) return raced;
         }
-      }
-    }
-    throw new Error(uploadError.message || "Media upload failed.");
-  }
+        const existsInStorage = await storageObjectExists(storage, canonicalPath);
+        if (existsInStorage) {
+          const { data: pub } = storage.getPublicUrl(canonicalPath);
+          const { data: recovered, error: recoverErr } = await input.admin
+            .from("brand_assets")
+            .insert({
+              brand_id: input.brandId,
+              name: safeName,
+              asset_type: inferAssetType(input.mimeType),
+              storage_path: canonicalPath,
+              mime_type: input.mimeType,
+              metadata: {
+                sha256,
+                size: input.bytes.byteLength,
+                width: input.width ?? null,
+                height: input.height ?? null,
+                source: input.source ?? "upload",
+                publicUrl: pub.publicUrl,
+              },
+              created_by: input.userId,
+            })
+            .select("id")
+            .maybeSingle();
 
-  // We own this freshly uploaded storage blob until capacity & registry succeed.
-  // Any subsequent failure must roll back this object so zero orphans remain.
-  const rollbackUploadedBlob = async () => {
-    try {
-      await storage.remove([canonicalPath]);
-    } catch {
-      // Best-effort cleanup if storage is unreachable during rollback.
-    }
-  };
-
-  // Step 4: Post-upload concurrent over-quota verification across processes.
-  if (capacityCheck) {
-    const postcheck = await capacityCheck(0, { excludeBytes });
-    if (!postcheck.ok && postcheck.reason === "limit_reached") {
-      await rollbackUploadedBlob();
-      throw new StorageQuotaError(postcheck.message, postcheck.status, postcheck.reason);
-    }
-  }
-
-  // Step 5: Persist catalog metadata atomically; clean up blob on failure.
-  const { data: pub } = storage.getPublicUrl(canonicalPath);
-  const { data: inserted, error: insertError } = await input.admin
-    .from("brand_assets")
-    .insert({
-      brand_id: input.brandId,
-      name: safeName,
-      asset_type: inferAssetType(input.mimeType),
-      storage_path: canonicalPath,
-      mime_type: input.mimeType,
-      metadata: {
-        sha256,
-        size: input.bytes.byteLength,
-        width: input.width ?? null,
-        height: input.height ?? null,
-        source: input.source ?? "upload",
-        publicUrl: pub.publicUrl,
-      },
-      created_by: input.userId,
-    })
-    .select("id")
-    .maybeSingle();
-
-  if (insertError || !inserted?.id) {
-    if (isDbUniqueViolation(insertError)) {
-      const winner = await findExistingAssetBySha256(input, sha256, safeName, storage);
-      if (winner) {
-        if (winner.path !== canonicalPath) {
-          await rollbackUploadedBlob();
+          if (!recoverErr && recovered?.id) {
+            return {
+              url: pub.publicUrl,
+              path: canonicalPath,
+              name: safeName,
+              type: input.mimeType,
+              size: input.bytes.byteLength,
+              width: input.width ?? null,
+              height: input.height ?? null,
+              sha256,
+              deduplicated: true,
+              assetId: String(recovered.id),
+            };
+          }
+          if (isDbUniqueViolation(recoverErr)) {
+            const raced = await findExistingAssetBySha256(input, sha256, safeName, storage);
+            if (raced) return raced;
+          }
         }
-        return winner;
+      }
+      throw new Error(uploadError.message || "Media upload failed.");
+    }
+
+    const rollbackUploadedBlob = async () => {
+      try {
+        await storage.remove([canonicalPath]);
+      } catch {
+        // Best-effort cleanup if storage is unreachable during rollback.
+      }
+    };
+
+    // Step 4: Post-upload concurrent capacity check when using custom/local checker.
+    if (capacityCheck && !reservationId) {
+      const postcheck = await capacityCheck(0, { excludeBytes });
+      if (!postcheck.ok && postcheck.reason === "limit_reached") {
+        await rollbackUploadedBlob();
+        throw new StorageQuotaError(postcheck.message, postcheck.status, postcheck.reason);
       }
     }
-    await rollbackUploadedBlob();
-    throw new Error(
-      "Unable to register uploaded media asset: " + (insertError?.message ?? "catalog write returned no record"),
-    );
-  }
 
-  return {
-    url: pub.publicUrl,
-    path: canonicalPath,
-    name: safeName,
-    type: input.mimeType,
-    size: input.bytes.byteLength,
-    width: input.width ?? null,
-    height: input.height ?? null,
-    sha256,
-    deduplicated: false,
-    assetId: typeof inserted.id === "string" ? inserted.id : null,
-  };
+    // Step 5: Persist catalog metadata atomically; clean up blob on failure.
+    const { data: pub } = storage.getPublicUrl(canonicalPath);
+    const { data: inserted, error: insertError } = await input.admin
+      .from("brand_assets")
+      .insert({
+        brand_id: input.brandId,
+        name: safeName,
+        asset_type: inferAssetType(input.mimeType),
+        storage_path: canonicalPath,
+        mime_type: input.mimeType,
+        metadata: {
+          sha256,
+          size: input.bytes.byteLength,
+          width: input.width ?? null,
+          height: input.height ?? null,
+          source: input.source ?? "upload",
+          publicUrl: pub.publicUrl,
+        },
+        created_by: input.userId,
+      })
+      .select("id")
+      .maybeSingle();
+
+    if (insertError || !inserted?.id) {
+      if (isDbUniqueViolation(insertError)) {
+        const winner = await findExistingAssetBySha256(input, sha256, safeName, storage);
+        if (winner) {
+          if (winner.path !== canonicalPath) {
+            await rollbackUploadedBlob();
+          }
+          return winner;
+        }
+      }
+      await rollbackUploadedBlob();
+      throw new Error(
+        "Unable to register uploaded media asset: " + (insertError?.message ?? "catalog write returned no record"),
+      );
+    }
+
+    return {
+      url: pub.publicUrl,
+      path: canonicalPath,
+      name: safeName,
+      type: input.mimeType,
+      size: input.bytes.byteLength,
+      width: input.width ?? null,
+      height: input.height ?? null,
+      sha256,
+      deduplicated: false,
+      assetId: typeof inserted.id === "string" ? inserted.id : null,
+    };
+  } finally {
+    await releaseDistributedStorage(input.admin, reservationId);
+  }
 }
 
 export async function saveOrReuseBrandMediaAsset(input: RegisterMediaAssetInput): Promise<RegisteredMediaAsset> {
@@ -364,6 +422,38 @@ function matchesAssetTokens(value: unknown, tokens: string[]): boolean {
   return tokens.some((token) => token.length > 0 && serialized.includes(token));
 }
 
+async function fetchAllPaginatedRows<T extends Record<string, unknown>>(
+  buildBaseQuery: () => unknown,
+  label: string,
+): Promise<T[]> {
+  const probe = buildBaseQuery() as {
+    range?: (from: number, to: number) => Promise<{ data: T[] | null; error: { message?: string } | null }>;
+    then?: Promise<{ data: T[] | null; error: { message?: string } | null }>["then"];
+  };
+
+  // Preserve lightweight test mock chains that do not expose .range().
+  if (typeof probe.range !== "function") {
+    const res = await (probe as unknown as Promise<{ data: T[] | null; error: { message?: string } | null }>);
+    if (res.error) throw new Error(`Unable to verify ${label} references before deletion: ${res.error.message ?? "query failed"}`);
+    return res.data ?? [];
+  }
+
+  const rows: T[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const q = buildBaseQuery() as {
+      range: (f: number, t: number) => Promise<{ data: T[] | null; error: { message?: string } | null }>;
+    };
+    const { data, error } = await q.range(from, from + PAGE_SIZE - 1);
+    if (error) {
+      throw new Error(`Unable to verify ${label} references before deletion: ${error.message ?? "query failed"}`);
+    }
+    const page = data ?? [];
+    rows.push(...page);
+    if (page.length < PAGE_SIZE) break;
+  }
+  return rows;
+}
+
 export async function deleteBrandMediaAsset(input: {
   admin: SupabaseClient;
   brandId: string;
@@ -391,7 +481,7 @@ export async function deleteBrandMediaAsset(input: {
   const storage = input.admin.storage.from(MEDIA_PUBLIC_BUCKET);
   const storagePath = typeof asset.storage_path === "string" ? asset.storage_path : null;
   const meta = asset.metadata && typeof asset.metadata === "object" && !Array.isArray(asset.metadata)
-    ? asset.metadata as Record<string, unknown>
+    ? (asset.metadata as Record<string, unknown>)
     : {};
   const tokens = new Set<string>();
   if (storagePath) {
@@ -403,20 +493,35 @@ export async function deleteBrandMediaAsset(input: {
     tokens.add(meta.publicUrl);
   }
   const matchTokens = Array.from(tokens);
-  const references: Array<{ type: "content" | "design" | "link_page" | "brand_identity"; id: string; label: string }> = [];
+  const references: Array<{ type: MediaReferenceType; id: string; label: string }> = [];
 
   if (matchTokens.length > 0) {
-    const [contentRes, designsRes, linksRes, brandRes] = await Promise.all([
-      input.admin.from("content_items").select("id,title,media_urls").eq("brand_id", input.brandId),
-      input.admin.from("design_studio_projects").select("id,name,document").eq("brand_id", input.brandId),
-      input.admin.from("arstar_link_pages").select("id,slug,avatar_url,links").eq("brand_id", input.brandId),
+    // Fail closed if ANY of the 5 reference queries errors so live references are never bypassed.
+    const [contentRows, designRows, linkRows, kitRows, brandRes] = await Promise.all([
+      fetchAllPaginatedRows(
+        () => input.admin.from("content_items").select("id,title,media_urls").eq("brand_id", input.brandId),
+        "content",
+      ),
+      fetchAllPaginatedRows(
+        () => input.admin.from("design_studio_projects").select("id,name,document").eq("brand_id", input.brandId),
+        "design",
+      ),
+      fetchAllPaginatedRows(
+        () => input.admin.from("arstar_link_pages").select("id,slug,avatar_url,links").eq("brand_id", input.brandId),
+        "link page",
+      ),
+      fetchAllPaginatedRows(
+        () => input.admin.from("arstar_brand_kit_pages").select("id,slug,logo_url,assets").eq("brand_id", input.brandId),
+        "brand kit page",
+      ),
       input.admin.from("brands").select("id,name,visual_identity").eq("id", input.brandId).maybeSingle(),
     ]);
 
-    if (contentRes.error) {
-      throw new Error("Unable to verify content references before deletion: " + contentRes.error.message);
+    if (brandRes.error) {
+      throw new Error("Unable to verify brand identity references before deletion: " + brandRes.error.message);
     }
-    for (const row of contentRes.data ?? []) {
+
+    for (const row of contentRows) {
       if (matchesAssetTokens(row.media_urls, matchTokens)) {
         references.push({
           type: "content",
@@ -426,31 +531,37 @@ export async function deleteBrandMediaAsset(input: {
       }
     }
 
-    if (!designsRes.error) {
-      for (const row of designsRes.data ?? []) {
-        if (matchesAssetTokens(row.document, matchTokens)) {
-          references.push({
-            type: "design",
-            id: String(row.id),
-            label: typeof row.name === "string" && row.name ? row.name : "Design project",
-          });
-        }
+    for (const row of designRows) {
+      if (matchesAssetTokens(row.document, matchTokens)) {
+        references.push({
+          type: "design",
+          id: String(row.id),
+          label: typeof row.name === "string" && row.name ? row.name : "Design project",
+        });
       }
     }
 
-    if (!linksRes.error) {
-      for (const row of linksRes.data ?? []) {
-        if (matchesAssetTokens(row.avatar_url, matchTokens) || matchesAssetTokens(row.links, matchTokens)) {
-          references.push({
-            type: "link_page",
-            id: String(row.id),
-            label: typeof row.slug === "string" ? `Link page /l/${row.slug}` : "Link page",
-          });
-        }
+    for (const row of linkRows) {
+      if (matchesAssetTokens(row.avatar_url, matchTokens) || matchesAssetTokens(row.links, matchTokens)) {
+        references.push({
+          type: "link_page",
+          id: String(row.id),
+          label: typeof row.slug === "string" ? `Link page /l/${row.slug}` : "Link page",
+        });
       }
     }
 
-    if (!brandRes.error && brandRes.data && matchesAssetTokens(brandRes.data.visual_identity, matchTokens)) {
+    for (const row of kitRows) {
+      if (matchesAssetTokens(row.logo_url, matchTokens) || matchesAssetTokens(row.assets, matchTokens)) {
+        references.push({
+          type: "brand_kit_page",
+          id: String(row.id),
+          label: typeof row.slug === "string" ? `Brand kit /brand/${row.slug}` : "Brand kit page",
+        });
+      }
+    }
+
+    if (brandRes.data && matchesAssetTokens(brandRes.data.visual_identity, matchTokens)) {
       references.push({
         type: "brand_identity",
         id: String(brandRes.data.id),
@@ -482,14 +593,18 @@ export async function deleteBrandMediaAsset(input: {
 
   let storageRemoved = false;
   if (storagePath) {
+    // Check across ALL brands for any remaining catalog rows referencing the same storage_path before deleting blob.
     const { data: siblingRows, error: siblingError } = await input.admin
       .from("brand_assets")
       .select("id")
-      .eq("brand_id", input.brandId)
       .eq("storage_path", storagePath)
       .limit(1);
 
-    if (!siblingError && (siblingRows ?? []).length === 0) {
+    if (siblingError) {
+      throw new Error("Could not verify sibling asset references before storage cleanup: " + siblingError.message);
+    }
+
+    if ((siblingRows ?? []).length === 0) {
       const { error: removeError } = await storage.remove([storagePath]);
       storageRemoved = !removeError;
     }

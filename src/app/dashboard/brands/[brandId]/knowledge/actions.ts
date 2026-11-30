@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import {
   createBrandKnowledge,
+  deleteBrandKnowledge,
   setBrandKnowledgeReviewStatus,
   updateBrandKnowledge,
   type KnowledgeReviewStatus,
@@ -54,6 +55,15 @@ export async function reviewKnowledgeAction(
     await setBrandKnowledgeReviewStatus(brandId, knowledgeId, reviewStatus);
   } catch {
     redirect(`/dashboard/brands/${brandId}/knowledge?error=review`);
+  }
+  redirect(`/dashboard/brands/${brandId}/knowledge?saved=1`);
+}
+
+export async function deleteKnowledgeAction(brandId: string, knowledgeId: string): Promise<void> {
+  try {
+    await deleteBrandKnowledge(brandId, knowledgeId);
+  } catch {
+    redirect(`/dashboard/brands/${brandId}/knowledge?error=delete`);
   }
   redirect(`/dashboard/brands/${brandId}/knowledge?saved=1`);
 }

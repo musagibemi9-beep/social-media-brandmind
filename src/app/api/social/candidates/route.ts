@@ -100,6 +100,8 @@ export async function POST(request: Request) {
     await supabase.from("social_connection_candidates").update({ selected_at: new Date().toISOString() }).in("id", ids).eq("brand_id", brandId).eq("user_id", userId);
     return NextResponse.json({ connected: selected.length });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Unable to connect selected accounts." }, { status: 500 });
+    const message = error instanceof Error ? error.message : "Unable to connect selected accounts.";
+    const status = /limit reached/i.test(message) ? 409 : 500;
+    return NextResponse.json({ error: message }, { status });
   }
 }

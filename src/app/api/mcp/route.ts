@@ -14,6 +14,9 @@ import { addMcpPlanIdeas, createMcpCampaignPlan, getMcpBrandContext, getMcpPlan,
 import { cancelMcpSchedule, connectMcpConnectionCandidates, deleteMcpContent, dismissMcpFailedPublishing, disconnectMcpSocialAccount, getMcpAnalyticsHealth, getMcpAttentionItems, getMcpCalendar, getMcpContent, getMcpOperationalAnalytics, getMcpPublishingStatus, getMcpSystemHealth, getMcpSocialConnectionLink, listMcpConnectionCandidates, rescheduleMcpTarget, retryMcpPublishing, scheduleMcpContent, syncMcpSocialPerformance, updateMcpContent } from "@/lib/mcp/product-actions";
 import { addMcpBrandKnowledge, listMcpBrandAssets, listMcpBrandKnowledge, listMcpWorkspaceMembers, reviewMcpBrandKnowledge, updateMcpBrandIdentity, updateMcpBrandProfile } from "@/lib/mcp/brand-actions";
 import { saveOrReuseBrandMediaAsset } from "@/lib/media/asset-registry";
+import { consumeWorkspaceAiAction } from "@/lib/billing/workspace-usage";
+import { requireWorkspaceFeatureEntitlement } from "@/lib/billing/entitlements";
+import { evaluateAssistantApprovalBoundary, recordAssistantRun } from "@/lib/ai/assistant-governance";
 import { recordOperationalEvent, resolveOperationalEvent } from "@/lib/operations/monitoring";
 
 export const runtime = "nodejs";
@@ -751,6 +754,21 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
   const brandIds = brands.map((brand) => brand.id);
   if (!workspaceIds.length) throw new Error("No BrandMind workspace is available for this connection.");
 
+  // Enforce workspace-level entitlement matrix for campaign & MCP automation actions while keeping core reads/analytics open.
+  const targetBrandForCheck = typeof args.brandId === "string" ? args.brandId : "";
+  const workspaceForBrand = workspaces.find((ws) =>
+    Array.isArray(ws.brands) && ws.brands.some((b) => b.id === targetBrandForCheck),
+  )?.id ?? workspaceIds[0];
+
+  if (name === "brandmind_create_campaign_plan") {
+    const ent = await requireWorkspaceFeatureEntitlement({
+      workspaceId: workspaceForBrand,
+      feature: "campaigns",
+      customLabel: "Campaign creation",
+    });
+    if (!ent.allowed) throw new Error(ent.message);
+  }
+
   if (name === "brandmind_get_brand_context") {
     const brandId = typeof args.brandId === "string" ? args.brandId : "";
     if (!brandId) throw new Error("brandId is required.");
@@ -1211,8 +1229,12 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
     }
     const gate = cloudGate(process.env, userId);
     if (gate !== "CLOUD_READY") throw new Error(cloudGateMessages[gate]);
-    const { data: brand, error: brandError } = await admin.from("brands").select("name").eq("id", brandId).single();
+    const { data: brand, error: brandError } = await admin.from("brands").select("name,workspace_id").eq("id", brandId).single();
     if (brandError || !brand) throw new Error("Brand unavailable.");
+    const aiQuota = await consumeWorkspaceAiAction(brand.workspace_id, 1);
+    if (!aiQuota.ok && aiQuota.reason === "limit_reached") {
+      throw new Error(aiQuota.message);
+    }
     const { data: identity } = await admin.from("brand_identities").select("primary_color,secondary_color,accent_color").eq("brand_id",brandId).maybeSingle();
     const palette = [identity?.primary_color,identity?.secondary_color,identity?.accent_color]
       .filter((v): v is string => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v));
@@ -1394,20 +1416,60 @@ export async function POST(request: Request) {
       });
     }
 
+    const startedAt = Date.now();
+    const boundary = evaluateAssistantApprovalBoundary(name, requiredScope);
+    let resolvedWorkspaceId: string | null = null;
     try {
+      const scopeWorkspaces = await workspaceSnapshot(auth.userId).catch(() => []);
+      const argBrandId = typeof args.brandId === "string" ? args.brandId : "";
+      resolvedWorkspaceId =
+        scopeWorkspaces.find((w) => Array.isArray(w.brands) && w.brands.some((b) => b.id === argBrandId))?.id ??
+        scopeWorkspaces[0]?.id ??
+        null;
+
       const result = await handleTool(
         name, args, auth.userId,
         auth.delegatedAccessToken
           ? { accessToken: auth.delegatedAccessToken, resourceOrigin: new URL(request.url).origin }
           : undefined,
       );
+      if (resolvedWorkspaceId) {
+        await recordAssistantRun({
+          workspaceId: resolvedWorkspaceId,
+          brandId: argBrandId || null,
+          userId: auth.userId,
+          assistantName: "mcp-client",
+          actionName: name,
+          scopesUsed: Array.from(auth.scopes),
+          approvalStatus: boundary.requiresExplicitUserApproval ? "user_confirmed" : "not_required",
+          status: "completed",
+          durationMs: Date.now() - startedAt,
+          requestSummary: { riskLevel: boundary.riskLevel },
+        });
+      }
       return jsonRpc(id, {
         content: [{ type: "text", text: JSON.stringify(result) }],
         structuredContent: result,
       });
     } catch (error) {
+      const errorMsg = error instanceof Error ? error.message : "BrandMind tool failed.";
+      if (resolvedWorkspaceId) {
+        await recordAssistantRun({
+          workspaceId: resolvedWorkspaceId,
+          brandId: typeof args.brandId === "string" ? args.brandId : null,
+          userId: auth.userId,
+          assistantName: "mcp-client",
+          actionName: name,
+          scopesUsed: Array.from(auth.scopes),
+          approvalStatus: boundary.requiresExplicitUserApproval ? "user_confirmed" : "not_required",
+          status: "failed",
+          errorMessage: errorMsg,
+          durationMs: Date.now() - startedAt,
+          requestSummary: { riskLevel: boundary.riskLevel },
+        });
+      }
       return jsonRpc(id, {
-        content: [{ type: "text", text: error instanceof Error ? error.message : "BrandMind tool failed." }],
+        content: [{ type: "text", text: errorMsg }],
         isError: true,
       });
     }

@@ -382,4 +382,90 @@ describe("brand media asset registry", () => {
     expect(deletedClean).toMatchObject({ deleted: true, storageRemoved: true });
     expect(remove).toHaveBeenCalledWith([storagePath]);
   });
+
+  it("blocks deletion when referenced by brand kit pages and fails closed on query errors", async () => {
+    const storagePath = "brand-1/sha256/kit-logo.png";
+    const publicUrl = `https://example.supabase.co/storage/v1/object/public/brandmind-media/${storagePath}`;
+    const remove = vi.fn().mockResolvedValue({ error: null });
+
+    const makeFailAdmin = (opts: { kitRows?: unknown[]; kitError?: { message: string } | null }) => ({
+      from: vi.fn().mockImplementation((table: string) => {
+        if (table === "brand_assets") {
+          return {
+            select: vi.fn().mockReturnValue(
+              createQueryChain({
+                data: { id: "asset-kit", brand_id: "brand-1", name: "kit.png", storage_path: storagePath, metadata: { publicUrl } },
+                error: null,
+              }),
+            ),
+          };
+        }
+        if (table === "arstar_brand_kit_pages") {
+          return createQueryChain({ data: opts.kitRows ?? [], error: opts.kitError ?? null });
+        }
+        return createQueryChain({ data: table === "brands" ? null : [], error: null });
+      }),
+      storage: {
+        from: vi.fn().mockReturnValue({
+          getPublicUrl: vi.fn().mockReturnValue({ data: { publicUrl } }),
+          remove,
+        }),
+      },
+    });
+
+    const blockedByKit = await deleteBrandMediaAsset({
+      admin: makeFailAdmin({ kitRows: [{ id: "kit-1", slug: "acme", logo_url: publicUrl, assets: [] }] }) as never,
+      brandId: "brand-1",
+      assetId: "asset-kit",
+    });
+    expect(blockedByKit).toMatchObject({ deleted: false, status: 409, reason: "ASSET_IN_USE" });
+    expect(remove).not.toHaveBeenCalled();
+
+    await expect(
+      deleteBrandMediaAsset({
+        admin: makeFailAdmin({ kitError: { message: "transient db error" } }) as never,
+        brandId: "brand-1",
+        assetId: "asset-kit",
+      }),
+    ).rejects.toThrow(/Unable to verify brand kit page references/);
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  it("reserves and releases distributed storage slots when workspaceId is provided", async () => {
+    const bytes = new Uint8Array([3, 1, 4, 1, 5]);
+    const upload = vi.fn().mockResolvedValue({ error: null });
+    const insertSingle = vi.fn().mockResolvedValue({ data: { id: "asset-dist" }, error: null });
+    const getPublicUrl = vi.fn().mockImplementation((p: string) => ({ data: { publicUrl: "https://example.supabase.co/storage/v1/object/public/brandmind-media/" + p } }));
+    const rpc = vi.fn().mockImplementation(async (fn: string) => {
+      if (fn === "arstar_reserve_storage") return { data: { reserved: true, reservationId: "res-1" }, error: null };
+      if (fn === "arstar_release_storage_reservation") return { data: true, error: null };
+      return { data: null, error: null };
+    });
+
+    const admin = {
+      rpc,
+      from: vi.fn().mockImplementation(() => ({
+        select: vi.fn().mockReturnThis(),
+        eq: vi.fn().mockReturnThis(),
+        limit: vi.fn().mockReturnThis(),
+        maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+        insert: vi.fn().mockReturnValue({ select: vi.fn().mockReturnValue({ maybeSingle: insertSingle }) }),
+      })),
+      storage: { from: vi.fn().mockReturnValue({ upload, getPublicUrl }) },
+    };
+
+    const res = await saveOrReuseBrandMediaAsset({
+      admin: admin as never,
+      brandId: "brand-dist",
+      workspaceId: "ws-dist",
+      userId: "user-1",
+      filename: "dist.png",
+      mimeType: "image/png",
+      bytes,
+    });
+
+    expect(res.assetId).toBe("asset-dist");
+    expect(rpc).toHaveBeenCalledWith("arstar_reserve_storage", expect.objectContaining({ p_workspace_id: "ws-dist" }));
+    expect(rpc).toHaveBeenCalledWith("arstar_release_storage_reservation", { p_reservation_id: "res-1" });
+  });
 });

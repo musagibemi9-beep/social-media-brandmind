@@ -1,6 +1,7 @@
 "use server";
 
 import { validFollowupDate } from "@/lib/crm/followup-date";
+import { validateLeadOutcome } from "@/lib/crm/outcome-validation";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -36,16 +37,31 @@ export async function createCrmLead(form:FormData){
   const company=textField(form,"company",140);
   const source=textField(form,"source",20);
   const notes=textField(form,"notes",3000);
+  const nextAction=textField(form,"nextAction",240);
+  const allowDuplicate=form.get("allowDuplicate")==="yes";
   const returnTo=textField(form,"returnTo",120);
   const safeCommunityReturn=returnTo.startsWith("/dashboard/community")&&!returnTo.includes("//");
   if(name.length<2||(!email&&!phone)||!SOURCES.has(source)|| (email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))){
     if(safeCommunityReturn)redirect("/dashboard/community?brand="+encodeURIComponent(brandId)+"&leadStatus=invalid");
     back(brandId,"invalid");
   }
+  if(!allowDuplicate&&!safeCommunityReturn){
+    const checks:Promise<{data:{id:string}|null;error:unknown}>[]=[];
+    if(email){
+      checks.push(Promise.resolve(client.from("brandmind_crm_leads").select("id").eq("brand_id",brandId).ilike("email",email).limit(1).maybeSingle()));
+    }
+    if(phone){
+      checks.push(Promise.resolve(client.from("brandmind_crm_leads").select("id").eq("brand_id",brandId).eq("phone",phone).limit(1).maybeSingle()));
+    }
+    const existing=await Promise.all(checks);
+    if(existing.some(r=>r.data?.id)){
+      back(brandId,"duplicate");
+    }
+  }
   const {error}=await client.from("brandmind_crm_leads").insert({
     brand_id:brandId,created_by:userId,contact_name:name,
     email:email||null,phone:phone||null,company:company||null,
-    source,notes:notes||null,stage:"new",
+    source,notes:notes||null,next_action:nextAction||null,stage:"new",
   });
   if(error){
     if(safeCommunityReturn)redirect("/dashboard/community?brand="+encodeURIComponent(brandId)+"&leadStatus=failed");
@@ -130,6 +146,49 @@ export async function saveCrmEmailDraft(form:FormData){
  const result=draftId?await client.from("brandmind_crm_email_drafts").update({subject,body,updated_at:new Date().toISOString()}).eq("brand_id",brandId).eq("lead_id",leadId).eq("id",draftId).eq("created_by",userId).select("id").maybeSingle():await client.from("brandmind_crm_email_drafts").insert({brand_id:brandId,lead_id:leadId,subject,body,created_by:userId}).select("id").single();
  if(result.error||!result.data)contactBack(brandId,leadId,"failed");
  revalidatePath("/dashboard/crm");contactBack(brandId,leadId,"saved");
+}
+
+export async function recordCrmLeadOutcome(form:FormData){
+ const {client,userId,brandId,leadId}=await authorizedContact(form);
+ let validated;
+ try{
+  validated=validateLeadOutcome({
+   outcomeType:textField(form,"outcomeType",40),
+   outcomeValue:textField(form,"outcomeValue",40),
+   outcomeCurrency:textField(form,"outcomeCurrency",10),
+   outcomeNotes:textField(form,"outcomeNotes",1000),
+   nextAction:textField(form,"nextAction",240),
+  });
+ }catch{
+  contactBack(brandId,leadId,"invalid");
+ }
+ const nowIso=new Date().toISOString();
+ const {data,error}=await client.from("brandmind_crm_leads").update({
+  outcome_type:validated.outcomeType,
+  outcome_value:validated.outcomeValue,
+  outcome_currency:validated.outcomeCurrency,
+  outcome_notes:validated.outcomeNotes,
+  outcome_recorded_at:nowIso,
+  next_action:validated.nextAction,
+  updated_at:nowIso,
+ }).eq("brand_id",brandId).eq("id",leadId).select("id").maybeSingle();
+ if(error||!data)contactBack(brandId,leadId,"failed");
+ const summaryParts=[
+  `Outcome: ${validated.outcomeType}`,
+  validated.outcomeValue!==null&&validated.outcomeCurrency?`Value: ${validated.outcomeCurrency} ${validated.outcomeValue}`:"",
+  validated.nextAction?`Next: ${validated.nextAction}`:"",
+  validated.outcomeNotes||"",
+ ].filter(Boolean);
+ await client.from("brandmind_crm_contact_events").insert({
+  brand_id:brandId,
+  lead_id:leadId,
+  kind:"note",
+  body:summaryParts.join(" · ").slice(0,2000),
+  created_by:userId,
+ });
+ revalidatePath("/dashboard/crm");
+ revalidatePath(`/dashboard/crm/contacts/${leadId}`);
+ contactBack(brandId,leadId,"saved");
 }
 
 const INBOX_STATES_MUTABLE=new Set(["open","pending","resolved","archived"]);

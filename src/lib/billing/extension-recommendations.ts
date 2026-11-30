@@ -20,7 +20,10 @@ type OptionKey=typeof VALUE_OPTIONS[number]["key"];
 const byRole:Record<ProfileRole,readonly OptionKey[]>={
  creator:["aiActions","storageMB","recurringWorkflows","bulkDesign"],
  owner:["crm","customerMessaging","conversionAnalytics","campaigns"],
+ entrepreneur:["crm","campaigns","aiActions","storageMB"],
  team:["teamMembers","teamWorkflows","campaigns","recurringWorkflows"],
+ designer:["bulkDesign","aiActions","storageMB","cloudImports"],
+ comms:["campaigns","teamWorkflows","advancedBrand","recurringWorkflows"],
  freelancer:["brands","storageMB","bulkDesign","teamWorkflows"],
  agency:["brands","socialAccounts","teamWorkflows","recurringWorkflows"],
  nonprofit:["campaigns","recurringWorkflows","advancedBrand","teamWorkflows"],

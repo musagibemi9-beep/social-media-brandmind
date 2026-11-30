@@ -2,7 +2,9 @@ import {redirect} from "next/navigation";
 import Link from "next/link";
 import AppIcon from "@/components/app-icon";
 import WorkflowLauncher from "./workflow-launcher";
+import CustomerSuccessWidget from "@/components/success/customer-success-widget";
 import PlanUsageMeter from "@/components/billing/plan-usage-meter";
+import { generateCustomerSuccessRecommendations } from "@/lib/success/customer-success-engine";
 import PostCardMedia from "@/components/post-card-media";
 import {POST_TEMPLATES} from "@/lib/content/create-hub";
 import SocialPlatformIcon from "@/components/social-platform-icon";
@@ -21,9 +23,9 @@ async function countOpenOperationalEvents(brandIds:string[]){
  try{
   const admin=createAdminClient();
   const res=await admin.from("operational_events").select("id",{count:"exact",head:true}).in("brand_id",brandIds).eq("status","open");
-  return {count:res.count,error:res.error};
+  return {count:res.error?null:res.count,error:res.error?res.error.message:null};
  }catch{
-  return {count:0,error:null};
+  return {count:null,error:"Operational monitoring unavailable"};
  }
 }
 
@@ -41,7 +43,7 @@ export default async function DashboardPage(){
  const todayKampala=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Kampala"}).format(now);
  const zero={count:0,error:null};
  const empty={data:[],error:null};
- const [accountsResult,draftsResult,upcomingResult,draftTotal,queuedTotal,weeklyTotal,uncertainResult,failedResult,overdueResult,followupsDueResult,knowledgePendingResult,openOpsResult]=ids.length?await Promise.all([
+ const [accountsResult,draftsResult,upcomingResult,draftTotal,queuedTotal,weeklyTotal,uncertainResult,failedResult,overdueResult,followupsDueResult,knowledgePendingResult,openOpsResult,dismissedSuccessResult,openLeadsNoOutcomeResult]=ids.length?await Promise.all([
   supabase.from("social_accounts").select("id,brand_id,platform,account_name,username,status,token_expires_at,analytics_status,metadata").in("brand_id",ids),
   supabase.from("content_items").select("id,brand_id,title,caption,media_urls,status,updated_at").in("brand_id",ids).eq("status","draft").order("updated_at",{ascending:false}).limit(2),
   supabase.from("content_targets").select("id,content_id,social_account_id,scheduled_at,content_items!inner(brand_id,title)").in("content_items.brand_id",ids).eq("status","queued").gte("scheduled_at",iso).order("scheduled_at",{ascending:true}).limit(3),
@@ -54,7 +56,9 @@ export default async function DashboardPage(){
   supabase.from("brandmind_crm_followups").select("id",{count:"exact",head:true}).in("brand_id",ids).eq("status","open").lte("due_on",todayKampala),
   supabase.from("brand_knowledge").select("id",{count:"exact",head:true}).in("brand_id",ids).eq("approved",false),
   countOpenOperationalEvents(ids),
- ]):[empty,empty,empty,zero,zero,zero,zero,zero,zero,zero,zero,zero] as const;
+  activeWorkspace?supabase.from("arstar_customer_success_events").select("target_key").eq("workspace_id",activeWorkspace.id).eq("event_type","recommendation_dismissed"):Promise.resolve({data:[],error:null}),
+  supabase.from("brandmind_crm_leads").select("id",{count:"exact",head:true}).in("brand_id",ids).is("outcome_type",null).not("stage","in","(won,lost)"),
+ ]):[empty,empty,empty,zero,zero,zero,zero,zero,zero,zero,zero,zero,empty,zero] as const;
  const accounts=accountsResult.data??[],activeAccounts=accounts.filter(a=>a.metadata?.brandmindArchived!==true),connected=activeAccounts.filter(a=>a.status==="connected");
  const accountsAttention=accountsResult.error?null:activeAccounts.filter(a=>{
   if(a.status!=="connected")return true;
@@ -67,7 +71,7 @@ export default async function DashboardPage(){
  const accountMap=new Map(accounts.map(a=>[a.id,a])),brandMap=new Map(brands.map(b=>[b.id,b.name]));
  const drafts=countValue(draftTotal),queued=countValue(queuedTotal),weekly=countValue(weeklyTotal),uncertain=countValue(uncertainResult),failed=countValue(failedResult),overdue=countValue(overdueResult);
  const followupsDue=countValue(followupsDueResult),knowledgePending=countValue(knowledgePendingResult),openOps=countValue(openOpsResult);
- const recoveryUnknown=[uncertain,failed,overdue].some(v=>v===null);
+ const recoveryUnknown=[uncertain,failed,overdue,openOps].some(v=>v===null);
  const publishingIssueCount=(uncertain??0)+(failed??0)+(overdue??0);
  const needsRecovery=recoveryUnknown||publishingIssueCount>0||(openOps??0)>0;
 
@@ -78,7 +82,7 @@ export default async function DashboardPage(){
    icon:"shield",
    title:"Publishing & operations exceptions",
    detail:recoveryUnknown
-    ?"Some publishing statuses could not be loaded."
+    ?`Operational status unavailable${openOps===null?" (monitoring service unavailable)":""} — refresh or inspect recovery log.`
     :`${uncertain??0} to review · ${failed??0} failed · ${overdue??0} overdue${(openOps??0)>0?` · ${openOps} open operational events`:""}`,
    href:"/dashboard/publishing/recovery",
    action:"Resolve",
@@ -115,6 +119,22 @@ export default async function DashboardPage(){
   });
  }
 
+ const dismissedKeys=(dismissedSuccessResult.data??[]).map(r=>String(r.target_key));
+ const leadsWithoutOutcome=countValue(openLeadsNoOutcomeResult)??0;
+ const aiPct=usageSummary&&usageSummary.usage.ai_actions!==null&&usageSummary.limits.ai_actions!==null&&usageSummary.limits.ai_actions>0?Math.round((usageSummary.usage.ai_actions/usageSummary.limits.ai_actions)*100):null;
+ const successRecs=generateCustomerSuccessRecommendations({
+  brandCount:brands.length,
+  connectedAccounts:connected.length,
+  draftCount:drafts??0,
+  scheduledCount:queued??0,
+  recoveryIssuesCount:publishingIssueCount,
+  followupsDueCount:followupsDue??0,
+  unapprovedKnowledgeCount:knowledgePending??0,
+  leadsWithoutOutcomeCount:leadsWithoutOutcome,
+  aiUsagePct:aiPct,
+  storageUsagePct:usageSummary?.storageThreshold.usedPct??null,
+  dismissedKeys,
+ });
  const role=session.user.user_metadata.arstar_profile_role;
  const goals=session.user.user_metadata.arstar_profile_goals;
  const focus=focusLabels(role,goals);
@@ -173,6 +193,7 @@ export default async function DashboardPage(){
    </div>
   )}
  </section>
+ {activeWorkspace&&successRecs.length>0&&<CustomerSuccessWidget workspaceId={activeWorkspace.id} recommendations={successRecs}/>}
  <div className="ar-flow-columns">
  <section className="ar-flow-panel"><div className="ar-flow-section-head"><div><h2>Up next</h2><small>{queued===null?"Schedule unavailable":queued+" scheduled destinations"}</small></div><Link href="/dashboard/calendar">Calendar</Link></div>
  <div className="ar-flow-list">{upcomingResult.error?<p role="alert" className="ar-flow-empty">Upcoming posts could not be loaded.</p>:upcomingResult.data?.length?upcomingResult.data.map(t=>{const a=accountMap.get(t.social_account_id),item=Array.isArray(t.content_items)?t.content_items[0]:t.content_items;return <Link href={"/dashboard/content-studio?contentId="+encodeURIComponent(t.content_id)} key={t.id} className="ar-flow-task"><SocialPlatformIcon platform={a?.platform??""} size={22}/><div><strong>{item?.title||"Untitled post"}</strong><small>{dateLabel(t.scheduled_at)} · {platformNames[a?.platform??""]||a?.platform||"Channel"}</small></div><span>Edit</span></Link>}):<div className="ar-flow-empty"><AppIcon name="calendar-check" size={28}/><strong>Your queue is clear</strong><p>Schedule a post to get your content moving.</p></div>}

@@ -49,6 +49,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ connected: true });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Bluesky connection failed." }, { status: 400 });
+    const message = error instanceof Error ? error.message : "Bluesky connection failed.";
+    return NextResponse.json({ error: message }, { status: /limit reached/i.test(message) ? 409 : 400 });
   }
 }
