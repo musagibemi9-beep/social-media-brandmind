@@ -404,6 +404,25 @@ async function run() {
     console.log(`[db-test] PASS rollback executed ${file}`);
   }
 
+  const rollbackResidue = await db.query(`
+    SELECT signature
+    FROM unnest(ARRAY[
+      'public.arstar_convert_whatsapp_to_lead(uuid,uuid,uuid,text,text)',
+      'public.arstar_promote_idea_to_draft(uuid,uuid,uuid)',
+      'public.arstar_workspace_storage_bytes(uuid)',
+      'public.arstar_increment_public_page_view(text,text,text)',
+      'public.prepare_immediate_publishing_targets(uuid,uuid[],jsonb)',
+      'public.update_editable_content_item(uuid,uuid,uuid,jsonb)',
+      'public.delete_safe_content_item(uuid,uuid)',
+      'public.reset_content_draft_if_no_targets(uuid)'
+    ]) AS signatures(signature)
+    WHERE to_regprocedure(signature) IS NOT NULL
+  `);
+  if (rollbackResidue.rows.length > 0) {
+    throw new Error(`Rollback left newly introduced RPCs: ${rollbackResidue.rows.map((r) => r.signature).join(", ")}`);
+  }
+  console.log("[db-test] PASS: all newly introduced RPC signatures removed after rollback.");
+
   const reapplyTargets = migrationFiles.filter((f) => f.startsWith("202611291"));
   for (const file of reapplyTargets) {
     const raw = readFileSync(join(migrationsDir, file), "utf8");
