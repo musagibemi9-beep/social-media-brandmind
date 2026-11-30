@@ -770,9 +770,9 @@ export default function AdminConsole({
   const tabs: Array<{ id: Tab; label: string; icon: string }> = [
     { id: "overview", label: "Overview", icon: "layout-grid" },
     { id: "support", label: "Support inbox", icon: "help-circle" },
-    { id: "billing", label: "Billing & grants", icon: "trending-up" },
-    { id: "workspaces", label: "Workspaces", icon: "briefcase" },
-    { id: "economics", label: "Economics & validation", icon: "bar-chart-3" },
+    { id: "billing", label: "Subscriptions", icon: "trending-up" },
+    { id: "workspaces", label: "Customers", icon: "briefcase" },
+    { id: "economics", label: "Business insights", icon: "bar-chart-3" },
     { id: "backups", label: "Backups & recovery", icon: "shield" },
     { id: "audit", label: "Admins & audit", icon: "lock" },
   ];
@@ -781,10 +781,10 @@ export default function AdminConsole({
 
   return (
     <main className="min-h-screen bg-[#f4f6fa] px-4 py-6 text-slate-900 sm:px-8">
-      <div className="mx-auto max-w-6xl space-y-6">
+      <div className="mx-auto w-full max-w-7xl space-y-4">
         <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5">
           <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-[#0F52BA]">ARSTARCOM Operations</p>
+            <p className="text-xs font-bold uppercase tracking-wider text-[#0F52BA]">ARSTARCOM</p>
             <h1 className="mt-1 text-2xl font-bold tracking-tight">Platform Admin Console</h1>
             <p className="mt-1 text-xs text-slate-600">
               Signed in as {initialEmail || "Operator"} · Role: <strong>{initialRole}</strong> · Auth level:{" "}
@@ -850,38 +850,46 @@ export default function AdminConsole({
         )}
 
         {tab === "overview" && (
-          <section className="space-y-6">
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <section className="space-y-4">
+            <h2 className="text-lg font-bold">What needs your attention?</h2>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {[
                 {
+                  target: "support" as const,
                   label: "Open support tickets",
                   value: fmtMetric(overview?.metrics.openTickets),
                   sub: `${fmtMetric(overview?.metrics.newTickets)} new · ${fmtMetric(overview?.metrics.urgentTickets)} urgent`,
                 },
                 {
+                  target: "billing" as const,
                   label: "Pending upgrades",
                   value: fmtMetric(overview?.metrics.pendingUpgrades),
                   sub: `${fmtMetric(overview?.metrics.openBillingComplaints)} billing inquiries`,
                 },
                 {
+                  target: "workspaces" as const,
                   label: "Active holds",
                   value: fmtMetric(overview?.metrics.activeWorkspaceRestrictions),
                   sub: `${fmtMetric(overview?.metrics.totalWorkspaces)} total workspaces`,
                 },
                 {
+                  target: "support" as const,
                   label: "Support CSAT",
                   value: overview?.metrics.avgCsat ?? "—",
                   sub: `${overview?.metrics.csatResponses ?? 0} rated tickets`,
                 },
               ].map((kpi) => (
-                <article key={kpi.label} className="rounded-xl border border-slate-200 bg-white p-4">
+                <button type="button" key={kpi.label} onClick={() => setTab(kpi.target)} className="rounded-xl border border-slate-200 bg-white p-4 text-left hover:border-[#0F52BA] focus-visible:outline-2 focus-visible:outline-[#0F52BA]">
                   <p className="text-xs font-semibold text-slate-500">{kpi.label}</p>
                   <strong className="mt-1 block text-2xl font-bold text-[#1B3764]">{kpi.value}</strong>
-                  <small className="text-xs text-slate-600">{kpi.sub}</small>
-                </article>
+                  <small className="text-xs text-slate-600">{kpi.sub}</small><span className="mt-3 block text-xs font-semibold text-[#0F52BA]">Open <AppIcon name="arrow-right" size={12} /></span>
+                </button>
               ))}
             </div>
 
+            <div className="grid gap-2 sm:grid-cols-3">
+              {([{ id: "workspaces", label: "Find customer", icon: "users" }, { id: "billing", label: "Manage subscriptions", icon: "credit-card" }, { id: "economics", label: "View business insights", icon: "bar-chart-3" }] as const).map(action => <button key={action.id} type="button" onClick={() => setTab(action.id)} className="flex min-h-12 items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 text-left text-sm font-semibold text-[#0F52BA]"><AppIcon name={action.icon} size={18}/>{action.label}</button>)}
+            </div>
             <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-700">
               <strong>Support email provider:</strong>{" "}
               {overview?.emailDeliveryConfigured
