@@ -48,6 +48,16 @@ export async function getWorkspaceUsageSummary(workspaceId: string): Promise<Wor
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   if (!claims?.claims?.sub) return null;
+  // Subscription provider references are intentionally not readable by browser roles.
+  // Verify this user's workspace access before using a narrowly scoped server-side read.
+  const { data: member, error: membershipError } = await supabase
+    .from("workspace_members")
+    .select("workspace_id")
+    .eq("workspace_id", workspaceId)
+    .eq("user_id", claims.claims.sub)
+    .maybeSingle();
+  if (membershipError || !member) return null;
+  const billingAdmin = createAdminClient();
 
   const now = new Date();
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
@@ -55,7 +65,7 @@ export async function getWorkspaceUsageSummary(workspaceId: string): Promise<Wor
   const periodDate = monthStart.slice(0, 10);
 
   const [subRes, plansRes, extRes, customRes, brandsRes, membersRes, pubUsageRes, countersRes, storageRes] = await Promise.all([
-    supabase
+    billingAdmin
       .from("brandmind_workspace_subscriptions")
       .select("plan_key,account_limit,payment_status,access_grant_source,provider_subscription_id,payment_verified_at,trial_ends_at,grace_ends_at")
       .eq("workspace_id", workspaceId)
