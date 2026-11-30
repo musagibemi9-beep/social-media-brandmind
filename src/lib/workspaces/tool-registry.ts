@@ -229,16 +229,6 @@ export const TOOL_REGISTRY: readonly ToolDefinition[] = [
     keywords: "synthetic pilot demos salon bakery studio",
   },
   {
-    id: "internal_admin",
-    title: "Business Health (Admin)",
-    href: "/dashboard/admin",
-    icon: "trending-up",
-    category: "Connect & configure",
-    description: "Real vs synthetic cohorts, outcomes & quotas",
-    tierLabel: "Free core",
-    keywords: "admin telemetry activation retention cohorts",
-  },
-  {
     id: "plans",
     title: "Usage & extensions",
     href: "/dashboard/plans",

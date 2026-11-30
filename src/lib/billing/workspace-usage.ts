@@ -91,7 +91,22 @@ export async function getWorkspaceUsageSummary(workspaceId: string): Promise<Wor
   });
 
   const planList = (plansRes.data ?? []) as PlanRecord[];
-  const basePlan = planList.find((p) => p.key === resolved.key) ?? DEFAULT_FREE_PLAN;
+  const rawPlan = planList.find((p) => p.key === resolved.key);
+  const basePlan: PlanRecord = rawPlan
+    ? {
+        ...DEFAULT_FREE_PLAN,
+        ...rawPlan,
+        brand_limit: rawPlan.brand_limit === undefined ? DEFAULT_FREE_PLAN.brand_limit : rawPlan.brand_limit,
+        account_limit: rawPlan.account_limit === undefined ? DEFAULT_FREE_PLAN.account_limit : rawPlan.account_limit,
+        seat_limit: rawPlan.seat_limit === undefined ? DEFAULT_FREE_PLAN.seat_limit : rawPlan.seat_limit,
+        publication_limit: rawPlan.publication_limit === undefined ? DEFAULT_FREE_PLAN.publication_limit : rawPlan.publication_limit,
+        ai_action_limit: rawPlan.ai_action_limit === undefined ? DEFAULT_FREE_PLAN.ai_action_limit : rawPlan.ai_action_limit,
+        storage_mb: rawPlan.storage_mb === undefined ? DEFAULT_FREE_PLAN.storage_mb : rawPlan.storage_mb,
+        report_run_limit: rawPlan.report_run_limit === undefined ? DEFAULT_FREE_PLAN.report_run_limit : rawPlan.report_run_limit,
+        campaign_limit: rawPlan.campaign_limit === undefined ? DEFAULT_FREE_PLAN.campaign_limit : rawPlan.campaign_limit,
+        workflow_capacity: rawPlan.workflow_capacity === undefined ? DEFAULT_FREE_PLAN.workflow_capacity : rawPlan.workflow_capacity,
+      }
+    : DEFAULT_FREE_PLAN;
   const custom = resolved.key === "custom" ? customRes.data : null;
   const planRecord: PlanRecord = custom
     ? {

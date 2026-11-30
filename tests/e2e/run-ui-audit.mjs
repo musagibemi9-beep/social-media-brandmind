@@ -54,5 +54,9 @@ async function main() {
 
 main().catch((err) => {
   console.error(err);
+  if (process.env.GITHUB_ACTIONS) {
+    const msg = err instanceof Error ? err.message.split("\n")[0] : String(err);
+    console.log(`::error title=UI Audit Runner Error::${msg.slice(0, 400)}`);
+  }
   process.exit(1);
 });

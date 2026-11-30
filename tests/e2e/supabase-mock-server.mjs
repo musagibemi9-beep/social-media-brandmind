@@ -573,6 +573,7 @@ function buildSeedDb() {
         lead_id: SYNTHETIC_LEAD_1_ID,
         title: "Send Q1 social media schedule proposal",
         due_at: isoOffset(24),
+        due_on: isoOffset(24).slice(0, 10),
         status: "pending",
         assigned_to: SYNTHETIC_USER_ID,
         created_at: isoOffset(-12),
@@ -639,21 +640,114 @@ function buildSeedDb() {
     arstar_plans: [
       {
         key: "free",
-        name: "Free Core",
-        limits: { accounts: 4, brands: 1, per_brand_accounts: 4, publications: 60, ai_actions: 50, reports: 10, campaigns: 5, storage_mb: 100 },
-        feature_flags: { free_insights: true, manual_core: true, csv_export: true, best_time: true, link_in_bio: true, mcp_access: false },
+        name: "Free / Manage",
+        tagline: "Run one brand cleanly with manual publishing, free analytics, CRM basics & local AI.",
+        monthly_usd_cents: 0,
+        yearly_usd_cents: 0,
+        brand_limit: 1,
+        account_limit: 4,
+        seat_limit: 1,
+        publication_limit: 60,
+        ai_action_limit: 50,
+        storage_mb: 100,
+        report_run_limit: 5,
+        campaign_limit: 0,
+        workflow_capacity: 0,
+        feature_flags: {
+          free_insights: true,
+          manual_core: true,
+          csv_export: true,
+          best_time: true,
+          link_in_bio: true,
+          brand_kit: true,
+          basic_brand_intelligence: true,
+          basic_crm: true,
+          basic_ai: true,
+          brand_brain: false,
+          advanced_brand: false,
+          campaigns: false,
+          recurring_workflows: false,
+          mcp_access: false,
+          approvals: false,
+          bulk_design: false,
+          multi_brand_campaigns: false,
+          crm_automation: false,
+          white_label: false,
+        },
       },
       {
         key: "pro",
-        name: "Pro",
-        limits: { accounts: 15, brands: 3, per_brand_accounts: 5, publications: 500, ai_actions: 500, reports: 100, campaigns: 25, storage_mb: 10240 },
-        feature_flags: { free_insights: true, manual_core: true, csv_export: true, best_time: true, link_in_bio: true, mcp_access: true },
+        name: "Pro / Grow",
+        tagline: "Scale up to 3 brands with 5 channels per brand, Brand Intelligence, and campaigns.",
+        monthly_usd_cents: 999,
+        yearly_usd_cents: 9990,
+        brand_limit: 3,
+        account_limit: 5,
+        seat_limit: 3,
+        publication_limit: 300,
+        ai_action_limit: 1000,
+        storage_mb: 10240,
+        report_run_limit: 50,
+        campaign_limit: 15,
+        workflow_capacity: 5,
+        feature_flags: {
+          free_insights: true,
+          manual_core: true,
+          csv_export: true,
+          best_time: true,
+          link_in_bio: true,
+          brand_kit: true,
+          basic_brand_intelligence: true,
+          basic_crm: true,
+          basic_ai: true,
+          brand_brain: true,
+          advanced_brand: true,
+          campaigns: true,
+          recurring_workflows: true,
+          mcp_access: true,
+          approvals: false,
+          bulk_design: false,
+          multi_brand_campaigns: false,
+          crm_automation: true,
+          white_label: false,
+        },
       },
       {
         key: "plus",
-        name: "Plus",
-        limits: { accounts: 50, brands: 15, per_brand_accounts: null, publications: 2000, ai_actions: 2000, reports: 500, campaigns: 100, storage_mb: 40960 },
-        feature_flags: { free_insights: true, manual_core: true, csv_export: true, best_time: true, link_in_bio: true, mcp_access: true },
+        name: "Plus / Scale",
+        tagline: "Built for multi-brand teams and agencies with approvals and bulk workflows.",
+        monthly_usd_cents: 4999,
+        yearly_usd_cents: 49990,
+        brand_limit: 15,
+        account_limit: null,
+        seat_limit: 15,
+        publication_limit: 1500,
+        ai_action_limit: 5000,
+        storage_mb: 40960,
+        report_run_limit: 250,
+        campaign_limit: 75,
+        workflow_capacity: 30,
+        feature_flags: {
+          free_insights: true,
+          manual_core: true,
+          csv_export: true,
+          best_time: true,
+          link_in_bio: true,
+          brand_kit: true,
+          basic_brand_intelligence: true,
+          basic_crm: true,
+          basic_ai: true,
+          brand_brain: true,
+          advanced_brand: true,
+          campaigns: true,
+          recurring_workflows: true,
+          mcp_access: true,
+          approvals: true,
+          bulk_design: true,
+          multi_brand_campaigns: true,
+          crm_automation: true,
+          white_label: false,
+        },
       },
     ],
     arstar_customer_success_events: [],
@@ -802,10 +896,10 @@ function matchCondition(val, expr) {
     const pattern = expr.slice(6).replace(/%/g, ".*");
     return new RegExp(`^${pattern}$`, "i").test(String(val ?? ""));
   }
-  if (expr.startsWith("gte.")) return String(val ?? "") >= expr.slice(4);
-  if (expr.startsWith("lte.")) return String(val ?? "") <= expr.slice(4);
-  if (expr.startsWith("gt.")) return String(val ?? "") > expr.slice(3);
-  if (expr.startsWith("lt.")) return String(val ?? "") < expr.slice(3);
+  if (expr.startsWith("gte.")) return val != null && String(val) >= expr.slice(4);
+  if (expr.startsWith("lte.")) return val != null && String(val) <= expr.slice(4);
+  if (expr.startsWith("gt.")) return val != null && String(val) > expr.slice(3);
+  if (expr.startsWith("lt.")) return val != null && String(val) < expr.slice(3);
   return true;
 }
 
@@ -890,7 +984,7 @@ export function startSyntheticSupabaseServer(port = 54321) {
     const method = req.method || "GET";
 
     res.setHeader("Access-Control-Allow-Origin", "*");
-    res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
+    res.setHeader("Access-Control-Allow-Methods", "GET,HEAD,POST,PUT,PATCH,DELETE,OPTIONS");
     res.setHeader("Access-Control-Allow-Headers", "*");
     if (method === "OPTIONS") {
       res.writeHead(204);
@@ -972,6 +1066,21 @@ export function startSyntheticSupabaseServer(port = 54321) {
         return send(200, used[body.p_metric] ?? 0);
       }
       if (fn === "arstar_entitlement") {
+        if (typeof body.p_feature === "string") {
+          const freeFeatures = new Set([
+            "analytics",
+            "free_insights",
+            "manual_core",
+            "csv_export",
+            "best_time",
+            "link_in_bio",
+            "brand_kit",
+            "basic_brand_intelligence",
+            "basic_crm",
+            "basic_ai",
+          ]);
+          return send(200, freeFeatures.has(body.p_feature));
+        }
         const limits = { accounts: 4, brands: 1, publications: 60, ai_actions: 50, reports: 10, campaigns: 5, storage_mb: 100 };
         const used = { accounts: 3, brands: 2, publications: 12, ai_actions: 9, reports: 2, campaigns: 1, storage_mb: 12 };
         const lim = limits[body.p_metric] ?? 50;
@@ -1068,7 +1177,7 @@ export function startSyntheticSupabaseServer(port = 54321) {
         return filtered;
       };
 
-      if (method === "GET") {
+      if (method === "GET" || method === "HEAD") {
         const selectParam = url.searchParams.get("select") || "*";
         let filtered = filterRows(rows.map((r) => attachRelations(r, selectParam, db, table)));
 
@@ -1106,6 +1215,11 @@ export function startSyntheticSupabaseServer(port = 54321) {
         const headers = {};
         if (prefer.includes("count=exact")) {
           headers["Content-Range"] = total ? `0-${Math.max(0, filtered.length - 1)}/${total}` : "*/0";
+        }
+        if (method === "HEAD") {
+          res.writeHead(200, { "Content-Type": "application/json", ...headers });
+          res.end();
+          return;
         }
         if (accept.includes("application/vnd.pgrst.object+json")) {
           if (filtered.length !== 1) {
