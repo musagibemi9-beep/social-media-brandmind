@@ -1,125 +1,135 @@
-# ARSTARCOM Consolidated PR & Release Readiness Brief (#117 / #84)
+# ARSTARCOM Consolidated PR & Release Readiness Brief (`PR #118`)
 
-Date: 2026-11-29 (UTC)
+Date: 2026-11-30 (UTC)
 Branch: `arena/b20789ab-social-media-brandmind` (branched from `main` @ `73676b0a0795263884c68859fc6ac941f35f475b`)
-Decision: **CODE & UNIT VERIFICATION READY FOR PR REVIEW — HOLD LIVE PRODUCTION RELEASE UNTIL EXTERNAL GATES COMPLETE**
+Pull Request: `#118` (`OPEN`, `CLEAN`)
+Decision: **CODE, SCHEMA MIGRATIONS, ISOLATED DB TESTS & 100-VIEW SYNTHETIC E2E AUDIT PASSING — HOLD LIVE PRODUCTION PROMOTION UNTIL MANDATORY EXTERNAL GATES COMPLETE**
 
 ---
 
-## 1. Live Production & Infrastructure Baseline (Observed Before Branch Changes)
+## 1. Live Production & Infrastructure Baseline (Observed Read-Only)
 
-Verified read-only against connected production services on 2026-11-29:
+Verified read-only against connected production services on 2026-11-29 / 2026-11-30 (no live DB writes, no billing activation, no live social publishing triggered from this branch):
+
 - **Vercel (`prj_4WyhrsyxIGx3XhPVKcR03RRNmqDt`):**
-  - Active promoted production deployment: `dpl_fePJ9gtyWdrYSUjbbPHtXbx7HsMJ` (`73676b0a0795263884c68859fc6ac941f35f475b`, `READY`, Node `24.x`, Turbopack).
+  - Promoted production deployment: `dpl_fePJ9gtyWdrYSUjbbPHtXbx7HsMJ` (`73676b0a0795263884c68859fc6ac941f35f475b`, `READY`, Node `24.x`, Turbopack).
   - Aliases: `https://arstarcom.vercel.app`, `https://social-media-brandmind.vercel.app`.
-  - No preview-only or automatic production deployment was triggered from this branch.
-- **Supabase (`fidploilfrrrqidqrlod`, `ACTIVE_HEALTHY`, 74 applied migrations through `20261129093829`):**
-  - Publishing targets snapshot: `53` `published`, `17` `failed`, `14` `needs_review`, `7` `queued`, `0` `publishing`.
-  - Open operational incidents: `17` (`operational_events.resolved_at IS NULL`).
-  - Connected social accounts: `12` (`social_accounts.status = 'connected'`).
-  - Recovery SQL RPCs deployed in production prior to this PR: `reconcile_content_publishing_state`, `resolve_uncertain_publishing_target` (updated on this branch via additive migration for `needs_review` correctness).
-  - Auth config snapshot: `mailer_autoconfirm: false`, `mfa_totp_enroll_enabled: true`, `security_update_password_require_current_password: true`, `security_update_password_require_reauthentication: true`, **`password_hibp_enabled: false`** (open `#84` item).
+  - Environment flags verified (names only, no secret values): Adobe Express, Canva, Dropbox, Google Drive, Meta, Gemini, and Supabase env keys configured on `production` (`preview` shares Supabase keys).
+- **Supabase (`fidploilfrrrqidqrlod`, `ACTIVE_HEALTHY`, PG `17.6.1.166`, `eu-west-1`):**
+  - Tables: `68` `public` base tables, **`68/68` (`100%`) with Row-Level Security (`rowsecurity = true`) enabled**.
+  - `arstar_provider_capabilities` (`10` providers):
+    - `live` (`publishing: true, analytics: true`): `bluesky`, `facebook`, `instagram`, `linkedin`.
+    - `pilot` (`publishing: false, analytics: true`): `youtube`.
+    - `requires_payment`: `x`.
+    - `requires_review`: `google_business`, `threads`, `tiktok`.
+    - `disabled`: `pinterest`.
+  - Connected / historical `social_accounts` status counts: `bluesky` (`2` connected, `2` disconnected), `facebook` (`3` connected, `2` disconnected, `1` expired), `instagram` (`2` connected, `1` disconnected), `linkedin` (`4` connected), `threads` (`1` connected), `x` (`1` connected, `1` expired), `youtube` (`1` expired).
+  - Live data volume snapshot: `arstar_ideas: 110`, `arstar_best_times: 44`, `arstar_drive_connections: 1`, `arstar_canva_connections: 1`, `arstar_onedrive_connections: 0`, `arstar_link_pages: 0`, `arstar_brand_kit_pages: 0`, `arstar_competitors: 0`, `brandmind_crm_leads: 0`, `brandmind_whatsapp_conversations: 0`, open `operational_events: 17`.
+  - Publishing targets snapshot (observed baseline): `53` `published`, `17` `failed`, `14` `needs_review`, `7` `queued`, `0` `publishing`.
+  - Auth settings snapshot: `mailer_autoconfirm: false`, `mfa_totp_enroll_enabled: true`, `security_update_password_require_current_password: true`, `security_update_password_require_reauthentication: true`, **`password_hibp_enabled: false` (must enable prior to commercial launch)**.
 
 ---
 
-## 2. Consolidated Workstream Summary on This Branch
+## 2. Capability, Integration & Cross-Studio Seam Matrices
 
-### A. Publishing Reliability & `needs_review` State Integrity (`#77` / S01)
-**Root bug resolved:** Live production schema added the `'needs_review'` target status in prior database migrations (with local baseline definitions in `supabase/migrations/20261103073000_reconcile_multi_destination_status.sql` and `supabase/migrations/20261103092000_manual_publishing_recovery.sql`), but prior reconciliation/resolution RPCs, UI views, watchdog health, and MCP handlers omitted `'needs_review'` in critical branches—risking false `'draft'` rollbacks on content items, stuck recovery modals, suppressed watchdog critical alerts, and accidental rewriting/deletion of unverified publishing attempts.
+### 2A. Social Platform Capability Matrix (Backed by `arstar_provider_capabilities` + OAuth / Publishing Gates)
 
-- **Database migration & regression test (`supabase/migrations/20261129120000_fix_needs_review_recovery_and_privilege_hardening.sql`, `supabase/tests/20261129_needs_review_recovery_regression.sql`):**
-  - Updates `reconcile_content_publishing_state(uuid)` so `'needs_review'` targets keep `v_pending` / `content_items.status` out of `'draft'` and preserve truthful review status.
-  - Updates `resolve_uncertain_publishing_target(uuid, uuid, text, text, text)` to allow immediate manual resolution when status is `'needs_review'` (while retaining the 10-minute guard for `'publishing'`), validate provider evidence hosts across all 9 platforms (`facebook`, `instagram`, `linkedin`, `x`, `bluesky`, `threads`, `tiktok`, `youtube`, `pinterest`) including `/@handle` URLs while blocking authority `@`/credential injection, ports, whitespace, and non-post root paths, and raise structured SQLSTATE errors (`22023`, `42501`, `23514`).
-  - Adds atomic `prepare_immediate_publishing_targets(uuid, uuid[], jsonb)` (with `claim_immediate_publishing_targets(uuid, uuid[])` updated to reject `'publishing'` and `'needs_review'`), `update_editable_content_item(uuid, uuid, uuid, jsonb)`, `delete_safe_content_item(uuid, uuid)`, `reset_content_draft_if_no_targets(uuid)`, and `BEFORE INSERT/UPDATE/DELETE` triggers (`brandmind_guard_content_targets_insert`, `brandmind_guard_content_targets_delete`, `brandmind_guard_content_items_delete`, `brandmind_guard_content_items_history`) to prevent TOCTOU races and direct-SQL history rewrites/active deletes.
-  - Hardens `public` privileges by revoking `TRUNCATE`, `TRIGGER`, and `REFERENCES` from `anon` and `authenticated` across tables, views, and materialized views, revoking unneeded `anon` writes/reads on internal `arstar_*` objects, and updating `ALTER DEFAULT PRIVILEGES` for `postgres` (and `supabase_admin` when run with `supabase_admin` role privileges).
-  - Self-contained synthetic `auth.users` fixtures inside `BEGIN ... ROLLBACK` in `20261129_needs_review_recovery_regression.sql`.
-- **Publishing validation, recovery & watchdog alerting:**
-  - `src/lib/publishing/manual-recovery-validation.ts`, `src/lib/publishing/recovery-guidance.ts`, `src/lib/publishing/provider-receipt-verification.ts` (+ `.test.ts` suites): unify direct-provider URL validation (`validateProviderPostUrl` / `isAllowedProviderHost`) across all 9 platforms in exact parity with SQL, add explicit `'needs_review'` recovery guidance (`inspect_stuck_publish` requiring manual platform verification before retry), and validate manual recovery payloads.
-  - `src/lib/operations/publishing-queue-health.ts` (+ `.test.ts`) and `src/app/api/operations/watchdog/process/route.ts`: count `queueNeedsReview` targets and surface critical operational alerts instead of silent passes.
-- **Dashboard, API & MCP atomic protections (`src/app/...`, `src/lib/mcp/product-actions.ts`):**
-  - Updated Recovery (`src/app/dashboard/publishing/recovery/page.tsx`), Library (`src/app/dashboard/content/page.tsx`), Calendar (`src/app/dashboard/calendar/calendar-view.tsx`), Content Studio (`src/app/dashboard/content-studio/studio.tsx`), API routes (`/api/content`, `/api/content/[contentId]`, `/api/content-targets`, `/api/publishing/publish-now`), and MCP handlers (`getMcpAttentionItems`, `updateMcpContent`, `deleteMcpContent`, `scheduleMcpContent`, `rescheduleMcpTarget`, `cancelMcpSchedule`) to surface `'needs_review'` clearly and execute copy updates, target cleanup, immediate claims, and deletions atomically via Postgres RPCs.
+| Provider | DB Capability Status | Publishing | Analytics Sync | Notes & Remaining Release Gate |
+|---|---|---|---|---|
+| **Facebook Pages** | `live` | Yes | Yes | Live OAuth & Meta Pages API. Verify test-account publish receipt in live smoke gate. |
+| **Instagram** | `live` | Yes | Yes | Live (FB-linked + Instagram Direct). Reels/container checks guarded; verify live smoke publish. |
+| **LinkedIn** | `live` | Yes | Yes | Personal profile publishing live; org Pages (`rw_organization_admin` + `w_organization_social`) behind `LINKEDIN_PAGE_CONNECTIONS_ENABLED` review gate. |
+| **Bluesky** | `live` | Yes | Yes | ATProto OAuth + facet-byte validation + `@handle` post URL checks live. |
+| **YouTube** | `pilot` | No (`pilot`) | Yes (`youtube-channel-report`) | Video upload pilot disabled by default pending Google API audit verification; channel analytics live for authorized scopes. |
+| **X (Twitter)** | `requires_payment` | No (paused) | No | X API billing (`402` / paid tier) + `media.write` required before live enablement. |
+| **Threads** | `requires_review` | No | No | Meta Threads app review pending; UI truthfully discloses status. |
+| **TikTok** | `requires_review` | No | No | TikTok app audit & video pilot gate pending. |
+| **Google Business** | `requires_review` | No | No | App review & GBP verification pending. |
+| **Pinterest** | `disabled` | No | No | Explicitly disabled in `arstar_provider_capabilities`; video pilot validators unit-tested. |
 
-### B. Security, Tenant Isolation & Authorization Hardening (`#62` / `#82` / `#83`)
-- **`publish-now` owner/admin & brand scope (`src/lib/publishing/publish-now-authorization.ts`, `src/app/api/publishing/publish-now/route.ts`, `publish-now-authorization.test.ts`):**
-  - Restricts direct publishing (`publish-now`) to workspace `owner` or `admin` roles (`assertPublishNowWorkspaceRole`).
-  - Scopes existing `contentId` lookups and updates strictly to `brand_id`, preserving original `created_by` and `publish_request_key` and preventing cross-brand `contentId` hijacking.
-- **Content API history & metadata guards (`src/app/api/content/[contentId]/route.ts`, `src/app/api/content/route.ts`):**
-  - Validates UUID format on `[contentId]`, blocks mutations on `needs_review` / historical posts (`CONTENT_HISTORY_LOCKED`), strips/blocks client overrides of `published_at` / `provider_post_id` / status spoofing, and blocks deleting content while any target is `'publishing'` or `'needs_review'`.
-- **MCP parity tests (`src/lib/mcp/product-actions.test.ts`):**
-  - Unit-tested `getMcpAttentionItems`, `updateMcpContent`, `deleteMcpContent`, and `cancelMcpSchedule` against `'needs_review'` targets and active-target locks.
-- **OAuth origin allowlist & Adobe Express v4 lifecycle fixes (`src/lib/integrations/{approved-origin,adobe-express-config,adobe-express-sdk}.ts` + `.test.ts`, `src/components/adobe-express-picker.tsx`, `src/app/api/integrations/{canva,drive,onedrive}/route.ts`):**
-  - Replaced ad-hoc `Host` / `X-Forwarded-Host` origin derivation in Canva, Google Drive, and OneDrive OAuth start/callback routes with shared strict allowlist resolution (`resolveApprovedIntegrationOrigin`) rejecting unapproved/spoofed redirect origins.
-  - Corrected Adobe Express Embed SDK v4 `CCEverywhere.initialize` to pass `authOption: { mode: "delayed" }` as the third parameter (replacing v3 `loginMode` in `configParams`), added `multiPage: false`, explicit `outputType: "base64"`, modal `zIndex: 9999`, accurate `sdkStage` reporting, non-sticky transient error recovery (retaining single `CCEverywhere.initialize` instance per page), and hostname/domain diagnostics (`ARSTAR_ADOBE_EXPRESS_APP_NAME` optional override).
+### 2B. Creative, Cloud File & AI Integration Readiness Matrix
 
-### C. Truthful Product Copy & React / TypeScript / Lint Readiness (`#79` / `#83` / `#84`)
-- **MCP client honesty (`src/app/dashboard/agents/page.tsx`):** Restored accurate `"Remote MCP server"` / `"developer-token"` / `"not certified"` disclosures rather than claiming broader connector certification.
-- **SaaS contract tests (`src/lib/saas/{marketing-site,premium-design,saas-contract}.test.ts`):** Aligned test expectations with current implemented copy/layout and verified deterministic date-based grouping.
-- **Zero-suppression ESLint & TypeScript hygiene across 26 files:** Resolved all `88` baseline `eslint` errors (React Compiler `react-hooks/set-state-in-effect`, `react-hooks/refs`, `react-hooks/immutability`, `@typescript-eslint/no-explicit-any`, `prefer-const`, `@next/next/no-html-link-for-pages`, unused vars) across dashboard studios (`content-studio/studio.tsx`, `design-studio/editor.tsx`, `components/ideas-studio.tsx`), social/analytics libraries, OAuth pickers, and legal pages without adding rule disables or `any` casts; resolved 4 strict TypeScript errors.
+| Integration | Code & Gate Status | Token / Origin Hardening | UI Disclosure Honesty | Blocker Before Public Broad Rollout |
+|---|---|---|---|---|
+| **Canva** | Pilot OAuth + file picker (`src/components/canva-file-picker.tsx`, `/api/integrations/canva`) | Strict origin allowlist (`resolveApprovedIntegrationOrigin`) | Shows connect vs unavailable truthfully | Complete Canva partner app review / verify redirect allowlists in prod. |
+| **Google Drive** | Selected-file Picker (`src/components/drive-file-picker.tsx`, `/api/integrations/drive`) | Strict origin allowlist + PKCE/state validation | Only configured workspace/env exposes active picker | Verify OAuth verification scope for non-test Google accounts. |
+| **Microsoft OneDrive** | Selected-file Picker (`src/components/onedrive-file-picker.tsx`, `/api/integrations/onedrive`) | Strict origin allowlist (`resolveApprovedIntegrationOrigin`) | Shown disabled/manual-fallback when `0` env/connections | Finalize Azure AD multi-tenant verification for external customer orgs. |
+| **Dropbox** | Chooser integration (`src/components/dropbox-file-picker.tsx`) | Approved origin + HTTPS file URL checks | Truthful configured-state indicator | Confirm production Chooser app key & domain allowlist on `arstarcom.vercel.app`. |
+| **Adobe Express Embed SDK v4** | Delayed auth SDK v4 (`src/lib/integrations/adobe-express-sdk.ts`, `adobe-express-picker.tsx`) | Non-sticky error recovery, `outputType: "base64"`, single SDK init, domain allowlist diagnostics | Discloses SDK stage / host domain requirement | Verify production domain allowlist inside Adobe Developer Console for `arstarcom.vercel.app`. |
+| **Remote MCP Server** | OAuth + developer token routes (`src/app/dashboard/agents/page.tsx`, `src/lib/mcp/product-actions.ts`) | Role/brand isolation + `needs_review`/history write locks enforced | Explicitly labeled `"Remote MCP server"` & `"not certified"` + `"developer-token"` | Connector directory certification still open. |
+| **Local Browser AI + Cloud AI Gate** | On-device worker free (`public/ai/local-reasoner.worker.js`); `/api/ai/{decision,cloudflare}` metered (`arstar_consume`) | `mode=context` unmetered; generation metered per workspace | Free local tools vs metered cloud AI clearly separated | Real 10-team marginal cost & usage validation during pilot. |
 
-### D. Customer Validation & Pilot Preparation (`#117` / `#84`)
-- Added `docs/ARSTARCOM_CUSTOMER_DISCOVERY_AND_PILOT_2026-11.md` containing the founder-approval gate, 25–30 minute consented discovery interview script, and empty 10-slot two-segment pilot tracker (`5` small business teams + `5` multi-brand managers, zero fabricated data).
+### 2C. Verified Cross-Studio Workflow Seams (`CrossStudio=7/7` in Playwright)
 
-### E. Live Migration Sync, Entitlements Hardening, Provider Truth, CRM & Growth Loops (Phases 2–7)
-- **Live Migration Sync (`supabase/migrations/20261119094718`–`20261129093829`):**
-  - Synced all `10` live-only production migrations (`brandmind_cloud_ai_quota_safeguards`, `arstar_publishing_recovery_v2`, `arstar_plans_catalogue`, `arstar_entitlements_usage_v2`, `arstar_provisioning_reseller_layer`, `arstar_growth_features`, `arstar_storage_hardening`, `arstar_drive_persistent_user_connections`, `arstar_onedrive_persistent_user_connections`, `arstar_canva_persistent_connections`) into `supabase/migrations/` with idempotent guards so local schema and Supabase migration history match cleanly.
-- **Database Security, Entitlements & Growth Hardening (`supabase/migrations/20261129140000_entitlements_security_and_growth_hardening.sql`, `supabase/tests/20261129_entitlements_crm_growth_regression.sql`):**
-  - Revoked implicit `PUBLIC` `EXECUTE` leaks from `anon`/`authenticated` on `arstar_assert_entitlement`, `arstar_consume`, `arstar_usage_increment`, `brandmind_flag_stale_publishing`, `brandmind_guard_brand_slots`, `set_brand_identity_updated_at`, and `set_content_items_updated_at`, and enforced `is_workspace_member(p_workspace_id)` inside `arstar_plan_for`, `arstar_plan_limit`, `arstar_usage_this_period`, and `arstar_entitlement`.
-  - Validated `payment_status IN ('active','trialing','grandfathered')` for paid tiers (degrading unpaid paid keys safely to `'free'` while preserving `'legacy'`), integrated active `arstar_extension_grants` into `arstar_plan_limit`, `arstar_entitlement`, and `brandmind_guard_social_account_slots()`, excluded archived brands from `brandmind_guard_brand_slots()`, and added `pg_advisory_xact_lock` serialization in `arstar_consume`.
-  - Tightened `arstar_ideas`, `arstar_brand_kit_pages`, `arstar_link_pages`, `arstar_competitors`, `arstar_competitor_snapshots`, and `brandmind_crm_leads_update` RLS policies against archived-brand edits and cross-workspace `brand_id`/`workspace_id` mismatches; granted column-scoped `UPDATE (state, updated_at)` on `brandmind_whatsapp_conversations`.
-  - Added atomic RPCs: `arstar_increment_public_page_view`, `arstar_convert_whatsapp_to_lead`, `arstar_promote_idea_to_draft`, and `arstar_workspace_storage_bytes`.
-- **Unified Server Usage & Metering (`src/lib/billing/{workspace-usage,workspace-usage-math}.ts`, `src/lib/workspaces/workspace-service.ts`, `/api/ai/{decision,cloudflare}`, `/api/content-media/**`):**
-  - Automatically seeds `'free'` (`account_limit: 4`) rows in `brandmind_workspace_subscriptions` when workspaces are created.
-  - Feeds all live meters (`accounts`, `brands`, `publications`, `ai_actions`, `storage_mb`, `reports`, `campaigns`) and active extension grants into `/dashboard` and `/dashboard/plans` while keeping on-device browser AI, Design Studio, Best-Time insights, Link-in-Bio, Brand Kit, and manual publishing free and unmetered.
-  - Enforces workspace `ai_actions` metering via `arstar_consume` on paid/cloud AI routes (`/api/ai/decision` `mode=generate` and `/api/ai/cloudflare`, leaving `mode=context` unmetered) and checks `storage_mb` capacity before uploads on `/api/content-media` and `/api/content-media/large`.
-- **Provider Capability Truth (`src/lib/social/provider-capabilities.ts`, `src/lib/social/provider-capabilities-server.ts`):**
-  - Wires `arstar_provider_capabilities` via server-only loader into `SocialAccountsControl`, `BrandSocialAccounts`, and `ContentStudio` while keeping client helpers free of `next/headers`, disclosing accurate operational status (`x` API tier paused, `threads`/`tiktok`/`google_business` review pending, `youtube` private pilot) alongside live platforms (`facebook`, `instagram`, `linkedin`, `bluesky`).
-- **CRM, WhatsApp, Community & Growth Product Loops (`src/app/dashboard/{crm/**,community/page.tsx,create/**,content-studio/**,analytics/page.tsx,growth/**}`, `src/app/{l,kit}/[slug]/page.tsx`):**
-  - Wired WhatsApp Inbox thread triage (`open`/`pending`/`resolved`/`archived`), atomic `Convert to CRM lead` (`arstar_convert_whatsapp_to_lead`), clickable CRM follow-up contact navigation, and Community social-responder lead capture (`createCrmLead` with `source='social'`).
-  - Wired `arstar_ideas` Idea Bank in `/dashboard/create` with one-click promotion to `ContentStudio` (`arstar_promote_idea_to_draft` on `POST /api/content`), `arstar_best_times` into `/dashboard/analytics` and `ContentStudio` schedule recommendations, `/dashboard/growth` (Competitors + snapshots + Link-in-Bio + Brand Kit editor), and safe public `/l/[slug]` + `/kit/[slug]` pages.
+Every core creative/growth loop now provides direct, verified 1-click navigation preserving brand context:
+- **Plan Studio (`/ideation-studio`)** `<->` **Create Hub (`/dashboard/create`)** `<->` **Content Studio (`/dashboard/content-studio`)** `<->` **Design Studio (`/dashboard/design-studio`)** `<->` **Media Library / Content (`/dashboard/content`, `/dashboard/tools`)** `<->` **Calendar & Recovery (`/dashboard/calendar`, `/dashboard/publishing/*`)**.
+- **Community (`/dashboard/community`)** `<->` **CRM Overview & Unified Inbox (`/dashboard/crm`, `/dashboard/crm/inbox`)** `<->` **Analytics / Insights (`/dashboard/analytics`)** `<->` **Growth Hub (`/dashboard/growth`, `/l/[slug]`, `/kit/[slug]`)**.
 
 ---
 
-## 3. Verification Evidence Ledger
+## 3. UI/UX Overhaul & Measurable Before-vs-After Evidence
 
-| Check | Command | Result | Scope & Limitations |
+### Design Benchmark & Engineering Changes Shipped on This Branch
+- **Visual System (`src/components/app-icon.tsx`, `src/app/arstarcom-system-refinement.css`, `src/app/dashboard/design-studio/editor.css`):**
+  - Replaced legacy character glyphs across `30+` pages with a unified, locally embedded 68-icon Lucide SVG system (`<AppIcon>`) and consistent `<SocialPlatformIcon>` badges.
+  - Restored Pearl Light & Obsidian Dark high-contrast parity (Sapphire `#0F52BA`, Gold `#D4A63A` keylines/active indicators, neutral opaque surfaces over globe/network backdrop).
+  - Compacted Plan Studio & Design Studio headers/sidebars to maximize editable canvas area, and tightened instructional clutter across `12` high-density operational screens (`plans`, `publishing/visibility`, `publishing/certification`, `agents`, `integrations`, `community`, `content-studio`, `content`, `design-studio`, `analytics`, `crm`, `ideas-studio`) while preserving every safety, contract, and recovery disclosure.
+
+### Measured Synthetic Playwright Chromium Audit Deltas (`c46c70a` BEFORE -> `07e69bf` AFTER)
+
+| Audit Metric | BEFORE Baseline (`c46c70a`, Run `46313890985`) | MID Icon Pass (`d707180`, Run `46316787826`) | FINAL Audited Build (`07e69bf`, Run `46352647395`) | Delta / Verification Result |
+|---|---|---|---|---|
+| **Views Audited (Desktop `1440×900` + Mobile `390×844`)** | `50` views (`31` desktop / `19` mobile) | `50` views (`31` desktop / `19` mobile) | **`100` views (`51` desktop / `49` mobile)** | **+100% route & mobile coverage** (all `31` core + `20` sub-routes) |
+| **Fatal Runtime / HTTP >= 500 Errors** | `0` | `0` | **`0`** | **Clean (`0/100` views failed)** *(caught & fixed `brand_profile` seed array mismatch during run `46352105643`)* |
+| **Horizontal Viewport Overflow (`overflowPx > 1`)** | `0` | `0` | **`0`** | **0/100 overflows** across desktop and mobile (`E2E_STRICT=1`) |
+| **Average Icon-Backed Controls Coverage (`AvgIconPct`)** | `53%` (`18` views `< 75%`) | `86%` (`2` views `< 75%`) | **`86%` (`AvgIconPct=86%` across 100 views)** | **+33 percentage points** (`08-design-studio: 5% -> >=75%`, `09-plan-studio: 3% -> 37%`) |
+| **DOM Copy Conciseness (`AvgWords` / `VerboseP` / `LongCTA`)** | Not yet instrumented | Not yet instrumented | **`AvgWords=132`**, **`VerboseP=5`** across 51 pages, **`LongCTA=0`** | **0 overly long CTAs across all 51 desktop screens** |
+| **Broken Images (`BrokenImg`)** | Not yet instrumented | Not yet instrumented | **`0`** | **0 broken images across 100 views** |
+| **Dark Theme Verification (`Obsidian Dark` toggle)** | `—` | `10/10` | **`10/10`** | **100% verified on core screens** |
+| **Canvas Area (`DesignCanvas` / `PlanCanvas`)** | `72%` / `83%` | `73%` / `83%` | **`73%` / `83%`** | Full-viewport editing preserved in Design & Plan Studio |
+| **Cross-Studio Links & Unauth Public Pages** | `—` | `—` | **`CrossStudio=7/7`**, **`Public=6/6`** | All 7 cross-studio workflows & 6 public pages verified |
+
+*Before-vs-After Visual Artifacts:* CI Run `46352647395` (`ui-audit` check `141629447688`) downloaded the `c46c70a` BEFORE artifacts (`46313890985`) into `before-baseline/` and generated `before-after-diff.json`, `before-after-index.html`, `metrics-summary.json`, `report.json`, and all 100 desktop/mobile PNGs inside artifact **`ui-audit-artifacts` (`15346668299`, `17.35 MB`)**.
+
+---
+
+## 4. Consolidated Verification Evidence Ledger
+
+| Check | Command / Harness | Outcome | Scope & Notes |
 |---|---|---|---|
-| ESLint (full tree) | `npm run lint` | **PASS (0 errors)** | Full repository check via `eslint .`; zero suppression comments added. |
-| TypeScript check | `npx tsc --noEmit` | **PASS (0 errors)** | Full project typecheck after final edit. |
-| Automated unit tests | `npm test` (`vitest run`) | **PASS (94 files, 416 tests)** | Includes `workspace-usage`, `provider-capabilities`, `growth-validation`, `approved-origin`, `publish-now-authorization`, `adobe-express-sdk`, `mcp/product-actions`, and `saas-contract` suites. Mocked unit scope; no live social API dispatch. |
-| AI worker syntax | `node --check public/ai/local-reasoner.worker.js` | **PASS** | Verified baseline syntax; `local-reasoner.worker.js` unchanged on this branch. |
-| Next.js production build | `npm run build` (GitHub Actions `brandmind-checks.yml`, run `46309096445`) | **PASS (online CI)** | Verified full Turbopack Next.js production bundle + all checks online in GitHub Actions PR `#118` (sandbox offline builds block only `fonts.googleapis.com` after passing client/server boundary compilation). |
-| SQL migration & regression | `supabase/tests/20261129_*.sql` | **WRITTEN & SCHEMA-CHECKED — NOT YET APPLIED LIVE** | Verified column types, nullability, and FKs against live `fidploilfrrrqidqrlod` metadata; apply `20261129120000` + `20261129140000` and execute both `BEGIN ... ROLLBACK` regression scripts when authorized. |
+| **Isolated PostgreSQL Migrations, RLS, Rollback & SQL Suite** | `node supabase/tests/run-isolated-db-tests.mjs` (`@electric-sql/pglite@0.6.1`) — Local + CI `verify` (`141629447983`) | **PASS** | Applied all **`70/70` migrations**, executed all **`7/7` SQL regression suites** (`20261103_*` + `20261129_*`), verified **`100%` of `public` tables have RLS enabled**, executed **both rollback scripts (`20261129140000_rollback.sql`, `20261129120000_rollback.sql`)**, re-applied hardened migrations, and re-passed post-rollback regressions cleanly in isolated PG WASM (`supabase_admin`/`pg_cron`/`pg_net`/`vault` host-library calls shimmed cleanly). |
+| **Unit & Integration Test Suite** | `npm test` (`vitest run`) — Local + CI `verify` | **PASS (`94` files, `418` tests)** | Covers `workspace-usage`, `provider-capabilities`, `growth-validation`, `approved-origin`, `publish-now-authorization`, `adobe-express-sdk`, `mcp/product-actions`, `marketing-site`, `premium-design`, and `saas-contract`. |
+| **TypeScript Strict Compile** | `npx tsc --noEmit` — Local + CI `verify` | **PASS (`0` errors)** | Full workspace compilation check. |
+| **ESLint (`eslint .` / `eslint src --quiet`)** | `npm run lint` — Local + CI `verify` | **PASS (`0` errors)** | Zero lint suppressions added (`79` pre-existing `@next/next/no-img-element` / hook warnings only). |
+| **Local AI Worker + Harness Syntax** | `node --input-type=module --check < public/ai/local-reasoner.worker.js` + `node --check tests/e2e/*.mjs` | **PASS** | Verified valid ESM/JS syntax across worker & synthetic test suite. |
+| **Production Next.js Build** | `npm run build` — CI `verify` (`141629447983`) | **PASS (CI online)** | Full Turbopack build green in CI (local sandbox intentionally restricts outbound Google Fonts traffic, tested cleanly online in CI). |
+| **100-View Synthetic Chromium E2E UI Audit** | `E2E_STRICT=1 node tests/e2e/run-ui-audit.mjs` — CI `ui-audit` (`141629447688`) | **PASS (`Views=100`, `Fatal=0`, `Overflows=0`)** | Authenticated & public routes tested against `supabase-mock-server.mjs` (synthetic local fixture DB/auth/storage; no live external provider calls). |
 
 ---
 
-## 4. Mandatory Pre-Merge & Release Gates (`#117` / `#84`)
+## 5. Mandatory External Release Gates & Open Blockers (Must Stay Visible Before Live Production Cutover)
 
-Do **not** deploy directly to `social-media-brandmind.vercel.app` or `arstarcom.vercel.app` until every gate below is explicitly checked off:
+Do **not** promote to `social-media-brandmind.vercel.app` / `arstarcom.vercel.app` until every item below is resolved:
 
-1. **Apply & Verify PR Database Migrations (Blocking)**
-   - Confirm `supabase_migrations.schema_migrations` on `fidploilfrrrqidqrlod` already includes `20261119094718`, `20261127103812`, `20261127103847`, `20261127103904`, `20261127103910`, `20261127103923`, `20261127103934`, `20261128184403`, `20261129074421`, and `20261129093829` (if linking via CLI against a fresh environment, run `supabase migration repair --status applied` for already-applied versions only if needed before `supabase db push`, or inspect `supabase migration list` first).
-   - Apply `supabase/migrations/20261129120000_fix_needs_review_recovery_and_privilege_hardening.sql` and `supabase/migrations/20261129140000_entitlements_security_and_growth_hardening.sql` to project `fidploilfrrrqidqrlod`.
-   - Execute `supabase/tests/20261129_needs_review_recovery_regression.sql` and `supabase/tests/20261129_entitlements_crm_growth_regression.sql` (`BEGIN ... ROLLBACK`) and verify zero errors.
-2. **Online CI & Preview Build (Blocking — CI Passing)**
-   - GitHub Actions `BrandMind checks` run `46309096445` passed `node --check`, `npm test`, `tsc --noEmit`, `npm run lint`, and online `npm run build` on PR `#118`.
-   - Smoke-test signed-in preview routes on desktop & mobile: Overview, Brand portfolio, Brand-scoped Social Accounts, Content Studio, Design Studio, Plan Studio, Calendar, Library, Publishing Recovery (`/dashboard/publishing/recovery`), Growth (`/dashboard/growth`), CRM Inbox (`/dashboard/crm/inbox`), Public `/l/[slug]`, `/kit/[slug]`, and Integrations.
-3. **Human Triage of Live `14` Open `needs_review` Targets & `17` Open Incidents (Operational)**
-   - With the workspace owner, verify each of the `14` historical unconfirmed targets (`Bluesky 6`, `LinkedIn 6`, `X 2` observed in prior live audits) on native platform feeds and record verified receipts or non-delivery outcomes via `/dashboard/publishing/recovery`. Never auto-retry without evidence.
-4. **Supabase Security & Auth Hardening (`#84`)**
-   - Enable leaked-password protection (`password_hibp_enabled = true`) in Supabase Auth settings.
-   - Audit `pg_net` extension placement in `public` without breaking `cron.job` production publishing triggers, then re-run Supabase Security Advisors.
-   - Periodically verify `anon`/`authenticated` remain blocked from server-only OAuth/operations/profile-snapshot tables.
-5. **Live Provider Test-Account Certification (`#77` / P1)**
-   - Run real approved test-account publish & receipt verification across Facebook Pages, Instagram (FB-linked + Instagram Direct), LinkedIn (personal + approved organization scope), X (after resolving API billing `402` and `media.write`), Bluesky, and TikTok (sandbox/review approval).
-   - Keep unconfigured/unapproved cloud pickers truthfully disabled until OAuth app credentials and consent screens are verified.
-6. **Founder-Approved Customer Validation & Pilot (`#117` / `#84`)**
-   - Founder signs off on `docs/ARSTARCOM_CUSTOMER_DISCOVERY_AND_PILOT_2026-11.md`.
-   - Complete 5–10 consented interviews + supervised pilots (`5` small business teams, `5` multi-brand managers), record baseline-vs-pilot hours and real failure/recovery feedback, and log per-workspace resource consumption before finalizing standalone extension quantities (`#84`) or activating billing (`S12`).
+1. **Apply Pending Database Migrations Live (`fidploilfrrrqidqrlod`) — BLOCKING**
+   - Verify `supabase_migrations.schema_migrations` already holds the `10` synced baseline migrations (`20261119094718`–`20261129093829`).
+   - Apply `supabase/migrations/20261129120000_fix_needs_review_recovery_and_privilege_hardening.sql` and `supabase/migrations/20261129140000_entitlements_security_and_growth_hardening.sql` against `fidploilfrrrqidqrlod` (already verified forward + rollback + re-apply via `run-isolated-db-tests.mjs`).
+   - Execute both `20261129_*.sql` regression scripts inside `BEGIN ... ROLLBACK` on live/staging to confirm live parity.
+2. **Human Triage of `14` Open `needs_review` Publishing Targets & `17` Open Incidents — OPERATIONAL**
+   - Review the `14` historical unconfirmed destinations (`Bluesky 6`, `LinkedIn 6`, `X 2`) with the workspace owner on native feeds and confirm/reject via `/dashboard/publishing/recovery`. Zero blind auto-retries.
+3. **Supabase Security Configuration (`#84`) — SECURITY**
+   - Enable leaked-password protection (`password_hibp_enabled = true`) in Supabase Auth.
+   - Review `pg_net` extension schema placement without breaking `cron.job` triggers, then re-run Supabase Security Advisors.
+4. **Live Provider & Integration App Certification (`#77` / `#84`) — PROVIDER**
+   - Run real test-account publish + receipt verification on `facebook`, `instagram`, `linkedin`, `bluesky`.
+   - Keep `youtube` video upload (`pilot`), `x` (`requires_payment`), `threads`/`tiktok`/`google_business` (`requires_review`), `pinterest` (`disabled`), and unverified cloud picker tenants truthfully gated until provider app reviews, Adobe domain allowlist, and X billing are resolved.
+5. **Founder-Approved Customer Validation & 10-Team Pilot (`#117` / `#84`) — PRODUCT VALIDATION**
+   - Zero discovery interviews or customer pilots have been executed on this branch; all 10 cohort slots in `docs/ARSTARCOM_CUSTOMER_DISCOVERY_AND_PILOT_2026-11.md` await founder signoff prior to outreach and billing readiness (`S12`).
 
 ---
 
-## 5. Rollback Plan
+## 6. Rollback Plan
 
-- **Application changes:** Revert PR commit or re-promote prior `READY` Vercel deployment `dpl_fePJ9gtyWdrYSUjbbPHtXbx7HsMJ` (`73676b0a0795263884c68859fc6ac941f35f475b`). Zero environment variables or third-party credentials were mutated on this branch.
-- **Database migration:** `20261129120000_fix_needs_review_recovery_and_privilege_hardening.sql` drops no tables/columns and destroys no rows. Capture `pg_get_functiondef` for `public.reconcile_content_publishing_state(uuid)`, `public.resolve_uncertain_publishing_target(uuid, uuid, text, text, text)`, and `public.claim_immediate_publishing_targets(uuid, uuid[])` prior to applying. If rollback is required: drop the four new content/target guard triggers (`DROP TRIGGER IF EXISTS brandmind_guard_content_targets_delete ON public.content_targets; DROP TRIGGER IF EXISTS brandmind_guard_content_targets_insert ON public.content_targets; DROP TRIGGER IF EXISTS brandmind_guard_content_items_delete ON public.content_items; DROP TRIGGER IF EXISTS brandmind_guard_content_items_history ON public.content_items;`), drop the new helper/trigger functions (`prepare_immediate_publishing_targets(uuid, uuid[], jsonb)`, `update_editable_content_item(uuid, uuid, uuid, jsonb)`, `delete_safe_content_item(uuid, uuid)`, `reset_content_draft_if_no_targets(uuid)`, and the four `brandmind_guard_*` trigger functions), and restore the three captured prior RPC definitions (baseline versions in `supabase/migrations/20261103073000_reconcile_multi_destination_status.sql`, `20261103085000_claim_immediate_publishing_targets.sql`, and `20261103092000_manual_publishing_recovery.sql`). `TRUNCATE`/`TRIGGER`/`REFERENCES` and `anon` write revocations remain safe to keep.
-- **Billing & publishing safety:** Live billing checkout remains disabled (`arstarcom-offers.ts` specification-only), and zero scheduled posts or social credentials were modified during preparation of this branch.
+- **Application Rollback:** Revert PR `#118` or re-promote prior `READY` Vercel production deployment `dpl_fePJ9gtyWdrYSUjbbPHtXbx7HsMJ` (`73676b0a0795263884c68859fc6ac941f35f475b`). Zero secrets or third-party credentials were changed.
+- **Database Rollback (Tested End-to-End):** Execute `supabase/rollbacks/20261129140000_rollback.sql` followed by `supabase/rollbacks/20261129120000_rollback.sql` (both verified via `node supabase/tests/run-isolated-db-tests.mjs` on real PostgreSQL to restore clean prior triggers, policies, grants, and RPC signatures without dropping customer data or evidence).
+- **Commercial Safety:** Checkout remains disabled (`arstarcom-offers.ts` specification-only); zero scheduled posts or live tokens were altered.
