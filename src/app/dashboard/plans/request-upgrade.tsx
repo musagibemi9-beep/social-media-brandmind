@@ -39,7 +39,7 @@ export default function RequestUpgrade({
         onClick={request}
         className="mt-4 w-full rounded-xl border border-[#D4A63A] bg-[#0F52BA] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0B3E8F] disabled:opacity-50"
       >
-        {loading ? "Recording..." : "Record upgrade interest"}
+        {loading ? "Sending request..." : planKey === "custom" ? "Contact us" : "Request upgrade"}
       </button>
       {status && <p role="status" className="mt-2 text-xs leading-5 text-slate-600">{status}</p>}
     </div>
