@@ -20,6 +20,9 @@ const EXTENSION_KEYS = new Map<string, { label: string; defaultUnits: number }>(
 ]);
 
 export async function POST(request: Request) {
+  if (request.headers.get("origin") !== new URL(request.url).origin || request.headers.get("sec-fetch-site") === "cross-site") {
+    return NextResponse.json({ error: "Invalid origin." }, { status: 403 });
+  }
   const supabase = await createClient();
   const { data: claims, error: authError } = await supabase.auth.getClaims();
   const userId = claims?.claims?.sub;
@@ -37,6 +40,7 @@ export async function POST(request: Request) {
     const raw = await request.text();
     if (raw.length > 2500) return NextResponse.json({ error: "Request too large." }, { status: 413 });
     input = JSON.parse(raw);
+    if (!input || typeof input !== "object" || Array.isArray(input)) throw Error("Invalid request");
   } catch {
     return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   }
@@ -60,14 +64,16 @@ export async function POST(request: Request) {
   }
 
   const admin = createAdminClient();
-  const { data: currentSub } = await admin
+  const { data: currentSub, error: subscriptionError } = await admin
     .from("brandmind_workspace_subscriptions")
     .select("plan_key")
     .eq("workspace_id", workspace.id)
     .maybeSingle();
-  const currentPlanKey = normalizePlanKey(currentSub?.plan_key ?? "free") ?? "free";
+  if (subscriptionError) return NextResponse.json({ error: "Unable to verify your current plan." }, { status: 503 });
+  const currentPlanKey = normalizePlanKey(currentSub?.plan_key ?? "free") ?? (currentSub?.plan_key === "reseller" ? "reseller" : null);
+  if (!currentPlanKey) return NextResponse.json({ error: "Unable to verify your current plan." }, { status: 503 });
 
-  let effectivePlanKey = currentPlanKey;
+  let effectivePlanKey: string = currentPlanKey;
   let requestKey: string;
   let requestedUnits: number | null =
     typeof input.requestedUnits === "number" && Number.isInteger(input.requestedUnits) && input.requestedUnits > 0
@@ -89,7 +95,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Select a valid capacity or feature add-on." }, { status: 400 });
     }
     requestKey = extKey;
-    requestedUnits = requestedUnits ?? meta.defaultUnits;
+    if (input.requestedUnits !== undefined && input.requestedUnits !== meta.defaultUnits) {
+      return NextResponse.json({ error: "Select the listed add-on quantity." }, { status: 400 });
+    }
+    requestedUnits = meta.defaultUnits;
   } else {
     const normalizedKey = typeof input.planKey === "string" ? normalizePlanKey(input.planKey) : null;
     if (!normalizedKey || !["pro", "plus", "custom"].includes(normalizedKey) || !visiblePlan(normalizedKey)) {
@@ -103,7 +112,7 @@ export async function POST(request: Request) {
   const nowIso = new Date().toISOString();
 
   // Check if there is an existing pending request for the exact same (workspace, user, requestType, requestKey)
-  const { data: existingPending, error: lookupError } = await supabase
+  const { data: existingPending, error: lookupError } = await admin
     .from("brandmind_upgrade_requests")
     .select("id")
     .eq("workspace_id", workspace.id)
@@ -119,7 +128,7 @@ export async function POST(request: Request) {
 
   let writeError: { message?: string } | null = null;
   if (existingPending?.id) {
-    const { error } = await supabase
+    const { data: updated, error } = await admin
       .from("brandmind_upgrade_requests")
       .update({
         plan_key: effectivePlanKey,
@@ -129,10 +138,15 @@ export async function POST(request: Request) {
         progress_stage: "submitted",
         updated_at: nowIso,
       })
-      .eq("id", existingPending.id);
+      .eq("id", existingPending.id)
+      .eq("workspace_id", workspace.id)
+      .eq("user_id", userId)
+      .eq("status", "pending")
+      .select("id").maybeSingle();
+    if (!error && !updated) return NextResponse.json({ error: "This request has already been reviewed. Refresh billing." }, { status: 409 });
     writeError = error;
   } else {
-    const { error } = await supabase.from("brandmind_upgrade_requests").insert({
+    const { error } = await admin.from("brandmind_upgrade_requests").insert({
       workspace_id: workspace.id,
       user_id: userId,
       plan_key: effectivePlanKey,
@@ -145,6 +159,7 @@ export async function POST(request: Request) {
       progress_stage: "submitted",
       updated_at: nowIso,
     });
+    if (error?.code === "23505") return NextResponse.json({ error: "A matching request already exists. Refresh billing." }, { status: 409 });
     writeError = error;
   }
 
