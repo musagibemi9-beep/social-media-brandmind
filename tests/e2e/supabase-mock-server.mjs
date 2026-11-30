@@ -85,6 +85,7 @@ function buildSeedDb() {
         name: "Arstar Synthetic Studio",
         slug: "arstar-synthetic-studio",
         owner_id: SYNTHETIC_USER_ID,
+        is_internal_test: true,
         created_at: "2026-10-01T08:00:00Z",
       },
     ],
@@ -897,6 +898,13 @@ function buildSeedDb() {
     arstar_assistant_runs: [],
     arstar_publication_reservations: [],
     arstar_media_operation_locks: [],
+    arstar_storage_transfer_events: [],
+    arstar_storage_package_research: [
+      { key: "pkg_1gb", label: "Starter 1 GB", storage_gib: 1, storage_mib: 1024, research_monthly_usd_cents: 49, is_research_only: true, is_active_for_billing: false },
+      { key: "pkg_5gb", label: "Creator 5 GB", storage_gib: 5, storage_mib: 5120, research_monthly_usd_cents: 149, is_research_only: true, is_active_for_billing: false },
+      { key: "pkg_10gb", label: "Studio 10 GB", storage_gib: 10, storage_mib: 10240, research_monthly_usd_cents: 249, is_research_only: true, is_active_for_billing: false },
+    ],
+    arstar_media_backup_manifests: [],
     arstar_workspace_custom_policies: [],
     arstar_grant_audit_log: [],
     oauth_clients: [],
@@ -1207,6 +1215,22 @@ export function startSyntheticSupabaseServer(port = 54321) {
       }
       if (fn === "resolve_uncertain_publishing_target") {
         return send(200, { targetId: body.p_target_id, status: body.p_resolution || "published", aggregateStatus: "published", manuallyVerified: true });
+      }
+      if (fn === "arstar_admin_overview_stats") {
+        return send(200, {
+          totalWorkspaces: db.workspaces.length,
+          openTickets: db.brandmind_support_requests.filter((t) => ["new", "in_progress", "awaiting_customer"].includes(t.status)).length,
+          newTickets: db.brandmind_support_requests.filter((t) => t.status === "new").length,
+          urgentTickets: db.brandmind_support_requests.filter((t) => t.priority === "urgent" && !["resolved", "closed"].includes(t.status)).length,
+          pendingUpgrades: db.brandmind_upgrade_requests.filter((u) => u.status === "pending").length,
+          openBillingComplaints: db.arstar_billing_complaints.filter((c) => ["open", "investigating"].includes(c.status)).length,
+          activeWorkspaceRestrictions: db.arstar_workspace_restrictions.filter((r) => r.active).length,
+          avgCsat: null,
+          csatResponses: 0,
+        });
+      }
+      if (fn.startsWith("arstar_admin_")) {
+        return send(200, { ok: true });
       }
       if (fn === "brandmind_schema_health") return send(200, { ok: true });
       return send(200, {});

@@ -25,13 +25,14 @@ export const OFFERS:readonly Offer[]=[
  {key:"custom",name:"Custom",purpose:"Convert",monthlyCents:null,brands:null,accountsPerBrand:null,storageMB:null,permissions:"Customized",allowances:null}
 ];
 
+/** Research-only configurable monthly storage packages (Team B pricing research; NOT billed or active). */
 export const STORAGE_PACKAGES = [
-  { key: "storage_1gb", label: "1 GB Storage Pack", storageGiB: 1, storageMiB: 1024, priceCents: null as number | null },
-  { key: "storage_5gb", label: "5 GB Storage Pack", storageGiB: 5, storageMiB: 5120, priceCents: null as number | null },
-  { key: "storage_10gb", label: "10 GB Storage Pack", storageGiB: 10, storageMiB: 10240, priceCents: null as number | null },
-  { key: "storage_25gb", label: "25 GB Storage Pack", storageGiB: 25, storageMiB: 25600, priceCents: null as number | null },
-  { key: "storage_50gb", label: "50 GB Storage Pack", storageGiB: 50, storageMiB: 51200, priceCents: null as number | null },
-  { key: "storage_100gb", label: "100 GB Storage Pack", storageGiB: 100, storageMiB: 102400, priceCents: null as number | null },
+  { key: "storage_1gb", label: "1 GB Storage Pack", storageGiB: 1, storageMiB: 1024, researchMonthlyUsdCents: 49, priceCents: null as number | null, isResearchOnly: true, billingActive: false },
+  { key: "storage_5gb", label: "5 GB Storage Pack", storageGiB: 5, storageMiB: 5120, researchMonthlyUsdCents: 149, priceCents: null as number | null, isResearchOnly: true, billingActive: false },
+  { key: "storage_10gb", label: "10 GB Storage Pack", storageGiB: 10, storageMiB: 10240, researchMonthlyUsdCents: 249, priceCents: null as number | null, isResearchOnly: true, billingActive: false },
+  { key: "storage_25gb", label: "25 GB Storage Pack", storageGiB: 25, storageMiB: 25600, researchMonthlyUsdCents: 449, priceCents: null as number | null, isResearchOnly: true, billingActive: false },
+  { key: "storage_50gb", label: "50 GB Storage Pack", storageGiB: 50, storageMiB: 51200, researchMonthlyUsdCents: 699, priceCents: null as number | null, isResearchOnly: true, billingActive: false },
+  { key: "storage_100gb", label: "100 GB Storage Pack", storageGiB: 100, storageMiB: 102400, researchMonthlyUsdCents: 1099, priceCents: null as number | null, isResearchOnly: true, billingActive: false },
 ] as const;
 
 export const STORAGE_WARNING_THRESHOLDS = { warningPct: 80, criticalPct: 95, blockedPct: 100 } as const;

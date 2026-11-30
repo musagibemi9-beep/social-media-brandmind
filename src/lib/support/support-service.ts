@@ -4,8 +4,121 @@ import { randomBytes } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { SupportCategory, SupportPriority } from "./validation";
 
+export type SupportEmailConfigStatus = {
+  configured: boolean;
+  provider: "resend" | "none";
+  detail: string;
+};
+
+export function getSupportEmailDeliveryConfig(): SupportEmailConfigStatus {
+  const resendKey = process.env.RESEND_API_KEY?.trim();
+  if (resendKey) {
+    return {
+      configured: true,
+      provider: "resend",
+      detail: "Resend API configured for outbound support reply notifications.",
+    };
+  }
+  const smtpHost = process.env.SMTP_HOST?.trim();
+  if (smtpHost) {
+    return {
+      configured: false,
+      provider: "none",
+      detail: "SMTP_HOST is present without an active SMTP relay dependency — configure RESEND_API_KEY for verified outbound email dispatch.",
+    };
+  }
+  return {
+    configured: false,
+    provider: "none",
+    detail: "No outbound email provider configured — replies deliver inside Support Centre only.",
+  };
+}
+
 export function isSupportEmailDeliveryConfigured(): boolean {
-  return Boolean(process.env.RESEND_API_KEY?.trim() || process.env.SMTP_HOST?.trim());
+  return getSupportEmailDeliveryConfig().configured;
+}
+
+export type SupportEmailDispatchResult = {
+  deliveryStatus: "email_sent" | "email_failed" | "email_not_configured" | "queued_in_app";
+  provider: "resend" | "none";
+  providerMessageId: string | null;
+  errorDetail: string | null;
+};
+
+/**
+ * Actually attempts email delivery when RESEND_API_KEY is configured and records
+ * real provider acceptance (`email_sent` + providerMessageId) or honest failure (`email_failed`).
+ * Never marks configured credentials alone as delivered.
+ */
+export async function dispatchSupportEmailNotification(input: {
+  toEmail: string | null | undefined;
+  ticketNumber: string | null;
+  subject: string | null;
+  body: string;
+}): Promise<SupportEmailDispatchResult> {
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  const recipient = input.toEmail?.trim();
+  if (!apiKey || !recipient) {
+    return {
+      deliveryStatus: "email_not_configured",
+      provider: "none",
+      providerMessageId: null,
+      errorDetail: !apiKey
+        ? "RESEND_API_KEY not configured."
+        : "Ticket contact_email is missing.",
+    };
+  }
+
+  const fromEmail =
+    process.env.SUPPORT_FROM_EMAIL?.trim() || "ARSTARCOM Support <onboarding@resend.dev>";
+  const ticketRef = input.ticketNumber ? `[${input.ticketNumber}] ` : "";
+  const safeSubject = `${ticketRef}Support reply: ${input.subject || "Your ARSTARCOM request"}`.slice(0, 180);
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: fromEmail,
+        to: [recipient],
+        subject: safeSubject,
+        text: `${input.body}\n\n---\nReply directly in your ARSTARCOM Support Centre (/support).`,
+      }),
+      signal: controller.signal,
+    }).finally(() => clearTimeout(timer));
+
+    const payload = (await res.json().catch(() => ({}))) as { id?: unknown; message?: unknown };
+    if (!res.ok || typeof payload.id !== "string" || !payload.id) {
+      return {
+        deliveryStatus: "email_failed",
+        provider: "resend",
+        providerMessageId: null,
+        errorDetail:
+          typeof payload.message === "string"
+            ? payload.message.slice(0, 200)
+            : `Email provider returned HTTP ${res.status}`,
+      };
+    }
+
+    return {
+      deliveryStatus: "email_sent",
+      provider: "resend",
+      providerMessageId: payload.id,
+      errorDetail: null,
+    };
+  } catch (err) {
+    return {
+      deliveryStatus: "email_failed",
+      provider: "resend",
+      providerMessageId: null,
+      errorDetail: err instanceof Error ? err.message.slice(0, 200) : "Email request failed.",
+    };
+  }
 }
 
 export function generateSupportTicketNumber(): string {

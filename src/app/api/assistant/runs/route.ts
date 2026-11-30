@@ -104,9 +104,12 @@ export async function POST(request: Request) {
     });
     return NextResponse.json({ ok: true, ...result }, { status: result.idempotentHit ? 200 : 201, headers });
   } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Assistant run operation failed." },
-      { status: 400, headers },
-    );
+    const message = err instanceof Error ? err.message : "Assistant run operation failed.";
+    const status = /denied|blocked|role|brand|entitlement|requires an active/i.test(message)
+      ? 403
+      : /allowance reached|limit reached/i.test(message)
+        ? 429
+        : 400;
+    return NextResponse.json({ error: message }, { status, headers });
   }
 }

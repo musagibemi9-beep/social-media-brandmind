@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   canPerformAdminAction,
+  evaluateAdminAccessPolicy,
   hashAdminIp,
   isPlatformAdminRole,
   parseBootstrapAdminIds,
   validateAuditedAdminMutation,
 } from "./platform-admin-policy";
 
-describe("platform admin RBAC and audit guard", () => {
+describe("platform admin RBAC, strict MFA & audit guard", () => {
   it("validates platform admin roles and strictly enforces capability matrix", () => {
     expect(isPlatformAdminRole("super_admin")).toBe(true);
     expect(isPlatformAdminRole("owner")).toBe(false);
@@ -21,6 +22,87 @@ describe("platform admin RBAC and audit guard", () => {
     expect(canPerformAdminAction("security_auditor", "manage_admins")).toBe(false);
     expect(canPerformAdminAction("read_only_admin", "view_audit_logs")).toBe(true);
     expect(canPerformAdminAction("read_only_admin", "manage_billing")).toBe(false);
+  });
+
+  it("blocks DB admins without enrolled TOTP factors or without AAL2 step-up", () => {
+    const noFactor = evaluateAdminAccessPolicy({
+      userId: "11111111-1111-4111-8111-111111111111",
+      emailConfirmed: true,
+      dbAdminRow: { role: "super_admin", status: "active", require_mfa: true },
+      activeDbAdminCount: 1,
+      bootstrapEnvIds: undefined,
+      hasVerifiedFactor: false,
+      currentAal: "aal1",
+      capability: "view_overview",
+    });
+    expect(noFactor).toMatchObject({ ok: false, status: 403, code: "MFA_ENROLLMENT_REQUIRED" });
+
+    const aal1 = evaluateAdminAccessPolicy({
+      userId: "11111111-1111-4111-8111-111111111111",
+      emailConfirmed: true,
+      dbAdminRow: { role: "super_admin", status: "active", require_mfa: true },
+      activeDbAdminCount: 1,
+      bootstrapEnvIds: undefined,
+      hasVerifiedFactor: true,
+      currentAal: "aal1",
+      capability: "view_overview",
+    });
+    expect(aal1).toMatchObject({ ok: false, status: 403, code: "MFA_STEP_UP_REQUIRED" });
+
+    const verified = evaluateAdminAccessPolicy({
+      userId: "11111111-1111-4111-8111-111111111111",
+      emailConfirmed: true,
+      dbAdminRow: { role: "super_admin", status: "active", require_mfa: true },
+      activeDbAdminCount: 1,
+      bootstrapEnvIds: undefined,
+      hasVerifiedFactor: true,
+      currentAal: "aal2",
+      capability: "view_overview",
+    });
+    expect(verified).toMatchObject({ ok: true, role: "super_admin", source: "database" });
+  });
+
+  it("enforces MFA on bootstrap env admins and retires bootstrap once active DB admins exist", () => {
+    const bootId = "11111111-1111-4111-8111-111111111111";
+
+    // Bootstrap without enrolled MFA is rejected (no MFA bypass)
+    const bootNoMfa = evaluateAdminAccessPolicy({
+      userId: bootId,
+      emailConfirmed: true,
+      dbAdminRow: null,
+      activeDbAdminCount: 0,
+      bootstrapEnvIds: bootId,
+      hasVerifiedFactor: false,
+      currentAal: "aal1",
+      capability: "view_overview",
+    });
+    expect(bootNoMfa).toMatchObject({ ok: false, status: 403, code: "MFA_ENROLLMENT_REQUIRED" });
+
+    // Bootstrap with enrolled MFA + AAL2 works ONLY while zero DB admins exist
+    const bootAllowed = evaluateAdminAccessPolicy({
+      userId: bootId,
+      emailConfirmed: true,
+      dbAdminRow: null,
+      activeDbAdminCount: 0,
+      bootstrapEnvIds: bootId,
+      hasVerifiedFactor: true,
+      currentAal: "aal2",
+      capability: "manage_admins",
+    });
+    expect(bootAllowed).toMatchObject({ ok: true, role: "super_admin", source: "bootstrap_env" });
+
+    // Once active DB admins exist, bootstrap env is automatically retired
+    const bootRetired = evaluateAdminAccessPolicy({
+      userId: bootId,
+      emailConfirmed: true,
+      dbAdminRow: null,
+      activeDbAdminCount: 1,
+      bootstrapEnvIds: bootId,
+      hasVerifiedFactor: true,
+      currentAal: "aal2",
+      capability: "view_overview",
+    });
+    expect(bootRetired).toMatchObject({ ok: false, status: 403, code: "BOOTSTRAP_RETIRED" });
   });
 
   it("requires explicit confirmation and meaningful reason for every audited admin write", () => {

@@ -101,4 +101,28 @@ describe("BrandMind SaaS launch safeguards",()=>{
   expect(agent).toContain("not certified");
   expect(agent.toLowerCase()).toContain("developer-token");
  });
+ it("enforces strict MFA AAL2 on /admin, separates paid vs admin_granted entitlements, and verifies assistant DB writes",()=>{
+  const adminPage=source("src/app/admin/page.tsx");
+  const adminPolicy=source("src/lib/admin/platform-admin-policy.ts");
+  expect(adminPage).toContain("MFA_ENROLLMENT_REQUIRED");
+  expect(adminPage).toContain("MFA_STEP_UP_REQUIRED");
+  expect(adminPolicy).toContain('currentAal !== "aal2"');
+  expect(adminPolicy).toContain("activeDbAdminCount > 0");
+
+  const adminBilling=source("src/app/api/admin/billing/route.ts");
+  expect(adminBilling).toContain("PAYMENT_PROOF_REQUIRED");
+  expect(adminBilling).toContain("arstar_admin_review_upgrade_tx");
+
+  const usageMath=source("src/lib/billing/workspace-usage-math.ts");
+  expect(usageMath).toContain("classifySubscriptionAccess");
+  expect(usageMath).toContain("admin_granted");
+
+  const assistantGov=source("src/lib/ai/assistant-governance.ts");
+  expect(assistantGov).toContain("authorizeAssistantOperation");
+  expect(assistantGov).toContain("executeVerifiedAssistantWorkflow");
+
+  const offers=source("src/lib/billing/arstarcom-offers.ts");
+  expect(offers).toContain("isResearchOnly: true");
+  expect(offers).toContain("billingActive: false");
+ });
 });

@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import {
   canPerformAdminAction,
-  recordAdminAuditLog,
+  extractAdminRequestContext,
   requirePlatformAdmin,
   validateAuditedAdminMutation,
 } from "@/lib/admin/platform-admin";
 import { getWorkspaceUsageSummary } from "@/lib/billing/workspace-usage";
+import { classifySubscriptionAccess } from "@/lib/billing/workspace-usage-math";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -26,12 +27,12 @@ export async function GET(request: Request) {
     const [{ data: workspaces, error: wsErr }, { data: subs }, { data: restrictions }, { data: brands }] = await Promise.all([
       guard.admin
         .from("workspaces")
-        .select("id, name, slug, owner_id, created_at")
+        .select("id, name, slug, owner_id, is_internal_test, created_at")
         .order("created_at", { ascending: false })
         .limit(80),
       guard.admin
         .from("brandmind_workspace_subscriptions")
-        .select("workspace_id, plan_key, payment_status, trial_ends_at, updated_at"),
+        .select("workspace_id, plan_key, payment_status, access_grant_source, provider_subscription_id, payment_verified_at, trial_ends_at, grace_ends_at, updated_at"),
       guard.admin
         .from("arstar_workspace_restrictions")
         .select("id, workspace_id, restriction_type, reason, active, created_at")
@@ -68,7 +69,20 @@ export async function GET(request: Request) {
         return {
           ...w,
           activeBrands: brandCountMap.get(w.id) ?? 0,
-          subscription: sub,
+          subscription: sub
+            ? {
+                ...sub,
+                classification: classifySubscriptionAccess({
+                  planKey: sub.plan_key,
+                  paymentStatus: sub.payment_status,
+                  accessGrantSource: sub.access_grant_source,
+                  providerSubscriptionId: sub.provider_subscription_id,
+                  paymentVerifiedAt: sub.payment_verified_at,
+                  trialEndsAt: sub.trial_ends_at,
+                  graceEndsAt: sub.grace_ends_at,
+                }),
+              }
+            : null,
           activeRestrictions: restrictionMap.get(w.id) ?? [],
           usageSummary: usage,
         };
@@ -100,6 +114,8 @@ export async function POST(request: Request) {
   }
 
   const action = typeof body.action === "string" ? body.action : "";
+  const ctx = extractAdminRequestContext(request);
+
   if (action === "apply_restriction") {
     const workspaceId = typeof body.workspaceId === "string" ? body.workspaceId : "";
     const restrictionType = typeof body.restrictionType === "string" ? body.restrictionType : "";
@@ -115,35 +131,23 @@ export async function POST(request: Request) {
       );
     }
 
-    const { data: restriction, error } = await guard.admin
-      .from("arstar_workspace_restrictions")
-      .insert({
-        workspace_id: workspaceId,
-        restriction_type: restrictionType,
-        reason: auditCheck.reason,
-        created_by: guard.session.userId,
-        active: true,
-      })
-      .select("*")
-      .single();
-
-    if (error || !restriction) {
-      return NextResponse.json({ error: "Unable to apply workspace restriction." }, { status: 503, headers });
-    }
-
-    await recordAdminAuditLog({
-      admin: guard.admin,
-      session: guard.session,
-      action: `workspace.restriction.applied`,
-      targetType: "workspace_restriction",
-      targetId: restriction.id,
-      workspaceId,
-      reason: auditCheck.reason,
-      metadata: { restrictionType },
-      request,
+    const { data, error } = await guard.admin.rpc("arstar_admin_manage_restriction_tx", {
+      p_actor_id: guard.session.userId,
+      p_actor_role: guard.session.role,
+      p_action: "apply",
+      p_workspace_id: workspaceId,
+      p_restriction_type: restrictionType,
+      p_restriction_id: null,
+      p_reason: auditCheck.reason,
+      p_ip_hash: ctx.ipHash,
+      p_user_agent: ctx.userAgent,
     });
 
-    return NextResponse.json({ ok: true, restriction }, { status: 201, headers });
+    if (error || !data) {
+      return NextResponse.json({ error: error?.message || "Unable to apply workspace restriction." }, { status: 503, headers });
+    }
+
+    return NextResponse.json({ ok: true, restriction: (data as Record<string, unknown>).restriction }, { status: 201, headers });
   }
 
   if (action === "lift_restriction") {
@@ -154,7 +158,7 @@ export async function POST(request: Request) {
 
     const { data: existing, error: fetchErr } = await guard.admin
       .from("arstar_workspace_restrictions")
-      .select("*")
+      .select("id, restriction_type")
       .eq("id", restrictionId)
       .eq("active", true)
       .maybeSingle();
@@ -170,35 +174,23 @@ export async function POST(request: Request) {
       );
     }
 
-    const now = new Date().toISOString();
-    const { data: lifted, error: updErr } = await guard.admin
-      .from("arstar_workspace_restrictions")
-      .update({
-        active: false,
-        lifted_at: now,
-        lifted_by: guard.session.userId,
-      })
-      .eq("id", restrictionId)
-      .select("*")
-      .single();
-
-    if (updErr || !lifted) {
-      return NextResponse.json({ error: "Unable to lift restriction." }, { status: 503, headers });
-    }
-
-    await recordAdminAuditLog({
-      admin: guard.admin,
-      session: guard.session,
-      action: "workspace.restriction.lifted",
-      targetType: "workspace_restriction",
-      targetId: restrictionId,
-      workspaceId: existing.workspace_id,
-      reason: auditCheck.reason,
-      metadata: { restrictionType: existing.restriction_type },
-      request,
+    const { data, error } = await guard.admin.rpc("arstar_admin_manage_restriction_tx", {
+      p_actor_id: guard.session.userId,
+      p_actor_role: guard.session.role,
+      p_action: "lift",
+      p_workspace_id: null,
+      p_restriction_type: null,
+      p_restriction_id: restrictionId,
+      p_reason: auditCheck.reason,
+      p_ip_hash: ctx.ipHash,
+      p_user_agent: ctx.userAgent,
     });
 
-    return NextResponse.json({ ok: true, restriction: lifted }, { headers });
+    if (error || !data) {
+      return NextResponse.json({ error: error?.message || "Unable to lift restriction." }, { status: 503, headers });
+    }
+
+    return NextResponse.json({ ok: true, restriction: (data as Record<string, unknown>).restriction }, { headers });
   }
 
   return NextResponse.json({ error: "Unsupported workspace admin action." }, { status: 400, headers });

@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { sniffMediaSignature } from "@/lib/media/media-readiness";
 import { readImageDimensions } from "@/lib/media/image-dimensions";
 import { saveOrReuseBrandMediaAsset } from "@/lib/media/asset-registry";
+import { recordStorageTransferEvent } from "@/lib/media/storage-telemetry";
 import { StorageQuotaError } from "@/lib/billing/workspace-usage";
 
 const MAX_BYTES = 512 * 1024 * 1024;
@@ -96,6 +97,16 @@ export async function POST(request: Request) {
       height: dimensions?.height ?? null,
       source: "content-media",
       workspaceId: brand.workspace_id,
+    });
+    await recordStorageTransferEvent({
+      admin,
+      workspaceId: brand.workspace_id,
+      brandId,
+      assetId: saved.assetId,
+      operation: "upload",
+      bytesTransferred: saved.deduplicated ? 0 : bytes.byteLength,
+      cacheStatus: saved.deduplicated ? "hit" : "origin",
+      deliveryChannel: "api_upload",
     });
     return NextResponse.json({
       url: saved.url, path: saved.path, name: file.name,

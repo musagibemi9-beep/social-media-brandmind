@@ -5,20 +5,45 @@ import AppIcon from "@/components/app-icon";
 import type { AssistantRunSummary } from "@/lib/ai/assistant-governance";
 
 const ACTIONS = [
-  { value: "prepare_campaign_brief", label: "Prepare campaign brief (auto-approved)", scopes: ["read", "write:drafts"] },
-  { value: "schedule_post", label: "Plan scheduled post (requires approval)", scopes: ["read", "write:drafts", "publish:schedule"] },
-  { value: "publish_post", label: "Publish checkpoint (requires approval)", scopes: ["read", "publish:now"] },
+  {
+    value: "inspect_brand_context",
+    label: "Inspect brand context (auto-executes read)",
+    scopes: ["brandmind:read"],
+  },
+  {
+    value: "prepare_campaign_brief",
+    label: "Prepare campaign board (requires approval)",
+    scopes: ["brandmind:read", "brandmind:write"],
+  },
+  {
+    value: "create_content_draft",
+    label: "Create content draft (requires approval)",
+    scopes: ["brandmind:read", "brandmind:write"],
+  },
+  {
+    value: "schedule_post",
+    label: "Queue scheduled post (requires approval + entitlement)",
+    scopes: ["brandmind:read", "brandmind:write", "brandmind:schedule"],
+  },
+  {
+    value: "publish_post",
+    label: "Prepare publishing checkpoint (requires approval + MFA)",
+    scopes: ["brandmind:read", "brandmind:publish"],
+  },
 ] as const;
 
 export default function AssistantOrchestrator({
   workspaceId,
+  brands = [],
   initialRuns,
 }: {
   workspaceId: string;
+  brands?: Array<{ id: string; name: string }>;
   initialRuns: AssistantRunSummary[];
 }) {
   const [runs, setRuns] = useState<AssistantRunSummary[]>(initialRuns);
   const [actionName, setActionName] = useState<string>(ACTIONS[0].value);
+  const [brandId, setBrandId] = useState<string>(brands[0]?.id ?? "");
   const [objective, setObjective] = useState("");
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState("");
@@ -46,6 +71,7 @@ export default function AssistantOrchestrator({
         body: JSON.stringify({
           mode: "plan",
           workspaceId,
+          brandId: brandId || undefined,
           actionName: preset.value,
           objective,
           scopes: [...preset.scopes],
@@ -54,10 +80,16 @@ export default function AssistantOrchestrator({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Unable to create run plan.");
       setObjective("");
+      const verifiedSummary =
+        typeof data.run?.verification_evidence?.summary === "string"
+          ? data.run.verification_evidence.summary
+          : null;
       setStatusMsg(
         data.run?.status === "awaiting_approval"
-          ? "Plan created — awaiting your explicit approval."
-          : "Plan verified and completed.",
+          ? "Plan authorized and awaiting your explicit approval before execution."
+          : data.run?.status === "completed"
+            ? verifiedSummary || "Workflow executed and verified."
+            : data.run?.error_message || "Workflow failed verification.",
       );
       await refreshRuns();
     } catch (err) {
@@ -80,7 +112,15 @@ export default function AssistantOrchestrator({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Unable to update run.");
-      setStatusMsg(`Run ${mode} recorded.`);
+      if (data.run?.status === "failed") {
+        setErrorMsg(data.run.error_message || "Execution failed verification.");
+      } else {
+        const verifiedSummary =
+          typeof data.run?.verification_evidence?.summary === "string"
+            ? data.run.verification_evidence.summary
+            : `Run ${mode} executed and verified.`;
+        setStatusMsg(verifiedSummary);
+      }
       await refreshRuns();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Run action failed.");
@@ -91,7 +131,7 @@ export default function AssistantOrchestrator({
 
   return (
     <div className="space-y-4">
-      <form onSubmit={createPlan} className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-3">
+      <form onSubmit={createPlan} className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-4">
         <select
           aria-label="Assistant task type"
           value={actionName}
@@ -104,6 +144,20 @@ export default function AssistantOrchestrator({
             </option>
           ))}
         </select>
+        {brands.length > 0 && (
+          <select
+            aria-label="Target brand"
+            value={brandId}
+            onChange={(e) => setBrandId(e.target.value)}
+            className="min-h-9 rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-900"
+          >
+            {brands.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+        )}
         <input
           type="text"
           value={objective}
@@ -112,7 +166,7 @@ export default function AssistantOrchestrator({
           maxLength={240}
           required
           placeholder="Describe workflow goal (e.g. Launch Q4 brand announcement)"
-          className="min-h-9 rounded-lg border border-slate-300 px-3 text-xs text-slate-900 sm:col-span-2"
+          className={`min-h-9 rounded-lg border border-slate-300 px-3 text-xs text-slate-900 ${brands.length > 0 ? "sm:col-span-2" : "sm:col-span-3"}`}
         />
         <div>
           <button
@@ -132,71 +186,81 @@ export default function AssistantOrchestrator({
         <p className="text-xs text-slate-600">No assistant or MCP tool executions recorded yet.</p>
       ) : (
         <div className="grid gap-2">
-          {runs.map((run) => (
-            <article key={run.id} className="rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-900">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <strong>{run.action_name}</strong>
-                  <small className="ml-2 text-slate-500">
-                    {run.assistant_name} · {run.scopes_used.join(", ") || "no scopes"}
-                  </small>
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span
-                    className={`rounded px-2 py-0.5 font-semibold ${
-                      run.status === "completed"
-                        ? "bg-emerald-50 text-emerald-800"
-                        : run.status === "awaiting_approval" || run.status === "planned"
-                          ? "bg-amber-50 text-amber-800"
-                          : "bg-rose-50 text-rose-800"
-                    }`}
-                  >
-                    {run.status.replace("_", " ")}
-                  </span>
-                  {(run.status === "awaiting_approval" || run.status === "planned") && (
-                    <>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => void runTransition(run.id, "approve")}
-                        className="inline-flex min-h-9 items-center gap-1 rounded bg-[#187348] px-2.5 font-semibold text-white"
-                      >
-                        <AppIcon name="check" size={12} /> Approve
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => void runTransition(run.id, "cancel")}
-                        className="inline-flex min-h-9 items-center gap-1 rounded border border-slate-300 px-2.5 font-semibold text-slate-700"
-                      >
-                        <AppIcon name="x" size={12} /> Cancel
-                      </button>
-                    </>
-                  )}
-                  {run.status === "failed" && (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void runTransition(run.id, "retry")}
-                      className="inline-flex min-h-9 items-center gap-1 rounded border border-[#0F52BA] px-2.5 font-semibold text-[#0F52BA]"
+          {runs.map((run) => {
+            const ev = run.verification_evidence && typeof run.verification_evidence === "object"
+              ? (run.verification_evidence as Record<string, unknown>)
+              : null;
+            return (
+              <article key={run.id} className="rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-900">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <strong>{run.action_name}</strong>
+                    <small className="ml-2 text-slate-500">
+                      {run.assistant_name} · {run.scopes_used.join(", ") || "no scopes"}
+                    </small>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      className={`rounded px-2 py-0.5 font-semibold ${
+                        run.status === "completed"
+                          ? "bg-emerald-50 text-emerald-800"
+                          : run.status === "awaiting_approval" || run.status === "planned"
+                            ? "bg-amber-50 text-amber-800"
+                            : "bg-rose-50 text-rose-800"
+                      }`}
                     >
-                      <AppIcon name="refresh-cw" size={12} /> Retry
-                    </button>
-                  )}
+                      {run.status.replace("_", " ")}
+                    </span>
+                    {(run.status === "awaiting_approval" || run.status === "planned") && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void runTransition(run.id, "approve")}
+                          className="inline-flex min-h-9 items-center gap-1 rounded bg-[#187348] px-2.5 font-semibold text-white"
+                        >
+                          <AppIcon name="check" size={12} /> Approve &amp; execute
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void runTransition(run.id, "cancel")}
+                          className="inline-flex min-h-9 items-center gap-1 rounded border border-slate-300 px-2.5 font-semibold text-slate-700"
+                        >
+                          <AppIcon name="x" size={12} /> Cancel
+                        </button>
+                      </>
+                    )}
+                    {run.status === "failed" && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void runTransition(run.id, "retry")}
+                        className="inline-flex min-h-9 items-center gap-1 rounded border border-[#0F52BA] px-2.5 font-semibold text-[#0F52BA]"
+                      >
+                        <AppIcon name="refresh-cw" size={12} /> Retry
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
-              {Array.isArray(run.plan_steps) && run.plan_steps.length > 0 && (
-                <ol className="mt-2 space-y-1 border-t border-slate-100 pt-2 text-[11px] text-slate-600">
-                  {run.plan_steps.map((s) => (
-                    <li key={s.step}>
-                      Step {s.step}: {s.title} ({s.status})
-                    </li>
-                  ))}
-                </ol>
-              )}
-              {run.error_message && <p className="mt-1 text-rose-700">{run.error_message}</p>}
-            </article>
-          ))}
+                {typeof ev?.summary === "string" && (
+                  <p className="mt-1.5 rounded bg-slate-50 px-2 py-1 text-[11px] text-slate-700">
+                    Verified result: {ev.summary}
+                  </p>
+                )}
+                {Array.isArray(run.plan_steps) && run.plan_steps.length > 0 && (
+                  <ol className="mt-2 space-y-1 border-t border-slate-100 pt-2 text-[11px] text-slate-600">
+                    {run.plan_steps.map((s) => (
+                      <li key={s.step}>
+                        Step {s.step}: {s.title} ({s.status})
+                      </li>
+                    ))}
+                  </ol>
+                )}
+                {run.error_message && <p className="mt-1 text-rose-700">{run.error_message}</p>}
+              </article>
+            );
+          })}
         </div>
       )}
     </div>

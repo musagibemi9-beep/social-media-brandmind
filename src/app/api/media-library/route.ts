@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { listMyWorkspacesAndBrands } from "@/lib/workspaces/workspace-service";
 import { libraryAssets } from "@/lib/media/library-assets";
 import { deleteBrandMediaAsset } from "@/lib/media/asset-registry";
+import { recordStorageTransferEvent } from "@/lib/media/storage-telemetry";
 import { StorageQuotaError } from "@/lib/billing/workspace-usage";
 
 export const dynamic = "force-dynamic";
@@ -94,8 +95,9 @@ export async function DELETE(request: Request) {
   }
 
   try {
+    const admin = createAdminClient();
     const result = await deleteBrandMediaAsset({
-      admin: createAdminClient(),
+      admin,
       brandId,
       assetId,
       workspaceId: workspace.id,
@@ -111,6 +113,16 @@ export async function DELETE(request: Request) {
         result.status,
       );
     }
+    await recordStorageTransferEvent({
+      admin,
+      workspaceId: workspace.id,
+      brandId,
+      assetId,
+      operation: "delete",
+      bytesTransferred: 0,
+      cacheStatus: "unknown",
+      deliveryChannel: "api_upload",
+    });
     return json(result);
   } catch (err) {
     if (err instanceof StorageQuotaError) {

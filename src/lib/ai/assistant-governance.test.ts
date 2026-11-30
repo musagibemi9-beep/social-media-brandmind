@@ -1,15 +1,38 @@
 import { describe, expect, it } from "vitest";
-import { buildMcpRunAuditRow, evaluateAssistantApprovalBoundary } from "./assistant-governance-policy";
+import {
+  buildMcpRunAuditRow,
+  evaluateAssistantApprovalBoundary,
+  evaluateWorkspaceRolePermission,
+} from "./assistant-governance-policy";
 
 describe("Assistant & MCP governance boundary", () => {
-  it("classifies publish/schedule/retry as external_publish requiring explicit approval", () => {
+  it("classifies publish/schedule/retry and writes as requiring explicit approval", () => {
     const pub = evaluateAssistantApprovalBoundary("brandmind_publish_now", "brandmind:write");
     expect(pub.riskLevel).toBe("external_publish");
     expect(pub.requiresExplicitUserApproval).toBe(true);
 
+    const writeBrief = evaluateAssistantApprovalBoundary("prepare_campaign_brief", "brandmind:write");
+    expect(writeBrief.riskLevel).toBe("write");
+    expect(writeBrief.requiresExplicitUserApproval).toBe(true);
+
     const read = evaluateAssistantApprovalBoundary("brandmind_get_brand_context", "brandmind:read");
     expect(read.riskLevel).toBe("read");
     expect(read.requiresExplicitUserApproval).toBe(false);
+  });
+
+  it("blocks member roles from executing or approving external publish actions", () => {
+    expect(evaluateWorkspaceRolePermission({ role: "member", riskLevel: "external_publish" })).toMatchObject({
+      ok: false,
+    });
+    expect(evaluateWorkspaceRolePermission({ role: "member", riskLevel: "write" })).toMatchObject({
+      ok: true,
+    });
+    expect(evaluateWorkspaceRolePermission({ role: "admin", riskLevel: "external_publish" })).toMatchObject({
+      ok: true,
+    });
+    expect(evaluateWorkspaceRolePermission({ role: null, riskLevel: "read" })).toMatchObject({
+      ok: false,
+    });
   });
 
   it("builds bounded audit rows with valid brandId filtering", () => {

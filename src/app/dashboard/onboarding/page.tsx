@@ -89,7 +89,7 @@ async function saveStep(form: FormData) {
       ...(p.arstar_experience_level !== undefined ? { experienceLevel: typeof p.arstar_experience_level === "string" ? p.arstar_experience_level : null } : {}),
       ...(p.arstar_preferred_workflows !== undefined ? { preferredWorkflows: Array.isArray(p.arstar_preferred_workflows) ? p.arstar_preferred_workflows as string[] : [] } : {}),
       ...(p.arstar_current_challenges !== undefined ? { challenges: Array.isArray(p.arstar_current_challenges) ? p.arstar_current_challenges as string[] : [] } : {}),
-      ...(p.arstar_automation_preference !== undefined ? { automationPreference: typeof p.arstar_automation_preference === "string" ? p.arstar_automation_preference : null } : {}),
+      ...(p.arstar_automation_level !== undefined ? { automationPreference: typeof p.arstar_automation_level === "string" ? p.arstar_automation_level : null } : {}),
     });
   } catch {
     // Non-blocking DB preference sync on onboarding step save.
@@ -109,12 +109,40 @@ async function skipSetup(form: FormData) {
   const existing = (await listMyWorkspacesAndBrands()).some((w) => w.brands.some((b) => b.status !== "archived"));
   if (existing) redirect(settingsUrl);
   if (!validSegment(user.user_metadata.arstar_onboarding_segment)) redirect(setupUrl("account"));
-  const next =
-    form.get("skip") === "remaining" ? null : preferenceSteps[preferenceSteps.indexOf(step) + 1] ?? null;
+  const skipAll = form.get("skip") === "remaining";
+  const next = skipAll ? null : preferenceSteps[preferenceSteps.indexOf(step) + 1] ?? null;
+  const skippedPrev = Array.isArray(user.user_metadata.arstar_onboarding_skipped_steps)
+    ? (user.user_metadata.arstar_onboarding_skipped_steps as string[])
+    : [];
+  const addedSkips = skipAll ? preferenceSteps.slice(preferenceSteps.indexOf(step)) : [step];
+  const mergedSkips = [...new Set([...skippedPrev, ...addedSkips])];
   const { error } = await supabase.auth.updateUser({
-    data: { arstar_onboarding_step: next, arstar_onboarding_complete: !next },
+    data: {
+      arstar_onboarding_step: next,
+      arstar_onboarding_complete: !next,
+      arstar_onboarding_skipped_steps: mergedSkips,
+    },
   });
   if (error) redirect(setupUrl(step) + "&error=1");
+  try {
+    const { createAdminClient } = await import("@/lib/supabase/admin");
+    await createAdminClient()
+      .from("arstar_user_preferences")
+      .upsert(
+        {
+          user_id: user.id,
+          onboarding_skipped_steps: mergedSkips,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "user_id" },
+      );
+  } catch {
+    // Non-blocking skipped step persistence
+  }
+  const fastTrack = form.get("fastTrackGoal");
+  if (fastTrack === "brand") redirect("/dashboard/brands?setup=1");
+  if (fastTrack === "create") redirect("/dashboard/create");
+  if (fastTrack === "insights") redirect("/dashboard/analytics");
   redirect(next ? setupUrl(next) : "/dashboard");
 }
 
@@ -235,8 +263,37 @@ export default async function OnboardingPage({
           </nav>
           <header>
             <h1>{titles[step]}</h1>
-            <p>Optional. Skip anytime or update later in Settings.</p>
+            <p>Optional. Skip anytime, jump straight to your first result, or update later in Settings.</p>
           </header>
+          {!edit && !existing && (
+            <form action={skipSetup} className="mb-4 rounded-xl border border-[#D4A63A] bg-amber-50/70 p-3 text-xs">
+              <input type="hidden" name="step" value={step} />
+              <input type="hidden" name="skip" value="remaining" />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold text-slate-900">
+                  Fast-track: skip optional questions and launch your first workflow right away.
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="submit"
+                    name="fastTrackGoal"
+                    value="brand"
+                    className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-[#0F52BA] px-3 py-1.5 font-semibold text-white"
+                  >
+                    Create first brand <AppIcon name="arrow-right" size={12} />
+                  </button>
+                  <button
+                    type="submit"
+                    name="fastTrackGoal"
+                    value="create"
+                    className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-semibold text-slate-800"
+                  >
+                    Open Create Studio
+                  </button>
+                </div>
+              </div>
+            </form>
+          )}
           {params.error && <p role="alert">Preferences could not be saved. Try again or skip.</p>}
           <form action={saveStep}>
             <input type="hidden" name="mode" value={edit ? "edit" : "setup"} />

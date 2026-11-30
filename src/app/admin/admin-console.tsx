@@ -4,21 +4,25 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import AppIcon from "@/components/app-icon";
 
-type Tab = "overview" | "support" | "billing" | "workspaces" | "audit";
+type Tab = "overview" | "support" | "billing" | "workspaces" | "economics" | "backups" | "audit";
 
 type OverviewData = {
-  admin: { userId: string; email: string | null; role: string; source: string };
+  admin: { userId: string; email: string | null; role: string; source: string; aal?: string | null };
   emailDeliveryConfigured: boolean;
+  emailProvider?: string;
+  bootstrapWarning?: string | null;
+  degraded?: boolean;
+  unavailableMetrics?: string[];
   metrics: {
-    totalWorkspaces: number;
-    openTickets: number;
-    newTickets: number;
-    urgentTickets: number;
+    totalWorkspaces: number | null;
+    openTickets: number | null;
+    newTickets: number | null;
+    urgentTickets: number | null;
     avgCsat: number | null;
     csatResponses: number;
-    pendingUpgrades: number;
-    openBillingComplaints: number;
-    activeWorkspaceRestrictions: number;
+    pendingUpgrades: number | null;
+    openBillingComplaints: number | null;
+    activeWorkspaceRestrictions: number | null;
   };
   recentAuditLogs: Array<{
     id: string;
@@ -85,7 +89,16 @@ type WorkspaceItem = {
   name: string;
   slug: string;
   activeBrands: number;
-  subscription: { plan_key: string; payment_status: string } | null;
+  subscription: {
+    plan_key: string;
+    payment_status: string;
+    access_grant_source?: string | null;
+    classification?: {
+      displayBadge: string;
+      isVerifiedPaid: boolean;
+      accessSource: string;
+    };
+  } | null;
   activeRestrictions: Array<{ id: string; restriction_type: string; reason: string; created_at: string }>;
 };
 
@@ -110,12 +123,138 @@ type AdminUserItem = {
   reason: string | null;
 };
 
+type ResearchStoragePkg = {
+  key: string;
+  label: string;
+  storage_gib: number;
+  storage_mib: number;
+  research_monthly_usd_cents: number;
+  is_research_only: boolean;
+  is_active_for_billing: boolean;
+  notes?: string | null;
+};
+
+type BackupManifestItem = {
+  id: string;
+  workspace_id: string;
+  asset_count: number;
+  total_bytes: number;
+  sha256_manifest_digest: string;
+  backup_target: string;
+  recovery_verified_at: string | null;
+  verified_by_test: boolean;
+  is_synthetic: boolean;
+  status: string;
+  notes: string | null;
+  created_at: string;
+};
+
+type ResearchReport = {
+  generatedAt: string;
+  degraded: boolean;
+  unavailableMetrics: string[];
+  costDisclosure: {
+    costSource: string;
+    providerInvoiceAvailable: boolean;
+    methodologyNote: string;
+  };
+  infrastructureEconomics: {
+    totalStoredBytes: number;
+    totalAllocatedMb: number;
+    utilizationPct: number;
+    monthlyUploads: number;
+    monthlyDownloads: number;
+    monthlyEgressBytes: number;
+    monthlyOperationCount: number;
+    cacheTelemetry: {
+      measuredEvents: number;
+      cacheHitCount: number;
+      cacheHitPct: number | null;
+    };
+    aiActionsConsumedThisMonth: number;
+    supportWorkload: {
+      totalTickets: number;
+      openTickets: number;
+      medianFirstResponseHours: number | null;
+      avgCsat: number | null;
+    };
+    avgEstimatedCostPerCustomerUsd: number;
+    costByCategory: Array<{ category: string; workspaces: number; estimatedMonthlyUsd: number; storedBytes: number }>;
+    hybridStorageComparison: {
+      storedGiB: number;
+      egressGiB: number;
+      supabaseEstimatedUsd: number;
+      r2EstimatedUsd: number;
+      monthlySavingsWithR2Usd: number;
+    };
+    topWorkspaces: Array<{
+      workspaceId: string;
+      name: string;
+      isInternal: boolean;
+      planKey: string;
+      accessClassification: string;
+      storedBytes: number;
+      allocatedMb: number;
+      monthlyUploads: number;
+      monthlyDownloads: number;
+      aiActionsUsed: number;
+      estimatedMonthlyCostUsd: number;
+    }>;
+  };
+  storagePackageResearch: ResearchStoragePkg[];
+  businessValidation: {
+    registeredRealOrgs: number;
+    internalTestOrgsExcluded: number;
+    activatedRealOrgs: number;
+    activationRatePct: number;
+    meaningfulWorkflowsCompleted: number;
+    medianTimeToFirstValueHours: number | null;
+    retentionCohorts: Array<{
+      days: number;
+      eligibleOrgs: number;
+      retainedOrgs: number;
+      ratePct: number | null;
+      status: string;
+    }>;
+    customerOutcomes: {
+      recordedOutcomesCount: number;
+      reportedRevenueValue: number;
+      csatCount: number;
+      avgCsat: number | null;
+    };
+    recommendationEffectiveness: {
+      recordedEvents: number;
+      adoptedCount: number;
+      dismissedCount: number;
+      adoptionRatePct: number | null;
+    };
+    supportRequirementsPerActiveOrg: number | null;
+  };
+  backupManifests: BackupManifestItem[];
+};
+
+function fmtBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+  const units = ["B", "KiB", "MiB", "GiB"];
+  let idx = 0;
+  let val = bytes;
+  while (val >= 1024 && idx < units.length - 1) {
+    val /= 1024;
+    idx += 1;
+  }
+  return `${val >= 10 ? Math.round(val) : val.toFixed(1)} ${units[idx]}`;
+}
+
 export default function AdminConsole({
   initialRole,
   initialEmail,
+  initialSource,
+  bootstrapWarning,
 }: {
   initialRole: string;
   initialEmail: string | null;
+  initialSource?: string;
+  bootstrapWarning?: string | null;
 }) {
   const [tab, setTab] = useState<Tab>("overview");
   const [overview, setOverview] = useState<OverviewData | null>(null);
@@ -135,6 +274,7 @@ export default function AdminConsole({
   const [upgrades, setUpgrades] = useState<UpgradeItem[]>([]);
   const [complaints, setComplaints] = useState<ComplaintItem[]>([]);
   const [extensions, setExtensions] = useState<GrantItem[]>([]);
+  const [researchPackages, setResearchPackages] = useState<ResearchStoragePkg[]>([]);
   const [grantWorkspaceId, setGrantWorkspaceId] = useState("");
   const [grantKey, setGrantKey] = useState("publications");
   const [grantUnits, setGrantUnits] = useState("50");
@@ -145,6 +285,11 @@ export default function AdminConsole({
   const [wsSearch, setWsSearch] = useState("");
   const [restrictType, setRestrictType] = useState("support_hold");
   const [wsReason, setWsReason] = useState("");
+
+  const [research, setResearch] = useState<ResearchReport | null>(null);
+  const [manifests, setManifests] = useState<BackupManifestItem[]>([]);
+  const [backupWsId, setBackupWsId] = useState("");
+  const [backupReason, setBackupReason] = useState("");
 
   const [auditLogs, setAuditLogs] = useState<AuditItem[]>([]);
   const [admins, setAdmins] = useState<AdminUserItem[]>([]);
@@ -181,12 +326,19 @@ export default function AdminConsole({
   }, []);
 
   const loadBilling = useCallback(async () => {
-    const res = await fetch("/api/admin/billing", { cache: "no-store" });
-    if (res.ok) {
-      const data = await res.json();
+    const [billRes, resRes] = await Promise.all([
+      fetch("/api/admin/billing", { cache: "no-store" }),
+      fetch("/api/admin/research", { cache: "no-store" }),
+    ]);
+    if (billRes.ok) {
+      const data = await billRes.json();
       setUpgrades(data.upgrades ?? []);
       setComplaints(data.complaints ?? []);
       setExtensions(data.extensions ?? []);
+    }
+    if (resRes.ok) {
+      const rd = (await resRes.json()) as ResearchReport;
+      setResearchPackages(rd.storagePackageResearch ?? []);
     }
   }, []);
 
@@ -195,11 +347,34 @@ export default function AdminConsole({
     if (res.ok) {
       const data = await res.json();
       setWorkspaces(data.workspaces ?? []);
-      if (!grantWorkspaceId && data.workspaces?.[0]?.id) {
-        setGrantWorkspaceId(data.workspaces[0].id);
-      }
+      if (!grantWorkspaceId && data.workspaces?.[0]?.id) setGrantWorkspaceId(data.workspaces[0].id);
+      if (!backupWsId && data.workspaces?.[0]?.id) setBackupWsId(data.workspaces[0].id);
     }
-  }, [wsSearch, grantWorkspaceId]);
+  }, [wsSearch, grantWorkspaceId, backupWsId]);
+
+  const loadResearch = useCallback(async () => {
+    const res = await fetch("/api/admin/research", { cache: "no-store" });
+    if (res.ok) {
+      const rd = (await res.json()) as ResearchReport;
+      setResearch(rd);
+      setResearchPackages(rd.storagePackageResearch ?? []);
+    }
+  }, []);
+
+  const loadBackups = useCallback(async () => {
+    const [bRes, wRes] = await Promise.all([
+      fetch("/api/admin/backups", { cache: "no-store" }),
+      fetch("/api/admin/workspaces", { cache: "no-store" }),
+    ]);
+    if (bRes.ok) {
+      const bd = await bRes.json();
+      setManifests(bd.manifests ?? []);
+    }
+    if (wRes.ok) {
+      const wd = await wRes.json();
+      if (!backupWsId && wd.workspaces?.[0]?.id) setBackupWsId(wd.workspaces[0].id);
+    }
+  }, [backupWsId]);
 
   const loadAuditAndAdmins = useCallback(async () => {
     const [logsRes, adminsRes] = await Promise.all([
@@ -237,15 +412,18 @@ export default function AdminConsole({
           if (!cancelled && data) setTickets(Array.isArray(data.tickets) ? data.tickets : []);
         });
     } else if (tab === "billing") {
-      void fetch("/api/admin/billing", { cache: "no-store" })
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data) => {
-          if (!cancelled && data) {
-            setUpgrades(data.upgrades ?? []);
-            setComplaints(data.complaints ?? []);
-            setExtensions(data.extensions ?? []);
-          }
-        });
+      void Promise.all([
+        fetch("/api/admin/billing", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)),
+        fetch("/api/admin/research", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)),
+      ]).then(([billData, resData]) => {
+        if (cancelled) return;
+        if (billData) {
+          setUpgrades(billData.upgrades ?? []);
+          setComplaints(billData.complaints ?? []);
+          setExtensions(billData.extensions ?? []);
+        }
+        if (resData) setResearchPackages((resData as ResearchReport).storagePackageResearch ?? []);
+      });
     } else if (tab === "workspaces") {
       void fetch(`/api/admin/workspaces?q=${encodeURIComponent(wsSearch)}`, { cache: "no-store" })
         .then((res) => (res.ok ? res.json() : null))
@@ -257,6 +435,28 @@ export default function AdminConsole({
             }
           }
         });
+    } else if (tab === "economics") {
+      void fetch("/api/admin/research", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (!cancelled && data) {
+            const rd = data as ResearchReport;
+            setResearch(rd);
+            setResearchPackages(rd.storagePackageResearch ?? []);
+          }
+        });
+    } else if (tab === "backups") {
+      void Promise.all([
+        fetch("/api/admin/backups", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)),
+        fetch("/api/admin/workspaces", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)),
+      ]).then(([bData, wData]) => {
+        if (cancelled) return;
+        if (bData) setManifests(bData.manifests ?? []);
+        if (wData?.workspaces?.[0]?.id) {
+          setWorkspaces(wData.workspaces);
+          setBackupWsId((prev) => prev || wData.workspaces[0].id);
+        }
+      });
     } else if (tab === "audit") {
       void Promise.all([
         fetch("/api/admin/audit-logs", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)),
@@ -321,13 +521,15 @@ export default function AdminConsole({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Reply failed.");
       setReplyBody("");
-      setNotice(
-        isInternalNote
-          ? "Internal note recorded."
-          : data.emailDeliveryConfigured
-            ? "Reply recorded in Support Centre."
-            : "Reply saved in Support Centre (email awaiting SMTP).",
-      );
+      if (isInternalNote) {
+        setNotice("Internal staff note recorded.");
+      } else if (data.emailDelivery?.status === "sent") {
+        setNotice(`Reply saved and emailed via Resend (ID: ${data.emailDelivery.providerMessageId ?? "confirmed"}).`);
+      } else if (data.emailDelivery?.status === "failed") {
+        setErrorMsg(`Reply saved in-app, but email delivery failed: ${data.emailDelivery.error ?? "provider error"}`);
+      } else {
+        setNotice("Reply saved in Support Centre only — outbound email is NOT configured (RESEND_API_KEY missing).");
+      }
       await Promise.all([loadTicketDetail(selectedTicketId), loadTickets(), loadOverview()]);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Reply failed.");
@@ -350,11 +552,39 @@ export default function AdminConsole({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Action failed.");
-      setNotice(`Upgrade marked ${decision}.`);
+      setNotice(`Upgrade marked ${decision}${applyWorkspacePlan ? " (classified as admin_granted — NOT verified payment)" : ""}.`);
       setBillingReason("");
       await Promise.all([loadBilling(), loadOverview()]);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Action failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function updateResearchPackage(pkgKey: string, nextCents: number) {
+    if (busy) return;
+    setBusy(true);
+    setErrorMsg("");
+    setNotice("");
+    try {
+      const res = await fetch("/api/admin/billing", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "update_storage_research",
+          packageKey: pkgKey,
+          monthlyUsdCents: nextCents,
+          reason: billingReason.trim() || `Adjusted Team B research package ${pkgKey} target price`,
+          confirmed: true,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Research price update failed.");
+      setNotice(`Updated research price for ${pkgKey} to $${(nextCents / 100).toFixed(2)}/mo (inactive for customer billing).`);
+      await loadBilling();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Update failed.");
     } finally {
       setBusy(false);
     }
@@ -474,6 +704,38 @@ export default function AdminConsole({
     }
   }
 
+  async function runBackupAction(action: "snapshot_manifest" | "verify_isolated_recovery") {
+    if (busy || !backupWsId) return;
+    setBusy(true);
+    setErrorMsg("");
+    setNotice("");
+    try {
+      const res = await fetch("/api/admin/backups", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action,
+          workspaceId: backupWsId,
+          reason: backupReason.trim() || `Executed ${action} in Admin Console`,
+          confirmed: true,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Backup operation failed.");
+      setNotice(
+        action === "verify_isolated_recovery"
+          ? `Isolated test asset recovery verified (${data.manifest?.status}). Customer media untouched.`
+          : `Read-only backup manifest recorded (${data.manifest?.asset_count ?? 0} objects).`,
+      );
+      setBackupReason("");
+      await loadBackups();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Backup operation failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function assignAdmin(e: React.FormEvent) {
     e.preventDefault();
     if (busy) return;
@@ -497,7 +759,7 @@ export default function AdminConsole({
       setNotice("Platform admin access updated.");
       setNewAdminEmail("");
       setAdminReason("");
-      await loadAuditAndAdmins();
+      await Promise.all([loadAuditAndAdmins(), loadOverview()]);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Role assignment failed.");
     } finally {
@@ -510,8 +772,12 @@ export default function AdminConsole({
     { id: "support", label: "Support inbox", icon: "help-circle" },
     { id: "billing", label: "Billing & grants", icon: "trending-up" },
     { id: "workspaces", label: "Workspaces", icon: "briefcase" },
-    { id: "audit", label: "Admins & audit", icon: "shield" },
+    { id: "economics", label: "Economics & validation", icon: "bar-chart-3" },
+    { id: "backups", label: "Backups & recovery", icon: "shield" },
+    { id: "audit", label: "Admins & audit", icon: "lock" },
   ];
+
+  const fmtMetric = (val: number | null | undefined) => (val === null || val === undefined ? "Unavailable" : String(val));
 
   return (
     <main className="min-h-screen bg-[#f4f6fa] px-4 py-6 text-slate-900 sm:px-8">
@@ -521,7 +787,8 @@ export default function AdminConsole({
             <p className="text-xs font-bold uppercase tracking-wider text-[#0F52BA]">ARSTARCOM Operations</p>
             <h1 className="mt-1 text-2xl font-bold tracking-tight">Platform Admin Console</h1>
             <p className="mt-1 text-xs text-slate-600">
-              Signed in as {initialEmail || "Operator"} · Role: <strong>{initialRole}</strong>
+              Signed in as {initialEmail || "Operator"} · Role: <strong>{initialRole}</strong> · Auth level:{" "}
+              <strong>{overview?.admin.aal?.toUpperCase() || "AAL2"}</strong>
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -539,6 +806,20 @@ export default function AdminConsole({
             </Link>
           </div>
         </header>
+
+        {(overview?.bootstrapWarning ?? bootstrapWarning) && (
+          <div role="status" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-950">
+            <strong>Bootstrap Mode Notice ({initialSource ?? overview?.admin.source ?? "bootstrap_env"}):</strong>{" "}
+            {overview?.bootstrapWarning ?? bootstrapWarning}
+          </div>
+        )}
+
+        {overview?.degraded && (
+          <div role="status" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-900">
+            <strong>Telemetry Degraded:</strong> Failed to query{" "}
+            {(overview.unavailableMetrics ?? []).join(", ")}. Affected counters show Unavailable instead of misleading zeroes.
+          </div>
+        )}
 
         <nav className="flex flex-wrap gap-2" aria-label="Admin sections">
           {tabs.map((item) => (
@@ -572,10 +853,26 @@ export default function AdminConsole({
           <section className="space-y-6">
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {[
-                { label: "Open support tickets", value: overview?.metrics.openTickets ?? 0, sub: `${overview?.metrics.newTickets ?? 0} new · ${overview?.metrics.urgentTickets ?? 0} urgent` },
-                { label: "Pending upgrades", value: overview?.metrics.pendingUpgrades ?? 0, sub: `${overview?.metrics.openBillingComplaints ?? 0} billing inquiries` },
-                { label: "Active holds", value: overview?.metrics.activeWorkspaceRestrictions ?? 0, sub: `${overview?.metrics.totalWorkspaces ?? 0} total workspaces` },
-                { label: "Support CSAT", value: overview?.metrics.avgCsat ?? "—", sub: `${overview?.metrics.csatResponses ?? 0} rated tickets` },
+                {
+                  label: "Open support tickets",
+                  value: fmtMetric(overview?.metrics.openTickets),
+                  sub: `${fmtMetric(overview?.metrics.newTickets)} new · ${fmtMetric(overview?.metrics.urgentTickets)} urgent`,
+                },
+                {
+                  label: "Pending upgrades",
+                  value: fmtMetric(overview?.metrics.pendingUpgrades),
+                  sub: `${fmtMetric(overview?.metrics.openBillingComplaints)} billing inquiries`,
+                },
+                {
+                  label: "Active holds",
+                  value: fmtMetric(overview?.metrics.activeWorkspaceRestrictions),
+                  sub: `${fmtMetric(overview?.metrics.totalWorkspaces)} total workspaces`,
+                },
+                {
+                  label: "Support CSAT",
+                  value: overview?.metrics.avgCsat ?? "—",
+                  sub: `${overview?.metrics.csatResponses ?? 0} rated tickets`,
+                },
               ].map((kpi) => (
                 <article key={kpi.label} className="rounded-xl border border-slate-200 bg-white p-4">
                   <p className="text-xs font-semibold text-slate-500">{kpi.label}</p>
@@ -586,10 +883,10 @@ export default function AdminConsole({
             </div>
 
             <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-700">
-              <strong>Support delivery status:</strong>{" "}
+              <strong>Support email provider:</strong>{" "}
               {overview?.emailDeliveryConfigured
-                ? "Email provider configured alongside in-app Support Centre."
-                : "No outbound SMTP/Resend key set — replies deliver in-app inside Support Centre."}
+                ? `Resend HTTP API configured (${overview.emailProvider ?? "resend"}) alongside in-app Support Centre.`
+                : "Not configured — RESEND_API_KEY is absent. Replies save to in-app Support Centre only and are marked email_not_configured."}
             </div>
 
             <article className="rounded-2xl border border-slate-200 bg-white p-5">
@@ -745,7 +1042,14 @@ export default function AdminConsole({
                               : "border-slate-200 bg-white"
                         }`}
                       >
-                        <strong className="uppercase">{m.is_internal_note ? "Internal note" : m.author_type}</strong>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <strong className="uppercase">{m.is_internal_note ? "Internal note" : m.author_type}</strong>
+                          {m.author_type === "admin" && !m.is_internal_note && (
+                            <span className="rounded bg-white/80 px-1.5 py-0.5 text-[11px] font-medium text-slate-700">
+                              {m.delivery_status}
+                            </span>
+                          )}
+                        </div>
                         <p className="mt-1 whitespace-pre-wrap text-slate-900">{m.body}</p>
                       </div>
                     ))}
@@ -783,6 +1087,12 @@ export default function AdminConsole({
 
         {tab === "billing" && (
           <section className="space-y-6">
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-950">
+              <strong>Paid vs Admin Grant Separation:</strong> Manual admin approvals grant entitlements with{" "}
+              <code className="font-mono">payment_status = admin_granted</code> or <code className="font-mono">trialing</code> — NEVER{" "}
+              <code className="font-mono">active</code> (Verified Paid), unless an automated provider billing webhook verifies payment.
+            </div>
+
             <div className="rounded-xl border border-slate-200 bg-white p-4">
               <label className="block text-xs font-semibold text-slate-700">
                 Required audit reason for billing changes
@@ -813,7 +1123,7 @@ export default function AdminConsole({
                         onClick={() => void reviewUpgrade(u.id, "approved", true)}
                         className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-[#187348] px-3 font-semibold text-white"
                       >
-                        <AppIcon name="check" size={13} /> Approve plan
+                        <AppIcon name="check" size={13} /> Grant plan (admin_granted)
                       </button>
                       <button
                         type="button"
@@ -835,6 +1145,54 @@ export default function AdminConsole({
                   </div>
                 ))}
                 {upgrades.length === 0 && <p className="text-xs text-slate-500">No pending upgrade requests.</p>}
+              </div>
+            </article>
+
+            <article className="rounded-2xl border border-slate-200 bg-white p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-bold">Research Storage Packages (Configurable / Inactive for Billing)</h2>
+                  <p className="text-xs text-slate-600">
+                    Team B commercial pricing research options (1 GB–100 GB). Stored in{" "}
+                    <code className="font-mono">arstar_storage_package_research</code> and never billed to customers.
+                  </p>
+                </div>
+                <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900">
+                  Research Only
+                </span>
+              </div>
+              <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {researchPackages.map((pkg) => (
+                  <div key={pkg.key} className="rounded-xl border border-slate-200 p-3 text-xs">
+                    <div className="flex items-center justify-between">
+                      <strong>{pkg.label}</strong>
+                      <span className="font-semibold text-[#0F52BA]">
+                        ${(pkg.research_monthly_usd_cents / 100).toFixed(2)}/mo
+                      </span>
+                    </div>
+                    <p className="mt-1 text-slate-500">
+                      {pkg.storage_gib} GiB · {pkg.is_active_for_billing ? "Active billing" : "Inactive for billing"}
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void updateResearchPackage(pkg.key, pkg.research_monthly_usd_cents + 50)}
+                        className="inline-flex min-h-9 items-center gap-1 rounded border border-slate-300 px-2.5 font-medium text-slate-700"
+                      >
+                        <AppIcon name="plus" size={12} /> $0.50
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy || pkg.research_monthly_usd_cents <= 49}
+                        onClick={() => void updateResearchPackage(pkg.key, Math.max(49, pkg.research_monthly_usd_cents - 50))}
+                        className="inline-flex min-h-9 items-center gap-1 rounded border border-slate-300 px-2.5 font-medium text-slate-700 disabled:opacity-40"
+                      >
+                        <AppIcon name="x" size={12} /> -$0.50
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
             </article>
 
@@ -981,7 +1339,21 @@ export default function AdminConsole({
               {workspaces.map((ws) => (
                 <article key={ws.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 text-xs">
                   <div>
-                    <h3 className="text-sm font-bold">{ws.name}</h3>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-sm font-bold">{ws.name}</h3>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                          ws.subscription?.classification?.isVerifiedPaid
+                            ? "bg-emerald-100 text-emerald-800"
+                            : ws.subscription?.payment_status === "admin_granted"
+                              ? "bg-amber-100 text-amber-900"
+                              : "bg-slate-100 text-slate-700"
+                        }`}
+                      >
+                        {ws.subscription?.classification?.displayBadge ??
+                          `${ws.subscription?.plan_key ?? "free"} (${ws.subscription?.payment_status ?? "free"})`}
+                      </span>
+                    </div>
                     <p className="font-mono text-slate-500">
                       {ws.id} · {ws.activeBrands} brands · {ws.subscription?.plan_key ?? "free"} ({ws.subscription?.payment_status ?? "free"})
                     </p>
@@ -1011,6 +1383,209 @@ export default function AdminConsole({
                 </article>
               ))}
             </div>
+          </section>
+        )}
+
+        {tab === "economics" && (
+          <section className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950">
+              <div>
+                <strong>Estimated Cost Disclosure ({research?.costDisclosure.costSource ?? "estimated_model"}):</strong>{" "}
+                {research?.costDisclosure.methodologyNote ??
+                  "Unit economics are calculated from measured workspace storage/usage telemetry using published reference tariffs — provider invoices are NOT connected."}
+              </div>
+              <button
+                type="button"
+                onClick={() => void loadResearch()}
+                className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-amber-400 bg-white px-3 font-semibold text-amber-950"
+              >
+                <AppIcon name="refresh-cw" size={13} /> Recalculate
+              </button>
+            </div>
+
+            {research && (
+              <>
+                <article className="rounded-2xl border border-slate-200 bg-white p-5">
+                  <h2 className="text-base font-bold">Infrastructure Economics &amp; Storage Hybrid Comparison</h2>
+                  <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="rounded-xl border border-slate-200 p-3">
+                      <p className="text-xs text-slate-500">Stored media / allocated</p>
+                      <strong className="mt-1 block text-lg text-[#1B3764]">
+                        {fmtBytes(research.infrastructureEconomics.totalStoredBytes)}
+                      </strong>
+                      <small className="text-xs text-slate-600">
+                        {research.infrastructureEconomics.utilizationPct}% of {research.infrastructureEconomics.totalAllocatedMb} MiB allocated
+                      </small>
+                    </div>
+                    <div className="rounded-xl border border-slate-200 p-3">
+                      <p className="text-xs text-slate-500">Monthly storage transfers</p>
+                      <strong className="mt-1 block text-lg text-[#1B3764]">
+                        {research.infrastructureEconomics.monthlyOperationCount} ops
+                      </strong>
+                      <small className="text-xs text-slate-600">
+                        {research.infrastructureEconomics.monthlyUploads} uploads · {research.infrastructureEconomics.monthlyDownloads} reads · {fmtBytes(research.infrastructureEconomics.monthlyEgressBytes)} egress
+                      </small>
+                    </div>
+                    <div className="rounded-xl border border-slate-200 p-3">
+                      <p className="text-xs text-slate-500">AI actions &amp; Support load</p>
+                      <strong className="mt-1 block text-lg text-[#1B3764]">
+                        {research.infrastructureEconomics.aiActionsConsumedThisMonth} AI runs
+                      </strong>
+                      <small className="text-xs text-slate-600">
+                        {research.infrastructureEconomics.supportWorkload.totalTickets} tickets ({research.infrastructureEconomics.supportWorkload.openTickets} open) · Cache hit:{" "}
+                        {research.infrastructureEconomics.cacheTelemetry.cacheHitPct === null
+                          ? "Not measured"
+                          : `${research.infrastructureEconomics.cacheTelemetry.cacheHitPct}%`}
+                      </small>
+                    </div>
+                    <div className="rounded-xl border border-slate-200 p-3">
+                      <p className="text-xs text-slate-500">Estimated cost-to-serve</p>
+                      <strong className="mt-1 block text-lg text-[#1B3764]">
+                        ${research.infrastructureEconomics.avgEstimatedCostPerCustomerUsd.toFixed(2)}/org/mo
+                      </strong>
+                      <small className="text-xs text-slate-600">
+                        Supabase est ${research.infrastructureEconomics.hybridStorageComparison.supabaseEstimatedUsd.toFixed(2)} vs R2 est $
+                        {research.infrastructureEconomics.hybridStorageComparison.r2EstimatedUsd.toFixed(2)}
+                      </small>
+                    </div>
+                  </div>
+                </article>
+
+                <article className="rounded-2xl border border-slate-200 bg-white p-5">
+                  <h2 className="text-base font-bold">Business Validation &amp; Real Customer Cohort Metrics</h2>
+                  <p className="mt-1 text-xs text-slate-600">
+                    Strict activation requires an active brand plus real content, lead, or completed workflow — signups and{" "}
+                    <strong>{research.businessValidation.internalTestOrgsExcluded} internal/synthetic org(s)</strong> are excluded.
+                  </p>
+                  <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="rounded-xl border border-slate-200 p-3">
+                      <p className="text-xs text-slate-500">Activated customer orgs</p>
+                      <strong className="mt-1 block text-lg text-[#1B3764]">
+                        {research.businessValidation.activatedRealOrgs} / {research.businessValidation.registeredRealOrgs}
+                      </strong>
+                      <small className="text-xs text-slate-600">
+                        {research.businessValidation.activationRatePct}% activation · {research.businessValidation.internalTestOrgsExcluded} internal excluded
+                      </small>
+                    </div>
+                    <div className="rounded-xl border border-slate-200 p-3">
+                      <p className="text-xs text-slate-500">Meaningful workflows &amp; TTFV</p>
+                      <strong className="mt-1 block text-lg text-[#1B3764]">
+                        {research.businessValidation.meaningfulWorkflowsCompleted}
+                      </strong>
+                      <small className="text-xs text-slate-600">
+                        Median TTFV: {research.businessValidation.medianTimeToFirstValueHours === null ? "No first-value events yet" : `${research.businessValidation.medianTimeToFirstValueHours} hrs`}
+                      </small>
+                    </div>
+                    <div className="rounded-xl border border-slate-200 p-3">
+                      <p className="text-xs text-slate-500">Customer outcomes &amp; CSAT</p>
+                      <strong className="mt-1 block text-lg text-[#1B3764]">
+                        {research.businessValidation.customerOutcomes.recordedOutcomesCount} outcomes
+                      </strong>
+                      <small className="text-xs text-slate-600">
+                        Avg CSAT: {research.businessValidation.customerOutcomes.avgCsat ?? "—"} ({research.businessValidation.customerOutcomes.csatCount} rated)
+                      </small>
+                    </div>
+                    <div className="rounded-xl border border-slate-200 p-3">
+                      <p className="text-xs text-slate-500">CSE recommendations &amp; Support</p>
+                      <strong className="mt-1 block text-lg text-[#1B3764]">
+                        {research.businessValidation.recommendationEffectiveness.adoptionRatePct === null
+                          ? "No CSE events"
+                          : `${research.businessValidation.recommendationEffectiveness.adoptionRatePct}% adopted`}
+                      </strong>
+                      <small className="text-xs text-slate-600">
+                        Support/active org: {research.businessValidation.supportRequirementsPerActiveOrg ?? "—"}
+                      </small>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                    {research.businessValidation.retentionCohorts.map((c) => (
+                      <div key={c.days} className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
+                        <strong>{c.days}-day retention cohort</strong>
+                        <p className="mt-1 text-slate-700">
+                          {c.status === "insufficient_cohort_age"
+                            ? "Insufficient cohort age (no org >= " + c.days + " days old yet)"
+                            : `${c.ratePct}% (${c.retainedOrgs}/${c.eligibleOrgs} active orgs)`}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </article>
+              </>
+            )}
+          </section>
+        )}
+
+        {tab === "backups" && (
+          <section className="space-y-4">
+            <article className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3">
+              <h2 className="text-base font-bold">Media Backup Manifests &amp; Isolated Recovery Verification</h2>
+              <p className="text-xs text-slate-600">
+                Verification drills write and read back an isolated synthetic payload inside staging storage to confirm checksum integrity without modifying customer media objects.
+              </p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <select
+                  aria-label="Target workspace"
+                  value={backupWsId}
+                  onChange={(e) => setBackupWsId(e.target.value)}
+                  className="min-h-9 rounded-lg border border-slate-300 bg-white px-3 text-xs"
+                >
+                  {workspaces.map((ws) => (
+                    <option key={ws.id} value={ws.id}>
+                      {ws.name} ({ws.id.slice(0, 8)})
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="text"
+                  value={backupReason}
+                  onChange={(e) => setBackupReason(e.target.value)}
+                  placeholder="Audit reason for backup manifest or isolated drill"
+                  className="min-h-9 rounded-lg border border-slate-300 px-3 text-xs"
+                />
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={busy || !backupWsId}
+                  onClick={() => void runBackupAction("snapshot_manifest")}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#1B3764] bg-white px-4 text-xs font-semibold text-[#1B3764]"
+                >
+                  <AppIcon name="archive" size={13} /> Record read-only manifest
+                </button>
+                <button
+                  type="button"
+                  disabled={busy || !backupWsId}
+                  onClick={() => void runBackupAction("verify_isolated_recovery")}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#0F52BA] px-4 text-xs font-semibold text-white"
+                >
+                  <AppIcon name="shield" size={13} /> Run isolated recovery check
+                </button>
+              </div>
+            </article>
+
+            <article className="rounded-2xl border border-slate-200 bg-white p-5">
+              <h3 className="text-sm font-bold">Backup &amp; Recovery History</h3>
+              <div className="mt-3 space-y-2 text-xs">
+                {manifests.map((m) => (
+                  <div key={m.id} className="rounded-xl border border-slate-200 p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <strong>
+                        {m.backup_target} · {m.status.toUpperCase()}
+                      </strong>
+                      <span className="font-mono text-slate-500">
+                        SHA-256 {m.sha256_manifest_digest.slice(0, 16)}...
+                      </span>
+                    </div>
+                    <p className="mt-1 text-slate-600">
+                      {m.asset_count} objects · {fmtBytes(m.total_bytes)} · {m.is_synthetic ? "Isolated synthetic test" : "Read-only customer inventory"}
+                    </p>
+                    {m.notes && <p className="mt-1 text-slate-500">{m.notes}</p>}
+                  </div>
+                ))}
+                {manifests.length === 0 && <p className="text-slate-500">No backup manifests or drills recorded yet.</p>}
+              </div>
+            </article>
           </section>
         )}
 

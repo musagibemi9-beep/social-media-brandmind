@@ -86,7 +86,11 @@ export default async function AgentHubPage() {
           Plan workspace-scoped assistant tasks with explicit human approval checkpoints and immutable audit logs.
         </p>
         {activeWorkspace ? (
-          <AssistantOrchestrator workspaceId={activeWorkspace.id} initialRuns={recentRuns} />
+          <AssistantOrchestrator
+            workspaceId={activeWorkspace.id}
+            brands={activeWorkspace.brands.filter((b) => b.status !== "archived").map((b) => ({ id: b.id, name: b.name }))}
+            initialRuns={recentRuns}
+          />
         ) : (
           <p className="text-xs text-slate-600">Create a workspace to plan assistant runs.</p>
         )}

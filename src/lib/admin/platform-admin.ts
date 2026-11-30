@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   canPerformAdminAction,
+  evaluateAdminAccessPolicy,
   hashAdminIp,
   isPlatformAdminRole,
   parseBootstrapAdminIds,
@@ -14,6 +15,7 @@ import {
 
 export {
   canPerformAdminAction,
+  evaluateAdminAccessPolicy,
   isPlatformAdminRole,
   validateAuditedAdminMutation,
   type AdminCapability,
@@ -26,6 +28,7 @@ export interface VerifiedAdminSession {
   role: PlatformAdminRole;
   source: "database" | "bootstrap_env";
   aal: string | null;
+  bootstrapWarning: string | null;
 }
 
 export type RequireAdminResult =
@@ -41,26 +44,32 @@ export async function requirePlatformAdmin(capability: AdminCapability): Promise
       return { ok: false, status: 401, code: "AUTH_REQUIRED", error: "Sign in required for admin access." };
     }
 
-    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    const [{ data: aal }, { data: factorsData }] = await Promise.all([
+      supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
+      supabase.auth.mfa.listFactors(),
+    ]);
     const currentLevel = aal?.currentLevel ?? null;
-    const nextLevel = aal?.nextLevel ?? null;
-    if (nextLevel === "aal2" && currentLevel !== "aal2") {
-      return {
-        ok: false,
-        status: 403,
-        code: "MFA_STEP_UP_REQUIRED",
-        error: "Complete two-factor verification before performing platform administration.",
-      };
-    }
+    const listedTotp = factorsData?.totp ?? [];
+    const fallbackFactors = Array.isArray(user.factors) ? user.factors : [];
+    const hasVerifiedFactor =
+      listedTotp.some((f) => f.status === "verified") ||
+      fallbackFactors.some((f) => f.status === "verified");
 
     const admin = createAdminClient();
-    const { data: row, error: adminErr } = await admin
-      .from("arstar_platform_admins")
-      .select("user_id, role, status, require_mfa, revoked_at")
-      .eq("user_id", user.id)
-      .maybeSingle();
+    const [rowRes, countRes] = await Promise.all([
+      admin
+        .from("arstar_platform_admins")
+        .select("user_id, role, status, require_mfa, revoked_at")
+        .eq("user_id", user.id)
+        .maybeSingle(),
+      admin
+        .from("arstar_platform_admins")
+        .select("user_id", { count: "exact", head: true })
+        .eq("status", "active")
+        .is("revoked_at", null),
+    ]);
 
-    if (adminErr) {
+    if (rowRes.error || countRes.error) {
       return {
         ok: false,
         status: 503,
@@ -69,67 +78,20 @@ export async function requirePlatformAdmin(capability: AdminCapability): Promise
       };
     }
 
-    let resolvedRole: PlatformAdminRole | null = null;
-    let source: "database" | "bootstrap_env" = "database";
-    let requireMfa = true;
+    const decision = evaluateAdminAccessPolicy({
+      userId: user.id,
+      emailConfirmed: Boolean(user.email_confirmed_at),
+      dbAdminRow: rowRes.data,
+      activeDbAdminCount: countRes.count ?? 0,
+      bootstrapEnvIds: process.env.ARSTAR_BOOTSTRAP_SUPER_ADMIN_IDS,
+      bootstrapDisabledEnv: process.env.ARSTAR_BOOTSTRAP_DISABLE,
+      hasVerifiedFactor,
+      currentAal: currentLevel,
+      capability,
+    });
 
-    if (row) {
-      if (row.status !== "active" || row.revoked_at) {
-        return {
-          ok: false,
-          status: 403,
-          code: "ADMIN_ACCESS_REVOKED",
-          error: "Platform administrator access is suspended or revoked.",
-        };
-      }
-      if (!isPlatformAdminRole(row.role)) {
-        return {
-          ok: false,
-          status: 403,
-          code: "ADMIN_ROLE_INVALID",
-          error: "Invalid platform administrator role.",
-        };
-      }
-      resolvedRole = row.role;
-      requireMfa = row.require_mfa !== false;
-    } else {
-      const bootstrapIds = parseBootstrapAdminIds(process.env.ARSTAR_BOOTSTRAP_SUPER_ADMIN_IDS);
-      if (bootstrapIds.has(user.id.toLowerCase()) && Boolean(user.email_confirmed_at)) {
-        resolvedRole = "super_admin";
-        source = "bootstrap_env";
-        requireMfa = false;
-      }
-    }
-
-    if (!resolvedRole) {
-      return {
-        ok: false,
-        status: 403,
-        code: "PLATFORM_ADMIN_REQUIRED",
-        error: "Platform administrator privileges are required for this resource.",
-      };
-    }
-
-    // If MFA is required by policy and the user has enrolled TOTP factors, ensure AAL2.
-    const hasVerifiedFactor = Array.isArray(user.factors)
-      ? user.factors.some((f) => f.status === "verified")
-      : false;
-    if (requireMfa && hasVerifiedFactor && currentLevel !== "aal2") {
-      return {
-        ok: false,
-        status: 403,
-        code: "MFA_STEP_UP_REQUIRED",
-        error: "Two-factor authentication step-up is required for platform administrators.",
-      };
-    }
-
-    if (!canPerformAdminAction(resolvedRole, capability)) {
-      return {
-        ok: false,
-        status: 403,
-        code: "ADMIN_CAPABILITY_DENIED",
-        error: `Your admin role (${resolvedRole}) does not permit ${capability}.`,
-      };
+    if (!decision.ok) {
+      return decision;
     }
 
     return {
@@ -137,9 +99,10 @@ export async function requirePlatformAdmin(capability: AdminCapability): Promise
       session: {
         userId: user.id,
         email: user.email ?? null,
-        role: resolvedRole,
-        source,
+        role: decision.role,
+        source: decision.source,
         aal: currentLevel,
+        bootstrapWarning: decision.bootstrapWarning,
       },
       admin,
     };
@@ -151,6 +114,19 @@ export async function requirePlatformAdmin(capability: AdminCapability): Promise
       error: "Platform administrator authentication is temporarily unavailable.",
     };
   }
+}
+
+export function extractAdminRequestContext(request?: Request): {
+  ipHash: string | null;
+  userAgent: string | null;
+} {
+  const ipHeader =
+    request?.headers.get("x-forwarded-for") || request?.headers.get("x-real-ip") || null;
+  const userAgent = request?.headers.get("user-agent")?.slice(0, 200) ?? null;
+  return {
+    ipHash: hashAdminIp(ipHeader),
+    userAgent,
+  };
 }
 
 export async function recordAdminAuditLog(input: {
@@ -169,8 +145,7 @@ export async function recordAdminAuditLog(input: {
     throw new Error("Audit log reason must be at least 3 characters.");
   }
 
-  const ipHeader = input.request?.headers.get("x-forwarded-for") || input.request?.headers.get("x-real-ip") || null;
-  const ua = input.request?.headers.get("user-agent")?.slice(0, 200) ?? null;
+  const { ipHash, userAgent } = extractAdminRequestContext(input.request);
 
   const { error } = await input.admin.from("arstar_admin_audit_logs").insert({
     actor_user_id: input.session.userId,
@@ -186,11 +161,13 @@ export async function recordAdminAuditLog(input: {
       actorEmail: input.session.email,
       authSource: input.session.source,
     },
-    ip_hash: hashAdminIp(ipHeader),
-    user_agent: ua,
+    ip_hash: ipHash,
+    user_agent: userAgent,
   });
 
   if (error) {
     throw new Error("Failed to write immutable admin audit log: " + error.message);
   }
 }
+
+export { parseBootstrapAdminIds };

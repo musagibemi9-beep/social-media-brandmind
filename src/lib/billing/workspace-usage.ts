@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { evaluateStorageThresholds, type StorageAlertLevel } from "./entitlements";
 import {
+  classifySubscriptionAccess,
   computeEffectiveFeatureFlags,
   computeEffectiveLimit,
   DEFAULT_FREE_PLAN,
@@ -12,6 +13,7 @@ import {
   type ExtensionGrantRecord,
   type PlanKey,
   type PlanRecord,
+  type SubscriptionAccessClassification,
   type UsageMetricKey,
 } from "./workspace-usage-math";
 
@@ -23,6 +25,8 @@ export type WorkspaceUsageSummary = {
   planLabel: string;
   rawPlanKey: string | null;
   paymentStatus: string | null;
+  accessGrantSource: string | null;
+  accessClassification: SubscriptionAccessClassification;
   isPaidActive: boolean;
   degraded: boolean;
   unavailableMetrics: UsageMetricKey[];
@@ -53,7 +57,7 @@ export async function getWorkspaceUsageSummary(workspaceId: string): Promise<Wor
   const [subRes, plansRes, extRes, customRes, brandsRes, membersRes, pubUsageRes, countersRes, storageRes] = await Promise.all([
     supabase
       .from("brandmind_workspace_subscriptions")
-      .select("plan_key,account_limit,payment_status,trial_ends_at,grace_ends_at")
+      .select("plan_key,account_limit,payment_status,access_grant_source,provider_subscription_id,payment_verified_at,trial_ends_at,grace_ends_at")
       .eq("workspace_id", workspaceId)
       .maybeSingle(),
     supabase.from("arstar_plans").select("*"),
@@ -221,6 +225,16 @@ export async function getWorkspaceUsageSummary(workspaceId: string): Promise<Wor
         }),
     rawPlanKey,
     paymentStatus,
+    accessGrantSource: subRes.data?.access_grant_source ?? null,
+    accessClassification: classifySubscriptionAccess({
+      planKey: rawPlanKey,
+      paymentStatus,
+      accessGrantSource: subRes.data?.access_grant_source ?? null,
+      providerSubscriptionId: subRes.data?.provider_subscription_id ?? null,
+      paymentVerifiedAt: subRes.data?.payment_verified_at ?? null,
+      trialEndsAt: subRes.data?.trial_ends_at ?? null,
+      graceEndsAt: subRes.data?.grace_ends_at ?? null,
+    }),
     isPaidActive: resolved.isPaidActive,
     degraded: plansUnavailable || unavailableMetrics.length > 0,
     unavailableMetrics,

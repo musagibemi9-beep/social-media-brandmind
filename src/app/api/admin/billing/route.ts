@@ -1,17 +1,36 @@
 import { NextResponse } from "next/server";
 import {
-  recordAdminAuditLog,
+  extractAdminRequestContext,
   requirePlatformAdmin,
   validateAuditedAdminMutation,
 } from "@/lib/admin/platform-admin";
 import { getWorkspaceUsageSummary } from "@/lib/billing/workspace-usage";
+import { classifySubscriptionAccess } from "@/lib/billing/workspace-usage-math";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const UPGRADE_DECISIONS = new Set(["approved", "rejected", "deferred", "test_granted", "expired"]);
-const PAYMENT_STATUSES = new Set(["not_configured", "pending", "active", "past_due", "cancelled", "free", "grandfathered", "trialing"]);
+const PAYMENT_STATUSES = new Set([
+  "not_configured",
+  "pending",
+  "active",
+  "past_due",
+  "cancelled",
+  "free",
+  "grandfathered",
+  "trialing",
+  "admin_granted",
+]);
+const GRANT_SOURCES = new Set([
+  "free_default",
+  "admin_grant",
+  "trial",
+  "verified_payment",
+  "reseller_manual",
+  "legacy_grandfather",
+]);
 const PLAN_KEYS = new Set(["free", "pro", "plus", "custom", "reseller", "legacy"]);
 const EXTENSION_KEYS = new Set([
   "brands",
@@ -35,34 +54,59 @@ const EXTENSION_KEYS = new Set([
 const COMPLAINT_STATUSES = new Set(["open", "investigating", "resolved", "dismissed"]);
 const headers = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
 
+function mapTxRpcStatus(message: string): number {
+  if (/NOT_FOUND/i.test(message)) return 404;
+  if (/PAYMENT_PROOF_REQUIRED|SELF_REVOCATION_FORBIDDEN/i.test(message)) return 409;
+  if (/Invalid|between|characters/i.test(message)) return 400;
+  return 503;
+}
+
 export async function GET() {
   const guard = await requirePlatformAdmin("view_billing");
   if (!guard.ok) {
     return NextResponse.json({ error: guard.error, code: guard.code }, { status: guard.status, headers });
   }
 
+  const unavailable: string[] = [];
   try {
-    const [upgradesRes, complaintsRes, grantsRes, plansRes] = await Promise.all([
-      guard.admin
-        .from("brandmind_upgrade_requests")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(100),
-      guard.admin
-        .from("arstar_billing_complaints")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(100),
-      guard.admin
-        .from("arstar_extension_grants")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(100),
+    const [upgradesRes, complaintsRes, grantsRes, plansRes, subsRes, researchRes] = await Promise.all([
+      guard.admin.from("brandmind_upgrade_requests").select("*").order("created_at", { ascending: false }).limit(100),
+      guard.admin.from("arstar_billing_complaints").select("*").order("created_at", { ascending: false }).limit(100),
+      guard.admin.from("arstar_extension_grants").select("*").order("created_at", { ascending: false }).limit(100),
       guard.admin
         .from("arstar_plans")
         .select("key, name, tagline, brand_limit, account_limit, storage_mb, publication_limit, ai_action_limit, is_public")
         .order("sort_order", { ascending: true }),
+      guard.admin
+        .from("brandmind_workspace_subscriptions")
+        .select("workspace_id, plan_key, payment_status, access_grant_source, provider_subscription_id, payment_verified_at, trial_ends_at, grace_ends_at, granted_by, grant_reason, updated_at")
+        .order("updated_at", { ascending: false })
+        .limit(100),
+      guard.admin
+        .from("arstar_storage_package_research")
+        .select("*")
+        .order("storage_gib", { ascending: true }),
     ]);
+
+    if (upgradesRes.error) unavailable.push("upgrades");
+    if (complaintsRes.error) unavailable.push("complaints");
+    if (grantsRes.error) unavailable.push("extensions");
+    if (plansRes.error) unavailable.push("plans");
+    if (subsRes.error) unavailable.push("subscriptions");
+    if (researchRes.error) unavailable.push("storageResearchPackages");
+
+    const subscriptions = (subsRes.data ?? []).map((s) => ({
+      ...s,
+      classification: classifySubscriptionAccess({
+        planKey: s.plan_key,
+        paymentStatus: s.payment_status,
+        accessGrantSource: s.access_grant_source,
+        providerSubscriptionId: s.provider_subscription_id,
+        paymentVerifiedAt: s.payment_verified_at,
+        trialEndsAt: s.trial_ends_at,
+        graceEndsAt: s.grace_ends_at,
+      }),
+    }));
 
     return NextResponse.json(
       {
@@ -70,6 +114,10 @@ export async function GET() {
         complaints: complaintsRes.data ?? [],
         extensions: grantsRes.data ?? [],
         plans: plansRes.data ?? [],
+        subscriptions,
+        storageResearchPackages: researchRes.data ?? [],
+        degraded: unavailable.length > 0,
+        unavailableMetrics: unavailable,
       },
       { headers },
     );
@@ -97,7 +145,7 @@ export async function POST(request: Request) {
   }
 
   const action = typeof body.action === "string" ? body.action : "";
-  const now = new Date().toISOString();
+  const ctx = extractAdminRequestContext(request);
 
   if (action === "review_upgrade") {
     const upgradeId = typeof body.upgradeId === "string" ? body.upgradeId : "";
@@ -106,76 +154,25 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Valid upgradeId and decision are required." }, { status: 400, headers });
     }
 
-    const { data: reqRow, error: reqErr } = await guard.admin
-      .from("brandmind_upgrade_requests")
-      .select("*")
-      .eq("id", upgradeId)
-      .maybeSingle();
-
-    if (reqErr) return NextResponse.json({ error: "Unable to verify upgrade request." }, { status: 503, headers });
-    if (!reqRow) return NextResponse.json({ error: "Upgrade request not found." }, { status: 404, headers });
-
     const reviewNote = typeof body.reviewNote === "string" ? body.reviewNote.trim().slice(0, 500) : auditCheck.reason;
-    const { data: updated, error: updErr } = await guard.admin
-      .from("brandmind_upgrade_requests")
-      .update({
-        status: decision,
-        reviewed_by: guard.session.userId,
-        reviewed_at: now,
-        review_note: reviewNote,
-        updated_at: now,
-      })
-      .eq("id", upgradeId)
-      .select("*")
-      .single();
-
-    if (updErr || !updated) {
-      return NextResponse.json({ error: "Unable to record upgrade review." }, { status: 503, headers });
-    }
-
-    if ((decision === "approved" || decision === "test_granted") && body.applyWorkspacePlan === true) {
-      const targetPlan = PLAN_KEYS.has(reqRow.plan_key) ? reqRow.plan_key : "pro";
-      const { data: planMeta } = await guard.admin
-        .from("arstar_plans")
-        .select("account_limit")
-        .eq("key", targetPlan)
-        .maybeSingle();
-      const trialEndsAt =
-        decision === "test_granted"
-          ? new Date(Date.now() + 14 * 86400_000).toISOString()
-          : null;
-      await guard.admin.from("brandmind_workspace_subscriptions").upsert(
-        {
-          workspace_id: reqRow.workspace_id,
-          plan_key: targetPlan,
-          account_limit: planMeta?.account_limit ?? 999,
-          payment_status: decision === "test_granted" ? "trialing" : "active",
-          trial_ends_at: trialEndsAt,
-          updated_at: now,
-        },
-        { onConflict: "workspace_id" },
-      );
-      await guard.admin.from("arstar_grant_audit_log").insert({
-        workspace_id: reqRow.workspace_id,
-        action: "upgraded",
-        actor_id: guard.session.userId,
-        details: { decision, planKey: targetPlan, reason: auditCheck.reason, upgradeId },
-      });
-    }
-
-    await recordAdminAuditLog({
-      admin: guard.admin,
-      session: guard.session,
-      action: `billing.upgrade.${decision}`,
-      targetType: "upgrade_request",
-      targetId: upgradeId,
-      workspaceId: reqRow.workspace_id,
-      reason: auditCheck.reason,
-      metadata: { planKey: reqRow.plan_key, decision, appliedPlan: body.applyWorkspacePlan === true },
-      request,
+    const { data, error } = await guard.admin.rpc("arstar_admin_review_upgrade_tx", {
+      p_actor_id: guard.session.userId,
+      p_actor_role: guard.session.role,
+      p_upgrade_id: upgradeId,
+      p_decision: decision,
+      p_review_note: reviewNote,
+      p_apply_workspace_plan: body.applyWorkspacePlan === true,
+      p_reason: auditCheck.reason,
+      p_ip_hash: ctx.ipHash,
+      p_user_agent: ctx.userAgent,
     });
 
-    return NextResponse.json({ ok: true, upgrade: updated }, { headers });
+    if (error || !data) {
+      const msg = error?.message || "Unable to review upgrade atomically.";
+      return NextResponse.json({ error: msg }, { status: mapTxRpcStatus(msg), headers });
+    }
+
+    return NextResponse.json({ ok: true, upgrade: (data as Record<string, unknown>).upgrade }, { headers });
   }
 
   if (action === "grant_extension") {
@@ -193,50 +190,28 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Brand-scoped extensions require targetBrandId." }, { status: 400, headers });
     }
 
-    const expiresAt = new Date(Date.now() + days * 86400_000).toISOString();
-    const { data: grant, error: grantErr } = await guard.admin
-      .from("arstar_extension_grants")
-      .insert({
-        workspace_id: workspaceId,
-        extension_key: extensionKey,
-        units,
-        starts_at: now,
-        expires_at: expiresAt,
-        scope_type: scopeType,
-        target_brand_id: scopeType === "brand" ? targetBrandId : null,
-        granted_by: guard.session.userId,
-        grant_reason: auditCheck.reason,
-        audit_note: typeof body.auditNote === "string" ? body.auditNote.slice(0, 300) : null,
-      })
-      .select("*")
-      .single();
+    const { data, error } = await guard.admin.rpc("arstar_admin_grant_extension_tx", {
+      p_actor_id: guard.session.userId,
+      p_actor_role: guard.session.role,
+      p_workspace_id: workspaceId,
+      p_extension_key: extensionKey,
+      p_units: units,
+      p_days: days,
+      p_scope_type: scopeType,
+      p_target_brand_id: scopeType === "brand" ? targetBrandId : null,
+      p_audit_note: typeof body.auditNote === "string" ? body.auditNote.slice(0, 300) : auditCheck.reason,
+      p_reason: auditCheck.reason,
+      p_ip_hash: ctx.ipHash,
+      p_user_agent: ctx.userAgent,
+    });
 
-    if (grantErr || !grant) {
-      return NextResponse.json({ error: grantErr?.message || "Unable to create extension grant." }, { status: 503, headers });
+    if (error || !data) {
+      const msg = error?.message || "Unable to create extension grant.";
+      return NextResponse.json({ error: msg }, { status: mapTxRpcStatus(msg), headers });
     }
 
-    await guard.admin.from("arstar_grant_audit_log").insert({
-      workspace_id: workspaceId,
-      grant_id: grant.id,
-      action: "granted",
-      actor_id: guard.session.userId,
-      details: { extensionKey, units, scopeType, targetBrandId, days, reason: auditCheck.reason },
-    });
-
-    await recordAdminAuditLog({
-      admin: guard.admin,
-      session: guard.session,
-      action: "billing.extension.granted",
-      targetType: "extension_grant",
-      targetId: grant.id,
-      workspaceId,
-      reason: auditCheck.reason,
-      metadata: { extensionKey, units, scopeType, targetBrandId, days },
-      request,
-    });
-
     const summary = await getWorkspaceUsageSummary(workspaceId).catch(() => null);
-    return NextResponse.json({ ok: true, grant, summary }, { status: 201, headers });
+    return NextResponse.json({ ok: true, grant: (data as Record<string, unknown>).grant, summary }, { status: 201, headers });
   }
 
   if (action === "revoke_extension") {
@@ -245,126 +220,94 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Valid grantId is required." }, { status: 400, headers });
     }
 
-    const { data: grant, error: revokeErr } = await guard.admin
-      .from("arstar_extension_grants")
-      .update({ revoked_at: now, audit_note: auditCheck.reason })
-      .eq("id", grantId)
-      .is("revoked_at", null)
-      .select("*")
-      .maybeSingle();
-
-    if (revokeErr) return NextResponse.json({ error: "Unable to revoke extension grant." }, { status: 503, headers });
-    if (!grant) return NextResponse.json({ error: "Active extension grant not found." }, { status: 404, headers });
-
-    await guard.admin.from("arstar_grant_audit_log").insert({
-      workspace_id: grant.workspace_id,
-      grant_id: grant.id,
-      action: "revoked",
-      actor_id: guard.session.userId,
-      details: { reason: auditCheck.reason },
+    const { data, error } = await guard.admin.rpc("arstar_admin_revoke_extension_tx", {
+      p_actor_id: guard.session.userId,
+      p_actor_role: guard.session.role,
+      p_grant_id: grantId,
+      p_reason: auditCheck.reason,
+      p_ip_hash: ctx.ipHash,
+      p_user_agent: ctx.userAgent,
     });
 
-    await recordAdminAuditLog({
-      admin: guard.admin,
-      session: guard.session,
-      action: "billing.extension.revoked",
-      targetType: "extension_grant",
-      targetId: grant.id,
-      workspaceId: grant.workspace_id,
-      reason: auditCheck.reason,
-      metadata: { extensionKey: grant.extension_key, units: grant.units },
-      request,
-    });
+    if (error || !data) {
+      const msg = error?.message || "Unable to revoke extension grant.";
+      return NextResponse.json({ error: msg }, { status: mapTxRpcStatus(msg), headers });
+    }
 
-    return NextResponse.json({ ok: true, grant }, { headers });
+    return NextResponse.json({ ok: true, grant: (data as Record<string, unknown>).grant }, { headers });
   }
 
   if (action === "set_subscription") {
     const workspaceId = typeof body.workspaceId === "string" ? body.workspaceId : "";
     const planKey = typeof body.planKey === "string" ? body.planKey : "";
-    const paymentStatus = typeof body.paymentStatus === "string" ? body.paymentStatus : "";
-    if (!UUID_RE.test(workspaceId) || !PLAN_KEYS.has(planKey) || !PAYMENT_STATUSES.has(paymentStatus)) {
+    const requestedStatus = typeof body.paymentStatus === "string" ? body.paymentStatus : "admin_granted";
+    const requestedGrantSource = typeof body.accessGrantSource === "string" ? body.accessGrantSource : "";
+
+    if (!UUID_RE.test(workspaceId) || !PLAN_KEYS.has(planKey) || !PAYMENT_STATUSES.has(requestedStatus)) {
       return NextResponse.json({ error: "Valid workspaceId, planKey, and paymentStatus are required." }, { status: 400, headers });
     }
 
-    const { data: planMeta } = await guard.admin
-      .from("arstar_plans")
-      .select("account_limit")
-      .eq("key", planKey)
-      .maybeSingle();
-
-    const trialEndsAt =
-      paymentStatus === "trialing" && typeof body.trialDays === "number" && body.trialDays > 0
-        ? new Date(Date.now() + Math.min(body.trialDays, 365) * 86400_000).toISOString()
-        : null;
-
-    const { data: sub, error: subErr } = await guard.admin
-      .from("brandmind_workspace_subscriptions")
-      .upsert(
+    // Never allow an operator to fabricate verified paid status via admin console
+    if (requestedStatus === "active" || requestedGrantSource === "verified_payment") {
+      return NextResponse.json(
         {
-          workspace_id: workspaceId,
-          plan_key: planKey,
-          account_limit: planMeta?.account_limit ?? 999,
-          payment_status: paymentStatus,
-          trial_ends_at: trialEndsAt,
-          updated_at: now,
+          error:
+            "Manual administrative grants must use paymentStatus 'admin_granted' or 'trialing' — never 'active' / 'verified_payment' without a verified billing provider subscription.",
+          code: "PAYMENT_PROOF_REQUIRED",
         },
-        { onConflict: "workspace_id" },
-      )
-      .select("*")
-      .single();
-
-    if (subErr || !sub) {
-      return NextResponse.json({ error: subErr?.message || "Unable to update workspace subscription." }, { status: 503, headers });
+        { status: 409, headers },
+      );
     }
 
+    const accessGrantSource = GRANT_SOURCES.has(requestedGrantSource)
+      ? requestedGrantSource
+      : requestedStatus === "trialing"
+        ? "trial"
+        : requestedStatus === "grandfathered" || planKey === "legacy"
+          ? "legacy_grandfather"
+          : planKey === "reseller"
+            ? "reseller_manual"
+            : planKey === "free"
+              ? "free_default"
+              : "admin_grant";
+
+    const trialDays =
+      requestedStatus === "trialing" && typeof body.trialDays === "number" && Number.isInteger(body.trialDays)
+        ? Math.min(Math.max(body.trialDays, 1), 365)
+        : 0;
+
+    let customPolicy: Record<string, number | null> | null = null;
     if (planKey === "custom" && body.customPolicy && typeof body.customPolicy === "object") {
       const cp = body.customPolicy as Record<string, unknown>;
-      const brandLimit = typeof cp.brandLimit === "number" && Number.isInteger(cp.brandLimit) ? Math.max(1, cp.brandLimit) : null;
-      const accountLimitPerBrand = typeof cp.accountLimitPerBrand === "number" && Number.isInteger(cp.accountLimitPerBrand) ? Math.max(1, cp.accountLimitPerBrand) : null;
-      const storageMb = typeof cp.storageMb === "number" && Number.isInteger(cp.storageMb) ? Math.max(100, cp.storageMb) : null;
-      const publicationLimit = typeof cp.publicationLimit === "number" && Number.isInteger(cp.publicationLimit) ? Math.max(0, cp.publicationLimit) : null;
-      const aiActionLimit = typeof cp.aiActionLimit === "number" && Number.isInteger(cp.aiActionLimit) ? Math.max(0, cp.aiActionLimit) : null;
-
-      const { error: cpErr } = await guard.admin.from("arstar_workspace_custom_policies").upsert(
-        {
-          workspace_id: workspaceId,
-          brand_limit: brandLimit,
-          account_limit_per_brand: accountLimitPerBrand,
-          storage_mb: storageMb,
-          publication_limit: publicationLimit,
-          ai_action_limit: aiActionLimit,
-          approved_by: guard.session.userId,
-          notes: auditCheck.reason,
-          updated_at: now,
-        },
-        { onConflict: "workspace_id" },
-      );
-      if (cpErr) {
-        return NextResponse.json({ error: cpErr.message || "Unable to save custom workspace policy." }, { status: 400, headers });
-      }
+      customPolicy = {
+        brandLimit: typeof cp.brandLimit === "number" && Number.isInteger(cp.brandLimit) ? Math.max(1, cp.brandLimit) : null,
+        accountLimitPerBrand: typeof cp.accountLimitPerBrand === "number" && Number.isInteger(cp.accountLimitPerBrand) ? Math.max(1, cp.accountLimitPerBrand) : null,
+        storageMb: typeof cp.storageMb === "number" && Number.isInteger(cp.storageMb) ? Math.max(100, cp.storageMb) : null,
+        publicationLimit: typeof cp.publicationLimit === "number" && Number.isInteger(cp.publicationLimit) ? Math.max(0, cp.publicationLimit) : null,
+        aiActionLimit: typeof cp.aiActionLimit === "number" && Number.isInteger(cp.aiActionLimit) ? Math.max(0, cp.aiActionLimit) : null,
+      };
     }
 
-    await guard.admin.from("arstar_grant_audit_log").insert({
-      workspace_id: workspaceId,
-      action: "policy_updated",
-      actor_id: guard.session.userId,
-      details: { planKey, paymentStatus, trialEndsAt, reason: auditCheck.reason },
+    const { data, error } = await guard.admin.rpc("arstar_admin_set_subscription_tx", {
+      p_actor_id: guard.session.userId,
+      p_actor_role: guard.session.role,
+      p_workspace_id: workspaceId,
+      p_plan_key: planKey,
+      p_payment_status: requestedStatus,
+      p_access_grant_source: accessGrantSource,
+      p_trial_days: trialDays,
+      p_custom_policy: customPolicy,
+      p_reason: auditCheck.reason,
+      p_ip_hash: ctx.ipHash,
+      p_user_agent: ctx.userAgent,
     });
 
-    await recordAdminAuditLog({
-      admin: guard.admin,
-      session: guard.session,
-      action: "billing.subscription.updated",
-      targetType: "workspace_subscription",
-      targetId: workspaceId,
-      workspaceId,
-      reason: auditCheck.reason,
-      metadata: { planKey, paymentStatus, trialEndsAt },
-      request,
-    });
+    if (error || !data) {
+      const msg = error?.message || "Unable to update workspace subscription.";
+      return NextResponse.json({ error: msg }, { status: mapTxRpcStatus(msg), headers });
+    }
 
-    return NextResponse.json({ ok: true, subscription: sub }, { headers });
+    return NextResponse.json({ ok: true, subscription: (data as Record<string, unknown>).subscription }, { headers });
   }
 
   if (action === "resolve_complaint") {
@@ -378,34 +321,48 @@ export async function POST(request: Request) {
       ? body.resolutionNote.trim().slice(0, 1000)
       : auditCheck.reason;
 
-    const { data: complaint, error: cErr } = await guard.admin
-      .from("arstar_billing_complaints")
-      .update({
-        status,
-        resolved_by: guard.session.userId,
-        resolution_note: resolutionNote,
-        resolved_at: status === "resolved" || status === "dismissed" ? now : null,
-      })
-      .eq("id", complaintId)
-      .select("*")
-      .maybeSingle();
-
-    if (cErr) return NextResponse.json({ error: "Unable to update complaint." }, { status: 503, headers });
-    if (!complaint) return NextResponse.json({ error: "Billing complaint not found." }, { status: 404, headers });
-
-    await recordAdminAuditLog({
-      admin: guard.admin,
-      session: guard.session,
-      action: `billing.complaint.${status}`,
-      targetType: "billing_complaint",
-      targetId: complaintId,
-      workspaceId: complaint.workspace_id ?? null,
-      reason: auditCheck.reason,
-      metadata: { category: complaint.category, status },
-      request,
+    const { data, error } = await guard.admin.rpc("arstar_admin_resolve_complaint_tx", {
+      p_actor_id: guard.session.userId,
+      p_actor_role: guard.session.role,
+      p_complaint_id: complaintId,
+      p_status: status,
+      p_resolution_note: resolutionNote,
+      p_reason: auditCheck.reason,
+      p_ip_hash: ctx.ipHash,
+      p_user_agent: ctx.userAgent,
     });
 
-    return NextResponse.json({ ok: true, complaint }, { headers });
+    if (error || !data) {
+      const msg = error?.message || "Unable to update billing complaint.";
+      return NextResponse.json({ error: msg }, { status: mapTxRpcStatus(msg), headers });
+    }
+
+    return NextResponse.json({ ok: true, complaint: (data as Record<string, unknown>).complaint }, { headers });
+  }
+
+  if (action === "update_storage_research_price") {
+    const key = typeof body.key === "string" ? body.key.trim() : "";
+    const cents = typeof body.researchMonthlyUsdCents === "number" && Number.isInteger(body.researchMonthlyUsdCents)
+      ? body.researchMonthlyUsdCents
+      : -1;
+    if (!key || cents < 0 || cents > 1_000_000) {
+      return NextResponse.json({ error: "Valid research package key and USD cents >= 0 required." }, { status: 400, headers });
+    }
+    const { data, error } = await guard.admin.rpc("arstar_admin_upsert_storage_research_tx", {
+      p_actor_id: guard.session.userId,
+      p_actor_role: guard.session.role,
+      p_key: key,
+      p_research_monthly_usd_cents: cents,
+      p_notes: typeof body.notes === "string" ? body.notes.slice(0, 240) : "",
+      p_reason: auditCheck.reason,
+      p_ip_hash: ctx.ipHash,
+      p_user_agent: ctx.userAgent,
+    });
+    if (error || !data) {
+      const msg = error?.message || "Unable to update storage research pricing.";
+      return NextResponse.json({ error: msg }, { status: mapTxRpcStatus(msg), headers });
+    }
+    return NextResponse.json({ ok: true, package: (data as Record<string, unknown>).package }, { headers });
   }
 
   return NextResponse.json({ error: "Unsupported billing admin action." }, { status: 400, headers });

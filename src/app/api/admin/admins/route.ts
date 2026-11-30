@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import {
+  extractAdminRequestContext,
   isPlatformAdminRole,
-  recordAdminAuditLog,
   requirePlatformAdmin,
   validateAuditedAdminMutation,
 } from "@/lib/admin/platform-admin";
@@ -78,35 +78,31 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Provide a valid userId or existing registered user email." }, { status: 400, headers });
   }
 
-  const action = typeof body.action === "string" ? body.action : "grant";
-  const now = new Date().toISOString();
+  const action = body.action === "revoke" ? "revoke" : "grant";
+  const ctx = extractAdminRequestContext(request);
 
   if (action === "revoke") {
     if (targetUserId === guard.session.userId) {
       return NextResponse.json({ error: "You cannot revoke your own platform administrator privileges." }, { status: 409, headers });
     }
-    const { data: revoked, error } = await guard.admin
-      .from("arstar_platform_admins")
-      .update({ status: "revoked", revoked_at: now, updated_at: now, reason: auditCheck.reason })
-      .eq("user_id", targetUserId)
-      .select("*")
-      .maybeSingle();
-
-    if (error) return NextResponse.json({ error: "Unable to revoke platform administrator." }, { status: 503, headers });
-    if (!revoked) return NextResponse.json({ error: "Platform administrator not found." }, { status: 404, headers });
-
-    await recordAdminAuditLog({
-      admin: guard.admin,
-      session: guard.session,
-      action: "admin.role.revoked",
-      targetType: "platform_admin",
-      targetId: targetUserId,
-      reason: auditCheck.reason,
-      metadata: { previousRole: revoked.role },
-      request,
+    const { data, error } = await guard.admin.rpc("arstar_admin_set_platform_admin_tx", {
+      p_actor_id: guard.session.userId,
+      p_actor_role: guard.session.role,
+      p_action: "revoke",
+      p_target_user_id: targetUserId,
+      p_role: null,
+      p_reason: auditCheck.reason,
+      p_ip_hash: ctx.ipHash,
+      p_user_agent: ctx.userAgent,
     });
-
-    return NextResponse.json({ ok: true, admin: revoked }, { headers });
+    if (error || !data) {
+      const msg = error?.message || "Unable to revoke platform administrator.";
+      return NextResponse.json(
+        { error: msg },
+        { status: /NOT_FOUND/i.test(msg) ? 404 : /SELF_REVOCATION/i.test(msg) ? 409 : 503, headers },
+      );
+    }
+    return NextResponse.json({ ok: true, admin: (data as Record<string, unknown>).admin }, { headers });
   }
 
   const role = body.role;
@@ -114,38 +110,20 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid platform admin role." }, { status: 400, headers });
   }
 
-  const { data: saved, error } = await guard.admin
-    .from("arstar_platform_admins")
-    .upsert(
-      {
-        user_id: targetUserId,
-        role,
-        status: "active",
-        require_mfa: body.requireMfa !== false,
-        granted_by: guard.session.userId,
-        reason: auditCheck.reason,
-        revoked_at: null,
-        updated_at: now,
-      },
-      { onConflict: "user_id" },
-    )
-    .select("*")
-    .single();
+  const { data, error } = await guard.admin.rpc("arstar_admin_set_platform_admin_tx", {
+    p_actor_id: guard.session.userId,
+    p_actor_role: guard.session.role,
+    p_action: "grant",
+    p_target_user_id: targetUserId,
+    p_role: role,
+    p_reason: auditCheck.reason,
+    p_ip_hash: ctx.ipHash,
+    p_user_agent: ctx.userAgent,
+  });
 
-  if (error || !saved) {
+  if (error || !data) {
     return NextResponse.json({ error: error?.message || "Unable to assign platform admin role." }, { status: 503, headers });
   }
 
-  await recordAdminAuditLog({
-    admin: guard.admin,
-    session: guard.session,
-    action: "admin.role.assigned",
-    targetType: "platform_admin",
-    targetId: targetUserId,
-    reason: auditCheck.reason,
-    metadata: { role, requireMfa: body.requireMfa !== false },
-    request,
-  });
-
-  return NextResponse.json({ ok: true, admin: saved }, { status: 201, headers });
+  return NextResponse.json({ ok: true, admin: (data as Record<string, unknown>).admin }, { status: 201, headers });
 }

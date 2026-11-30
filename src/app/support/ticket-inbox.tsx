@@ -234,8 +234,27 @@ export default function SupportPortal({
                       : "border-slate-200 bg-white"
                   }`}
                 >
-                  <div className="flex items-center justify-between text-xs text-slate-500">
-                    <strong>{m.author_type === "admin" ? "ARSTARCOM Support" : "You"}</strong>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                    <div className="flex items-center gap-2">
+                      <strong>{m.author_type === "admin" ? "ARSTARCOM Support" : "You"}</strong>
+                      {m.author_type === "admin" && (
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                            m.delivery_status === "email_sent"
+                              ? "bg-emerald-100 text-emerald-800"
+                              : m.delivery_status === "email_failed"
+                                ? "bg-amber-100 text-amber-800"
+                                : "bg-slate-100 text-slate-700"
+                          }`}
+                        >
+                          {m.delivery_status === "email_sent"
+                            ? "Delivered via email"
+                            : m.delivery_status === "email_failed"
+                              ? "Email failed — visible in inbox"
+                              : "In-app inbox only"}
+                        </span>
+                      )}
+                    </div>
                     <span>{new Date(m.created_at).toLocaleString("en-GB", { timeZone: "Africa/Kampala" })}</span>
                   </div>
                   <p className="mt-1 whitespace-pre-wrap text-slate-900">{m.body}</p>

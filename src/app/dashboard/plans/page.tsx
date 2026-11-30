@@ -88,13 +88,33 @@ export default async function PlansPage() {
 
         <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5" aria-label="Your access">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-bold">Your ARSTARCOM workspace</h2>
-            <span className="rounded-md bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-900">
-              {currentAccess}
-              {summary?.perBrandAccountLimit !== undefined
-                ? ` · ${summary.perBrandAccountLimit === null ? "Unlimited/brand" : `${summary.perBrandAccountLimit} accounts/brand`}`
-                : ""}
-            </span>
+            <div>
+              <h2 className="text-lg font-bold">Your ARSTARCOM workspace</h2>
+              {summary?.accessClassification && (
+                <p className="mt-0.5 text-xs text-slate-600">{summary.accessClassification.detailLabel}</p>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {summary?.accessClassification && (
+                <span
+                  className={`rounded-md px-2.5 py-1 text-xs font-semibold ${
+                    summary.accessClassification.isVerifiedPaid
+                      ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                      : summary.accessClassification.accessSource === "admin_grant" || summary.accessClassification.accessSource === "trial"
+                        ? "bg-amber-50 text-amber-900 border border-amber-200"
+                        : "bg-slate-100 text-slate-700"
+                  }`}
+                >
+                  {summary.accessClassification.displayBadge}
+                </span>
+              )}
+              <span className="rounded-md bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-900">
+                {currentAccess}
+                {summary?.perBrandAccountLimit !== undefined
+                  ? ` · ${summary.perBrandAccountLimit === null ? "Unlimited/brand" : `${summary.perBrandAccountLimit} accounts/brand`}`
+                  : ""}
+              </span>
+            </div>
           </div>
           <p className="mt-1 text-sm text-slate-600">{NON_DESTRUCTIVE_EXPIRY_POLICY}</p>
 
@@ -224,16 +244,19 @@ export default async function PlansPage() {
         )}
 
         <section aria-label="Independent storage packages" className="rounded-xl border border-slate-200 p-4 sm:p-5">
-          <h2 className="text-lg font-bold">Independent storage packages (configurable)</h2>
+          <h2 className="text-lg font-bold">Independent storage packages (research pricing)</h2>
           <p className="mt-1 text-xs text-slate-600">
-            Add capacity without upgrading unrelated features. Alerts fire at 80%, 95%, and 100%; files are never deleted on expiry.
+            Add capacity without upgrading unrelated features. Alerts fire at 80%, 95%, and 100%; files are never deleted on expiry. Prices below are research scenarios only and are not billed.
           </p>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
             {STORAGE_PACKAGES.map((pack) => (
               <div key={pack.key} className="rounded-lg border border-slate-200 p-3">
                 <strong className="block text-sm text-[#0F52BA]">{pack.storageGiB} GB</strong>
                 <span className="block text-xs text-slate-600">{pack.storageMiB.toLocaleString("en-US")} MiB</span>
-                <span className="mt-1 block text-[11px] text-slate-500">Configurable · Not billed</span>
+                <span className="mt-1 block text-xs font-semibold text-slate-900">
+                  ${(pack.researchMonthlyUsdCents / 100).toFixed(2)}/mo (research)
+                </span>
+                <span className="mt-0.5 block text-[11px] text-slate-500">Not billed · Inactive</span>
               </div>
             ))}
           </div>
