@@ -2,6 +2,7 @@ import Link from "next/link";
 import AppIcon from "@/components/app-icon";
 import PlanUsageMeter from "@/components/billing/plan-usage-meter";
 import RequestUpgrade from "./request-upgrade";
+import BillingInquiryForm from "./billing-inquiry-form";
 import { createClient } from "@/lib/supabase/server";
 import { getActiveWorkspace, listMyWorkspacesAndBrands } from "@/lib/workspaces/workspace-service";
 import { getWorkspaceUsageSummary } from "@/lib/billing/workspace-usage";
@@ -96,6 +97,12 @@ export default async function PlansPage() {
             </span>
           </div>
           <p className="mt-1 text-sm text-slate-600">{NON_DESTRUCTIVE_EXPIRY_POLICY}</p>
+
+          {summary?.degraded && (
+            <p role="alert" className="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
+              Partial usage metrics unavailable ({summary.unavailableMetrics.join(", ")}). Quota enforcement fails closed safely until verification recovers.
+            </p>
+          )}
 
           {storageAlert?.nonDestructiveNotice && (
             <p
@@ -372,7 +379,22 @@ export default async function PlansPage() {
           </details>
         </section>
 
-        <Link href="/dashboard/settings" className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0F52BA]">
+        {workspace && (
+          <section className="rounded-xl border border-slate-200 p-4 sm:p-5" aria-label="Billing inquiry">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-bold">Billing &amp; quota review</h2>
+              <Link href="/support" className="inline-flex min-h-9 items-center gap-1.5 text-xs font-semibold text-[#0F52BA]">
+                <AppIcon name="help-circle" size={14} /> Support centre
+              </Link>
+            </div>
+            <p className="mt-1 text-xs text-slate-600">
+              Questions about upgrade reviews, extension scopes, or quota counts go straight to billing operations.
+            </p>
+            <BillingInquiryForm workspaceId={workspace.id} />
+          </section>
+        )}
+
+        <Link href="/dashboard/settings" className="inline-flex min-h-9 items-center gap-1.5 text-sm font-semibold text-[#0F52BA]">
           <AppIcon name="settings" size={15} /> Settings
         </Link>
       </div>

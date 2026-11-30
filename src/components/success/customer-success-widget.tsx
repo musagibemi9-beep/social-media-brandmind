@@ -13,28 +13,44 @@ export default function CustomerSuccessWidget({
   recommendations: SuccessRecommendation[];
 }) {
   const [hidden, setHidden] = useState<string[]>([]);
+  const [optedOut, setOptedOut] = useState(false);
   const [voted, setVoted] = useState<Record<string, "helpful" | "not_helpful">>({});
 
   const visible = recommendations.filter((r) => !hidden.includes(r.key));
-  if (!visible.length) return null;
+  if (optedOut || !visible.length) return null;
 
   async function sendEvent(
-    key: string,
-    eventType: "recommendation_dismissed" | "recommendation_helpful" | "recommendation_not_helpful",
+    rec: SuccessRecommendation | null,
+    eventType:
+      | "recommendation_dismissed"
+      | "recommendation_helpful"
+      | "recommendation_not_helpful"
+      | "recommendation_accepted"
+      | "recommendation_opt_out",
   ) {
-    if (eventType === "recommendation_dismissed") {
-      setHidden((prev) => [...prev, key]);
-    } else {
+    if (eventType === "recommendation_opt_out") {
+      setOptedOut(true);
+    } else if (rec && eventType === "recommendation_dismissed") {
+      setHidden((prev) => [...prev, rec.key]);
+    } else if (rec && (eventType === "recommendation_helpful" || eventType === "recommendation_not_helpful")) {
       setVoted((prev) => ({
         ...prev,
-        [key]: eventType === "recommendation_helpful" ? "helpful" : "not_helpful",
+        [rec.key]: eventType === "recommendation_helpful" ? "helpful" : "not_helpful",
       }));
     }
     try {
       await fetch("/api/success/feedback", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ workspaceId, eventType, targetKey: key }),
+        body: JSON.stringify({
+          workspaceId,
+          eventType,
+          targetKey: rec?.key ?? "cse_all",
+          triggerSignal: rec?.triggerSignal ?? eventType,
+          reason: rec?.explanation ?? "User preference update",
+          category: rec?.isFreeOption === false ? "capacity" : "workflow",
+          isFreeOption: rec?.isFreeOption ?? true,
+        }),
       });
     } catch {
       // Non-blocking feedback logging
@@ -48,6 +64,13 @@ export default function CustomerSuccessWidget({
           <h2>Recommended next steps</h2>
           <small>Free workflow actions prioritized from your live workspace signals</small>
         </div>
+        <button
+          type="button"
+          onClick={() => void sendEvent(null, "recommendation_opt_out")}
+          className="inline-flex min-h-9 items-center gap-1 rounded border border-slate-200 px-2.5 text-xs text-slate-600 hover:bg-slate-50"
+        >
+          <AppIcon name="eye-off" size={12} /> Pause tips
+        </button>
       </div>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         {visible.map((rec) => (
@@ -61,33 +84,34 @@ export default function CustomerSuccessWidget({
               </div>
               <button
                 type="button"
-                onClick={() => void sendEvent(rec.key, "recommendation_dismissed")}
-                className="min-h-8 rounded border border-slate-200 px-2 text-xs text-slate-600 hover:bg-slate-50"
+                onClick={() => void sendEvent(rec, "recommendation_dismissed")}
+                className="inline-flex min-h-9 items-center gap-1 rounded border border-slate-200 px-2 text-xs text-slate-600 hover:bg-slate-50"
                 aria-label={`Dismiss ${rec.title}`}
               >
-                Dismiss
+                <AppIcon name="x" size={12} /> Dismiss
               </button>
             </div>
             <p className="mt-1.5 text-xs text-slate-600">{rec.explanation}</p>
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
               <Link
                 href={rec.actionHref}
-                className="inline-flex min-h-8 items-center gap-1 rounded bg-[#0F52BA] px-3 py-1 text-xs font-semibold text-white"
+                onClick={() => void sendEvent(rec, "recommendation_accepted")}
+                className="inline-flex min-h-9 items-center gap-1 rounded bg-[#0F52BA] px-3 py-1 text-xs font-semibold text-white"
               >
                 <AppIcon name="arrow-right" size={13} /> {rec.actionLabel}
               </Link>
               <div className="flex items-center gap-1">
                 <button
                   type="button"
-                  onClick={() => void sendEvent(rec.key, "recommendation_helpful")}
-                  className={`min-h-8 rounded border px-2 text-xs ${voted[rec.key] === "helpful" ? "border-emerald-600 bg-emerald-50 text-emerald-800" : "border-slate-200 text-slate-600"}`}
+                  onClick={() => void sendEvent(rec, "recommendation_helpful")}
+                  className={`inline-flex min-h-9 items-center gap-1 rounded border px-2 text-xs ${voted[rec.key] === "helpful" ? "border-emerald-600 bg-emerald-50 text-emerald-800" : "border-slate-200 text-slate-600"}`}
                 >
-                  Helpful
+                  <AppIcon name="check" size={12} /> Helpful
                 </button>
                 <button
                   type="button"
-                  onClick={() => void sendEvent(rec.key, "recommendation_not_helpful")}
-                  className={`min-h-8 rounded border px-2 text-xs ${voted[rec.key] === "not_helpful" ? "border-amber-600 bg-amber-50 text-amber-800" : "border-slate-200 text-slate-600"}`}
+                  onClick={() => void sendEvent(rec, "recommendation_not_helpful")}
+                  className={`inline-flex min-h-9 items-center gap-1 rounded border px-2 text-xs ${voted[rec.key] === "not_helpful" ? "border-amber-600 bg-amber-50 text-amber-800" : "border-slate-200 text-slate-600"}`}
                 >
                   Not helpful
                 </button>

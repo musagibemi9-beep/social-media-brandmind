@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { listMyWorkspacesAndBrands } from "@/lib/workspaces/workspace-service";
 import { libraryAssets } from "@/lib/media/library-assets";
 import { deleteBrandMediaAsset } from "@/lib/media/asset-registry";
+import { StorageQuotaError } from "@/lib/billing/workspace-usage";
 
 export const dynamic = "force-dynamic";
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -112,6 +113,9 @@ export async function DELETE(request: Request) {
     }
     return json(result);
   } catch (err) {
+    if (err instanceof StorageQuotaError) {
+      return json({ error: err.message, code: err.code }, err.status);
+    }
     return json({ error: err instanceof Error ? err.message : "Could not delete media asset." }, 500);
   }
 }

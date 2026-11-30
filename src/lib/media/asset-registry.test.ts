@@ -398,7 +398,19 @@ describe("brand media asset registry", () => {
       identityRow?: unknown;
       reservations?: unknown[];
       studioProjects?: unknown[];
+      visualIdentity?: unknown;
+      lockError?: { code?: string; message: string } | null;
     }) => ({
+      rpc: vi.fn().mockImplementation(async (fn: string) => {
+        if (fn === "arstar_acquire_media_delete_lock") {
+          if (opts.lockError) return { data: null, error: opts.lockError };
+          return { data: "lock-uuid-1", error: null };
+        }
+        if (fn === "arstar_release_media_lock") {
+          return { data: true, error: null };
+        }
+        return { data: null, error: null };
+      }),
       from: vi.fn().mockImplementation((table: string) => {
         if (table === "brand_assets") {
           return {
@@ -436,7 +448,10 @@ describe("brand media asset registry", () => {
           return createQueryChain({ data: opts.studioProjects ?? [], error: null });
         }
         if (table === "brands") {
-          return createQueryChain({ data: { id: "brand-1", name: "Acme", workspace_id: "ws-1" }, error: null });
+          return createQueryChain({
+            data: { id: "brand-1", name: "Acme", workspace_id: "ws-1", visual_identity: opts.visualIdentity ?? null },
+            error: null,
+          });
         }
         return createQueryChain({ data: [], error: null });
       }),
@@ -497,9 +512,41 @@ describe("brand media asset registry", () => {
       }),
     ).rejects.toThrow(/Unable to verify brand kit page references/);
     expect(remove).not.toHaveBeenCalled();
+
+    const blockedByVisualIdentity = await deleteBrandMediaAsset({
+      admin: makeFailAdmin({
+        visualIdentity: { heroBannerUrl: publicUrl },
+      }) as never,
+      brandId: "brand-1",
+      workspaceId: "ws-1",
+      assetId: "asset-kit",
+    });
+    expect(blockedByVisualIdentity).toMatchObject({ deleted: false, status: 409, reason: "ASSET_IN_USE" });
+    expect(remove).not.toHaveBeenCalled();
+
+    const blockedByLockConflict = await deleteBrandMediaAsset({
+      admin: makeFailAdmin({
+        lockError: { code: "P0001", message: "ASSET_IN_USE: active upload" },
+      }) as never,
+      brandId: "brand-1",
+      workspaceId: "ws-1",
+      assetId: "asset-kit",
+    });
+    expect(blockedByLockConflict).toMatchObject({ deleted: false, status: 409, reason: "ASSET_IN_USE" });
+
+    await expect(
+      deleteBrandMediaAsset({
+        admin: makeFailAdmin({
+          lockError: { code: "42883", message: "missing lock rpc" },
+        }) as never,
+        brandId: "brand-1",
+        workspaceId: "ws-1",
+        assetId: "asset-kit",
+      }),
+    ).rejects.toBeInstanceOf(StorageQuotaError);
   });
 
-  it("reserves and releases distributed storage slots when workspaceId is provided", async () => {
+  it("reserves and releases distributed storage slots and fails closed when storage RPC is missing or media locked", async () => {
     const bytes = new Uint8Array([3, 1, 4, 1, 5]);
     const upload = vi.fn().mockResolvedValue({ error: null });
     const insertSingle = vi.fn().mockResolvedValue({ data: { id: "asset-dist" }, error: null });
@@ -535,5 +582,42 @@ describe("brand media asset registry", () => {
     expect(res.assetId).toBe("asset-dist");
     expect(rpc).toHaveBeenCalledWith("arstar_reserve_storage", expect.objectContaining({ p_workspace_id: "ws-dist" }));
     expect(rpc).toHaveBeenCalledWith("arstar_release_storage_reservation", { p_reservation_id: "res-1" });
+
+    // Missing RPC (42883) must fail closed with 503 StorageQuotaError instead of silently bypassing quota.
+    const failClosedAdmin = {
+      ...admin,
+      rpc: vi.fn().mockResolvedValue({ data: null, error: { code: "42883", message: "missing arstar_reserve_storage" } }),
+    };
+    await expect(
+      saveOrReuseBrandMediaAsset({
+        admin: failClosedAdmin as never,
+        brandId: "brand-dist",
+        workspaceId: "ws-dist",
+        userId: "user-1",
+        filename: "fail-closed.png",
+        mimeType: "image/png",
+        bytes: new Uint8Array([9, 9, 9]),
+      }),
+    ).rejects.toMatchObject({ status: 503, reason: "accounting_unavailable" });
+
+    // Concurrent delete lock conflict (MEDIA_OPERATION_CONFLICT) must surface as 409 media_locked.
+    const lockedAdmin = {
+      ...admin,
+      rpc: vi.fn().mockResolvedValue({
+        data: null,
+        error: { code: "P0001", message: "MEDIA_OPERATION_CONFLICT: deletion running" },
+      }),
+    };
+    await expect(
+      saveOrReuseBrandMediaAsset({
+        admin: lockedAdmin as never,
+        brandId: "brand-dist",
+        workspaceId: "ws-dist",
+        userId: "user-1",
+        filename: "locked.png",
+        mimeType: "image/png",
+        bytes: new Uint8Array([8, 8, 8]),
+      }),
+    ).rejects.toMatchObject({ status: 409, reason: "media_locked" });
   });
 });

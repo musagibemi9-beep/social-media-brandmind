@@ -64,6 +64,8 @@ const ROUTES = [
   { id: "50-settings-replies", url: "/dashboard/settings/replies", auth: true, mobile: true },
   { id: "51-linkedin-pages", url: "/dashboard/linkedin-pages", auth: true, mobile: true },
   { id: "52-pilot-demos", url: "/dashboard/pilot-demos", auth: true, mobile: true, darkCheck: true },
+  { id: "53-admin-console", url: "/admin", auth: true, mobile: true },
+  { id: "54-support-auth", url: "/support", auth: true, mobile: true },
 ];
 
 const CROSS_STUDIO_EXPECTATIONS = [

@@ -418,7 +418,11 @@ async function run() {
       'public.arstar_cleanup_stale_auth_and_discovery()',
       'public.arstar_reserve_storage(uuid,uuid,text,bigint,integer)',
       'public.arstar_release_storage_reservation(uuid)',
-      'public.arstar_brand_account_limit(uuid)'
+      'public.arstar_brand_account_limit(uuid)',
+      'public.arstar_reserve_publication_slots(uuid,uuid[],uuid,integer)',
+      'public.arstar_settle_publication_reservation(uuid,uuid,text)',
+      'public.arstar_acquire_media_delete_lock(uuid,uuid,uuid,text,integer)',
+      'public.arstar_release_media_lock(uuid)'
     ]) AS signatures(signature)
     WHERE to_regprocedure(signature) IS NOT NULL
   `);

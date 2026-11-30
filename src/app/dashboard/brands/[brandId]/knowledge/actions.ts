@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import {
   createBrandKnowledge,
   deleteBrandKnowledge,
+  restoreBrandKnowledgeVersion,
   setBrandKnowledgeReviewStatus,
   updateBrandKnowledge,
   type KnowledgeReviewStatus,
@@ -39,9 +40,23 @@ export async function updateKnowledgeAction(brandId: string, knowledgeId: string
       sourceUrl: input(formData, "sourceUrl"),
       sourceType: input(formData, "sourceType") as KnowledgeSourceType,
       reviewStatus: input(formData, "reviewStatus") as KnowledgeReviewStatus,
+      changeReason: input(formData, "changeReason"),
     });
   } catch {
     redirect(`/dashboard/brands/${brandId}/knowledge?error=update`);
+  }
+  redirect(`/dashboard/brands/${brandId}/knowledge?saved=1`);
+}
+
+export async function restoreKnowledgeVersionAction(
+  brandId: string,
+  knowledgeId: string,
+  versionId: string,
+): Promise<void> {
+  try {
+    await restoreBrandKnowledgeVersion(brandId, knowledgeId, versionId);
+  } catch {
+    redirect(`/dashboard/brands/${brandId}/knowledge?error=restore`);
   }
   redirect(`/dashboard/brands/${brandId}/knowledge?saved=1`);
 }

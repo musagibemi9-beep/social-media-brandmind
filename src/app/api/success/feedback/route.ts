@@ -1,11 +1,15 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { upsertUserPreferences } from "@/lib/workspaces/preferences-service";
 
 const ALLOWED_EVENTS = new Set([
   "recommendation_shown",
   "recommendation_helpful",
   "recommendation_not_helpful",
   "recommendation_dismissed",
+  "recommendation_accepted",
+  "recommendation_opt_out",
   "activation_milestone",
   "retention_milestone",
 ]);
@@ -26,6 +30,10 @@ export async function POST(request: Request) {
       brandId?: unknown;
       eventType?: unknown;
       targetKey?: unknown;
+      triggerSignal?: unknown;
+      reason?: unknown;
+      category?: unknown;
+      isFreeOption?: unknown;
       payload?: unknown;
     };
 
@@ -66,6 +74,59 @@ export async function POST(request: Request) {
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 503 });
+    }
+
+    // Persist lifecycle state in arstar_cse_recommendations and user preference opt-out/dismissals.
+    const admin = createAdminClient();
+    const now = new Date().toISOString();
+    const recStatus =
+      eventType === "recommendation_dismissed"
+        ? "dismissed"
+        : eventType === "recommendation_accepted" || eventType === "recommendation_helpful"
+          ? "accepted"
+          : eventType === "activation_milestone" || eventType === "retention_milestone"
+            ? "completed"
+            : "viewed";
+
+    await admin
+      .from("arstar_cse_recommendations")
+      .insert({
+        workspace_id: workspaceId,
+        user_id: userId,
+        brand_id: brandId,
+        rec_key: targetKey,
+        trigger_signal: typeof body.triggerSignal === "string" ? body.triggerSignal.slice(0, 160) : eventType,
+        reason: typeof body.reason === "string" ? body.reason.slice(0, 400) : "User action on recommendation",
+        category: typeof body.category === "string" ? body.category.slice(0, 60) : "workflow",
+        is_free_option: body.isFreeOption !== false,
+        status: recStatus,
+        viewed_at: now,
+        responded_at: eventType === "recommendation_shown" ? null : now,
+        completed_at: recStatus === "completed" ? now : null,
+        helpfulness:
+          eventType === "recommendation_helpful"
+            ? true
+            : eventType === "recommendation_not_helpful"
+              ? false
+              : null,
+        verified_outcome: recStatus === "completed" ? targetKey : null,
+        outcome_recorded_at: recStatus === "completed" ? now : null,
+      })
+      .then(() => undefined, () => undefined);
+
+    if (eventType === "recommendation_opt_out") {
+      await upsertUserPreferences(userId, { workspaceId, cseOptOut: true }).catch(() => undefined);
+    } else if (eventType === "recommendation_dismissed") {
+      const { data: existingPrefs } = await admin
+        .from("arstar_user_preferences")
+        .select("dismissed_rec_keys")
+        .eq("user_id", userId)
+        .maybeSingle();
+      const prevKeys = Array.isArray(existingPrefs?.dismissed_rec_keys) ? existingPrefs.dismissed_rec_keys : [];
+      await upsertUserPreferences(userId, {
+        workspaceId,
+        dismissedRecKeys: [...new Set([...prevKeys, targetKey])],
+      }).catch(() => undefined);
     }
 
     return NextResponse.json({ ok: true });

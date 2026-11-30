@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import AppIcon from "@/components/app-icon";
 import { createClient } from "@/lib/supabase/server";
 import { listMyWorkspacesAndBrands } from "@/lib/workspaces/workspace-service";
+import { upsertUserPreferences } from "@/lib/workspaces/preferences-service";
 import {
   AUTOMATION_LEVELS,
   BUSINESS_CATEGORIES,
@@ -77,6 +78,22 @@ async function saveStep(form: FormData) {
   const progress = !edit && !existing ? { arstar_onboarding_step: next ?? null, arstar_onboarding_complete: !next } : {};
   const { error } = await supabase.auth.updateUser({ data: { ...patch, ...progress } });
   if (error) redirect(setupUrl(step, edit) + "&error=1");
+  try {
+    const p = patch as Record<string, unknown>;
+    await upsertUserPreferences(session.user.id, {
+      ...(p.arstar_profile_role !== undefined ? { role: typeof p.arstar_profile_role === "string" ? p.arstar_profile_role : null } : {}),
+      ...(p.arstar_profile_tools !== undefined ? { existingTools: Array.isArray(p.arstar_profile_tools) ? p.arstar_profile_tools as string[] : [] } : {}),
+      ...(p.arstar_profile_channels !== undefined ? { targetPlatforms: Array.isArray(p.arstar_profile_channels) ? p.arstar_profile_channels as string[] : [] } : {}),
+      ...(p.arstar_profile_goals !== undefined ? { objectives: Array.isArray(p.arstar_profile_goals) ? p.arstar_profile_goals as string[] : [] } : {}),
+      ...(p.arstar_business_category !== undefined ? { businessCategory: typeof p.arstar_business_category === "string" ? p.arstar_business_category : null } : {}),
+      ...(p.arstar_experience_level !== undefined ? { experienceLevel: typeof p.arstar_experience_level === "string" ? p.arstar_experience_level : null } : {}),
+      ...(p.arstar_preferred_workflows !== undefined ? { preferredWorkflows: Array.isArray(p.arstar_preferred_workflows) ? p.arstar_preferred_workflows as string[] : [] } : {}),
+      ...(p.arstar_current_challenges !== undefined ? { challenges: Array.isArray(p.arstar_current_challenges) ? p.arstar_current_challenges as string[] : [] } : {}),
+      ...(p.arstar_automation_preference !== undefined ? { automationPreference: typeof p.arstar_automation_preference === "string" ? p.arstar_automation_preference : null } : {}),
+    });
+  } catch {
+    // Non-blocking DB preference sync on onboarding step save.
+  }
   redirect(edit ? settingsUrl : next ? setupUrl(next) : existing ? settingsUrl : "/dashboard");
 }
 

@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { focusLabels, profileGoals } from "@/lib/workspaces/experience-profile";
 import { getActiveWorkspace, listMyWorkspacesAndBrands } from "@/lib/workspaces/workspace-service";
 import { listRecentAssistantRuns } from "@/lib/ai/assistant-governance";
+import AssistantOrchestrator from "./assistant-orchestrator";
 
 const workflows = [
   { id: "creative", title: "Creative assistant", tool: "Design Studio", description: "Prepare content concepts, design briefs and caption drafts.", href: "/dashboard/create", review: "Review copy and assets before scheduling." },
@@ -80,35 +81,14 @@ export default async function AgentHubPage() {
       </section>
 
       <section className="ar-directory-group">
-        <h2>Authorized assistant &amp; MCP audit log</h2>
+        <h2>Authorized assistant &amp; MCP orchestration</h2>
         <p className="text-xs mb-3">
-          Workspace-scoped tool executions with recorded scope and approval boundaries.
+          Plan workspace-scoped assistant tasks with explicit human approval checkpoints and immutable audit logs.
         </p>
-        {recentRuns.length === 0 ? (
-          <p className="text-xs text-slate-600">No assistant or MCP tool executions recorded yet.</p>
+        {activeWorkspace ? (
+          <AssistantOrchestrator workspaceId={activeWorkspace.id} initialRuns={recentRuns} />
         ) : (
-          <div className="grid gap-2">
-            {recentRuns.map((run) => (
-              <article key={run.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs">
-                <div>
-                  <strong>{run.action_name}</strong>
-                  <small className="ml-2 text-slate-500">
-                    {run.assistant_name} · {run.scopes_used.join(", ") || "no scopes"}
-                  </small>
-                  {run.error_message && <p className="mt-0.5 text-rose-700">{run.error_message}</p>}
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className={`rounded px-2 py-0.5 font-semibold ${run.status === "completed" ? "bg-emerald-50 text-emerald-800" : "bg-rose-50 text-rose-800"}`}>
-                    {run.status}
-                  </span>
-                  {run.duration_ms !== null && <small>{run.duration_ms}ms</small>}
-                  {run.completed_at && (
-                    <small>{new Date(run.completed_at).toLocaleDateString("en-UG")}</small>
-                  )}
-                </div>
-              </article>
-            ))}
-          </div>
+          <p className="text-xs text-slate-600">Create a workspace to plan assistant runs.</p>
         )}
       </section>
 

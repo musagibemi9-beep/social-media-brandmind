@@ -168,11 +168,14 @@ function buildSeedDb() {
         content: "Lead every post with one concrete visual outcome before listing specifications.",
         approved: true,
         review_status: "approved",
+        version_no: 1,
+        deleted_at: null,
         metadata: {},
         updated_at: "2026-11-25T10:00:00Z",
         created_at: "2026-11-25T10:00:00Z",
       },
     ],
+    brand_knowledge_versions: [],
     profiles: [
       {
         id: SYNTHETIC_USER_ID,
@@ -833,7 +836,69 @@ function buildSeedDb() {
     ],
     brandmind_integration_requests: [],
     brandmind_upgrade_requests: [],
-    brandmind_support_requests: [],
+    brandmind_support_requests: [
+      {
+        id: "94000000-0000-4000-8000-000000000001",
+        ticket_number: "ARST-20261129-DEMO",
+        user_id: SYNTHETIC_USER_ID,
+        workspace_id: SYNTHETIC_WORKSPACE_ID,
+        brand_id: SYNTHETIC_BRAND_1_ID,
+        contact_email: "synthetic@brandmind.test",
+        category: "publishing",
+        subject: "Verify Instagram reel status sync",
+        priority: "normal",
+        status: "in_progress",
+        plan_tier_snapshot: "free",
+        message: "Checking publishing verification after reconnect.",
+        created_at: isoOffset(-6),
+        updated_at: isoOffset(-2),
+      },
+    ],
+    brandmind_support_messages: [
+      {
+        id: "95000000-0000-4000-8000-000000000001",
+        ticket_id: "94000000-0000-4000-8000-000000000001",
+        author_type: "customer",
+        author_user_id: SYNTHETIC_USER_ID,
+        is_internal_note: false,
+        body: "Checking publishing verification after reconnect.",
+        delivery_status: "queued_in_app",
+        created_at: isoOffset(-6),
+      },
+    ],
+    brandmind_support_events: [
+      {
+        id: "96000000-0000-4000-8000-000000000001",
+        ticket_id: "94000000-0000-4000-8000-000000000001",
+        actor_user_id: SYNTHETIC_USER_ID,
+        actor_type: "customer",
+        event_type: "ticket_created",
+        to_value: "new",
+        note: "Submitted under publishing (normal)",
+        created_at: isoOffset(-6),
+      },
+    ],
+    arstar_platform_admins: [
+      {
+        user_id: SYNTHETIC_USER_ID,
+        role: "super_admin",
+        status: "active",
+        require_mfa: true,
+        reason: "Synthetic E2E operator",
+        created_at: "2026-10-01T08:00:00Z",
+        updated_at: "2026-10-01T08:00:00Z",
+      },
+    ],
+    arstar_admin_audit_logs: [],
+    arstar_workspace_restrictions: [],
+    arstar_billing_complaints: [],
+    arstar_user_preferences: [],
+    arstar_cse_recommendations: [],
+    arstar_assistant_runs: [],
+    arstar_publication_reservations: [],
+    arstar_media_operation_locks: [],
+    arstar_workspace_custom_policies: [],
+    arstar_grant_audit_log: [],
     oauth_clients: [],
     oauth_authorization_codes: [],
   };
@@ -1035,6 +1100,14 @@ export function startSyntheticSupabaseServer(port = 54321) {
       return send(200, user.factors);
     }
 
+    if (path === "/auth/v1/admin/users") {
+      return send(200, { users: [user], aud: "authenticated", nextPage: null, lastPage: 1, total: 1 });
+    }
+
+    if (path.startsWith("/auth/v1/admin/users/")) {
+      return send(200, { user });
+    }
+
     if (path === "/auth/v1/logout") {
       res.writeHead(204);
       res.end();
@@ -1051,6 +1124,12 @@ export function startSyntheticSupabaseServer(port = 54321) {
         return send(200, { reserved: true, deduplicated: false, reservationId: crypto.randomUUID() });
       }
       if (fn === "arstar_release_storage_reservation") return send(200, true);
+      if (fn === "arstar_reserve_publication_slots") {
+        return send(200, { reserved: true, reservationId: crypto.randomUUID(), reservedCount: body.p_count ?? 1 });
+      }
+      if (fn === "arstar_settle_publication_reservation") return send(200, true);
+      if (fn === "arstar_acquire_media_delete_lock") return send(200, crypto.randomUUID());
+      if (fn === "arstar_release_media_lock") return send(200, true);
       if (fn === "arstar_plan_limit") {
         const limits = { accounts: 4, brands: 1, publications: 60, ai_actions: 50, reports: 10, campaigns: 5, storage_mb: 100 };
         return send(200, limits[body.p_metric] ?? 50);

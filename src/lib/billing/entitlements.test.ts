@@ -14,7 +14,11 @@ vi.mock("@/lib/supabase/server", () => ({
 
 import {
   checkBrandSocialSlotCapacity,
+  checkWorkspaceBrandCreationCapacity,
   checkWorkspacePublicationAllowance,
+  requireWorkspaceFeatureEntitlement,
+  reserveWorkspacePublicationQuota,
+  settleWorkspacePublicationQuota,
   verifyOAuthStartSocialSlotCapacity,
 } from "./entitlements";
 import { consumeWorkspaceAiAction } from "./workspace-usage";
@@ -119,7 +123,10 @@ describe("fail-closed billing quota & slot enforcement", () => {
       metadata: null,
     }));
     mockCreateAdminClient.mockReturnValue({
-      rpc: vi.fn().mockResolvedValue({ data: 5, error: null }),
+      rpc: vi.fn().mockImplementation(async (fn: string) => {
+        if (fn === "arstar_plan_limit") return { data: 17, error: null };
+        return { data: 5, error: null };
+      }),
       from: vi.fn().mockImplementation((table: string) => {
         if (table === "brandmind_workspace_subscriptions") {
           return makeQuery({
@@ -164,7 +171,10 @@ describe("fail-closed billing quota & slot enforcement", () => {
       metadata: null,
     }));
     mockCreateAdminClient.mockReturnValue({
-      rpc: vi.fn().mockResolvedValue({ data: 5, error: null }),
+      rpc: vi.fn().mockImplementation(async (fn: string) => {
+        if (fn === "arstar_plan_limit") return { data: 17, error: null };
+        return { data: 5, error: null };
+      }),
       from: vi.fn().mockImplementation((table: string) => {
         if (table === "brandmind_workspace_subscriptions") {
           return makeQuery({
@@ -232,33 +242,142 @@ describe("fail-closed billing quota & slot enforcement", () => {
     expect(reconnectAllowed).toEqual({ allowed: true });
   });
 
-  it("checkWorkspacePublicationAllowance enforces monthly UTC quota (429) and fails closed (503) on DB errors", async () => {
+  it("checkWorkspacePublicationAllowance enforces monthly UTC quota + reservations (429) and fails closed (503) on DB errors", async () => {
     mockCreateAdminClient.mockReturnValue({
       rpc: vi.fn().mockResolvedValue({ data: 60, error: null }),
-      from: vi.fn().mockReturnValue(makeQuery({ count: 60, error: null })),
+      from: vi.fn().mockImplementation((table: string) => {
+        if (table === "arstar_publication_reservations") {
+          return makeQuery({ data: [], error: null });
+        }
+        return makeQuery({ count: 60, error: null });
+      }),
     });
     const overLimit = await checkWorkspacePublicationAllowance("ws-1", 1);
     expect(overLimit).toMatchObject({ ok: false, status: 429, code: "PUBLICATION_LIMIT_REACHED", used: 60, limit: 60 });
 
     mockCreateAdminClient.mockReturnValue({
       rpc: vi.fn().mockResolvedValue({ data: 60, error: null }),
-      from: vi.fn().mockReturnValue(makeQuery({ count: 59, error: null })),
+      from: vi.fn().mockImplementation((table: string) => {
+        if (table === "arstar_publication_reservations") {
+          return makeQuery({ data: [{ units: 2 }], error: null });
+        }
+        return makeQuery({ count: 57, error: null });
+      }),
     });
-    const batchOverLimit = await checkWorkspacePublicationAllowance("ws-1", 2);
-    expect(batchOverLimit).toMatchObject({ ok: false, status: 429, code: "PUBLICATION_LIMIT_REACHED", used: 59, limit: 60 });
+    const batchOverLimitWithReservation = await checkWorkspacePublicationAllowance("ws-1", 2);
+    expect(batchOverLimitWithReservation).toMatchObject({
+      ok: false,
+      status: 429,
+      code: "PUBLICATION_LIMIT_REACHED",
+      used: 59,
+      limit: 60,
+    });
 
     mockCreateAdminClient.mockReturnValue({
       rpc: vi.fn().mockResolvedValue({ data: null, error: { message: "rpc unavailable" } }),
-      from: vi.fn().mockReturnValue(makeQuery({ count: 5, error: null })),
+      from: vi.fn().mockReturnValue(makeQuery({ count: 5, data: [], error: null })),
     });
     const unavailable = await checkWorkspacePublicationAllowance("ws-1", 1);
     expect(unavailable).toMatchObject({ ok: false, status: 503, code: "PUBLICATION_QUOTA_UNAVAILABLE" });
 
     mockCreateAdminClient.mockReturnValue({
       rpc: vi.fn().mockResolvedValue({ data: 60, error: null }),
-      from: vi.fn().mockReturnValue(makeQuery({ count: 12, error: null })),
+      from: vi.fn().mockImplementation((table: string) => {
+        if (table === "arstar_publication_reservations") {
+          return makeQuery({ data: [], error: null });
+        }
+        return makeQuery({ count: 12, error: null });
+      }),
     });
     const allowed = await checkWorkspacePublicationAllowance("ws-1", 3);
     expect(allowed).toEqual({ ok: true, used: 12, limit: 60, remaining: 48 });
+  });
+
+  it("requireWorkspaceFeatureEntitlement fails closed (503) when arstar_entitlement RPC is unavailable", async () => {
+    mockCreateAdminClient.mockReturnValue({
+      rpc: vi.fn().mockResolvedValue({ data: null, error: { code: "42883", message: "missing rpc" } }),
+      from: vi.fn().mockReturnValue(
+        makeQuery({
+          data: { plan_key: "pro", payment_status: "active", trial_ends_at: null, grace_ends_at: null },
+          error: null,
+        }),
+      ),
+    });
+
+    const res = await requireWorkspaceFeatureEntitlement({
+      workspaceId: "ws-1",
+      feature: "campaigns",
+      customLabel: "Campaign creation",
+    });
+    expect(res).toMatchObject({
+      allowed: false,
+      status: 503,
+      code: "ENTITLEMENT_VERIFICATION_UNAVAILABLE",
+      planKey: "pro",
+    });
+
+    mockCreateAdminClient.mockReturnValue({
+      rpc: vi.fn().mockResolvedValue({ data: false, error: null }),
+      from: vi.fn().mockReturnValue(
+        makeQuery({ data: { plan_key: "free", payment_status: "free" }, error: null }),
+      ),
+    });
+    const denied = await requireWorkspaceFeatureEntitlement({ workspaceId: "ws-1", feature: "campaigns" });
+    expect(denied).toMatchObject({ allowed: false, status: 403, code: "ENTITLEMENT_REQUIRED" });
+  });
+
+  it("reserveWorkspacePublicationQuota & settleWorkspacePublicationQuota enforce atomic 429/503/idempotency", async () => {
+    const rpc = vi
+      .fn()
+      .mockResolvedValueOnce({ data: { reserved: true, reservationId: "res-1", idempotent: false }, error: null })
+      .mockResolvedValueOnce({
+        data: null,
+        error: { code: "P0001", message: "PUBLICATION_LIMIT_REACHED: 60/60" },
+      })
+      .mockResolvedValueOnce({ data: null, error: { code: "42883", message: "missing" } })
+      .mockResolvedValueOnce({ data: true, error: null });
+
+    mockCreateAdminClient.mockReturnValue({ rpc });
+
+    const ok = await reserveWorkspacePublicationQuota({
+      workspaceId: "ws-1",
+      targetIds: ["t-1"],
+      requestKey: "11111111-1111-4111-8111-111111111111",
+    });
+    expect(ok).toEqual({ ok: true, reservationId: "res-1", idempotent: false });
+
+    const over = await reserveWorkspacePublicationQuota({
+      workspaceId: "ws-1",
+      targetIds: ["t-2"],
+      requestKey: "22222222-2222-4222-8222-222222222222",
+    });
+    expect(over).toMatchObject({ ok: false, status: 429, code: "PUBLICATION_LIMIT_REACHED" });
+
+    const broken = await reserveWorkspacePublicationQuota({
+      workspaceId: "ws-1",
+      targetIds: ["t-3"],
+      requestKey: "33333333-3333-4333-8333-333333333333",
+    });
+    expect(broken).toMatchObject({ ok: false, status: 503, code: "PUBLICATION_QUOTA_UNAVAILABLE" });
+
+    await settleWorkspacePublicationQuota({
+      workspaceId: "ws-1",
+      requestKey: "11111111-1111-4111-8111-111111111111",
+      state: "committed",
+    });
+    expect(rpc).toHaveBeenCalledWith("arstar_settle_publication_reservation", {
+      p_workspace_id: "ws-1",
+      p_request_key: "11111111-1111-4111-8111-111111111111",
+      p_state: "committed",
+    });
+  });
+
+  it("checkWorkspaceBrandCreationCapacity fails closed on DB read errors", async () => {
+    mockCreateAdminClient.mockReturnValue({
+      from: vi.fn().mockReturnValue(makeQuery({ data: null, error: { message: "db error" } })),
+    });
+    const res = await checkWorkspaceBrandCreationCapacity("ws-1");
+    expect(res.allowed).toBe(false);
+    expect(res.message).toMatch(/temporarily unavailable/i);
   });
 });
