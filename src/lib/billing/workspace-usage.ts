@@ -170,7 +170,8 @@ export async function computeWorkspaceUsageSummary(
     ? Math.max(subRes.data?.account_limit ?? 0, planRecord.account_limit ?? 0) || planRecord.account_limit
     : planRecord.account_limit;
 
-  const limitsDegraded = plansUnavailable || customUnavailable;
+  const planUnavailable = plansUnavailable || customUnavailable;
+  const limitsDegraded = planUnavailable || extensionsUnavailable;
   const effectiveBrandLimit = computeEffectiveLimit(planRecord.brand_limit, "brands", activeExtensions);
 
   const workspacePoolBase =
@@ -216,7 +217,7 @@ export async function computeWorkspaceUsageSummary(
   return {
     workspaceId,
     planKey: resolved.key,
-    planLabel: limitsDegraded
+    planLabel: planUnavailable
       ? "Unavailable"
       : resolveWorkspacePlanLabel({
           planKey: rawPlanKey,
