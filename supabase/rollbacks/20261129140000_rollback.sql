@@ -13,7 +13,7 @@ begin;
 -- 1. Drop new RPCs and abuse-guard tables introduced in 20261129140000
 drop function if exists public.arstar_workspace_storage_bytes(uuid);
 drop function if exists public.arstar_promote_idea_to_draft(uuid, uuid, uuid);
-drop function if exists public.arstar_convert_whatsapp_to_lead(uuid, uuid, text);
+drop function if exists public.arstar_convert_whatsapp_to_lead(uuid, uuid, uuid, text, text);
 drop function if exists public.arstar_increment_public_page_view(text, text, text);
 
 drop table if exists public.arstar_public_view_dedup;
