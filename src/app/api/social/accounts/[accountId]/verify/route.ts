@@ -24,25 +24,32 @@ export async function POST(request: Request, context: { params: Promise<{ accoun
 
     const token = await decryptSocialToken(account.access_token_encrypted);
     if (account.platform === "facebook") {
-      const permissionsResponse = await fetch("https://graph.facebook.com/v24.0/me/permissions?access_token=" + encodeURIComponent(token), { cache: "no-store" });
+      const permissionsResponse = await fetch("https://graph.facebook.com/v24.0/me/permissions?access_token=" + encodeURIComponent(token), { cache: "no-store", signal: AbortSignal.timeout(12000) });
       const permissionsData = await permissionsResponse.json().catch(() => ({}));
+      const metaAuthRevoked = !permissionsResponse.ok && (permissionsResponse.status === 401 || permissionsData?.error?.code === 190);
+      if (metaAuthRevoked) {
+        const message = typeof permissionsData?.error?.message === "string" ? permissionsData.error.message : "Facebook authorization expired or was revoked.";
+        await supabase.from("social_accounts").update({ status: "expired", last_error: message, updated_at: new Date().toISOString() }).eq("id", account.id);
+        return NextResponse.json({ ok: false, platform: "facebook", error: message, needsReconnect: true }, { status: 409 });
+      }
       const permissions = Array.isArray(permissionsData?.data) ? permissionsData.data : [];
       const granted = new Set(permissions.filter((item: unknown) => item && typeof item === "object" && (item as { status?: unknown }).status === "granted").map((item: unknown) => (item as { permission?: unknown }).permission).filter((value: unknown): value is string => typeof value === "string"));
       const missing = ["pages_read_engagement", "pages_manage_posts"].filter((permission) => !granted.has(permission));
       if (missing.length) {
         const message = "Facebook account connected, but publishing permissions are missing: " + missing.join(", ") + ". Reconnect Facebook after enabling these permissions in the Meta app configuration.";
-        await supabase.from("social_accounts").update({ status: "error", last_error: message, updated_at: new Date().toISOString() }).eq("id", account.id);
-        return NextResponse.json({ ok: false, platform: "facebook", error: message, permissions: [...granted] }, { status: 409 });
+        await supabase.from("social_accounts").update({ status: "expired", last_error: message, scopes: [...granted].sort(), updated_at: new Date().toISOString() }).eq("id", account.id);
+        return NextResponse.json({ ok: false, platform: "facebook", error: message, permissions: [...granted], needsReconnect: true }, { status: 409 });
       }
       const endpoint = "https://graph.facebook.com/v24.0/" + encodeURIComponent(account.provider_account_id) + "?fields=id,name&access_token=" + encodeURIComponent(token);
-      const response = await fetch(endpoint, { cache: "no-store" });
+      const response = await fetch(endpoint, { cache: "no-store", signal: AbortSignal.timeout(12000) });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || data?.id !== account.provider_account_id) {
         const message = typeof data?.error?.message === "string" ? data.error.message : "Meta returned HTTP " + response.status + ".";
-        await supabase.from("social_accounts").update({ status: "error", last_error: message, updated_at: new Date().toISOString() }).eq("id", account.id);
-        return NextResponse.json({ error: "Facebook verification failed: " + message }, { status: 502 });
+        const nextStatus = response.status === 401 || data?.error?.code === 190 ? "expired" : "error";
+        await supabase.from("social_accounts").update({ status: nextStatus, last_error: message, updated_at: new Date().toISOString() }).eq("id", account.id);
+        return NextResponse.json({ error: "Facebook verification failed: " + message, needsReconnect: nextStatus === "expired" }, { status: nextStatus === "expired" ? 409 : 502 });
       }
-      await supabase.from("social_accounts").update({ status: "connected", last_error: null, updated_at: new Date().toISOString() }).eq("id", account.id);
+      await supabase.from("social_accounts").update({ status: "connected", scopes: [...granted].sort(), last_error: null, updated_at: new Date().toISOString() }).eq("id", account.id);
       return NextResponse.json({ ok: true, platform: "facebook", accountName: data.name ?? null });
     }
 

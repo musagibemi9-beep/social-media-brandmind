@@ -81,6 +81,7 @@ export async function exchangeTikTokCode(code: string, redirectUri: string) {
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body,
     cache: "no-store",
+    signal: AbortSignal.timeout(15000),
   });
   const data = await response.json().catch(() => ({})) as Record<string, unknown>;
   if (!response.ok || typeof data.access_token !== "string" || typeof data.open_id !== "string") {
@@ -92,7 +93,7 @@ export async function exchangeTikTokCode(code: string, redirectUri: string) {
 export async function fetchTikTokUser(accessToken: string) {
   const response = await fetch(
     "https://open.tiktokapis.com/v2/user/info/?fields=open_id,avatar_url,display_name",
-    { headers: { Authorization: "Bearer " + accessToken }, cache: "no-store" },
+    { headers: { Authorization: "Bearer " + accessToken }, cache: "no-store", signal: AbortSignal.timeout(15000) },
   );
   const data = await response.json().catch(() => ({})) as {
     error?: { code?: string; message?: string };
@@ -117,6 +118,7 @@ export async function fetchTikTokCreatorInfo(accessToken: string) {
     },
     body: "{}",
     cache: "no-store",
+    signal: AbortSignal.timeout(15000),
   });
   const data = await response.json().catch(() => ({})) as {
     error?: { code?: string; message?: string };

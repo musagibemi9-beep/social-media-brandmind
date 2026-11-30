@@ -43,9 +43,10 @@ export async function startBrandDiscovery(brandId: string, mode: CrawlMode): Pro
   const supabase = await createClient();
   const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
   if (claimsError || !claimsData?.claims?.sub) throw new Error("Authentication required.");
-  const { data: brand, error: brandError } = await supabase.from("brands").select("id, website_url").eq("id", brandId).maybeSingle();
+  const { data: brand, error: brandError } = await supabase.from("brands").select("id, website_url, status").eq("id", brandId).maybeSingle();
   if (brandError) throw new Error("Unable to load brand.");
-  if (!brand?.website_url) throw new Error("Add a website URL to this brand first.");
+  if (!brand || brand.status === "archived") throw new Error("Brand not found.");
+  if (!brand.website_url) throw new Error("Add a website URL to this brand first.");
   const root = normalizeCrawlUrl(brand.website_url);
   if (!isDiscoveryWebUrl(root)) throw new Error("A public website domain is required.");
   const { data: run, error: runError } = await supabase.from("brand_discovery_runs").insert({ brand_id: brandId, root_url: root.toString(), crawl_mode: mode, created_by: claimsData.claims.sub }).select("id").single();
@@ -61,9 +62,16 @@ export async function startBrandDiscovery(brandId: string, mode: CrawlMode): Pro
   let findingsCount = 0;
   let failures = 0;
   let attempted = 0;
+  const startedAtMs = Date.now();
+  const DISCOVERY_BUDGET_MS = 45_000;
+  let budgetTruncated = false;
 
   try {
     while (queue.length > 0 && attempted < PAGE_LIMITS[mode]) {
+      if (Date.now() - startedAtMs > DISCOVERY_BUDGET_MS) {
+        budgetTruncated = true;
+        break;
+      }
       queue.sort((a, b) => prioritizeUrl(b) - prioritizeUrl(a));
       const batch = queue.splice(0, Math.min(4, PAGE_LIMITS[mode] - attempted));
       attempted += batch.length;
@@ -109,7 +117,10 @@ export async function startBrandDiscovery(brandId: string, mode: CrawlMode): Pro
       await supabase.from("brand_discovery_runs").update({ pages_scanned: pagesScanned, findings_count: findingsCount }).eq("id", runId);
     }
     const status = pagesScanned > 0 ? "completed" : "failed";
-    const summary = failures > 0 ? `${failures} page fetches could not be read.` : null;
+    const summaryParts: string[] = [];
+    if (failures > 0) summaryParts.push(`${failures} page fetches could not be read.`);
+    if (budgetTruncated) summaryParts.push("Stopped cleanly at execution time budget with scanned pages saved.");
+    const summary = summaryParts.length ? summaryParts.join(" ") : null;
     await supabase.from("brand_discovery_runs").update({ status, pages_scanned: pagesScanned, findings_count: findingsCount, error_summary: summary, completed_at: new Date().toISOString() }).eq("id", runId);
   } catch {
     await supabase.from("brand_discovery_runs").update({ status: "failed", pages_scanned: pagesScanned, findings_count: findingsCount, error_summary: "Discovery stopped unexpectedly.", completed_at: new Date().toISOString() }).eq("id", runId);

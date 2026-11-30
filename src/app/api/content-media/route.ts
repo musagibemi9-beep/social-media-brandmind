@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sniffMediaSignature } from "@/lib/media/media-readiness";
 import { readImageDimensions } from "@/lib/media/image-dimensions";
+import { saveOrReuseBrandMediaAsset } from "@/lib/media/asset-registry";
 import { checkWorkspaceStorageAllowance } from "@/lib/billing/workspace-usage";
 
 const MAX_BYTES = 512 * 1024 * 1024;
@@ -87,20 +88,24 @@ export async function POST(request: Request) {
     const admin = createAdminClient();
     await ensureMediaBucket(admin);
 
-    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
-    const path = `${brandId}/${userId}/${crypto.randomUUID()}-${safeName}`;
-    const buffer = await file.arrayBuffer();
-    const { error: uploadError } = await admin.storage.from(BUCKET).upload(path, buffer, {
-      contentType: file.type,
-      upsert: false,
-      cacheControl: "31536000",
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const saved = await saveOrReuseBrandMediaAsset({
+      admin,
+      brandId,
+      userId,
+      filename: file.name,
+      mimeType: file.type,
+      bytes,
+      width: dimensions?.width ?? null,
+      height: dimensions?.height ?? null,
+      source: "content-media",
     });
-    if (uploadError) throw new Error(uploadError.message);
-    const { data } = admin.storage.from(BUCKET).getPublicUrl(path);
     return NextResponse.json({
-      url: data.publicUrl, path, name: file.name,
+      url: saved.url, path: saved.path, name: file.name,
       type: file.type, size: file.size,
-      width: dimensions?.width??null, height: dimensions?.height??null,
+      width: saved.width, height: saved.height,
+      deduplicated: saved.deduplicated,
+      assetId: saved.assetId,
       inspection: dimensions ? "dimensions_read" : "signature_only",
     });
   } catch (error) {

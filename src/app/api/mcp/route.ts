@@ -13,6 +13,7 @@ import { isAllowedMcpOrigin, mcpAuthChallengeHeader } from "@/lib/mcp/transport-
 import { addMcpPlanIdeas, createMcpCampaignPlan, getMcpBrandContext, getMcpPlan, loadMcpWorkspaceScope } from "@/lib/mcp/ai-actions";
 import { cancelMcpSchedule, connectMcpConnectionCandidates, deleteMcpContent, dismissMcpFailedPublishing, disconnectMcpSocialAccount, getMcpAnalyticsHealth, getMcpAttentionItems, getMcpCalendar, getMcpContent, getMcpOperationalAnalytics, getMcpPublishingStatus, getMcpSystemHealth, getMcpSocialConnectionLink, listMcpConnectionCandidates, rescheduleMcpTarget, retryMcpPublishing, scheduleMcpContent, syncMcpSocialPerformance, updateMcpContent } from "@/lib/mcp/product-actions";
 import { addMcpBrandKnowledge, listMcpBrandAssets, listMcpBrandKnowledge, listMcpWorkspaceMembers, reviewMcpBrandKnowledge, updateMcpBrandIdentity, updateMcpBrandProfile } from "@/lib/mcp/brand-actions";
+import { saveOrReuseBrandMediaAsset } from "@/lib/media/asset-registry";
 import { recordOperationalEvent, resolveOperationalEvent } from "@/lib/operations/monitoring";
 
 export const runtime = "nodejs";
@@ -1106,7 +1107,7 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
     const safeName = filename.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "image";
     const extension = safeName.includes(".") ? safeName.slice(safeName.lastIndexOf(".")) : (mimeType === "image/jpeg" ? ".jpg" : mimeType === "image/webp" ? ".webp" : mimeType === "image/gif" ? ".gif" : ".png");
     const baseName = safeName.replace(/\.[^.]+$/, "");
-    const objectPath = brandId + "/" + crypto.randomUUID() + "-" + baseName + extension;
+    const resolvedName = baseName + extension;
 
     const bucket = "brandmind-media";
     const { error: bucketError } = await admin.storage.createBucket(bucket, { public: true, fileSizeLimit: "8MB" });
@@ -1118,22 +1119,25 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
       throw new Error("Unable to configure media storage: " + bucketUpdateError.message);
     }
 
-    const { error: uploadError } = await admin.storage.from(bucket).upload(objectPath, bytes, {
-      contentType: mimeType,
-      cacheControl: "31536000",
-      upsert: false,
+    const saved = await saveOrReuseBrandMediaAsset({
+      admin,
+      brandId,
+      userId,
+      filename: resolvedName,
+      mimeType,
+      bytes: new Uint8Array(bytes),
+      source: "mcp",
     });
-    if (uploadError) throw new Error("Media upload failed: " + uploadError.message);
-
-    const { data } = admin.storage.from(bucket).getPublicUrl(objectPath);
     return {
       media: {
-        url: data.publicUrl,
+        url: saved.url,
         filename: safeName,
         mimeType,
         sizeBytes: bytes.length,
         bucket,
-        path: objectPath,
+        path: saved.path,
+        deduplicated: saved.deduplicated,
+        assetId: saved.assetId,
       },
     };
   }

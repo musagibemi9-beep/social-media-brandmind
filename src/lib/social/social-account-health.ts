@@ -87,7 +87,7 @@ async function refreshMetaGrantedScopes(account: HealthAccount, token: string) {
     url.searchParams.set("input_token", token);
     url.searchParams.set("access_token", appId + "|" + appSecret);
 
-    const response = await fetch(url, { cache: "no-store" });
+    const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(10000) });
     const payload = await json(response);
     const data = payload?.data && typeof payload.data === "object" && !Array.isArray(payload.data)
       ? payload.data as Record<string, unknown>
@@ -196,14 +196,20 @@ export async function checkSocialAccountProviderHealth(account: HealthAccount): 
     if (account.platform === "threads") {
       const url = new URL("https://graph.threads.com/me");
       url.searchParams.set("fields", "id,username,name");
-      const response = await fetch(url, { headers: { Authorization: "Bearer " + token }, cache: "no-store" });
+      const response = await fetch(url, { headers: { Authorization: "Bearer " + token }, cache: "no-store", signal: AbortSignal.timeout(10000) });
       const data = await json(response);
+      const revoked = !response.ok && (response.status === 401 || data?.error?.code === 190);
+      if (revoked) {
+        const message = typeof data?.error?.message === "string" ? data.error.message : "Threads authorization expired or was revoked.";
+        await markSocialAccountError(account.id, "Threads authorization requires reconnecting: " + message.slice(0, 500), "expired");
+      }
       return {
-        account: summary(account),
+        account: summary(account, revoked ? "expired" : account.status),
         provider: {
           ok: response.ok, status: response.status,
           profile: response.ok ? data : null,
           error: response.ok ? null : data?.error ?? data,
+          needsReconnect: revoked,
         },
       };
     }
@@ -212,9 +218,9 @@ export async function checkSocialAccountProviderHealth(account: HealthAccount): 
       const url = new URL(`https://graph.facebook.com/v24.0/${encodeURIComponent(account.provider_account_id)}`);
       url.searchParams.set("fields", "id,name");
       url.searchParams.set("access_token", token);
-      const response = await fetch(url, { cache: "no-store" });
+      const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(10000) });
       const data = await json(response);
-      const permissionError = !response.ok && (data?.error?.code === 190 || data?.error?.code === 200);
+      const permissionError = !response.ok && (response.status === 401 || data?.error?.code === 190 || data?.error?.code === 200);
       if (permissionError) {
         const message = typeof data?.error?.message === "string" ? data.error.message : "Meta rejected the Page access token.";
         await markSocialAccountError(account.id, "Facebook Page authorization requires reconnecting: " + message.slice(0, 500), "expired");
@@ -237,15 +243,21 @@ export async function checkSocialAccountProviderHealth(account: HealthAccount): 
       const url = new URL(base);
       url.searchParams.set("fields", direct ? "user_id,username,account_type" : "id,username,name");
       url.searchParams.set("access_token", token);
-      const response = await fetch(url, { cache: "no-store" });
+      const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(10000) });
       const data = await json(response);
+      const permissionError = !response.ok && (response.status === 401 || data?.error?.code === 190 || data?.error?.code === 200);
+      if (permissionError) {
+        const message = typeof data?.error?.message === "string" ? data.error.message : "Instagram authorization expired or was revoked.";
+        await markSocialAccountError(account.id, "Instagram authorization requires reconnecting: " + message.slice(0, 500), "expired");
+      }
       return {
-        account: summary(account),
+        account: summary(account, permissionError ? "expired" : account.status),
         provider: {
           ok: response.ok,
           status: response.status,
           profile: response.ok ? data : null,
           error: response.ok ? null : data?.error ?? data,
+          needsReconnect: permissionError,
         },
       };
     }
@@ -254,15 +266,21 @@ export async function checkSocialAccountProviderHealth(account: HealthAccount): 
       const response = await fetch("https://api.x.com/2/users/me?user.fields=id,name,username", {
         headers: { Authorization: "Bearer " + token },
         cache: "no-store",
+        signal: AbortSignal.timeout(10000),
       });
       const data = await json(response);
+      const revoked = response.status === 401;
+      if (revoked) {
+        await markSocialAccountError(account.id, "X authorization expired or was revoked.", "expired");
+      }
       return {
-        account: summary(account),
+        account: summary(account, revoked ? "expired" : account.status),
         provider: {
           ok: response.ok,
           status: response.status,
           profile: response.ok && data.data && typeof data.data === "object" ? data.data : null,
           error: response.ok ? null : data,
+          needsReconnect: revoked,
         },
       };
     }
@@ -271,15 +289,21 @@ export async function checkSocialAccountProviderHealth(account: HealthAccount): 
       const response = await fetch("https://api.linkedin.com/v2/userinfo", {
         headers: { Authorization: "Bearer " + token },
         cache: "no-store",
+        signal: AbortSignal.timeout(10000),
       });
       const data = await json(response);
+      const revoked = response.status === 401;
+      if (revoked) {
+        await markSocialAccountError(account.id, "LinkedIn authorization expired or was revoked.", "expired");
+      }
       return {
-        account: summary(account),
+        account: summary(account, revoked ? "expired" : account.status),
         provider: {
           ok: response.ok,
           status: response.status,
           profile: response.ok ? { sub: data.sub ?? null, name: data.name ?? null } : null,
           error: response.ok ? null : data,
+          needsReconnect: revoked,
         },
       };
     }
@@ -288,16 +312,22 @@ export async function checkSocialAccountProviderHealth(account: HealthAccount): 
       const response = await fetch("https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name", {
         headers: { Authorization: "Bearer " + token },
         cache: "no-store",
+        signal: AbortSignal.timeout(10000),
       });
       const data = await json(response);
       const providerOk = response.ok && data?.error?.code === "ok" && Boolean(data?.data?.user);
+      const revoked = response.status === 401 || data?.error?.code === "access_token_invalid";
+      if (revoked) {
+        await markSocialAccountError(account.id, "TikTok authorization expired or was revoked.", "expired");
+      }
       return {
-        account: summary(account),
+        account: summary(account, revoked ? "expired" : account.status),
         provider: {
           ok: providerOk,
           status: response.status,
           profile: providerOk ? data.data?.user ?? null : null,
           error: providerOk ? null : data?.error ?? data,
+          needsReconnect: revoked,
         },
       };
     }

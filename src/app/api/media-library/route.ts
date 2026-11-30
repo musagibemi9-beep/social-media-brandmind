@@ -12,7 +12,12 @@ export async function GET(request:Request){
  const workspaces=await listMyWorkspacesAndBrands();
  const brand=workspaces.flatMap(w=>w.brands).find(b=>b.id===brandId&&b.status!=="archived");
  if(!brand)return json({error:"Brand unavailable."},404);
- const {data,error:readError}=await db.from("content_items").select("media_urls").eq("brand_id",brand.id).order("updated_at",{ascending:false}).limit(60);
+ const storageBase=(process.env.NEXT_PUBLIC_SUPABASE_URL??"").replace(/\/$/,"");
+ const [{data,error:readError},{data:registered}]=await Promise.all([
+  db.from("content_items").select("media_urls").eq("brand_id",brand.id).order("updated_at",{ascending:false}).limit(60),
+  db.from("brand_assets").select("storage_path").eq("brand_id",brand.id).in("asset_type",["image","video"]).not("storage_path","is",null).order("created_at",{ascending:false}).limit(40),
+ ]);
  if(readError)return json({error:"Media library unavailable."},503);
- return json({assets:libraryAssets(data??[],brand.id,process.env.NEXT_PUBLIC_SUPABASE_URL??""),scope:"Latest 60 content records, up to 40 unique publishing assets"});
+ const registeredRows=storageBase?(registered??[]).flatMap(row=>typeof row.storage_path==="string"&&row.storage_path.startsWith(brand.id+"/")?[{media_urls:[`${storageBase}/storage/v1/object/public/brandmind-media/${row.storage_path}`]}]:[]):[];
+ return json({assets:libraryAssets([...registeredRows,...(data??[])],brand.id,process.env.NEXT_PUBLIC_SUPABASE_URL??""),scope:"Latest 40 registered assets and 60 content records, up to 40 unique publishing assets"});
 }
