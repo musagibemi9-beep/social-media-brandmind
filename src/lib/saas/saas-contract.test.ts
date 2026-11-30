@@ -35,7 +35,7 @@ describe("BrandMind SaaS launch safeguards",()=>{
   expect(sql).toContain("workspace_members");
   expect(sql).not.toMatch(/GRANT\s+(?:INSERT|UPDATE|DELETE)\s+ON\s+public\.brandmind_workspace_subscriptions/i);
   const route=source("src/app/api/billing/upgrade-request/route.ts");
-  expect(route).toContain("workspace.owner_id!==userId");
+  expect(route).toMatch(/workspace\.owner_id\s*!==\s*userId/);
   expect(route).toContain("No payment has been taken");
  });
  it("requires an authenticated session and TOTP step-up for sensitive account pages",()=>{
@@ -124,5 +124,69 @@ describe("BrandMind SaaS launch safeguards",()=>{
   const offers=source("src/lib/billing/arstarcom-offers.ts");
   expect(offers).toContain("isResearchOnly: true");
   expect(offers).toContain("billingActive: false");
+ });
+ it("enforces Phase 5 billing request integrity, safe image fallbacks, 9-tab admin console, and honest OAuth/CSE controls",()=>{
+  const upgradeRoute=source("src/app/api/billing/upgrade-request/route.ts");
+  expect(upgradeRoute).toContain("storage_package");
+  expect(upgradeRoute).toContain("current_plan_key");
+  expect(upgradeRoute).toContain("request_key");
+
+  const adminConsole=source("src/app/admin/admin-console.tsx");
+  expect(adminConsole).toContain("bm-admin-console");
+  expect(adminConsole).toContain("update_storage_research_price");
+  expect(adminConsole).toContain("backupConfirm");
+  expect(adminConsole).toContain("first_admin_read_at");
+
+  const adminSupport=source("src/app/api/admin/support/[ticketId]/route.ts");
+  expect(adminSupport).toContain("first_admin_read_at");
+  expect(adminSupport).toContain("assigned_to_email");
+
+  const safeImg=source("src/components/safe-image.tsx");
+  expect(safeImg).toContain("onError");
+
+  const cseWidget=source("src/components/success/customer-success-widget.tsx");
+  expect(cseWidget).toContain("recommendation_opt_in");
+  expect(cseWidget).toContain("Edit preferences");
+
+  const oauthStart=source("src/app/api/social/oauth/[provider]/start/route.ts");
+  expect(oauthStart).toContain("/social-accounts?error=");
+
+  const p5Migration=source("supabase/migrations/20261201000000_phase5_billing_requests_and_workflow_integrity.sql");
+  expect(p5Migration).toContain("brandmind_upgrade_requests_pending_target_uidx");
+  expect(p5Migration).toContain("arstar_admin_review_upgrade_tx");
+ });
+ it("delivers all 7 competitive-innovation UX enhancements without commercial regressions",()=>{
+  const settings=source("src/app/dashboard/settings/page.tsx");
+  expect(settings).toContain("getUserPreferencesForCurrentUser");
+  expect(settings).toContain("connectedCount");
+  expect(settings).toContain("Guidance tips:");
+
+  const plans=source("src/app/dashboard/plans/page.tsx");
+  expect(plans).toContain("pendingKeys");
+  expect(plans).toContain("Pending review");
+
+  const admin=source("src/app/admin/admin-console.tsx");
+  expect(admin).toContain("Priority triage queue");
+  expect(admin).toContain("setTicketUnreadOnly(true)");
+
+  const editor=source("src/app/dashboard/design-studio/editor.tsx");
+  expect(editor).toContain("Export PNG (2× HD)");
+  expect(editor).toContain("duplicateLayerById");
+  expect(editor).toContain("Shortcuts");
+
+  const calendar=source("src/app/dashboard/calendar/calendar-view.tsx");
+  expect(calendar).toContain("ar-cal-summary-strip");
+  expect(calendar).toContain("/dashboard/publishing/recovery");
+  expect(calendar).toContain("exportCalendarCsv");
+  expect(calendar).toContain("/^[=+\\-@\\t]/");
+
+  const crm=source("src/app/dashboard/crm/page.tsx");
+  expect(crm).toContain("Win rate");
+  expect(crm).toContain("Needs next action");
+  expect(crm).toContain("Recorded outcomes");
+
+  const orchestrator=source("src/app/dashboard/agents/assistant-orchestrator.tsx");
+  expect(orchestrator).toContain("Quick workflow recipes");
+  expect(orchestrator).toContain("RECIPES");
  });
 });

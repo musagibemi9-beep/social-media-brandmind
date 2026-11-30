@@ -1,4 +1,5 @@
 import PostCardMedia from "@/components/post-card-media";
+import SafeImage from "@/components/safe-image";
 import { groupPostsByDay } from "@/lib/content/group-posts-by-day";
 import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
@@ -85,7 +86,7 @@ function CompactMediaThumb({ item }: { item: LibraryContentItem }) {
         <div key={url + index} className="relative flex min-w-0 items-center justify-center overflow-hidden bg-white/[0.035]">
           {isVideoUrl(url)
              ? <video src={url} muted playsInline preload="metadata" aria-label={`Video attachment ${index + 1}`} className="h-full w-full object-contain" />
-             : <img src={url} alt={`Attachment ${index + 1}`} loading="lazy" className="h-full w-full object-contain" />}
+             : <SafeImage src={url} alt={`Attachment ${index + 1}`} loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-contain" />}
         </div>
       ))}
       {media.length > 3 && <span className="absolute bottom-1.5 right-2 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] text-white">+{media.length - 3}</span>}
@@ -121,7 +122,7 @@ function SocialPreview({ item }: { item: LibraryContentItem }) {
             <div key={url + index} className="relative aspect-square overflow-hidden bg-zinc-100">
               {isVideoUrl(url)
                 ? <video src={url} controls playsInline preload="metadata" aria-label="Post video" className="h-full w-full object-contain" />
-                : <img src={url} alt="" className="h-full w-full object-contain" />}
+                : <SafeImage src={url} alt="" referrerPolicy="no-referrer" className="h-full w-full object-contain" />}
               {index === 3 && media.length > 4 && (
                 <div className="absolute inset-0 flex items-center justify-center bg-black/45 text-xl font-semibold text-white">
                   +{media.length - 4}

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import AppIcon from "@/components/app-icon";
+import SafeImage from "@/components/safe-image";
 import {createClient as createBrowserSupabaseClient} from "@/lib/supabase/client";
 import CloudFilePicker from "@/components/cloud-file-picker";
 import LinkMediaPicker from "@/components/link-media-picker";
@@ -778,7 +779,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
                       <div className="bm-studio-media-preview">
                         {isVideoMedia(item)
                           ? <video src={item.previewUrl || item.url} muted playsInline preload="metadata" aria-label={item.name} />
-                          : <img src={item.previewUrl || item.url} alt={item.name} loading="lazy" />}
+                          : <SafeImage src={item.previewUrl || item.url} alt={item.name} loading="lazy" referrerPolicy="no-referrer" />}
                         <span className="bm-studio-media-kind">{isVideoMedia(item) ? "VIDEO" : "IMAGE"}</span>
                       </div>
                       <span className="bm-studio-media-filename" title={item.name}>{item.name}</span>
@@ -863,7 +864,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
                   <div className="ar-composer-preview-media relative mx-auto w-full overflow-hidden" style={{ aspectRatio: previewRatio[previewPlatform]?.ratio || "4 / 5" }}>
                     {isVideoMedia(previewMedia)
                        ? <video src={previewMedia.previewUrl || previewMedia.url} controls playsInline preload="metadata" aria-label="Preview of post video" className="h-full w-full object-contain" />
-                       : <img src={previewMedia.previewUrl || previewMedia.url} alt="Preview of the post media" className="h-full w-full object-contain" />}
+                       : <SafeImage src={previewMedia.previewUrl || previewMedia.url} alt="Preview of the post media" referrerPolicy="no-referrer" className="h-full w-full object-contain" />}
                     {previewMedia.status === "uploading" && <div className="absolute inset-0 flex items-center justify-center bg-black/55 text-xs font-semibold text-white">Uploading media…</div>}
                   </div>
                 ) : (

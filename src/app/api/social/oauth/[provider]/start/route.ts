@@ -117,6 +117,17 @@ export async function GET(request: Request, context: { params: Promise<{ provide
 
     return NextResponse.redirect(url);
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Unable to start OAuth." }, { status: 400 });
+    const message = error instanceof Error ? error.message : "Unable to start OAuth.";
+    const requestUrl = new URL(request.url);
+    const brandId = requestUrl.searchParams.get("brandId");
+    const wantsHtml =
+      request.headers.get("sec-fetch-mode") === "navigate" ||
+      (request.headers.get("accept") ?? "").includes("text/html");
+    if (wantsHtml && brandId) {
+      return NextResponse.redirect(
+        new URL(`/dashboard/brands/${encodeURIComponent(brandId)}/social-accounts?error=${encodeURIComponent(message)}`, requestUrl.origin),
+      );
+    }
+    return NextResponse.json({ error: message }, { status: 400 });
   }
 }

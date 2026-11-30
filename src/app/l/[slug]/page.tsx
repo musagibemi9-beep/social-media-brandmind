@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import SafeImage from "@/components/safe-image";
 import { createClient } from "@/lib/supabase/server";
 import {
   normalizeGrowthSlug,
@@ -48,11 +49,12 @@ export default async function PublicLinkPage({
     >
       <div className="mx-auto flex max-w-md flex-col items-center space-y-6 text-center">
         {avatarUrl && (
-          <img
+          <SafeImage
             src={avatarUrl}
             alt={page.title || cleanSlug}
             className="h-20 w-20 rounded-full border-2 object-cover"
             style={{ borderColor: accent }}
+            fallback={null}
           />
         )}
         <div className="space-y-2">

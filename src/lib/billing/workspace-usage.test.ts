@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+vi.mock("server-only", () => ({}));
 import {
   computeEffectiveFeatureFlags,
   computeEffectiveLimit,
@@ -8,6 +9,7 @@ import {
   resolveWorkspacePlanLabel,
   type ExtensionGrantRecord,
 } from "./workspace-usage-math";
+import { computeWorkspaceUsageSummary } from "./workspace-usage";
 
 describe("workspace usage & sustainable entitlement resolution", () => {
   it("degrades unpaid paid plan keys safely to free while preserving legacy", () => {
@@ -144,5 +146,139 @@ describe("workspace usage & sustainable entitlement resolution", () => {
         excludeBytes: 200_000,
       }),
     ).toMatchObject({ ok: false, status: 413, reason: "limit_reached" });
+  });
+
+  it("isolates individual metric query failures inside computeWorkspaceUsageSummary without collapsing available metrics", async () => {
+    const fakeSupabase = {
+      from: (table: string) => {
+        if (table === "brandmind_workspace_subscriptions") {
+          return {
+            select: () => ({
+              eq: () => ({
+                maybeSingle: vi.fn().mockResolvedValue({
+                  data: {
+                    plan_key: "free",
+                    account_limit: 4,
+                    payment_status: "free",
+                    access_grant_source: null,
+                    provider_subscription_id: null,
+                    payment_verified_at: null,
+                    trial_ends_at: null,
+                    grace_ends_at: null,
+                  },
+                  error: null,
+                }),
+              }),
+            }),
+          };
+        }
+        if (table === "arstar_plans") {
+          return {
+            select: vi.fn().mockResolvedValue({
+              data: [
+                {
+                  key: "free",
+                  name: "Free",
+                  tagline: "Manage",
+                  monthly_usd_cents: 0,
+                  yearly_usd_cents: 0,
+                  brand_limit: 1,
+                  account_limit: 4,
+                  seat_limit: 1,
+                  publication_limit: 60,
+                  ai_action_limit: 50,
+                  storage_mb: 100,
+                  report_run_limit: 5,
+                  campaign_limit: 0,
+                  workflow_capacity: 0,
+                  feature_flags: { manual_core: true },
+                },
+              ],
+              error: null,
+            }),
+          };
+        }
+        if (table === "arstar_extension_grants") {
+          return {
+            select: () => ({
+              eq: () => ({
+                order: vi.fn().mockResolvedValue({ data: [], error: null }),
+              }),
+            }),
+          };
+        }
+        if (table === "arstar_workspace_custom_policies") {
+          return {
+            select: () => ({
+              eq: () => ({
+                maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+              }),
+            }),
+          };
+        }
+        if (table === "brands") {
+          return {
+            select: () => ({
+              eq: vi.fn().mockResolvedValue({ data: [{ id: "brand-1", status: "active" }], error: null }),
+            }),
+          };
+        }
+        if (table === "social_accounts") {
+          return {
+            select: () => ({
+              in: vi.fn().mockResolvedValue({ data: [{ id: "acc-1", metadata: {} }, { id: "acc-2", metadata: {} }], error: null }),
+            }),
+          };
+        }
+        if (table === "workspace_members") {
+          return {
+            select: () => ({
+              eq: vi.fn().mockResolvedValue({ count: null, error: { message: "seat count timeout" } }),
+            }),
+          };
+        }
+        if (table === "arstar_publication_usage") {
+          return {
+            select: () => ({
+              eq: () => ({
+                gte: () => ({
+                  lt: vi.fn().mockResolvedValue({ count: 3, error: null }),
+                }),
+              }),
+            }),
+          };
+        }
+        if (table === "arstar_usage_counters") {
+          return {
+            select: () => ({
+              eq: () => ({
+                eq: vi.fn().mockResolvedValue({ data: [{ metric: "ai_actions", used: 4 }], error: null }),
+              }),
+            }),
+          };
+        }
+        return {
+          select: () => ({
+            eq: () => ({ maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }) }),
+          }),
+        };
+      },
+      rpc: vi.fn().mockResolvedValue({ data: 5_242_880, error: null }),
+    };
+
+    const summary = await computeWorkspaceUsageSummary(
+      fakeSupabase as unknown as Parameters<typeof computeWorkspaceUsageSummary>[0],
+      "ws-1",
+    );
+
+    expect(summary).not.toBeNull();
+    expect(summary?.degraded).toBe(true);
+    expect(summary?.usage.brands).toBe(1);
+    expect(summary?.usage.accounts).toBe(2);
+    expect(summary?.usage.publications).toBe(3);
+    expect(summary?.usage.ai_actions).toBe(4);
+    expect(summary?.usage.storage_mb).toBe(5);
+    expect(summary?.usage.seats).toBeNull();
+    expect(summary?.unavailableMetrics).toEqual(["seats"]);
   });
 });

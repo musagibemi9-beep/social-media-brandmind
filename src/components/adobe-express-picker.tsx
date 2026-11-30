@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
 import MediaSourceIcon from "./media-source-icon";
+import SafeImage from "./safe-image";
 import {decodeAdobeImage} from "@/lib/integrations/adobe-export";
 import {buildAdobeCreateArgs,buildAdobeInitParams,formatAdobeDiagnostic,type AdobeExpressConfig} from "@/lib/integrations/adobe-express-sdk";
 export type {AdobeExpressConfig};
@@ -102,7 +103,7 @@ export default function AdobeExpressPicker({config,maxBytes,onFile,disabled=fals
  }
  return <section className="min-w-0 self-start">
  <button type="button" className="ar-media-provider-button" disabled={disabled||busy} onClick={()=>void openEditor()}><MediaSourceIcon name="adobe" size={22}/><span>{busy?"Opening…":"Adobe Express"}</span></button>
- {file&&<div className="mt-2 space-y-2 rounded-md border p-2"><img src={preview||undefined} alt="Exported design preview" className="max-h-32 w-full object-contain"/><p className="break-words text-xs">{file.name}</p><button type="button" className="rounded-md bg-[#0F52BA] px-2 py-2 text-xs text-white" disabled={disabled||busy} onClick={()=>void attach()}>Add to studio</button><button type="button" className="ml-2 text-xs underline" disabled={busy} onClick={()=>setFile(null)}>Discard</button></div>}
+ {file&&<div className="mt-2 space-y-2 rounded-md border p-2"><SafeImage src={preview||""} alt="Exported design preview" className="max-h-32 w-full object-contain"/><p className="break-words text-xs">{file.name}</p><button type="button" className="rounded-md bg-[#0F52BA] px-2 py-2 text-xs text-white" disabled={disabled||busy} onClick={()=>void attach()}>Add to studio</button><button type="button" className="ml-2 text-xs underline" disabled={busy} onClick={()=>setFile(null)}>Discard</button></div>}
  {status&&<p role="status" className="mt-1 break-words text-xs">{status}</p>}
  </section>;
 }

@@ -89,7 +89,7 @@ export default function AccountSecurityPanel(){
      value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,"").slice(0,6))}
      className="mt-2 block w-full rounded-xl border border-[#CBD8E5] p-3 text-lg tracking-widest"/>
    </label>
-   <button disabled={busy} type="submit" className="rounded-xl bg-[#F39530] px-5 py-3 text-sm font-bold text-[#1B3764] disabled:opacity-50">Verify and enable</button>
+   <button disabled={busy} type="submit" className="rounded-xl bg-[#6500D4] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#5200AA] disabled:opacity-50">Verify and enable</button>
   </form>}
   {status==="disabled"&&<button type="button" disabled={busy} onClick={restart} className="mt-3 block text-sm font-semibold underline">Restart unfinished authenticator setup</button>}
   {message&&<p role="status" className="mt-4 text-xs leading-6 text-[#A15A27]">{message}</p>}

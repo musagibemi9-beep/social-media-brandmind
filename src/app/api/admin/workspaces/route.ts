@@ -5,7 +5,7 @@ import {
   requirePlatformAdmin,
   validateAuditedAdminMutation,
 } from "@/lib/admin/platform-admin";
-import { getWorkspaceUsageSummary } from "@/lib/billing/workspace-usage";
+import { getAdminWorkspaceUsageSummary } from "@/lib/billing/workspace-usage";
 import { classifySubscriptionAccess } from "@/lib/billing/workspace-usage-math";
 
 export const runtime = "nodejs";
@@ -65,7 +65,7 @@ export async function GET(request: Request) {
     const enriched = await Promise.all(
       filtered.slice(0, 25).map(async (w) => {
         const sub = subMap.get(w.id) ?? null;
-        const usage = await getWorkspaceUsageSummary(w.id).catch(() => null);
+        const usage = await getAdminWorkspaceUsageSummary(guard.admin, w.id).catch(() => null);
         return {
           ...w,
           activeBrands: brandCountMap.get(w.id) ?? 0,

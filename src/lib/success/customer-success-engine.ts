@@ -9,7 +9,13 @@ export type CustomerSuccessSignals = {
   leadsWithoutOutcomeCount: number;
   aiUsagePct: number | null;
   storageUsagePct: number | null;
+  role?: string | null;
+  experienceLevel?: string | null;
   goals?: string[];
+  preferredWorkflows?: string[];
+  challenges?: string[];
+  automationPreference?: string | null;
+  skippedSteps?: string[];
   dismissedKeys?: string[];
 };
 
@@ -27,6 +33,10 @@ export type SuccessRecommendation = {
 export function generateCustomerSuccessRecommendations(signals: CustomerSuccessSignals): SuccessRecommendation[] {
   const dismissed = new Set(signals.dismissedKeys ?? []);
   const recs: SuccessRecommendation[] = [];
+  const goals = new Set((signals.goals ?? []).map((g) => g.toLowerCase()));
+  const workflows = new Set((signals.preferredWorkflows ?? []).map((w) => w.toLowerCase()));
+  const challenges = new Set((signals.challenges ?? []).map((c) => c.toLowerCase()));
+  const role = (signals.role ?? "").toLowerCase();
 
   if (signals.recoveryIssuesCount > 0) {
     recs.push({
@@ -51,6 +61,30 @@ export function generateCustomerSuccessRecommendations(signals: CustomerSuccessS
       priority: "urgent",
       actionLabel: "Review CRM",
       actionHref: "/dashboard/crm?view=followups",
+    });
+  }
+
+  if (signals.brandCount === 0) {
+    recs.push({
+      key: "setup_first_brand",
+      title: "Create your first brand profile",
+      explanation: "Add your brand name and website so Brand Intelligence, templates, and social channels stay organized.",
+      triggerSignal: "brandCount=0",
+      isFreeOption: true,
+      priority: "high",
+      actionLabel: "Create brand",
+      actionHref: "/dashboard/brands?setup=1",
+    });
+  } else if (signals.connectedAccounts === 0) {
+    recs.push({
+      key: "connect_first_channel",
+      title: "Link a social channel when ready",
+      explanation: "Connect your first channel to enable direct scheduling, post metrics, and inbox conversations.",
+      triggerSignal: "brandCount>0,connectedAccounts=0",
+      isFreeOption: true,
+      priority: "high",
+      actionLabel: "Connect channel",
+      actionHref: "/dashboard/social-accounts",
     });
   }
 
@@ -93,6 +127,83 @@ export function generateCustomerSuccessRecommendations(signals: CustomerSuccessS
     });
   }
 
+  // Profile-aware recommendations grounded in onboarding role, goals, workflows, and challenges
+  const wantsDesign =
+    goals.has("design") ||
+    goals.has("brand") ||
+    workflows.has("design") ||
+    challenges.has("visuals") ||
+    role === "creator";
+  if (wantsDesign && signals.brandCount > 0) {
+    recs.push({
+      key: "profile_design_studio_workflow",
+      title: "Turn a visual brief into a reusable brand design",
+      explanation: "Based on your creative goals, build a template in Design Studio and send it straight to Content Studio.",
+      triggerSignal: `profile=design,role=${role || "unspecified"}`,
+      isFreeOption: true,
+      priority: "normal",
+      actionLabel: "Open Design Studio",
+      actionHref: "/dashboard/design-studio",
+    });
+  }
+
+  const wantsPlanning =
+    goals.has("plan") ||
+    goals.has("campaigns") ||
+    workflows.has("planning") ||
+    challenges.has("consistency") ||
+    role === "agency" ||
+    role === "team";
+  if (wantsPlanning && signals.brandCount > 0) {
+    recs.push({
+      key: "profile_plan_studio_map",
+      title: "Organize upcoming posts in Plan Studio",
+      explanation: "Map campaign themes visually and turn any winning card directly into a Content Studio draft.",
+      triggerSignal: `profile=planning,role=${role || "unspecified"}`,
+      isFreeOption: true,
+      priority: "normal",
+      actionLabel: "Open Plan Studio",
+      actionHref: "/ideation-studio",
+    });
+  }
+
+  const wantsCrmConversion =
+    goals.has("leads") ||
+    goals.has("sales") ||
+    goals.has("crm") ||
+    workflows.has("crm") ||
+    challenges.has("conversion");
+  if (wantsCrmConversion && signals.leadsWithoutOutcomeCount === 0) {
+    recs.push({
+      key: "profile_crm_pipeline_setup",
+      title: "Track inquiries and follow-ups in free CRM",
+      explanation: "Log your next customer inquiry in CRM so follow-up reminders and conversion outcomes stay organized.",
+      triggerSignal: "profile=crm_conversion",
+      isFreeOption: true,
+      priority: "normal",
+      actionLabel: "Open CRM",
+      actionHref: "/dashboard/crm",
+    });
+  }
+
+  const wantsAnalytics =
+    goals.has("analytics") ||
+    goals.has("insights") ||
+    workflows.has("analytics") ||
+    challenges.has("measuring");
+  if (wantsAnalytics && signals.connectedAccounts > 0) {
+    recs.push({
+      key: "profile_free_analytics_review",
+      title: "Review performance & Best-Time Insights",
+      explanation: "All social analytics and CSV exports remain free; check top post engagement and timing windows.",
+      triggerSignal: "profile=analytics",
+      isFreeOption: true,
+      priority: "normal",
+      actionLabel: "Open Insights",
+      actionHref: "/dashboard/analytics",
+    });
+  }
+
   if (signals.aiUsagePct !== null && signals.aiUsagePct >= 80) {
     recs.push({
       key: "switch_to_browser_local_ai",
@@ -115,14 +226,19 @@ export function generateCustomerSuccessRecommendations(signals: CustomerSuccessS
       isFreeOption: false,
       priority: signals.storageUsagePct >= 95 ? "urgent" : "high",
       actionLabel: "Check usage",
-      actionHref: "/dashboard/plans",
+      actionHref: "/dashboard/plans?tab=storage",
     });
   }
 
-  // Strictly prioritize free options first within same priority, and filter out user-dismissed suggestions.
+  // Deduplicate by key, strictly prioritize urgency then free options first, and filter out user-dismissed suggestions.
+  const seen = new Set<string>();
   const priorityOrder = { urgent: 0, high: 1, normal: 2 };
   return recs
-    .filter((r) => !dismissed.has(r.key))
+    .filter((r) => {
+      if (dismissed.has(r.key) || seen.has(r.key)) return false;
+      seen.add(r.key);
+      return true;
+    })
     .sort((a, b) => {
       if (priorityOrder[a.priority] !== priorityOrder[b.priority]) {
         return priorityOrder[a.priority] - priorityOrder[b.priority];

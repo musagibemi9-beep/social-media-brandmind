@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import SafeImage from "@/components/safe-image";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
@@ -91,10 +92,11 @@ export default async function PublicBrandKitPage({
         <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5">
           <div className="flex items-center gap-4">
             {logoUrl && (
-              <img
+              <SafeImage
                 src={logoUrl}
                 alt={brand?.name || cleanSlug}
                 className="h-14 w-14 rounded-xl border border-slate-200 object-contain p-1"
+                fallback={null}
               />
             )}
             <div>

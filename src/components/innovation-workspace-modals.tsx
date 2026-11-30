@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import SafeImage from "./safe-image";
 
 type IdeaCard = {
   id: string;
@@ -164,7 +165,7 @@ export default function InnovationWorkspaceModals(props: Props) {
     {presentationOpen && <Modal onClose={() => setPresentationOpen(false)} label="Map presentation" wide>
       <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-extrabold uppercase tracking-widest text-blue-700">Presentation mode</p><p className="mt-1 text-xs text-slate-500">{presentationCards.length ? presentationIndex + 1 : 0} of {presentationCards.length} objects</p></div><CloseButton onClick={() => setPresentationOpen(false)} /></div>
       {presenting ? <div className="mx-auto flex min-h-[48vh] max-w-3xl flex-col justify-center py-6">
-        {presenting.imageData && <img src={presenting.imageData} alt={presenting.title} className="mb-5 max-h-[32vh] rounded-2xl border border-slate-200 object-contain" />}
+        {presenting.imageData && <SafeImage src={presenting.imageData} alt={presenting.title} className="mb-5 max-h-[32vh] rounded-2xl border border-slate-200 object-contain" />}
         <p className="text-xs font-extrabold uppercase tracking-widest text-blue-700">{presenting.category} · {presenting.status}</p>
         <h2 className="mt-3 text-3xl font-extrabold leading-tight text-slate-900">{presenting.title}</h2>
         <p className="mt-4 whitespace-pre-wrap text-base leading-7 text-slate-600">{presenting.body}</p>

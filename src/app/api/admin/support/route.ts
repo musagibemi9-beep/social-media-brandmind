@@ -17,18 +17,20 @@ export async function GET(request: Request) {
   const status = url.searchParams.get("status")?.trim() || "";
   const priority = url.searchParams.get("priority")?.trim() || "";
   const category = url.searchParams.get("category")?.trim() || "";
+  const unreadOnly = url.searchParams.get("unread") === "1";
   const q = url.searchParams.get("q")?.trim().toLowerCase().slice(0, 100) || "";
 
   try {
     let query = guard.admin
       .from("brandmind_support_requests")
-      .select("id, ticket_number, user_id, contact_email, workspace_id, brand_id, category, subject, priority, status, assigned_to, escalated_to, plan_tier_snapshot, csat_rating, first_response_at, resolved_at, created_at, updated_at, message")
+      .select("id, ticket_number, user_id, contact_email, workspace_id, brand_id, category, subject, priority, status, assigned_to, assigned_to_email, first_admin_read_at, escalated_to, plan_tier_snapshot, csat_rating, first_response_at, resolved_at, created_at, updated_at, message")
       .order("created_at", { ascending: false })
       .limit(100);
 
     if (status && status !== "all") query = query.eq("status", status);
     if (priority && priority !== "all") query = query.eq("priority", priority);
     if (category && category !== "all") query = query.eq("category", category);
+    if (unreadOnly) query = query.is("first_admin_read_at", null);
 
     const { data, error } = await query;
     if (error) throw error;

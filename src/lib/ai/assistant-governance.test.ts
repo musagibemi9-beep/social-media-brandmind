@@ -52,4 +52,14 @@ describe("Assistant & MCP governance boundary", () => {
     expect(row.duration_ms).toBe(43);
     expect(row.approval_status).toBe("user_confirmed");
   });
+
+  it("forces publish_post and schedule_post into explicit user approval with publishing scopes", () => {
+    const publishBoundary = evaluateAssistantApprovalBoundary("publish_post", "brandmind:publish");
+    expect(publishBoundary.riskLevel).toBe("external_publish");
+    expect(publishBoundary.requiresExplicitUserApproval).toBe(true);
+
+    const scheduleBoundary = evaluateAssistantApprovalBoundary("schedule_post", "brandmind:schedule");
+    expect(scheduleBoundary.riskLevel).toBe("external_publish");
+    expect(scheduleBoundary.requiresExplicitUserApproval).toBe(true);
+  });
 });

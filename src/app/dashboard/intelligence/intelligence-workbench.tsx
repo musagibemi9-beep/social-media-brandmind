@@ -209,6 +209,40 @@ export default function IntelligenceWorkbench({ brands, workspaceName }: { brand
                 </div>
               </article>
             ) : null}
+
+            <article className="rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-5">
+              <h3 className="font-semibold">Take this goal into a studio</h3>
+              <p className="mt-1 text-xs text-white/55">Carry this brand selection and goal directly into your creative workflow.</p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Link
+                  href={`/dashboard/content-studio?${new URLSearchParams({
+                    ...(brandId ? { brandId } : {}),
+                    goal: result.assessment.goal || goal,
+                  }).toString()}`}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#6500D4] px-4 py-2.5 text-xs font-bold text-white"
+                >
+                  <AppIcon name="pencil" size={14} /> Draft post with this goal
+                </Link>
+                <Link
+                  href={`/dashboard/design-studio?${new URLSearchParams({
+                    ...(brandId ? { brandId } : {}),
+                    goal: result.assessment.goal || goal,
+                  }).toString()}`}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 px-4 py-2.5 text-xs font-semibold text-white/85 hover:bg-white/5"
+                >
+                  <AppIcon name="palette" size={14} /> Design visual
+                </Link>
+                <Link
+                  href={`/ideation-studio?${new URLSearchParams({
+                    ...(brandId ? { brandId } : {}),
+                    goal: result.assessment.goal || goal,
+                  }).toString()}`}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 px-4 py-2.5 text-xs font-semibold text-white/85 hover:bg-white/5"
+                >
+                  <AppIcon name="compass" size={14} /> Map in Plan Studio
+                </Link>
+              </div>
+            </article>
           </section>
         ) : null}
       </div>
