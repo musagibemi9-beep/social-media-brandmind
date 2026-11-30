@@ -189,4 +189,39 @@ describe("BrandMind SaaS launch safeguards",()=>{
   expect(orchestrator).toContain("Quick workflow recipes");
   expect(orchestrator).toContain("RECIPES");
  });
+ it("enforces Phase 6 few-click recurring automation loops, Evergreen quotas, and CRM suppression",()=>{
+  const queueSettings=source("src/app/api/publishing/queue-settings/route.ts");
+  expect(queueSettings).toContain("arstar_brand_publishing_queues");
+  expect(queueSettings).toContain("computeUpcomingSlots");
+
+  const queueNext=source("src/app/api/publishing/queue-next/route.ts");
+  expect(queueNext).toContain("checkWorkspacePublicationAllowance");
+  expect(queueNext).toContain("getPublishingAuthorizationHealth");
+  expect(queueNext).toContain("evergreen_remaining_cycles");
+
+  const worker=source("src/app/api/publishing/process/route.ts");
+  expect(worker).toContain("checkWorkspacePublicationAllowance");
+  expect(worker).toContain("evergreen_source_id");
+  expect(worker).toContain("computeNextOpenSlot");
+
+  const designStudio=source("src/app/dashboard/design-studio/editor.tsx");
+  expect(designStudio).toContain("applyBrandKit");
+  expect(designStudio).toContain("createChannelPack");
+
+  const contentStudio=source("src/app/dashboard/content-studio/studio.tsx");
+  expect(contentStudio).toContain("queueNextSlot");
+  expect(contentStudio).toContain("evergreenEnabled");
+
+  const calendar=source("src/app/dashboard/calendar/calendar-view.tsx");
+  expect(calendar).toContain("saveQueueRules");
+  expect(calendar).toContain("quickQueueDraft");
+
+  const crmActions=source("src/app/dashboard/crm/actions.ts");
+  expect(crmActions).toContain("isAutoFollowupEnabled");
+  expect(crmActions).toContain("quickScheduleLeadAction");
+  expect(crmActions).toContain('stage==="won"||stage==="lost"');
+
+  const launcher=source("src/app/dashboard/workflow-launcher.tsx");
+  expect(launcher).toContain("queueIdeaNow");
+ });
 });

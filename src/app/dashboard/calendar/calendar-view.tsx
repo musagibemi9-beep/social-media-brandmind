@@ -72,7 +72,7 @@ function formatTime(value: string) {
   return new Intl.DateTimeFormat("en-UG", { hour: "numeric", minute: "2-digit" }).format(new Date(value));
 }
 
-export default function CalendarView({ items, brands, accounts }: { items: CalendarItem[]; brands: { id: string; name: string; websiteUrl: string | null }[]; accounts: { id: string; brand_id: string; platform: string; account_name: string | null; username: string | null; status: string; provider_account_id: string;metadata?:unknown }[] }) {
+export default function CalendarView({ items, brands, accounts, drafts = [] }: { items: CalendarItem[]; brands: { id: string; name: string; websiteUrl: string | null }[]; accounts: { id: string; brand_id: string; platform: string; account_name: string | null; username: string | null; status: string; provider_account_id: string;metadata?:unknown }[]; drafts?: { id: string; title: string | null; brandId: string }[] }) {
   const [month, setMonth] = useState(() => new Date());
   const [viewMode, setViewMode] = useState<"month" | "week" | "day" | "agenda">("agenda");
   const [statusFilter, setStatusFilter] = useState<"all" | "queued" | "published" | "failed" | "publishing" | "needs_review" | "needs_attention">("queued");
@@ -82,8 +82,105 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
   const [busyId, setBusyId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState("");
   const [createAt, setCreateAt] = useState<string | null>(null);
+  const [queueOpen, setQueueOpen] = useState(false);
+  const [queueBrandId, setQueueBrandId] = useState(brands[0]?.id ?? "");
+  const [queueDays, setQueueDays] = useState<number[]>([1, 3, 5]);
+  const [queueTimesInput, setQueueTimesInput] = useState("09:00, 14:00");
+  const [queueTimezone, setQueueTimezone] = useState("Africa/Kampala");
+  const [queueCooldown, setQueueCooldown] = useState(21);
+  const [queueAutoCrm, setQueueAutoCrm] = useState(true);
+  const [queueNextSlot, setQueueNextSlot] = useState<string | null>(null);
+  const [queueSaving, setQueueSaving] = useState(false);
   const router = useRouter();
   const connectedAccounts=accounts.filter(a=>a.status==="connected"&&!(a.metadata&&typeof a.metadata==="object"&&!Array.isArray(a.metadata)&&(a.metadata as Record<string,unknown>).brandmindArchived===true));
+
+  async function loadQueueConfig(targetBrandId: string) {
+    if (!targetBrandId) return;
+    try {
+      const res = await fetch(`/api/publishing/queue-settings?brandId=${encodeURIComponent(targetBrandId)}`, { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.config) {
+        setQueueDays(Array.isArray(data.config.slotDays) ? data.config.slotDays : [1, 3, 5]);
+        setQueueTimesInput(Array.isArray(data.config.slotTimes) ? data.config.slotTimes.join(", ") : "09:00, 15:00");
+        setQueueTimezone(typeof data.config.timezone === "string" ? data.config.timezone : "Africa/Kampala");
+        setQueueCooldown(Number(data.config.evergreenCooldownDays) || 21);
+        setQueueAutoCrm(data.config.autoCrmFollowups !== false);
+      }
+      if (Array.isArray(data.nextSlots) && typeof data.nextSlots[0] === "string") setQueueNextSlot(data.nextSlots[0]);
+    } catch {
+      // Keep current state when offline or transient failure.
+    }
+  }
+
+  async function saveQueueRules() {
+    if (!queueBrandId || queueSaving) return;
+    const slotTimes = queueTimesInput.split(/[\s,]+/).map((s) => s.trim()).filter((s) => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(s));
+    if (!queueDays.length || !slotTimes.length) {
+      setFeedback("Pick at least one weekday and one HH:MM slot time (e.g. 09:00).");
+      return;
+    }
+    setQueueSaving(true);
+    setFeedback("");
+    try {
+      const res = await fetch("/api/publishing/queue-settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          brandId: queueBrandId,
+          timezone: queueTimezone,
+          slotDays: queueDays,
+          slotTimes,
+          evergreenCooldownDays: queueCooldown,
+          autoCrmFollowups: queueAutoCrm,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not save queue rules.");
+      const firstNext = Array.isArray(data.nextSlots) && typeof data.nextSlots[0] === "string" ? data.nextSlots[0] : null;
+      if (firstNext) setQueueNextSlot(firstNext);
+      setFeedback("Queue schedule rules saved. Next slot: " + (firstNext ? new Date(firstNext).toLocaleString() : "computed"));
+    } catch (error) {
+      setFeedback(error instanceof Error ? error.message : "Could not save queue rules.");
+    } finally {
+      setQueueSaving(false);
+    }
+  }
+
+  async function quickQueueDraft(draft: { id: string; title: string | null; brandId: string }) {
+    if (busyId) return;
+    const targets = connectedAccounts.filter((a) => a.brand_id === draft.brandId);
+    if (!targets.length) {
+      setFeedback("Connect a social account for that brand before queueing a draft.");
+      return;
+    }
+    const ok = window.confirm(
+      `Queue "${draft.title || "Untitled draft"}" into the next open brand slot?\n\nDestinations:\n` +
+      targets.map((a) => `${a.platform.toUpperCase()} — ${a.account_name || a.username || "Account"}`).join("\n")
+    );
+    if (!ok) return;
+    setBusyId(draft.id);
+    setFeedback("");
+    try {
+      const res = await fetch("/api/publishing/queue-next", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contentId: draft.id,
+          brandId: draft.brandId,
+          socialAccountIds: targets.map((a) => a.id),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not queue draft.");
+      setFeedback(`Queued "${draft.title || "Draft"}" for ${new Date(data.scheduledAt).toLocaleString()}.`);
+      router.refresh();
+    } catch (error) {
+      setFeedback(error instanceof Error ? error.message : "Could not queue draft.");
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   async function movePost(item: CalendarItem, date: Date) {
     if (!item.account?.id || item.status !== "queued" || busyId) return;
@@ -247,11 +344,87 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
               <AppIcon name="refresh-cw" size={12} /> Open recovery
             </Link>
           )}
+          <button
+            type="button"
+            onClick={() => {
+              const next = !queueOpen;
+              setQueueOpen(next);
+              const target = brandFilter !== "all" ? brandFilter : queueBrandId;
+              if (next && target) {
+                setQueueBrandId(target);
+                void loadQueueConfig(target);
+              }
+            }}
+            aria-expanded={queueOpen}
+            className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[#6500D4]/30 bg-violet-50 px-2.5 py-1 font-semibold text-[#6500D4] hover:border-[#6500D4]"
+          >
+            <AppIcon name="zap" size={12} /> Queue rules
+          </button>
           <button type="button" onClick={exportCalendarCsv} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 font-semibold text-slate-700 hover:border-[#6500D4] hover:text-[#6500D4]">
             <AppIcon name="download" size={12} /> Export CSV
           </button>
         </div>
       </div>
+      {queueOpen && (
+        <section className="mb-4 rounded-2xl border border-violet-200 bg-white p-4 text-xs shadow-sm" aria-label="Recurring publishing queue and automation rules">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-900">Recurring Queue Schedule &amp; Automation</h2>
+              <p className="text-[11px] text-slate-500">Define default slots once — 1-click &ldquo;Add to queue&rdquo; and Evergreen loops fill them automatically.</p>
+            </div>
+            {queueNextSlot && <span className="rounded-full bg-violet-50 px-2.5 py-1 text-[11px] font-semibold text-[#6500D4]">Next slot: {new Date(queueNextSlot).toLocaleString()}</span>}
+          </div>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <label className="grid gap-1 font-semibold text-slate-700">
+              <span>Brand</span>
+              <select value={queueBrandId} onChange={(e) => { setQueueBrandId(e.target.value); void loadQueueConfig(e.target.value); }} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-slate-800">
+                {brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+              </select>
+            </label>
+            <div className="grid gap-1 font-semibold text-slate-700">
+              <span>Active weekdays</span>
+              <div className="flex flex-wrap gap-1">
+                {([{ d: 1, l: "Mon" }, { d: 2, l: "Tue" }, { d: 3, l: "Wed" }, { d: 4, l: "Thu" }, { d: 5, l: "Fri" }, { d: 6, l: "Sat" }, { d: 7, l: "Sun" }] as const).map((day) => {
+                  const active = queueDays.includes(day.d);
+                  return (
+                    <button key={day.d} type="button" onClick={() => setQueueDays((curr) => active ? curr.filter((x) => x !== day.d) : [...curr, day.d])} className={`rounded-md border px-2 py-1 text-[11px] font-semibold ${active ? "border-[#6500D4] bg-[#6500D4] text-white" : "border-slate-200 bg-white text-slate-600"}`}>
+                      {day.l}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <label className="grid gap-1 font-semibold text-slate-700">
+              <span>Slot times (HH:MM, comma separated)</span>
+              <input value={queueTimesInput} onChange={(e) => setQueueTimesInput(e.target.value)} placeholder="09:00, 14:00" className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-slate-800" />
+            </label>
+            <div className="grid gap-1 font-semibold text-slate-700">
+              <span>Evergreen cooldown &amp; CRM loop</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <input type="number" min={7} max={180} value={queueCooldown} onChange={(e) => setQueueCooldown(Number(e.target.value) || 21)} aria-label="Evergreen cooldown days" className="w-16 rounded-lg border border-slate-200 px-2 py-1 text-slate-800" />
+                <span className="font-normal text-slate-500">days</span>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 font-normal text-slate-700">
+                  <input type="checkbox" checked={queueAutoCrm} onChange={(e) => setQueueAutoCrm(e.target.checked)} className="h-3.5 w-3.5 accent-[#6500D4]" />
+                  <span>Auto CRM tasks</span>
+                </label>
+              </div>
+            </div>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {drafts.length > 0 && <span className="font-semibold text-slate-600">Quick-queue draft:</span>}
+              {drafts.slice(0, 3).map((d) => (
+                <button key={d.id} type="button" disabled={busyId === d.id} onClick={() => void quickQueueDraft(d)} className="inline-flex items-center gap-1 rounded-lg border border-violet-200 bg-violet-50 px-2.5 py-1 font-semibold text-[#6500D4] hover:border-[#6500D4] disabled:opacity-50">
+                  <AppIcon name="zap" size={11} /> {busyId === d.id ? "Queuing…" : (d.title || "Untitled").slice(0, 24)}
+                </button>
+              ))}
+            </div>
+            <button type="button" disabled={queueSaving} onClick={() => void saveQueueRules()} className="rounded-lg bg-[#6500D4] px-3 py-1.5 font-semibold text-white disabled:opacity-50">
+              {queueSaving ? "Saving…" : "Save queue rules"}
+            </button>
+          </div>
+        </section>
+      )}
       <div className="bm-calendar-toolbar" aria-label="Calendar display controls">
         <div className="bm-calendar-views" role="group" aria-label="Calendar view">
           {(["month", "week", "day", "agenda"] as const).map((mode) => (

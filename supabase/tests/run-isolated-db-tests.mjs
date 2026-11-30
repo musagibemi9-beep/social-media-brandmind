@@ -452,7 +452,7 @@ async function run() {
     console.log(`[db-test] PASS re-applied ${file}`);
   }
 
-  for (const file of testFiles.filter((f) => f.startsWith("20261129_") || f.startsWith("20261130_") || f.startsWith("20261201_"))) {
+  for (const file of testFiles.filter((f) => f.startsWith("20261129_") || f.startsWith("20261130_") || f.startsWith("2026120"))) {
     const sql = readFileSync(join(testsDir, file), "utf8");
     await db.exec(sql);
     console.log(`[db-test] PASS post-rollback-reapply ${file}`);

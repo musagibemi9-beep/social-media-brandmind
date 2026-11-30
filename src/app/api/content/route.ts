@@ -140,6 +140,15 @@ export async function POST(request: Request) {
     if (!["draft", "approved", "scheduled"].includes(initialStatus)) {
       return NextResponse.json({ error: "New posts can only be created as draft, approved, or scheduled." }, { status: 400 });
     }
+    const evergreenEnabled = Boolean(body.evergreenEnabled);
+    const repeatDaysRaw = Number(body.evergreenRepeatDays);
+    const evergreenRepeatDays = evergreenEnabled
+      ? (Number.isInteger(repeatDaysRaw) && repeatDaysRaw >= 7 && repeatDaysRaw <= 180 ? repeatDaysRaw : 21)
+      : null;
+    const cyclesRaw = Number(body.evergreenRemainingCycles);
+    const evergreenRemainingCycles = evergreenEnabled
+      ? (Number.isInteger(cyclesRaw) && cyclesRaw >= 1 && cyclesRaw <= 12 ? cyclesRaw : 3)
+      : 0;
     const { data, error } = await supabase.from("content_items").insert({
       brand_id: body.brandId,
       created_by: id,
@@ -156,6 +165,9 @@ export async function POST(request: Request) {
       status: initialStatus,
       scheduled_at: body.scheduledAt ?? null,
       provider_post_ids: {},
+      evergreen_enabled: evergreenEnabled,
+      evergreen_repeat_days: evergreenRepeatDays,
+      evergreen_remaining_cycles: evergreenRemainingCycles,
     }).select("*").single();
     if (error) throw new Error(error.message);
     if (typeof body.arstarIdeaId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.arstarIdeaId)) {
