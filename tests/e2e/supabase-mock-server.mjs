@@ -167,14 +167,43 @@ function buildSeedDb() {
         category: "positioning",
         content: "Lead every post with one concrete visual outcome before listing specifications.",
         approved: true,
+        review_status: "approved",
         updated_at: "2026-11-25T10:00:00Z",
         created_at: "2026-11-25T10:00:00Z",
+      },
+    ],
+    profiles: [
+      {
+        id: SYNTHETIC_USER_ID,
+        email: "synthetic@brandmind.test",
+        full_name: "Arstar Synthetic Lead",
+        avatar_url: null,
+        updated_at: "2026-11-29T08:00:00Z",
       },
     ],
     brand_discovery_runs: [],
     brand_discovery_findings: [],
     brand_brain_analysis_runs: [],
-    brand_assets: [],
+    brand_assets: [
+      {
+        id: "23000000-0000-4000-8000-000000000001",
+        brand_id: SYNTHETIC_BRAND_1_ID,
+        name: "Brand Cover Banner",
+        file_url: tinyPngDataUrl,
+        mime_type: "image/svg+xml",
+        size_bytes: 512,
+        created_at: "2026-11-20T10:00:00Z",
+      },
+    ],
+    content_drafts: [],
+    social_connection_candidates: [],
+    social_oauth_states: [],
+    arstar_canva_connections: [],
+    arstar_drive_connections: [],
+    arstar_onedrive_connections: [],
+    brandmind_whatsapp_connection_secrets: [],
+    brandmind_whatsapp_inbound_events: [],
+    brandmind_whatsapp_signup_sessions: [],
     social_accounts: [
       {
         id: SYNTHETIC_ACCOUNT_IG_ID,
@@ -188,6 +217,7 @@ function buildSeedDb() {
         analytics_status: "ready",
         analytics_message: null,
         analytics_scopes: ["instagram_basic", "instagram_manage_insights"],
+        scopes: ["instagram_basic", "instagram_content_publish", "instagram_manage_insights"],
         last_analytics_sync_at: isoOffset(-4),
         last_error: null,
         token_expires_at: isoOffset(720),
@@ -208,6 +238,7 @@ function buildSeedDb() {
         analytics_status: "permission_required",
         analytics_message: "Additional LinkedIn permission needed for profile analytics.",
         analytics_scopes: ["w_member_social"],
+        scopes: ["w_member_social", "openid", "profile"],
         last_analytics_sync_at: null,
         last_error: null,
         token_expires_at: isoOffset(500),
@@ -228,6 +259,7 @@ function buildSeedDb() {
         analytics_status: "ready",
         analytics_message: null,
         analytics_scopes: ["atproto"],
+        scopes: ["atproto"],
         last_analytics_sync_at: isoOffset(-2),
         last_error: null,
         token_expires_at: isoOffset(100),
@@ -248,6 +280,7 @@ function buildSeedDb() {
         analytics_status: "error",
         analytics_message: "Token expired",
         analytics_scopes: [],
+        scopes: [],
         last_analytics_sync_at: null,
         last_error: "OAuth token expired — reconnect account.",
         token_expires_at: isoOffset(-24),
@@ -260,13 +293,14 @@ function buildSeedDb() {
     arstar_provider_capabilities: [
       { platform: "instagram", status: "live", publishing: true, analytics: true, inbox: false, note: "Meta IG Graph API live" },
       { platform: "facebook", status: "live", publishing: true, analytics: true, inbox: false, note: "Meta Pages API live" },
-      { platform: "linkedin", status: "live", publishing: true, analytics: false, inbox: false, note: "Member social publishing live" },
-      { platform: "bluesky", status: "live", publishing: true, analytics: true, inbox: false, note: "ATProto live" },
-      { platform: "threads", status: "live", publishing: true, analytics: false, inbox: false, note: "Threads API live" },
-      { platform: "x", status: "limited", publishing: true, analytics: false, inbox: false, note: "Publishing available on connected tier" },
-      { platform: "tiktok", status: "approval_pending", publishing: false, analytics: false, inbox: false, note: "TikTok review in progress" },
-      { platform: "youtube", status: "approval_pending", publishing: false, analytics: false, inbox: false, note: "YouTube uploads pending verification" },
-      { platform: "pinterest", status: "approval_pending", publishing: false, analytics: false, inbox: false, note: "Pinterest board permissions pending" },
+      { platform: "linkedin", status: "live", publishing: true, analytics: true, inbox: false, note: "Member & Org social publishing live" },
+      { platform: "bluesky", status: "live", publishing: true, analytics: true, inbox: false, note: "ATProto OAuth live" },
+      { platform: "youtube", status: "pilot", publishing: false, analytics: true, inbox: false, note: "Analytics live; upload pilot gated" },
+      { platform: "x", status: "requires_payment", publishing: false, analytics: false, inbox: false, note: "X API paid tier required" },
+      { platform: "google_business", status: "requires_review", publishing: false, analytics: false, inbox: false, note: "Google Business approval pending" },
+      { platform: "threads", status: "requires_review", publishing: false, analytics: false, inbox: false, note: "Threads Meta app review pending" },
+      { platform: "tiktok", status: "requires_review", publishing: false, analytics: false, inbox: false, note: "TikTok app audit pending" },
+      { platform: "pinterest", status: "disabled", publishing: false, analytics: false, inbox: false, note: "Disabled by product capability gate" },
     ],
     content_items: [
       {
@@ -873,28 +907,101 @@ export function startSyntheticSupabaseServer(port = 54321) {
     if (path.startsWith("/rest/v1/rpc/")) {
       const fn = path.slice("/rest/v1/rpc/".length);
       const body = await readJsonBody(req);
+      if (fn === "arstar_plan_for") return send(200, "free");
       if (fn === "arstar_plan_limit") {
         const limits = { accounts: 4, brands: 1, publications: 60, ai_actions: 50, reports: 10, campaigns: 5, storage_mb: 100 };
         return send(200, limits[body.p_metric] ?? 50);
       }
+      if (fn === "arstar_usage_this_period") {
+        const used = { accounts: 3, brands: 2, publications: 12, ai_actions: 9, reports: 2, campaigns: 1, storage_mb: 12 };
+        return send(200, used[body.p_metric] ?? 0);
+      }
+      if (fn === "arstar_entitlement") {
+        const limits = { accounts: 4, brands: 1, publications: 60, ai_actions: 50, reports: 10, campaigns: 5, storage_mb: 100 };
+        const used = { accounts: 3, brands: 2, publications: 12, ai_actions: 9, reports: 2, campaigns: 1, storage_mb: 12 };
+        const lim = limits[body.p_metric] ?? 50;
+        const u = used[body.p_metric] ?? 0;
+        return send(200, { plan: "free", metric: body.p_metric, limit: lim, used: u, remaining: Math.max(0, lim - u), allowed: u < lim });
+      }
       if (fn === "arstar_workspace_storage_bytes") return send(200, 12_500_000);
       if (fn === "arstar_increment_public_page_view") return send(200, true);
       if (fn === "arstar_consume") return send(200, { allowed: true, used: 1, limit: 50 });
+      if (fn === "arstar_usage_increment") return send(200, 1);
+      if (fn === "arstar_promote_idea_to_draft") {
+        const idea = db.arstar_ideas.find((i) => i.id === body.p_idea_id);
+        const newId = crypto.randomUUID();
+        if (idea) {
+          db.content_items.push({
+            id: newId,
+            brand_id: body.p_brand_id || idea.brand_id,
+            title: idea.title,
+            caption: idea.body || idea.title,
+            hashtags: [],
+            platform: idea.platform || "instagram",
+            format: "text",
+            objective: "Idea promotion",
+            status: "draft",
+            scheduled_at: null,
+            published_at: null,
+            media_urls: [],
+            updated_at: new Date().toISOString(),
+            created_at: new Date().toISOString(),
+          });
+        }
+        return send(200, newId);
+      }
+      if (fn === "arstar_convert_whatsapp_to_lead") {
+        const newLeadId = crypto.randomUUID();
+        db.brandmind_crm_leads.push({
+          id: newLeadId,
+          brand_id: SYNTHETIC_BRAND_1_ID,
+          contact_name: "Sarah Namukasa",
+          email: null,
+          phone: "+256700112233",
+          stage: "new",
+          source: "whatsapp",
+          notes: "Converted from WhatsApp inbox.",
+          estimated_value: 250,
+          owner_id: SYNTHETIC_USER_ID,
+          updated_at: new Date().toISOString(),
+          created_at: new Date().toISOString(),
+        });
+        return send(200, newLeadId);
+      }
+      if (fn === "resolve_uncertain_publishing_target") {
+        return send(200, { targetId: body.p_target_id, status: body.p_resolution || "published", aggregateStatus: "published", manuallyVerified: true });
+      }
       if (fn === "brandmind_schema_health") return send(200, { ok: true });
       return send(200, {});
+    }
+
+    // Storage endpoints
+    if (path.startsWith("/storage/v1/object/")) {
+      const objPath = path.replace(/^\/storage\/v1\/object\/(?:public\/|sign\/)?/, "");
+      if (method === "GET") {
+        res.writeHead(200, { "Content-Type": "image/svg+xml" });
+        res.end(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#0F52BA"/></svg>`);
+        return;
+      }
+      if (path.includes("/object/sign/")) {
+        return send(200, { signedURL: `/storage/v1/object/public/${objPath}?token=synthetic` });
+      }
+      if (path.includes("/object/list/")) {
+        return send(200, []);
+      }
+      return send(200, { Key: objPath, Id: crypto.randomUUID() });
     }
 
     // PostgREST table routes
     if (path.startsWith("/rest/v1/")) {
       const table = path.slice("/rest/v1/".length).split("/")[0];
-      const rows = db[table] ?? [];
+      if (!db[table]) db[table] = [];
+      const rows = db[table];
 
-      if (method === "GET") {
-        const selectParam = url.searchParams.get("select") || "*";
-        let filtered = rows.map((r) => attachRelations(r, selectParam, db, table));
-
+      const filterRows = (sourceRows) => {
+        let filtered = sourceRows;
         for (const [key, val] of url.searchParams.entries()) {
-          if (["select", "order", "limit", "offset"].includes(key)) continue;
+          if (["select", "order", "limit", "offset", "on_conflict"].includes(key)) continue;
           if (key === "or") {
             const inner = val.startsWith("(") && val.endsWith(")") ? val.slice(1, -1) : val;
             const branches = splitTopLevelCommas(inner);
@@ -903,6 +1010,12 @@ export function startSyntheticSupabaseServer(port = 54321) {
             filtered = filtered.filter((r) => matchExpr(r, `${key}.${val}`, db));
           }
         }
+        return filtered;
+      };
+
+      if (method === "GET") {
+        const selectParam = url.searchParams.get("select") || "*";
+        let filtered = filterRows(rows.map((r) => attachRelations(r, selectParam, db, table)));
 
         const orderParam = url.searchParams.get("order");
         if (orderParam) {
@@ -950,14 +1063,35 @@ export function startSyntheticSupabaseServer(port = 54321) {
 
       if (method === "POST" || method === "PATCH" || method === "DELETE") {
         const body = await readJsonBody(req);
+        const accept = req.headers.accept || "";
+        const prefer = String(req.headers.prefer || "");
         if (method === "POST") {
           const items = Array.isArray(body) ? body : [body];
-          const inserted = items.map((item) => ({ id: item.id || crypto.randomUUID(), ...item }));
-          if (db[table]) db[table].push(...inserted);
-          const accept = req.headers.accept || "";
-          return send(201, accept.includes("application/vnd.pgrst.object+json") ? inserted[0] : inserted);
+          const conflictCol = url.searchParams.get("on_conflict");
+          const saved = items.map((item) => {
+            if (prefer.includes("resolution=merge-duplicates") && conflictCol && item[conflictCol]) {
+              const existing = rows.find((r) => r[conflictCol] === item[conflictCol]);
+              if (existing) {
+                Object.assign(existing, item);
+                return existing;
+              }
+            }
+            const next = { id: item.id || crypto.randomUUID(), created_at: item.created_at || new Date().toISOString(), ...item };
+            rows.push(next);
+            return next;
+          });
+          return send(201, accept.includes("application/vnd.pgrst.object+json") ? saved[0] : saved);
         }
-        return send(200, []);
+        if (method === "PATCH") {
+          const matched = filterRows(rows);
+          for (const row of matched) Object.assign(row, body, { updated_at: new Date().toISOString() });
+          return send(200, accept.includes("application/vnd.pgrst.object+json") ? (matched[0] ?? null) : matched);
+        }
+        if (method === "DELETE") {
+          const matched = new Set(filterRows(rows));
+          db[table] = rows.filter((r) => !matched.has(r));
+          return send(200, Array.from(matched));
+        }
       }
     }
 

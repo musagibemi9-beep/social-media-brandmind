@@ -297,7 +297,7 @@ return <main className={`bm-photex-ideation bm-plan-studio-v4 arstar-plan-studio
     <summary aria-label="Open all planning tools"><AppIcon name="layout-grid" size={15}/> Tools</summary>
     <div className="bm-plan-tools-menu">
       <section className="bm-plan-tools-group">
-        <h3>Boards &amp; space</h3>
+        <h3>Boards &amp; studios</h3>
         <button onClick={renameBoard}>Rename plan</button>
         <button onClick={duplicateBoard}>Duplicate plan</button>
         <button onClick={deleteBoard} disabled={boards.length<=1}>Delete plan</button>
@@ -305,6 +305,9 @@ return <main className={`bm-photex-ideation bm-plan-studio-v4 arstar-plan-studio
         <button onClick={()=>void toggleBrowserFullscreen()}>{browserFullscreen?"Exit fullscreen":"Browser fullscreen"}</button>
         <button onClick={()=>setCommandOpen(true)}>All commands</button>
         <button onClick={()=>setShortcutsOpen(true)}>Keyboard shortcuts</button>
+        <Link href="/dashboard/create" className="bm-plan-agent-link"><AppIcon name="sparkles" size={13}/> Create hub</Link>
+        <Link href="/dashboard/content-studio" className="bm-plan-agent-link"><AppIcon name="pencil" size={13}/> Content Studio</Link>
+        <Link href="/dashboard/design-studio" className="bm-plan-agent-link"><AppIcon name="palette" size={13}/> Design Studio</Link>
       </section>
       <section className="bm-plan-tools-group">
         <h3>Create &amp; collect</h3>

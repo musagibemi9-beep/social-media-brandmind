@@ -295,6 +295,10 @@ export default async function ContentLibraryPage({
             <Link href="/dashboard/publishing/visibility" className="inline-flex items-center rounded-xl border border-cyan-200/20 px-4 py-2.5 text-xs font-semibold text-cyan-100/85">Verify posts</Link>
             <Link href="/dashboard/publishing/certification" className="inline-flex items-center rounded-xl border border-violet-200/20 px-4 py-2.5 text-xs font-semibold text-violet-100/85">Media checks</Link>
             </div></details>
+            <Link href="/ideation-studio" className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.09] bg-white/[0.04] px-3.5 py-2 text-xs font-semibold text-white/80 hover:bg-white/[0.08]"><AppIcon name="compass" size={15} /> Plan Studio</Link>
+            <Link href={allowedBrandFilter ? `/dashboard/design-studio?brandId=${encodeURIComponent(allowedBrandFilter)}` : "/dashboard/design-studio"} className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.09] bg-white/[0.04] px-3.5 py-2 text-xs font-semibold text-white/80 hover:bg-white/[0.08]"><AppIcon name="palette" size={15} /> Design visual</Link>
+            <Link href="/dashboard/calendar" className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.09] bg-white/[0.04] px-3.5 py-2 text-xs font-semibold text-white/80 hover:bg-white/[0.08]"><AppIcon name="calendar" size={15} /> Calendar</Link>
+            <Link href="/dashboard/tools" className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.09] bg-white/[0.04] px-3.5 py-2 text-xs font-semibold text-white/80 hover:bg-white/[0.08]"><AppIcon name="folder" size={15} /> Media</Link>
             <Link href="/dashboard/content-studio" className="ar-flow-primary inline-flex items-center gap-1.5"><AppIcon name="plus" size={16} /> New post</Link>
           </div>
         </header>

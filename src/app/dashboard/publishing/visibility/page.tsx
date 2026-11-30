@@ -96,8 +96,8 @@ export default async function PublishingVisibilityPage(){
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[.2em] text-violet-300">Publishing integrity</p>
           <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">Verify published destinations</h1>
-          <p className="mt-2 max-w-3xl text-sm leading-6 text-white/55">
-            A provider acceptance receipt is not the same as a publicly visible post. Inspect the exact social account used and verify the provider receipt without reposting.
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-white/55">
+            Inspect exact connected destinations and verify provider receipts without reposting.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -124,7 +124,7 @@ export default async function PublishingVisibilityPage(){
         </div>)}
       </div>
       <p className="mt-4 rounded-xl border border-amber-200/25 bg-amber-200/[.05] px-4 py-3 text-xs leading-5 text-amber-100">
-        <strong>Check the destination, not just the BrandMind folder.</strong> A post organized under one brand may have been sent to an entirely different connected Facebook Page, Instagram profile or LinkedIn account. Checking visibility is read-only; results are recorded separately from publishing history.
+        <strong>Check the destination account</strong> — brand folders can route to separate Pages or profiles. Visibility checks are read-only and recorded separately.
       </p>
       {(contentError||targetError||verificationReadError)&&
         <p className="mt-4 text-xs text-rose-200">Some publishing records could not be loaded. Refresh this page.</p>}

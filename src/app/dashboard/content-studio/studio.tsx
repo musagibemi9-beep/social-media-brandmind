@@ -706,14 +706,17 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
             <span className="bm-studio-brand-note">{brandAccounts.length} connected</span>
             
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <label className="bm-studio-brand-selector"><span>Brand</span>
               <select value={brandId} disabled={loading} onChange={(e) => changeBrandSafely(e.target.value)} className="max-w-[190px] rounded-xl border border-violet-100 bg-white px-3 py-2.5 text-sm font-semibold text-[#292644] outline-none" aria-label="Select post brand">
                 {brands.map((brand) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}
               </select>
             </label>
             <a href="/ideation-studio" target="_blank" rel="noopener noreferrer" aria-label="Open Plan Studio in a new tab" className="inline-flex items-center gap-1.5 rounded-xl border border-violet-200 bg-violet-50 px-3.5 py-2.5 text-xs font-semibold text-violet-800 transition duration-200 hover:-translate-y-0.5 hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"><AppIcon name="compass" size={13}/> Plan Studio</a>
-            <Link href="/dashboard/content" className="inline-flex items-center gap-1.5 rounded-xl border border-violet-100 bg-white px-3.5 py-2.5 text-xs font-semibold text-violet-700 hover:bg-violet-50"><AppIcon name="folder" size={13}/> Library</Link>
+            <Link href={brandId ? `/dashboard/design-studio?brandId=${encodeURIComponent(brandId)}` : "/dashboard/design-studio"} className="inline-flex items-center gap-1.5 rounded-xl border border-violet-100 bg-white px-3.5 py-2.5 text-xs font-semibold text-violet-700 hover:bg-violet-50"><AppIcon name="palette" size={13}/> Design Studio</Link>
+            <Link href="/dashboard/calendar" className="inline-flex items-center gap-1.5 rounded-xl border border-violet-100 bg-white px-3.5 py-2.5 text-xs font-semibold text-violet-700 hover:bg-violet-50"><AppIcon name="calendar" size={13}/> Calendar</Link>
+            <Link href="/dashboard/tools" className="inline-flex items-center gap-1.5 rounded-xl border border-violet-100 bg-white px-3.5 py-2.5 text-xs font-semibold text-violet-700 hover:bg-violet-50"><AppIcon name="folder" size={13}/> Media</Link>
+            <Link href="/dashboard/content" className="inline-flex items-center gap-1.5 rounded-xl border border-violet-100 bg-white px-3.5 py-2.5 text-xs font-semibold text-violet-700 hover:bg-violet-50"><AppIcon name="layers" size={13}/> Library</Link>
           </div>
         </header>
 

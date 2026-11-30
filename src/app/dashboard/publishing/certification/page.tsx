@@ -60,7 +60,7 @@ export default async function PublishingCertificationPage() {
           <p className="text-[10px] font-bold uppercase tracking-[.2em] text-violet-200/65">P1 · Publishing reliability</p>
           <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">Provider certification</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-white/50">
-            Verify media readiness, inspect the recorded publishing permissions and track what is still needed before any provider can be declared live-certified.
+            Verify media readiness, recorded permissions, and live certification requirements.
           </p>
         </div>
         <Link href="/dashboard/social-accounts" className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 px-3.5 py-2 text-xs font-semibold text-white/75">
@@ -79,7 +79,7 @@ export default async function PublishingCertificationPage() {
         </div>)}
       </section>
       <p className="mt-4 rounded-xl border border-amber-200/20 bg-amber-200/[.055] px-4 py-3 text-xs leading-5 text-amber-100/85">
-        <strong>Certification pending:</strong> Offline adapter tests do not prove live provider permissions, media delivery, quotas or native post receipts. No test-account publications are performed by this dashboard. A previously recorded successful destination does not automatically certify the connector.
+        <strong>Certification pending:</strong> Offline adapter checks do not verify live provider permissions, media delivery, or quotas. Past deliveries do not auto-certify a connector.
       </p>
 
       <section className="mt-7" aria-label="Publishing adapters">

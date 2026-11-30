@@ -188,7 +188,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         </nav>
         <header className="bm-report-heading">
           <div><h1>Insights</h1><p>{selectedBrand?.name ?? "Choose a brand"} · Free performance analytics</p></div>
-          <div className="bm-report-actions"><Link href={"/dashboard/analytics/youtube"+(selectedBrand?"?brand="+encodeURIComponent(selectedBrand.id):"")} className="bm-analytics-secondary">YouTube reports</Link><Link href="/dashboard/social-accounts" className="bm-analytics-secondary">Accounts</Link><AnalyticsSyncButton disabledReason={providerBackendConfigured ? undefined : "Provider syncing is not configured."}/></div>
+          <div className="bm-report-actions"><Link href={"/dashboard/community"+(selectedBrand?"?brand="+encodeURIComponent(selectedBrand.id):"")} className="bm-analytics-secondary">Community</Link><Link href={"/dashboard/crm"+(selectedBrand?"?brand="+encodeURIComponent(selectedBrand.id):"")} className="bm-analytics-secondary">CRM</Link><Link href={"/dashboard/content-studio"+(selectedBrand?"?brandId="+encodeURIComponent(selectedBrand.id):"")} className="bm-analytics-secondary">New post</Link><Link href={"/dashboard/analytics/youtube"+(selectedBrand?"?brand="+encodeURIComponent(selectedBrand.id):"")} className="bm-analytics-secondary">YouTube reports</Link><Link href="/dashboard/social-accounts" className="bm-analytics-secondary">Accounts</Link><AnalyticsSyncButton disabledReason={providerBackendConfigured ? undefined : "Provider syncing is not configured."}/></div>
         </header>
         {availableBrands.length>1 && (
           <nav className="mt-3 flex flex-wrap items-center gap-2" aria-label="Select analytics brand">
@@ -200,7 +200,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
           </nav>
         )}
 
-        <nav className="flex flex-wrap items-center gap-2 my-2 text-xs" aria-label="Provider metric snapshot window"><span>Date range</span>{[7,30,90].map(days=><Link key={days} aria-current={period===days?"page":undefined} className={period===days?"rounded border border-[#0F52BA] bg-[#0F52BA] text-white px-2 py-1":"rounded border px-2 py-1"} href={"/dashboard/analytics?"+new URLSearchParams({period:String(days),...(selectedBrand?{brand:selectedBrand.id}:{})}).toString()}>{days} days</Link>)}<span>Latest measurements for posts in this window; not period-over-period growth.</span></nav>
+        <nav className="flex flex-wrap items-center gap-2 my-2 text-xs" aria-label="Provider metric snapshot window"><span>Date range</span>{[7,30,90].map(days=><Link key={days} aria-current={period===days?"page":undefined} className={period===days?"rounded border border-[#0F52BA] bg-[#0F52BA] text-white px-2 py-1":"rounded border px-2 py-1"} href={"/dashboard/analytics?"+new URLSearchParams({period:String(days),...(selectedBrand?{brand:selectedBrand.id}:{})}).toString()}>{days} days</Link>)}<span>Latest snapshots (non-cumulative).</span></nav>
         {providerAnalyticsUnavailable && (
           <div className="bm-analytics-service-status" role="status">
             <strong>Provider metrics temporarily unavailable</strong>
