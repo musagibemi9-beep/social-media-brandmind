@@ -1,4 +1,5 @@
--- Rollback for 20261130100000_fk_indexes_asset_sha256_and_cleanup_hygiene.sql
+-- Rollback for 20261130101324_fk_indexes_asset_sha256_and_cleanup_hygiene.sql
+-- (matches live supabase_migrations.schema_migrations version 20261130101324)
 
 DROP FUNCTION IF EXISTS public.arstar_cleanup_stale_auth_and_discovery();
 

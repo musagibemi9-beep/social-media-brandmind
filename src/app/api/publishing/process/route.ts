@@ -6,6 +6,7 @@ import { markWorkerFailed, markWorkerStarted, markWorkerSucceeded } from "@/lib/
 import { validatePublishingAccountGuard } from "@/lib/publishing/publishing-target-account-guard";
 import { reconcileContentPublishingState } from "@/lib/publishing/reconcile-content-state";
 import { isUncertainPublishFailure, UNCONFIRMED_PUBLISHING_MESSAGE } from "@/lib/publishing/uncertain-publish";
+import { DEFAULT_PUBLISH_BUDGET_MS, hasPublishHeadroom } from "@/lib/publishing/execution-budget";
 
 export const maxDuration = 60;
 
@@ -40,8 +41,9 @@ async function processScheduledPosts(request: Request) {
     const { data: targets, error } = await supabase.from("content_targets").select("id,content_id,social_account_id,attempt_count").eq("status", "queued").lte("scheduled_at", now).order("scheduled_at", { ascending: true }).limit(3);
     if (error) throw new Error(error.message);
     const results: Array<{ id: string; status: "published" | "failed" | "uncertain"; error?: string }> = [];
+    const deadlineMs = startedAtMs + DEFAULT_PUBLISH_BUDGET_MS;
     for (const target of targets ?? []) {
-      if (Date.now() - startedAtMs > 35_000) break;
+      if (!hasPublishHeadroom(startedAtMs)) break;
       const { data: claimed } = await supabase.from("content_targets").update({ status: "publishing", attempt_count: (target.attempt_count ?? 0) + 1, updated_at: now }).eq("id", target.id).eq("status", "queued").select("id").maybeSingle();
       if (!claimed) continue;
       try {
@@ -64,11 +66,22 @@ async function processScheduledPosts(request: Request) {
           metadata: account.metadata,
         });
         if (!guard.valid) throw new SocialPublishError(guard.message, 409, { code: guard.code });
-        const result = await publishToSocialAccount(account, { title: content.title, caption: content.caption, media_urls: Array.isArray(content.media_urls) ? content.media_urls.filter((value): value is string => typeof value === "string") : [] });
+        const result = await publishToSocialAccount(
+          account,
+          { title: content.title, caption: content.caption, media_urls: Array.isArray(content.media_urls) ? content.media_urls.filter((value): value is string => typeof value === "string") : [] },
+          { deadlineMs },
+        );
         const publishedAt = new Date().toISOString();
-        const { error: targetWriteError } = await supabase.from("content_targets")
+        let { error: targetWriteError } = await supabase.from("content_targets")
           .update({ status: "published", published_at: publishedAt, provider_post_id: result.providerPostId, last_error: null, updated_at: publishedAt })
-          .eq("id", target.id);
+          .eq("id", target.id)
+          .eq("status", "publishing");
+        if (targetWriteError) {
+          ({ error: targetWriteError } = await supabase.from("content_targets")
+            .update({ status: "published", published_at: publishedAt, provider_post_id: result.providerPostId, last_error: null, updated_at: publishedAt })
+            .eq("id", target.id)
+            .eq("status", "publishing"));
+        }
         if (targetWriteError) throw new SocialPublishError(
           "Provider accepted the post but recording the result failed.", 503,
           { code: "PUBLISH_RESULT_NOT_SAVED", providerPostId: result.providerPostId },
@@ -86,11 +99,11 @@ async function processScheduledPosts(request: Request) {
           // The watchdog alerts on stale publishing; it never auto-reposts.
           await supabase.from("content_targets")
             .update({ last_error: message, updated_at: new Date().toISOString() })
-            .eq("id", target.id).eq("status", "publishing");
+            .eq("id", target.id).eq("status", "publishing").is("provider_post_id", null).is("published_at", null);
         } else {
           await supabase.from("content_targets")
             .update({ status: "failed", last_error: message, updated_at: new Date().toISOString() })
-            .eq("id", target.id);
+            .eq("id", target.id).eq("status", "publishing").is("provider_post_id", null).is("published_at", null);
           await supabase.from("publishing_attempts")
             .update({ status: "failed", error_message: message, provider_response: providerResponse })
             .eq("content_target_id", target.id).eq("status", "started");

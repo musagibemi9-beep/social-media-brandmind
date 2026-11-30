@@ -175,9 +175,28 @@ export async function consumeWorkspaceAiAction(
   }
 }
 
+export class StorageQuotaError extends Error {
+  status: 413 | 503;
+  code: "STORAGE_LIMIT_REACHED" | "STORAGE_ACCOUNTING_UNAVAILABLE";
+  reason: "limit_reached" | "accounting_unavailable";
+
+  constructor(
+    message: string,
+    status: 413 | 503,
+    reason: "limit_reached" | "accounting_unavailable",
+  ) {
+    super(message);
+    this.name = "StorageQuotaError";
+    this.status = status;
+    this.reason = reason;
+    this.code = reason === "limit_reached" ? "STORAGE_LIMIT_REACHED" : "STORAGE_ACCOUNTING_UNAVAILABLE";
+  }
+}
+
 export async function checkWorkspaceStorageAllowance(
   workspaceId: string,
   incomingBytes: number,
+  options?: { excludeBytes?: number },
 ): Promise<{ ok: true } | { ok: false; status: 413 | 503; reason: "limit_reached" | "accounting_unavailable"; message: string }> {
   try {
     const admin = createAdminClient();
@@ -202,6 +221,7 @@ export async function checkWorkspaceStorageAllowance(
       usedBytes,
       usedAvailable,
       incomingBytes,
+      excludeBytes: options?.excludeBytes,
     });
   } catch {
     return evaluateWorkspaceStorageAllowance({
@@ -210,6 +230,7 @@ export async function checkWorkspaceStorageAllowance(
       usedBytes: null,
       usedAvailable: false,
       incomingBytes,
+      excludeBytes: options?.excludeBytes,
     });
   }
 }

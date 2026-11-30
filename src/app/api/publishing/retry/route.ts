@@ -72,11 +72,16 @@ export async function POST(request: Request) {
 
   const { data: content, error: contentError } = await supabase
     .from("content_items")
-    .select("id,caption,media_urls")
+    .select("id,caption,media_urls,brands(status)")
     .eq("id", target.content_id)
     .maybeSingle();
   if (contentError || !content) {
     return NextResponse.json({ error: "The post is no longer accessible." }, { status: 404 });
+  }
+  const joinedBrand = Array.isArray(content.brands) ? content.brands[0] : content.brands;
+  const brandStatus = joinedBrand && typeof joinedBrand === "object" ? (joinedBrand as { status?: string | null }).status ?? null : null;
+  if (brandStatus === "archived") {
+    return NextResponse.json({ error: "Archived brands cannot retry publishing.", code: "BRAND_ARCHIVED" }, { status: 409 });
   }
   const selectedMedia = Array.isArray(content.media_urls)
     ? content.media_urls.filter((value): value is string => typeof value === "string")

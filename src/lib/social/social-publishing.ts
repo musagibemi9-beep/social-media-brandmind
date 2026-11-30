@@ -1,5 +1,7 @@
 import "server-only";
 
+import { AsyncLocalStorage } from "node:async_hooks";
+import { clampStepTimeoutMs } from "@/lib/publishing/execution-budget";
 import { getValidSocialAccessToken, markSocialAccountError } from "./social-token-lifecycle";
 import { getBlueskyOAuthClient } from "./bluesky-oauth";
 import { inspectBlueskyText } from "./bluesky-text";
@@ -51,6 +53,15 @@ const LINKEDIN_HEADERS = {
 };
 const META_VERSION = process.env.META_GRAPH_API_VERSION || "v24.0";
 
+const publishDeadlineStorage = new AsyncLocalStorage<number>();
+
+function boundedTimeoutSignal(desiredMs: number): AbortSignal {
+  const deadlineMs = publishDeadlineStorage.getStore();
+  if (!deadlineMs) return AbortSignal.timeout(desiredMs);
+  const bounded = clampStepTimeoutMs(desiredMs, deadlineMs, 1_500);
+  return AbortSignal.timeout(bounded > 0 ? bounded : 1_500);
+}
+
 function validateBlueskyText(text: string) {
   const result = inspectBlueskyText(text);
   if (!result.valid) {
@@ -75,7 +86,7 @@ function providerErrorMessage(provider: string, action: string, status: number, 
 async function uploadLinkedInImage(token: string, owner: string, mediaUrl: string) {
   let sourceResponse: Response;
   try {
-    sourceResponse = await fetch(mediaUrl, { cache: "no-store", signal: AbortSignal.timeout(12000) });
+    sourceResponse = await fetch(mediaUrl, { cache: "no-store", signal: boundedTimeoutSignal(12000) });
   } catch (fetchError) {
     throw new SocialPublishError(
       `Unable to fetch media for LinkedIn before upload: ${fetchError instanceof Error ? fetchError.message : "timeout"}.`,
@@ -125,7 +136,7 @@ async function uploadLinkedInImage(token: string, owner: string, mediaUrl: strin
       },
       body: JSON.stringify({ initializeUploadRequest: { owner } }),
       cache: "no-store",
-      signal: AbortSignal.timeout(15000),
+      signal: boundedTimeoutSignal(15000),
     },
   );
 
@@ -149,7 +160,7 @@ async function uploadLinkedInImage(token: string, owner: string, mediaUrl: strin
     headers: { "Content-Type": sourceType === "image/jpg" ? "image/jpeg" : sourceType },
     body: imageBytes,
     cache: "no-store",
-    signal: AbortSignal.timeout(20000),
+    signal: boundedTimeoutSignal(20000),
   });
 
   if (!uploadResponse.ok) {
@@ -163,7 +174,7 @@ async function createThreadsContainer(token: string, params: URLSearchParams, ac
   const response = await fetch("https://graph.threads.com/me/threads", {
     method: "POST",
     headers: { Authorization: "Bearer " + token, "Content-Type": "application/x-www-form-urlencoded" },
-    body: params, cache: "no-store", signal: AbortSignal.timeout(15000),
+    body: params, cache: "no-store", signal: boundedTimeoutSignal(15000),
   });
   const result = await response.json().catch(() => ({})) as Record<string, unknown>;
   if (!response.ok || (typeof result.id !== "string" && typeof result.id !== "number")) {
@@ -177,7 +188,7 @@ async function waitForThreadsContainer(token: string, creationId: string, phase:
     const url = new URL("https://graph.threads.com/" + encodeURIComponent(creationId));
     url.searchParams.set("fields", "status,error_message");
     const response = await fetch(url, {
-      headers: { Authorization: "Bearer " + token }, cache: "no-store", signal: AbortSignal.timeout(10000),
+      headers: { Authorization: "Bearer " + token }, cache: "no-store", signal: boundedTimeoutSignal(10000),
     });
     const result = await response.json().catch(() => ({})) as Record<string, unknown>;
     if (!response.ok) {
@@ -210,7 +221,7 @@ async function publishThreadsContainer(token: string, creationId: string) {
   const response = await fetch("https://graph.threads.com/me/threads_publish", {
     method: "POST",
     headers: { Authorization: "Bearer " + token, "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ creation_id: creationId }), cache: "no-store", signal: AbortSignal.timeout(15000),
+    body: new URLSearchParams({ creation_id: creationId }), cache: "no-store", signal: boundedTimeoutSignal(15000),
   });
   const result = await response.json().catch(() => ({})) as Record<string, unknown>;
   if (!response.ok || (typeof result.id !== "string" && typeof result.id !== "number")) {
@@ -252,7 +263,7 @@ async function publishPinterest(token: string, account: SocialAccount, content: 
     method: "POST",
     headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
     body: JSON.stringify(payload), cache: "no-store",
-    signal: AbortSignal.timeout(20000),
+    signal: boundedTimeoutSignal(20000),
   });
   const result = await response.json().catch(() => ({})) as Record<string, unknown>;
   if (!response.ok || !isPinterestBoardId(result.id)) {
@@ -269,7 +280,7 @@ async function publishPinterest(token: string, account: SocialAccount, content: 
 async function pilotVideoBytes(url:string){
  const origin=process.env.NEXT_PUBLIC_SUPABASE_URL??process.env.SUPABASE_URL;
  if(!isMp4Video(url)||!isTrustedMediaStorageUrl(url,origin))throw new SocialPublishError("Use a saved MP4 video from BrandMind Media Library.",400,{code:"VIDEO_STORAGE_REQUIRED"});
- const response=await fetch(url,{cache:"no-store",redirect:"manual",signal:AbortSignal.timeout(25000)});
+ const response=await fetch(url,{cache:"no-store",redirect:"manual",signal:boundedTimeoutSignal(25000)});
  if(!response.ok)throw new SocialPublishError("Saved video is unavailable.",400,{code:"VIDEO_NOT_READABLE"});
  const size=Number(response.headers.get("content-length"));
  if(!Number.isSafeInteger(size)||size<=0||size>PILOT_VIDEO_MAX)throw new SocialPublishError("Video must have a known size below 64 MB.",400,{code:"VIDEO_TOO_LARGE"});
@@ -284,7 +295,7 @@ async function facebookVideo(token:string,account:SocialAccount,content:Content,
  const origin=process.env.NEXT_PUBLIC_SUPABASE_URL??process.env.SUPABASE_URL;
  if(!isTrustedMediaStorageUrl(url,origin))throw new SocialPublishError("Save the MP4 in BrandMind first.",400,{code:"FACEBOOK_VIDEO_STORAGE"});
  const response=await fetch(`https://graph-video.facebook.com/${META_VERSION}/${encodeURIComponent(account.provider_account_id)}/videos`,{
-  method:"POST",body:facebookVideoParams(token,url,content.caption,content.title||"Video"),cache:"no-store",signal:AbortSignal.timeout(30000),
+  method:"POST",body:facebookVideoParams(token,url,content.caption,content.title||"Video"),cache:"no-store",signal:boundedTimeoutSignal(30000),
  });
  const data=await response.json().catch(()=>({})) as {id?:unknown};
  if(!response.ok||typeof data.id!=="string")throw new SocialPublishError(providerErrorMessage("Facebook","Page video",response.status,data),response.status,data);
@@ -297,7 +308,7 @@ async function linkedInVideo(token:string,account:SocialAccount,content:Content,
  const headers={Authorization:"Bearer "+token,"Content-Type":"application/json",...LINKEDIN_HEADERS};
  const init=await fetch("https://api.linkedin.com/rest/videos?action=initializeUpload",{method:"POST",headers,
   body:JSON.stringify({initializeUploadRequest:{owner:author,fileSizeBytes:bytes.byteLength,uploadCaptions:false,uploadThumbnail:false}}),
-  cache:"no-store",signal:AbortSignal.timeout(15000)});
+  cache:"no-store",signal:boundedTimeoutSignal(15000)});
  const result=await init.json().catch(()=>({})) as {value?:{video?:string;uploadToken?:string;uploadInstructions?:Array<{uploadUrl?:string;firstByte?:number;lastByte?:number}>}};
  const val=result.value;
  if(!init.ok||!val?.video?.startsWith("urn:li:video:")||!val.uploadInstructions?.length)throw new SocialPublishError("LinkedIn rejected video initialization.",init.status,{code:"LINKEDIN_VIDEO_INIT"});
@@ -310,18 +321,18 @@ async function linkedInVideo(token:string,account:SocialAccount,content:Content,
   if(target.protocol!=="https:"||target.hostname!=="www.linkedin.com"||target.username||target.password)
     throw new SocialPublishError("LinkedIn returned an untrusted video host.",502,{code:"LINKEDIN_VIDEO_HOST"});
   const response=await fetch(target.toString(),{method:"PUT",body:bytes.subarray(a,b+1),
-    headers:{"Content-Type":"application/octet-stream"},redirect:"manual",cache:"no-store",signal:AbortSignal.timeout(35000)});
+    headers:{"Content-Type":"application/octet-stream"},redirect:"manual",cache:"no-store",signal:boundedTimeoutSignal(35000)});
   const etag=response.headers.get("etag");
   if(!response.ok||!etag)throw new SocialPublishError("LinkedIn video part not confirmed.",response.status,{code:"LINKEDIN_VIDEO_PART"});
   parts.push(etag.replace(/^"|"$/g,""));offset=b+1;
  }
  if(offset!==bytes.byteLength)throw new SocialPublishError("LinkedIn video is incomplete.",409,{code:"LINKEDIN_VIDEO_INCOMPLETE"});
  const finalize=await fetch("https://api.linkedin.com/rest/videos?action=finalizeUpload",{method:"POST",headers,
-  body:JSON.stringify({finalizeUploadRequest:{video:val.video,uploadToken:val.uploadToken??"",uploadedPartIds:parts}}),cache:"no-store",signal:AbortSignal.timeout(15000)});
+  body:JSON.stringify({finalizeUploadRequest:{video:val.video,uploadToken:val.uploadToken??"",uploadedPartIds:parts}}),cache:"no-store",signal:boundedTimeoutSignal(15000)});
  if(!finalize.ok)throw new SocialPublishError("LinkedIn video finalize failed.",finalize.status,{code:"LINKEDIN_VIDEO_FINALIZE"});
  for(let i=0;i<10;i++){
   const check=await fetch("https://api.linkedin.com/rest/videos/"+encodeURIComponent(val.video),{
-   headers:{Authorization:"Bearer "+token,...LINKEDIN_HEADERS},cache:"no-store",signal:AbortSignal.timeout(10000)});
+   headers:{Authorization:"Bearer "+token,...LINKEDIN_HEADERS},cache:"no-store",signal:boundedTimeoutSignal(10000)});
   const state=await check.json().catch(()=>({})) as {status?:string};
   if(!check.ok)throw new SocialPublishError("LinkedIn processing status unavailable.",check.status,{code:"LINKEDIN_VIDEO_STATUS"});
   if(state.status==="AVAILABLE")break;
@@ -331,7 +342,7 @@ async function linkedInVideo(token:string,account:SocialAccount,content:Content,
  }
  const sent=await fetch("https://api.linkedin.com/rest/posts",{method:"POST",headers,
   body:JSON.stringify(linkedInVideoPost(author,content.caption,val.video,content.title||"Video")),
-  cache:"no-store",signal:AbortSignal.timeout(15000)});
+  cache:"no-store",signal:boundedTimeoutSignal(15000)});
  const id=sent.headers.get("x-restli-id");
  if(!sent.ok||!id)throw new SocialPublishError("LinkedIn did not confirm video publication.",sent.status,{code:"LINKEDIN_VIDEO_UNCONFIRMED"});
  return{providerPostId:id,response:{postId:id,videoUrn:val.video}};
@@ -416,7 +427,7 @@ async function publishLinkedIn(
     },
     body: JSON.stringify(body),
     cache: "no-store",
-    signal: AbortSignal.timeout(15000),
+    signal: boundedTimeoutSignal(15000),
   });
 
   const data = await response.json().catch(() => ({}));
@@ -428,7 +439,7 @@ async function publishLinkedIn(
 async function uploadXImage(token: string, mediaUrl: string) {
   let source: Response;
   try {
-    source = await fetch(mediaUrl, { cache: "no-store", signal: AbortSignal.timeout(12000) });
+    source = await fetch(mediaUrl, { cache: "no-store", signal: boundedTimeoutSignal(12000) });
   } catch (fetchError) {
     throw new SocialPublishError(
       `Unable to fetch media for X before upload: ${fetchError instanceof Error ? fetchError.message : "timeout"}.`,
@@ -472,7 +483,7 @@ async function uploadXImage(token: string, mediaUrl: string) {
     },
     body: form,
     cache: "no-store",
-    signal: AbortSignal.timeout(20000),
+    signal: boundedTimeoutSignal(20000),
   });
 
   const data = await response.json().catch(() => ({}));
@@ -510,7 +521,7 @@ async function publishX(token: string, content: Content) {
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: JSON.stringify(body),
     cache: "no-store",
-    signal: AbortSignal.timeout(15000),
+    signal: boundedTimeoutSignal(15000),
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok || typeof data?.data?.id !== "string") throw new SocialPublishError(`X publish failed (${response.status}).`, response.status, data);
@@ -525,7 +536,7 @@ async function publishBluesky(account: SocialAccount, content: Content, media: s
   for (const mediaUrl of media.slice(0, 4)) {
     let source: Response;
     try {
-      source = await fetch(mediaUrl, { cache: "no-store", signal: AbortSignal.timeout(12000) });
+      source = await fetch(mediaUrl, { cache: "no-store", signal: boundedTimeoutSignal(12000) });
     } catch (fetchError) {
       throw new SocialPublishError(
         `Unable to fetch media for Bluesky before upload: ${fetchError instanceof Error ? fetchError.message : "timeout"}.`,
@@ -593,7 +604,7 @@ async function publishBluesky(account: SocialAccount, content: Content, media: s
 async function fetchTikTokVideo(mediaUrl: string) {
   const origin=process.env.NEXT_PUBLIC_SUPABASE_URL??process.env.SUPABASE_URL;
   if(!isTrustedMediaStorageUrl(mediaUrl,origin))throw new SocialPublishError("TikTok videos must be saved in BrandMind Media Library.",400,{code:"TIKTOK_VIDEO_STORAGE"});
-  const response = await fetch(mediaUrl, { cache: "no-store",redirect:"manual",signal:AbortSignal.timeout(30000) });
+  const response = await fetch(mediaUrl, { cache: "no-store",redirect:"manual",signal:boundedTimeoutSignal(30000) });
   const expected=Number(response.headers.get("content-length"));
   if(!Number.isSafeInteger(expected)||expected<=0||expected>PILOT_VIDEO_MAX)throw new SocialPublishError("TikTok pilot accepts at most 64 MB per video.",400,{code:"TIKTOK_VIDEO_LIMIT"});
   if (!response.ok) throw new SocialPublishError(`Unable to fetch video for TikTok (${response.status}).`, response.status, null);
@@ -626,7 +637,7 @@ async function publishYouTubeShort(token: string, account: SocialAccount, conten
   // Refuse ambiguous Brand Account selections or revoked channel access.
   const channelResponse = await fetch("https://www.googleapis.com/youtube/v3/channels?part=id&mine=true", {
     headers: { Authorization: "Bearer " + token },
-    cache: "no-store", signal: AbortSignal.timeout(10000),
+    cache: "no-store", signal: boundedTimeoutSignal(10000),
   });
   const channelData = await channelResponse.json().catch(() => ({})) as {
     items?: Array<{ id?: string }>;
@@ -649,7 +660,7 @@ async function publishYouTubeShort(token: string, account: SocialAccount, conten
   // Stream directly from trusted first-party storage, rather than buffering a
   // large video in serverless memory. Redirects are never followed.
   const source = await fetch(url, {
-    cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(45000),
+    cache: "no-store", redirect: "manual", signal: boundedTimeoutSignal(45000),
   });
   if (source.status !== 200 || !source.body) {
     await source.body?.cancel().catch(() => undefined);
@@ -689,7 +700,7 @@ async function publishYouTubeShort(token: string, account: SocialAccount, conten
     },
     body: JSON.stringify(metadata),
     cache: "no-store",
-    signal: AbortSignal.timeout(12000),
+    signal: boundedTimeoutSignal(12000),
   });
   if (!init.ok) {
     await source.body.cancel().catch(() => undefined);
@@ -722,7 +733,7 @@ async function publishYouTubeShort(token: string, account: SocialAccount, conten
     duplex: "half",
     redirect: "manual",
     cache: "no-store",
-    signal: AbortSignal.timeout(45000),
+    signal: boundedTimeoutSignal(45000),
   } as RequestInit & { duplex: "half" });
   if (upload.status === 308) {
     throw new SocialPublishError("YouTube upload did not finish. Verify the channel before retrying.", 409, {
@@ -917,7 +928,7 @@ async function publishFacebook(
         access_token: token,
       }),
       cache: "no-store",
-      signal: AbortSignal.timeout(15000),
+      signal: boundedTimeoutSignal(15000),
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || typeof data.id !== "string") {
@@ -931,7 +942,7 @@ async function publishFacebook(
       method: "POST",
       body: buildFacebookSinglePhotoParams(token, media[0], content.caption),
       cache: "no-store",
-      signal: AbortSignal.timeout(20000),
+      signal: boundedTimeoutSignal(20000),
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || typeof data.id !== "string") {
@@ -950,7 +961,7 @@ async function publishFacebook(
         access_token: token,
       }),
       cache: "no-store",
-      signal: AbortSignal.timeout(15000),
+      signal: boundedTimeoutSignal(15000),
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || typeof data.id !== "string") {
@@ -965,7 +976,7 @@ async function publishFacebook(
     method: "POST",
     body: params,
     cache: "no-store",
-    signal: AbortSignal.timeout(15000),
+    signal: boundedTimeoutSignal(15000),
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok || typeof data.id !== "string") {
@@ -991,7 +1002,7 @@ async function createInstagramImageContainer(
         imageUrl, caption, token, isCarouselItem,
       }),
       cache: "no-store",
-      signal: AbortSignal.timeout(15000),
+      signal: boundedTimeoutSignal(15000),
     },
   );
   const data = await response.json().catch(() => ({}));
@@ -1016,7 +1027,7 @@ async function waitForInstagramContainer(
   for (let attempt = 0; attempt < 15; attempt += 1) {
     const response = await fetch(
       `${endpoint}?fields=status_code,status&access_token=${encodeURIComponent(token)}`,
-      { cache: "no-store", signal: AbortSignal.timeout(10000) },
+      { cache: "no-store", signal: boundedTimeoutSignal(10000) },
     );
     const data = await response.json().catch(() => ({}));
 
@@ -1077,7 +1088,7 @@ async function publishInstagram(
     }
     const response = await fetch(`${graphBase}/${encodeURIComponent(accountId)}/media`,{
       method:"POST",body:buildInstagramReelParams(token,media[0],content.caption),
-      cache:"no-store",signal:AbortSignal.timeout(20000)
+      cache:"no-store",signal:boundedTimeoutSignal(20000)
     });
     const data=await response.json().catch(()=>({})) as {id?:unknown};
     if(!response.ok || typeof data.id!=="string" || !data.id){
@@ -1118,7 +1129,7 @@ async function publishInstagram(
           access_token: token,
         }),
         cache: "no-store",
-        signal: AbortSignal.timeout(15000),
+        signal: boundedTimeoutSignal(15000),
       },
     );
     const carousel = await carouselResponse.json().catch(() => ({}));
@@ -1143,7 +1154,7 @@ async function publishInstagram(
         access_token: token,
       }),
       cache: "no-store",
-      signal: AbortSignal.timeout(15000),
+      signal: boundedTimeoutSignal(15000),
     },
   );
   const published = await publishResponse.json().catch(() => ({}));
@@ -1161,75 +1172,95 @@ async function publishInstagram(
 export async function publishToSocialAccount(
   account: SocialAccount,
   content: Content,
+  options?: { deadlineMs?: number },
 ) {
-  // Last-line guard for cron jobs, retry flows, and content edited after
-  // scheduling. Invalid content must never disconnect the social account.
-  const check = validatePublishingPreflight({
-    platform: account.platform,
-    caption: content.caption,
-    mediaUrls: Array.isArray(content.media_urls) ? content.media_urls : [],
-  });
-  if (!check.valid) throw new SocialPublishError(check.message, 400, { code: check.code });
-
-  // Before any provider token refresh or upload, inspect bounded first-party
-  // storage bytes. A confirmed broken/unusable file is a deterministic 400.
-  // External URLs remain explicitly unverified (not falsely certified).
-  const readiness = await inspectMediaForPlatform({
-    platform: account.platform,
-    mediaUrls: Array.isArray(content.media_urls) ? content.media_urls.filter(Boolean) : [],
-  });
-  const blockedMedia = readiness.items.find((item) => item.status === "blocked");
-  if (blockedMedia) {
+  const deadlineMs = options?.deadlineMs;
+  if (deadlineMs && clampStepTimeoutMs(4_000, deadlineMs, 4_000) === 0) {
     throw new SocialPublishError(
-      "Media readiness check failed: " + blockedMedia.message,
-      400, { code: blockedMedia.code },
+      "Insufficient execution time remained before dispatching this destination.",
+      504,
+      { code: "EXECUTION_DEADLINE_EXCEEDED", preSubmit: true },
     );
   }
 
-  if (account.platform === "bluesky") {
-    // Content errors (including Bluesky's 300-character limit), media errors,
-    // and temporary provider failures affect the publishing target, NOT the
-    // account's OAuth connection. Never disconnect an account for a bad post.
-    return await publishBluesky(account, content, Array.isArray(content.media_urls) ? content.media_urls.filter(Boolean) : []);
-  }
+  return await publishDeadlineStorage.run(deadlineMs ?? 0, async () => {
+    // Last-line guard for cron jobs, retry flows, and content edited after
+    // scheduling. Invalid content must never disconnect the social account.
+    const check = validatePublishingPreflight({
+      platform: account.platform,
+      caption: content.caption,
+      mediaUrls: Array.isArray(content.media_urls) ? content.media_urls : [],
+    });
+    if (!check.valid) throw new SocialPublishError(check.message, 400, { code: check.code });
 
-  let token: string;
-  try {
-    token = await getValidSocialAccessToken(account);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Social authorization failed.";
-    await markSocialAccountError(account.id, message, "expired");
-    throw error;
-  }
+    // Before any provider token refresh or upload, inspect bounded first-party
+    // storage bytes. A confirmed broken/unusable file is a deterministic 400.
+    // External URLs remain explicitly unverified (not falsely certified).
+    const readiness = await inspectMediaForPlatform({
+      platform: account.platform,
+      mediaUrls: Array.isArray(content.media_urls) ? content.media_urls.filter(Boolean) : [],
+    });
+    const blockedMedia = readiness.items.find((item) => item.status === "blocked");
+    if (blockedMedia) {
+      throw new SocialPublishError(
+        "Media readiness check failed: " + blockedMedia.message,
+        400, { code: blockedMedia.code },
+      );
+    }
 
-  const media = Array.isArray(content.media_urls) ? content.media_urls.filter(Boolean) : [];
+    if (deadlineMs && clampStepTimeoutMs(4_000, deadlineMs, 4_000) === 0) {
+      throw new SocialPublishError(
+        "Execution deadline reached before starting provider authentication.",
+        504,
+        { code: "EXECUTION_DEADLINE_EXCEEDED", preSubmit: true },
+      );
+    }
 
-  try {
-    if (account.platform === "x") return await publishX(token, content);
-    if (account.platform === "linkedin") {
-      return await publishLinkedIn(token, account, content, media);
+    if (account.platform === "bluesky") {
+      // Content errors (including Bluesky's 300-character limit), media errors,
+      // and temporary provider failures affect the publishing target, NOT the
+      // account's OAuth connection. Never disconnect an account for a bad post.
+      return await publishBluesky(account, content, Array.isArray(content.media_urls) ? content.media_urls.filter(Boolean) : []);
     }
-    if (account.platform === "facebook") {
-      return await publishFacebook(token, account, content, media);
+
+    let token: string;
+    try {
+      token = await getValidSocialAccessToken(account);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Social authorization failed.";
+      await markSocialAccountError(account.id, message, "expired");
+      throw error;
     }
-    if (account.platform === "instagram") {
-      return await publishInstagram(token, account, content, media);
+
+    const media = Array.isArray(content.media_urls) ? content.media_urls.filter(Boolean) : [];
+
+    try {
+      if (account.platform === "x") return await publishX(token, content);
+      if (account.platform === "linkedin") {
+        return await publishLinkedIn(token, account, content, media);
+      }
+      if (account.platform === "facebook") {
+        return await publishFacebook(token, account, content, media);
+      }
+      if (account.platform === "instagram") {
+        return await publishInstagram(token, account, content, media);
+      }
+      if (account.platform === "pinterest") return await publishPinterest(token, account, content, media);
+      if (account.platform === "youtube") return await publishYouTubeShort(token, account, content);
+      if (account.platform === "tiktok") return await publishTikTok(token, content);
+      if (account.platform === "threads") return await publishThreads(token, content, media);
+      throw new Error(`Publishing is not implemented for ${account.platform}.`);
+    } catch (error) {
+      // Only mark the social account expired when the provider explicitly reports
+      // revoked OAuth tokens or missing channel/Page permissions. Never mark an
+      // account disconnected on content, media, rate-limit, or billing errors.
+      if (
+        error instanceof SocialPublishError &&
+        isProviderAuthorizationRevokedError(account.platform, error.status, error.providerResponse, error.message)
+      ) {
+        await markSocialAccountError(account.id, error.message.slice(0, 500), "expired").catch(() => undefined);
+      }
+      throw error;
     }
-    if (account.platform === "pinterest") return await publishPinterest(token, account, content, media);
-    if (account.platform === "youtube") return await publishYouTubeShort(token, account, content);
-    if (account.platform === "tiktok") return await publishTikTok(token, content);
-    if (account.platform === "threads") return await publishThreads(token, content, media);
-    throw new Error(`Publishing is not implemented for ${account.platform}.`);
-  } catch (error) {
-    // Only mark the social account expired when the provider explicitly reports
-    // revoked OAuth tokens or missing channel/Page permissions. Never mark an
-    // account disconnected on content, media, rate-limit, or billing errors.
-    if (
-      error instanceof SocialPublishError &&
-      isProviderAuthorizationRevokedError(account.platform, error.status, error.providerResponse, error.message)
-    ) {
-      await markSocialAccountError(account.id, error.message.slice(0, 500), "expired").catch(() => undefined);
-    }
-    throw error;
-  }
+  });
 }

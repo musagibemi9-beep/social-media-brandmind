@@ -4,7 +4,7 @@ import {createAdminClient} from "@/lib/supabase/admin";
 import {sniffMediaSignature} from "@/lib/media/media-readiness";
 import {readImageDimensions} from "@/lib/media/image-dimensions";
 import {saveOrReuseBrandMediaAsset} from "@/lib/media/asset-registry";
-import {checkWorkspaceStorageAllowance} from "@/lib/billing/workspace-usage";
+import {checkWorkspaceStorageAllowance,StorageQuotaError} from "@/lib/billing/workspace-usage";
 
 export const runtime="nodejs";
 export const maxDuration=60;
@@ -72,6 +72,7 @@ export async function POST(request:Request){
    if(bucket.file_size_limit&&file.size>Number(bucket.file_size_limit))return fail("The file exceeds the storage limit.");
    const name=(typeof input.name==="string"?input.name:"media").slice(0,180).replace(/[^a-zA-Z0-9._-]/g,"-")||"media";
    const bytes=new Uint8Array(await file.arrayBuffer());
+   if(bytes.byteLength!==file.size||bytes.byteLength>LIMIT)return fail("The uploaded file size is invalid.");
    let saved;
    try{
     saved=await saveOrReuseBrandMediaAsset({
@@ -84,8 +85,11 @@ export async function POST(request:Request){
      width:dimensions?.width??null,
      height:dimensions?.height??null,
      source:"content-media-large",
+     workspaceId:brand.workspace_id,
+     stagedBytesToExclude:file.size,
     });
-   }catch{
+   }catch(err){
+    if(err instanceof StorageQuotaError)return fail(err.message,err.status);
     return fail("Unable to save the validated media. Check storage capacity.",503);
    }
    return NextResponse.json({url:saved.url,path:saved.path,name,type,size:file.size,width:saved.width,height:saved.height,deduplicated:saved.deduplicated,assetId:saved.assetId});

@@ -1109,14 +1109,23 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
     const baseName = safeName.replace(/\.[^.]+$/, "");
     const resolvedName = baseName + extension;
 
-    const bucket = "brandmind-media";
-    const { error: bucketError } = await admin.storage.createBucket(bucket, { public: true, fileSizeLimit: "8MB" });
-    if (bucketError && !/already exists|duplicate/i.test(bucketError.message)) {
-      throw new Error("Unable to initialize media storage: " + bucketError.message);
+    const { data: brandRow } = await admin
+      .from("brands")
+      .select("workspace_id,status")
+      .eq("id", brandId)
+      .maybeSingle();
+    if (!brandRow || brandRow.status === "archived") {
+      throw new Error("Brand is archived or unavailable.");
     }
-    const { error: bucketUpdateError } = await admin.storage.updateBucket(bucket, { public: true, fileSizeLimit: "8MB" });
-    if (bucketUpdateError && !/not found/i.test(bucketUpdateError.message)) {
-      throw new Error("Unable to configure media storage: " + bucketUpdateError.message);
+
+    const bucket = "brandmind-media";
+    const { data: buckets, error: listBucketsError } = await admin.storage.listBuckets();
+    if (listBucketsError) throw new Error("Unable to check media storage: " + listBucketsError.message);
+    if (!buckets?.some((entry) => entry.name === bucket)) {
+      const { error: bucketError } = await admin.storage.createBucket(bucket, { public: true, fileSizeLimit: "25MB" });
+      if (bucketError && !/already exists|duplicate/i.test(bucketError.message)) {
+        throw new Error("Unable to initialize media storage: " + bucketError.message);
+      }
     }
 
     const saved = await saveOrReuseBrandMediaAsset({
@@ -1127,6 +1136,7 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
       mimeType,
       bytes: new Uint8Array(bytes),
       source: "mcp",
+      workspaceId: brandRow.workspace_id,
     });
     return {
       media: {

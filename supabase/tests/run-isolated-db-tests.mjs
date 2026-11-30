@@ -425,6 +425,9 @@ async function run() {
   console.log("[db-test] PASS: all newly introduced RPC signatures removed after rollback.");
 
   const reapplyTargets = migrationFiles.filter((f) => f.startsWith("202611291") || f.startsWith("202611301"));
+  if (!reapplyTargets.includes("20261130101324_fk_indexes_asset_sha256_and_cleanup_hygiene.sql")) {
+    throw new Error("Expected reconciled migration 20261130101324_fk_indexes_asset_sha256_and_cleanup_hygiene.sql in supabase/migrations.");
+  }
   for (const file of reapplyTargets) {
     const raw = readFileSync(join(migrationsDir, file), "utf8");
     await db.exec(sanitizeMigrationSql(file, raw));

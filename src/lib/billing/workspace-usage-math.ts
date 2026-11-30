@@ -161,6 +161,7 @@ export function evaluateWorkspaceStorageAllowance(input: {
   usedBytes: number | null;
   usedAvailable: boolean;
   incomingBytes: number;
+  excludeBytes?: number;
 }): { ok: true } | { ok: false; status: 413 | 503; reason: "limit_reached" | "accounting_unavailable"; message: string } {
   if (!input.limitAvailable) {
     return {
@@ -189,8 +190,10 @@ export function evaluateWorkspaceStorageAllowance(input: {
       message: "Invalid upload byte count.",
     };
   }
+  const exclude = Number.isFinite(input.excludeBytes) && (input.excludeBytes ?? 0) > 0 ? (input.excludeBytes ?? 0) : 0;
+  const effectiveUsedBytes = Math.max(0, input.usedBytes - exclude);
   const maxBytes = input.limitMb * 1024 * 1024;
-  if (input.usedBytes + input.incomingBytes > maxBytes) {
+  if (effectiveUsedBytes + input.incomingBytes > maxBytes) {
     return {
       ok: false,
       status: 413,

@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { sniffMediaSignature } from "@/lib/media/media-readiness";
 import { readImageDimensions } from "@/lib/media/image-dimensions";
 import { saveOrReuseBrandMediaAsset } from "@/lib/media/asset-registry";
-import { checkWorkspaceStorageAllowance } from "@/lib/billing/workspace-usage";
+import { StorageQuotaError } from "@/lib/billing/workspace-usage";
 
 const MAX_BYTES = 512 * 1024 * 1024;
 const ALLOWED = new Set(["image/jpeg", "image/png", "image/webp", "video/mp4", "video/quicktime", "video/webm"]);
@@ -74,21 +74,17 @@ export async function POST(request: Request) {
     const { data: brand } = await supabase.from("brands").select("id, workspace_id, status").eq("id", brandId).maybeSingle();
     if (!brand || brand.status === "archived") return NextResponse.json({ error: "Brand not found." }, { status: 404 });
 
-    const storageAllowed = await checkWorkspaceStorageAllowance(brand.workspace_id, file.size);
-    if (!storageAllowed.ok) {
-      return NextResponse.json(
-        {
-          error: storageAllowed.message,
-          code: storageAllowed.reason === "limit_reached" ? "STORAGE_LIMIT_REACHED" : "STORAGE_ACCOUNTING_UNAVAILABLE",
-        },
-        { status: storageAllowed.status },
-      );
-    }
-
     const admin = createAdminClient();
     await ensureMediaBucket(admin);
 
     const bytes = new Uint8Array(await file.arrayBuffer());
+    if (bytes.byteLength < 12 || bytes.byteLength > MAX_BYTES || bytes.byteLength !== file.size) {
+      return NextResponse.json(
+        { error: "Uploaded file size did not match the declared file length.", code: "MEDIA_SIZE_MISMATCH" },
+        { status: 400 },
+      );
+    }
+
     const saved = await saveOrReuseBrandMediaAsset({
       admin,
       brandId,
@@ -99,16 +95,20 @@ export async function POST(request: Request) {
       width: dimensions?.width ?? null,
       height: dimensions?.height ?? null,
       source: "content-media",
+      workspaceId: brand.workspace_id,
     });
     return NextResponse.json({
       url: saved.url, path: saved.path, name: file.name,
-      type: file.type, size: file.size,
+      type: file.type, size: bytes.byteLength,
       width: saved.width, height: saved.height,
       deduplicated: saved.deduplicated,
       assetId: saved.assetId,
       inspection: dimensions ? "dimensions_read" : "signature_only",
     });
   } catch (error) {
+    if (error instanceof StorageQuotaError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
     return NextResponse.json({ error: error instanceof Error ? error.message : "Upload failed." }, { status: 500 });
   }
 }
