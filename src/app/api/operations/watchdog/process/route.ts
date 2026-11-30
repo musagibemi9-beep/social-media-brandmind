@@ -264,9 +264,15 @@ async function processWatchdog(request: Request) {
       }
     }
 
-    // Opportunistically prune OAuth state tokens expired > 24h ago so transient state tables stay small.
-    const expiredCutoff = new Date(nowMs - 24 * 60 * 60 * 1000).toISOString();
-    await admin.from("social_oauth_states").delete().lt("expires_at", expiredCutoff).then(undefined, () => undefined);
+    // Opportunistically prune OAuth states & candidates expired > 24h ago and fail stuck discovery runs > 30m.
+    const cleanupResult = await admin.rpc("arstar_cleanup_stale_auth_and_discovery");
+    if (cleanupResult.error) {
+      const expiredCutoff = new Date(nowMs - 24 * 60 * 60 * 1000).toISOString();
+      await Promise.allSettled([
+        admin.from("social_oauth_states").delete().lt("expires_at", expiredCutoff),
+        admin.from("social_connection_candidates").delete().lt("expires_at", expiredCutoff).is("selected_at", null),
+      ]);
+    }
 
     const unhealthy = workerHealth.filter((worker) => !worker.ok);
     await resolveOperationalEvent("worker:production-watchdog");

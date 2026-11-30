@@ -29,8 +29,8 @@ export default async function SignupPage({ searchParams }: SignupPageProps) {
         {params.error && <div role="alert" className="mb-5 rounded-md border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{params.error}</div>}
         <form action={signup} className="space-y-4">
           <div><label htmlFor="email" className="mb-1.5 block text-sm font-medium">Email</label><input id="email" name="email" type="email" required autoComplete="email" placeholder="you@example.com" className={fieldClass}/></div>
-          <div><label htmlFor="password" className="mb-1.5 block text-sm font-medium">Password</label><input id="password" name="password" type="password" required minLength={6} autoComplete="new-password" placeholder="At least 6 characters" className={fieldClass}/></div>
-          <div><label htmlFor="confirmation" className="mb-1.5 block text-sm font-medium">Confirm password</label><input id="confirmation" name="confirmation" type="password" required minLength={6} autoComplete="new-password" placeholder="Enter your password again" className={fieldClass}/></div>
+          <div><label htmlFor="password" className="mb-1.5 block text-sm font-medium">Password</label><input id="password" name="password" type="password" required minLength={8} autoComplete="new-password" placeholder="At least 8 characters" className={fieldClass}/></div>
+          <div><label htmlFor="confirmation" className="mb-1.5 block text-sm font-medium">Confirm password</label><input id="confirmation" name="confirmation" type="password" required minLength={8} autoComplete="new-password" placeholder="Enter your password again" className={fieldClass}/></div>
           <button type="submit" className="w-full rounded-md bg-[#0F52BA] px-4 py-3 text-sm font-semibold text-white hover:bg-[#0A2E73] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">Start Free</button>
         </form>
         <div className="my-5 flex items-center gap-3 text-xs text-slate-500"><span className="h-px flex-1 bg-slate-200"/>or<span className="h-px flex-1 bg-slate-200"/></div>
