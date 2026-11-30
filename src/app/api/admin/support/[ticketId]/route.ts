@@ -49,10 +49,23 @@ export async function GET(
     if (ticketError) throw ticketError;
     if (!ticket) return NextResponse.json({ error: "Support ticket not found." }, { status: 404, headers });
 
+    let resolvedTicket = ticket;
+    if (!ticket.first_admin_read_at) {
+      const readAt = new Date().toISOString();
+      const { error: readErr } = await guard.admin
+        .from("brandmind_support_requests")
+        .update({ first_admin_read_at: readAt })
+        .eq("id", ticketId)
+        .is("first_admin_read_at", null);
+      if (!readErr) {
+        resolvedTicket = { ...ticket, first_admin_read_at: readAt };
+      }
+    }
+
     const emailConfig = getSupportEmailDeliveryConfig();
     return NextResponse.json(
       {
-        ticket,
+        ticket: resolvedTicket,
         messages: messages ?? [],
         events: events ?? [],
         emailDeliveryConfigured: emailConfig.configured,
@@ -155,7 +168,27 @@ export async function PATCH(
     );
   }
 
-  return NextResponse.json({ ok: true, ticket: (data as Record<string, unknown>).ticket }, { headers });
+  let updatedTicket = (data as Record<string, unknown>).ticket as Record<string, unknown> | undefined;
+  if (setAssigned) {
+    let assigneeEmail: string | null = null;
+    if (assignedTo) {
+      if (assignedTo === guard.session.userId && guard.session.email) {
+        assigneeEmail = guard.session.email;
+      } else {
+        const { data: userLookup } = await guard.admin.auth.admin.getUserById(assignedTo).catch(() => ({ data: null }));
+        assigneeEmail = userLookup?.user?.email ?? null;
+      }
+    }
+    const { data: emailPatched } = await guard.admin
+      .from("brandmind_support_requests")
+      .update({ assigned_to_email: assigneeEmail })
+      .eq("id", ticketId)
+      .select("*")
+      .maybeSingle();
+    if (emailPatched) updatedTicket = emailPatched;
+  }
+
+  return NextResponse.json({ ok: true, ticket: updatedTicket }, { headers });
 }
 
 export async function POST(

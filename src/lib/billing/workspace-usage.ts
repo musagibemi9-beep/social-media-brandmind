@@ -44,57 +44,46 @@ export type WorkspaceUsageSummary = {
   };
 };
 
-export async function getWorkspaceUsageSummary(workspaceId: string): Promise<WorkspaceUsageSummary | null> {
-  const supabase = await createClient();
-  const { data: claims } = await supabase.auth.getClaims();
-  if (!claims?.claims?.sub) return null;
-  // Subscription provider references are intentionally not readable by browser roles.
-  // Verify this user's workspace access before using a narrowly scoped server-side read.
-  const { data: member, error: membershipError } = await supabase
-    .from("workspace_members")
-    .select("workspace_id")
-    .eq("workspace_id", workspaceId)
-    .eq("user_id", claims.claims.sub)
-    .maybeSingle();
-  if (membershipError || !member) return null;
-  const billingAdmin = createAdminClient();
-
+export async function computeWorkspaceUsageSummary(
+  db: ReturnType<typeof createAdminClient>,
+  workspaceId: string,
+): Promise<WorkspaceUsageSummary | null> {
   const now = new Date();
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
   const monthEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString();
   const periodDate = monthStart.slice(0, 10);
 
   const [subRes, plansRes, extRes, customRes, brandsRes, membersRes, pubUsageRes, countersRes, storageRes] = await Promise.all([
-    billingAdmin
+    db
       .from("brandmind_workspace_subscriptions")
       .select("plan_key,account_limit,payment_status,access_grant_source,provider_subscription_id,payment_verified_at,trial_ends_at,grace_ends_at")
       .eq("workspace_id", workspaceId)
       .maybeSingle(),
-    supabase.from("arstar_plans").select("*"),
-    supabase
+    db.from("arstar_plans").select("*"),
+    db
       .from("arstar_extension_grants")
       .select("id,extension_key,units,starts_at,expires_at,revoked_at,scope_type,target_brand_id,renewal_status")
       .eq("workspace_id", workspaceId)
       .order("expires_at", { ascending: true }),
-    supabase
+    db
       .from("arstar_workspace_custom_policies")
       .select("*")
       .eq("workspace_id", workspaceId)
       .maybeSingle(),
-    supabase.from("brands").select("id,status").eq("workspace_id", workspaceId),
-    supabase.from("workspace_members").select("user_id", { count: "exact", head: true }).eq("workspace_id", workspaceId),
-    supabase
+    db.from("brands").select("id,status").eq("workspace_id", workspaceId),
+    db.from("workspace_members").select("user_id", { count: "exact", head: true }).eq("workspace_id", workspaceId),
+    db
       .from("arstar_publication_usage")
       .select("target_id", { count: "exact", head: true })
       .eq("workspace_id", workspaceId)
       .gte("published_at", monthStart)
       .lt("published_at", monthEnd),
-    supabase
+    db
       .from("arstar_usage_counters")
       .select("metric,used")
       .eq("workspace_id", workspaceId)
       .eq("period_start", periodDate),
-    supabase.rpc("arstar_workspace_storage_bytes", { p_workspace_id: workspaceId }),
+    db.rpc("arstar_workspace_storage_bytes", { p_workspace_id: workspaceId }),
   ]);
 
   const rawPlanKey = subRes.data?.plan_key ?? "free";
@@ -107,7 +96,10 @@ export async function getWorkspaceUsageSummary(workspaceId: string): Promise<Wor
   });
 
   const planList = (plansRes.data ?? []) as PlanRecord[];
-  const plansUnavailable = Boolean(plansRes.error) || Boolean(subRes.error) || Boolean(extRes.error) || Boolean(customRes.error);
+  const plansUnavailable = Boolean(plansRes.error) || Boolean(subRes.error);
+  const customUnavailable = resolved.key === "custom" && Boolean(customRes.error);
+  const extensionsUnavailable = Boolean(extRes.error);
+
   const rawPlan = planList.find((p) => p.key === resolved.key);
   const basePlan: PlanRecord = rawPlan
     ? {
@@ -124,7 +116,7 @@ export async function getWorkspaceUsageSummary(workspaceId: string): Promise<Wor
         workflow_capacity: rawPlan.workflow_capacity === undefined ? DEFAULT_FREE_PLAN.workflow_capacity : rawPlan.workflow_capacity,
       }
     : DEFAULT_FREE_PLAN;
-  const custom = resolved.key === "custom" ? customRes.data : null;
+  const custom = resolved.key === "custom" && !customUnavailable ? customRes.data : null;
   const planRecord: PlanRecord = custom
     ? {
         ...basePlan,
@@ -144,16 +136,16 @@ export async function getWorkspaceUsageSummary(workspaceId: string): Promise<Wor
       }
     : basePlan;
 
-  const activeExtensions = extRes.error ? [] : filterActiveExtensions(extRes.data as ExtensionGrantRecord[], now.getTime());
+  const activeExtensions = extensionsUnavailable ? [] : filterActiveExtensions(extRes.data as ExtensionGrantRecord[], now.getTime());
 
   const brandRows = brandsRes.data ?? [];
   const activeBrandCount = brandRows.filter((b) => b.status !== "archived").length;
   const allBrandIds = brandRows.map((b) => b.id);
-  const accountsRes = allBrandIds.length
-    ? await supabase.from("social_accounts").select("id,metadata").in("brand_id", allBrandIds)
-    : { data: [], error: null };
+  const accountsRes = allBrandIds.length && !brandsRes.error
+    ? await db.from("social_accounts").select("id,metadata").in("brand_id", allBrandIds)
+    : { data: [], error: brandsRes.error ?? null };
 
-  const activeAccountCount = accountsRes.error
+  const activeAccountCount = accountsRes.error || brandsRes.error
     ? null
     : (accountsRes.data ?? []).filter((a) => {
         const m = a.metadata && typeof a.metadata === "object" && !Array.isArray(a.metadata)
@@ -174,11 +166,11 @@ export async function getWorkspaceUsageSummary(workspaceId: string): Promise<Wor
     : null;
   const storageMbUsed = storageBytes !== null ? Math.round((storageBytes / (1024 * 1024)) * 10) / 10 : null;
 
-  // Plan-level per-brand account cap (Plus = null unlimited; Pro = 5/brand -> 15 standard across 3 brands; Free = 4/brand)
   const perBrandBase = resolved.key === "legacy"
     ? Math.max(subRes.data?.account_limit ?? 0, planRecord.account_limit ?? 0) || planRecord.account_limit
     : planRecord.account_limit;
 
+  const limitsDegraded = plansUnavailable || customUnavailable;
   const effectiveBrandLimit = computeEffectiveLimit(planRecord.brand_limit, "brands", activeExtensions);
 
   const workspacePoolBase =
@@ -186,7 +178,7 @@ export async function getWorkspaceUsageSummary(workspaceId: string): Promise<Wor
       ? null
       : perBrandBase * effectiveBrandLimit;
 
-  const limits: Record<UsageMetricKey, number | null> = plansUnavailable
+  const limits: Record<UsageMetricKey, number | null> = limitsDegraded
     ? {
         brands: null,
         accounts: null,
@@ -210,7 +202,7 @@ export async function getWorkspaceUsageSummary(workspaceId: string): Promise<Wor
 
   const usage: Record<UsageMetricKey, number | null> = {
     brands: brandsRes.error ? null : activeBrandCount,
-    accounts: brandsRes.error ? null : activeAccountCount,
+    accounts: brandsRes.error || accountsRes.error ? null : activeAccountCount,
     seats: membersRes.error ? null : membersRes.count ?? 0,
     publications: pubUsageRes.error ? null : pubUsageRes.count ?? 0,
     ai_actions: countersRes.error ? null : counterMap.get("ai_actions") ?? 0,
@@ -219,12 +211,12 @@ export async function getWorkspaceUsageSummary(workspaceId: string): Promise<Wor
     campaigns: countersRes.error ? null : counterMap.get("campaigns") ?? 0,
   };
 
-  const unavailableMetrics = (Object.keys(usage) as UsageMetricKey[]).filter((k) => usage[k] === null || plansUnavailable);
+  const unavailableMetrics = (Object.keys(usage) as UsageMetricKey[]).filter((k) => usage[k] === null || limitsDegraded);
 
   return {
     workspaceId,
     planKey: resolved.key,
-    planLabel: plansUnavailable
+    planLabel: limitsDegraded
       ? "Unavailable"
       : resolveWorkspacePlanLabel({
           planKey: rawPlanKey,
@@ -246,16 +238,43 @@ export async function getWorkspaceUsageSummary(workspaceId: string): Promise<Wor
       graceEndsAt: subRes.data?.grace_ends_at ?? null,
     }),
     isPaidActive: resolved.isPaidActive,
-    degraded: plansUnavailable || unavailableMetrics.length > 0,
+    degraded: limitsDegraded || extensionsUnavailable || unavailableMetrics.length > 0,
     unavailableMetrics,
-    featureFlags: plansUnavailable ? {} : computeEffectiveFeatureFlags(planRecord.feature_flags, activeExtensions),
+    featureFlags: limitsDegraded ? {} : computeEffectiveFeatureFlags(planRecord.feature_flags, activeExtensions),
     activeExtensions,
     usage,
     limits,
-    perBrandAccountLimit: plansUnavailable ? null : perBrandBase,
+    perBrandAccountLimit: limitsDegraded ? null : perBrandBase,
     storageBytes,
     storageThreshold: evaluateStorageThresholds(storageBytes, limits.storage_mb),
   };
+}
+
+export async function getWorkspaceUsageSummary(workspaceId: string): Promise<WorkspaceUsageSummary | null> {
+  const supabase = await createClient();
+  const { data: claims } = await supabase.auth.getClaims();
+  if (!claims?.claims?.sub) return null;
+  // Subscription provider references are intentionally not readable by browser roles.
+  // Verify this user's workspace access before using a narrowly scoped server-side read.
+  const { data: member, error: membershipError } = await supabase
+    .from("workspace_members")
+    .select("workspace_id")
+    .eq("workspace_id", workspaceId)
+    .eq("user_id", claims.claims.sub)
+    .maybeSingle();
+  if (membershipError || !member) return null;
+  const billingAdmin = createAdminClient();
+  return computeWorkspaceUsageSummary(billingAdmin, workspaceId);
+}
+
+/**
+ * Operator-only usage summary loader. Call ONLY from routes already guarded by requirePlatformAdmin().
+ */
+export async function getAdminWorkspaceUsageSummary(
+  adminDb: ReturnType<typeof createAdminClient>,
+  workspaceId: string,
+): Promise<WorkspaceUsageSummary | null> {
+  return computeWorkspaceUsageSummary(adminDb, workspaceId);
 }
 
 export async function consumeWorkspaceAiAction(

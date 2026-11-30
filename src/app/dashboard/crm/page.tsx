@@ -102,7 +102,7 @@ export default async function CrmPage({searchParams}:{searchParams:Promise<{bran
            <label className="flex items-center gap-2 text-xs text-slate-700 sm:col-span-2">
              <input type="checkbox" name="allowDuplicate" value="yes"/> Allow duplicate email or phone
            </label>
-           <div className="sm:col-span-2"><button type="submit" className="inline-flex items-center gap-1.5 rounded-md bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800"><AppIcon name="plus" size={15}/> Add lead</button></div>
+           <div className="sm:col-span-2"><button type="submit" className="inline-flex items-center gap-1.5 rounded-md bg-[#6500D4] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#5200AA]"><AppIcon name="plus" size={15}/> Add lead</button></div>
          </form>
        </details></>}
      </>}

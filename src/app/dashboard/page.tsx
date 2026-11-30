@@ -58,7 +58,7 @@ export default async function DashboardPage(){
   countOpenOperationalEvents(ids),
   activeWorkspace?supabase.from("arstar_customer_success_events").select("target_key").eq("workspace_id",activeWorkspace.id).eq("event_type","recommendation_dismissed"):Promise.resolve({data:[],error:null}),
   supabase.from("brandmind_crm_leads").select("id",{count:"exact",head:true}).in("brand_id",ids).is("outcome_type",null).not("stage","in","(won,lost)"),
-  supabase.from("arstar_user_preferences").select("cse_opt_out,dismissed_rec_keys").eq("user_id",session.user.id).maybeSingle(),
+  supabase.from("arstar_user_preferences").select("cse_opt_out,dismissed_rec_keys,role,objectives,challenges,preferred_workflows,experience_level,automation_preference,onboarding_skipped_steps").eq("user_id",session.user.id).maybeSingle(),
  ]):[empty,empty,empty,zero,zero,zero,zero,zero,zero,zero,zero,zero,empty,zero,{data:null,error:null}] as const;
  const accounts=accountsResult.data??[],activeAccounts=accounts.filter(a=>a.metadata?.brandmindArchived!==true),connected=activeAccounts.filter(a=>a.status==="connected");
  const accountsAttention=accountsResult.error?null:activeAccounts.filter(a=>{
@@ -120,12 +120,17 @@ export default async function DashboardPage(){
   });
  }
 
+ const role=userPrefsResult?.data?.role??session.user.user_metadata.arstar_profile_role;
+ const goals=Array.isArray(userPrefsResult?.data?.objectives)&&userPrefsResult.data.objectives.length?userPrefsResult.data.objectives:session.user.user_metadata.arstar_profile_goals;
+ const preferredWorkflows=Array.isArray(userPrefsResult?.data?.preferred_workflows)?userPrefsResult.data.preferred_workflows:(Array.isArray(session.user.user_metadata.arstar_preferred_workflows)?session.user.user_metadata.arstar_preferred_workflows:[]);
+ const challenges=Array.isArray(userPrefsResult?.data?.challenges)?userPrefsResult.data.challenges:(Array.isArray(session.user.user_metadata.arstar_current_challenges)?session.user.user_metadata.arstar_current_challenges:[]);
+ const skippedSteps=Array.isArray(userPrefsResult?.data?.onboarding_skipped_steps)?userPrefsResult.data.onboarding_skipped_steps:(Array.isArray(session.user.user_metadata.arstar_onboarding_skipped_steps)?session.user.user_metadata.arstar_onboarding_skipped_steps:[]);
  const cseOptOut=Boolean(userPrefsResult?.data?.cse_opt_out);
  const prefDismissed=Array.isArray(userPrefsResult?.data?.dismissed_rec_keys)?userPrefsResult.data.dismissed_rec_keys:[];
  const dismissedKeys=[...new Set([...(dismissedSuccessResult.data??[]).map(r=>String(r.target_key)),...prefDismissed])];
  const leadsWithoutOutcome=countValue(openLeadsNoOutcomeResult)??0;
  const aiPct=usageSummary&&usageSummary.usage.ai_actions!==null&&usageSummary.limits.ai_actions!==null&&usageSummary.limits.ai_actions>0?Math.round((usageSummary.usage.ai_actions/usageSummary.limits.ai_actions)*100):null;
- const successRecs=cseOptOut?[]:generateCustomerSuccessRecommendations({
+ const successRecs=generateCustomerSuccessRecommendations({
   brandCount:brands.length,
   connectedAccounts:connected.length,
   draftCount:drafts??0,
@@ -136,10 +141,15 @@ export default async function DashboardPage(){
   leadsWithoutOutcomeCount:leadsWithoutOutcome,
   aiUsagePct:aiPct,
   storageUsagePct:usageSummary?.storageThreshold.usedPct??null,
+  role:typeof role==="string"?role:null,
+  experienceLevel:typeof userPrefsResult?.data?.experience_level==="string"?userPrefsResult.data.experience_level:null,
+  goals:Array.isArray(goals)?goals.map(String):[],
+  preferredWorkflows:preferredWorkflows.map(String),
+  challenges:challenges.map(String),
+  automationPreference:typeof userPrefsResult?.data?.automation_preference==="string"?userPrefsResult.data.automation_preference:null,
+  skippedSteps:skippedSteps.map(String),
   dismissedKeys,
  });
- const role=session.user.user_metadata.arstar_profile_role;
- const goals=session.user.user_metadata.arstar_profile_goals;
  const focus=focusLabels(role,goals);
  const recommendations=goalRecommendations(goals);
  const tools=prioritizeTools([
@@ -196,7 +206,7 @@ export default async function DashboardPage(){
    </div>
   )}
  </section>
- {activeWorkspace&&successRecs.length>0&&<CustomerSuccessWidget workspaceId={activeWorkspace.id} recommendations={successRecs}/>}
+ {activeWorkspace&&(successRecs.length>0||cseOptOut)&&<CustomerSuccessWidget workspaceId={activeWorkspace.id} recommendations={successRecs} optedOutInitially={cseOptOut}/>}
  <div className="ar-flow-columns">
  <section className="ar-flow-panel"><div className="ar-flow-section-head"><div><h2>Up next</h2><small>{queued===null?"Schedule unavailable":queued+" scheduled destinations"}</small></div><Link href="/dashboard/calendar">Calendar</Link></div>
  <div className="ar-flow-list">{upcomingResult.error?<p role="alert" className="ar-flow-empty">Upcoming posts could not be loaded.</p>:upcomingResult.data?.length?upcomingResult.data.map(t=>{const a=accountMap.get(t.social_account_id),item=Array.isArray(t.content_items)?t.content_items[0]:t.content_items;return <Link href={"/dashboard/content-studio?contentId="+encodeURIComponent(t.content_id)} key={t.id} className="ar-flow-task"><SocialPlatformIcon platform={a?.platform??""} size={22}/><div><strong>{item?.title||"Untitled post"}</strong><small>{dateLabel(t.scheduled_at)} · {platformNames[a?.platform??""]||a?.platform||"Channel"}</small></div><span>Edit</span></Link>}):<div className="ar-flow-empty"><AppIcon name="calendar-check" size={28}/><strong>Your queue is clear</strong><p>Schedule a post to get your content moving.</p></div>}

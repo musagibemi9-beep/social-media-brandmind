@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import AppIcon from "@/components/app-icon";
+import SafeImage from "@/components/safe-image";
 import SocialPlatformIcon from "@/components/social-platform-icon";
 import ContentStudio from "@/app/dashboard/content-studio/studio";
 
@@ -310,7 +311,7 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
                     {dayItems.slice(0, 3).map((item) => (
                       <span key={item.id} draggable={item.status === "queued"} onDragStart={(event) => { event.dataTransfer.setData("text/brandmind-target", item.id); event.dataTransfer.effectAllowed = "move"; }} title={`${item.content?.title || "Untitled"} · ${item.scheduled_at ? formatTime(item.scheduled_at) : ""} · ${item.status === "queued" ? "Scheduled" : item.status === "needs_review" ? "Needs verification" : item.status}`} data-publishing-status={item.status} className={`bm-calendar-post-chip block truncate rounded-lg border px-1.5 py-1 text-[10px] font-semibold sm:text-xs ${item.status === "published" ? "border-emerald-300/15 bg-emerald-300/[0.07] text-emerald-200" : item.status === "failed" ? "border-red-300/15 bg-red-300/[0.07] text-red-200" : item.status === "publishing" || item.status === "needs_review" ? "border-amber-300/15 bg-amber-300/[0.07] text-amber-200" : "border-cyan-300/15 bg-cyan-300/[0.07] text-cyan-200"}`}>
                         <span className="mr-1 inline-flex align-middle"><SocialPlatformIcon platform={item.account?.platform || ""} size={12} /></span>
-                        {mediaThumbnail(item.content?.media_urls) ? <img src={mediaThumbnail(item.content?.media_urls)!} alt="" draggable={false} loading="lazy" className="bm-calendar-chip-thumb mr-1 inline-block h-5 w-5 rounded align-middle object-contain" /> : null}
+                        {mediaThumbnail(item.content?.media_urls) ? <SafeImage src={mediaThumbnail(item.content?.media_urls)!} alt="" draggable={false} loading="lazy" referrerPolicy="no-referrer" className="bm-calendar-chip-thumb mr-1 inline-block h-5 w-5 rounded align-middle object-contain" fallback={null} /> : null}
                         <span className="bm-calendar-chip-time">{item.scheduled_at ? formatTime(item.scheduled_at) : ""}</span> {item.content?.title || "Untitled"}
                       </span>
                     ))}
@@ -349,7 +350,7 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
               </div>
               {viewMode === "agenda" && <p className="bm-agenda-item-date">{new Intl.DateTimeFormat("en-UG", { month: "short", day: "numeric", weekday: "short" }).format(new Date(item.scheduled_at!))} · {item.brand?.name ?? "Brand"}</p>}
               <div className="mt-3 flex min-w-0 items-center gap-3">
-                {mediaThumbnail(item.content?.media_urls) ? <img src={mediaThumbnail(item.content?.media_urls)!} alt="" draggable={false} loading="lazy" className="bm-calendar-agenda-thumb h-16 w-16 shrink-0 rounded-xl object-contain" /> : null}
+                {mediaThumbnail(item.content?.media_urls) ? <SafeImage src={mediaThumbnail(item.content?.media_urls)!} alt="" draggable={false} loading="lazy" referrerPolicy="no-referrer" className="bm-calendar-agenda-thumb h-16 w-16 shrink-0 rounded-xl object-contain" fallback={null} /> : null}
                 <p className="min-w-0 font-semibold text-white/85">{item.content?.title || "Untitled content"}</p>
               </div>
               <p className="mt-1 line-clamp-2 text-xs leading-5 text-white/30">{item.content?.caption || "No caption"}</p>

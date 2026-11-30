@@ -10,6 +10,8 @@ const ALLOWED_EVENTS = new Set([
   "recommendation_dismissed",
   "recommendation_accepted",
   "recommendation_opt_out",
+  "recommendation_opt_in",
+  "recommendation_reset",
   "activation_milestone",
   "retention_milestone",
 ]);
@@ -116,6 +118,10 @@ export async function POST(request: Request) {
 
     if (eventType === "recommendation_opt_out") {
       await upsertUserPreferences(userId, { workspaceId, cseOptOut: true }).catch(() => undefined);
+    } else if (eventType === "recommendation_opt_in") {
+      await upsertUserPreferences(userId, { workspaceId, cseOptOut: false }).catch(() => undefined);
+    } else if (eventType === "recommendation_reset") {
+      await upsertUserPreferences(userId, { workspaceId, cseOptOut: false, dismissedRecKeys: [] }).catch(() => undefined);
     } else if (eventType === "recommendation_dismissed") {
       const { data: existingPrefs } = await admin
         .from("arstar_user_preferences")

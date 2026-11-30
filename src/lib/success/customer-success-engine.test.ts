@@ -24,4 +24,28 @@ describe("Customer Success Engine", () => {
     expect(recs.some((r) => r.key === "switch_to_browser_local_ai")).toBe(true);
     expect(recs.length).toBeLessThanOrEqual(4);
   });
+
+  it("incorporates user onboarding profile signals (role, goals, workflows, challenges) into next-step guidance", () => {
+    const creatorRecs = generateCustomerSuccessRecommendations({
+      brandCount: 1,
+      connectedAccounts: 1,
+      draftCount: 0,
+      scheduledCount: 1,
+      recoveryIssuesCount: 0,
+      followupsDueCount: 0,
+      unapprovedKnowledgeCount: 0,
+      leadsWithoutOutcomeCount: 0,
+      aiUsagePct: 10,
+      storageUsagePct: 20,
+      role: "creator",
+      goals: ["design", "analytics"],
+      preferredWorkflows: ["planning"],
+      challenges: ["measuring"],
+    });
+
+    expect(creatorRecs.map((r) => r.key)).toContain("profile_design_studio_workflow");
+    expect(creatorRecs.map((r) => r.key)).toContain("profile_plan_studio_map");
+    expect(creatorRecs.map((r) => r.key)).toContain("profile_free_analytics_review");
+    expect(creatorRecs.every((r) => r.isFreeOption)).toBe(true);
+  });
 });

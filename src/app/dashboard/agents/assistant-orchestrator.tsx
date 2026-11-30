@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import AppIcon from "@/components/app-icon";
 import type { AssistantRunSummary } from "@/lib/ai/assistant-governance";
@@ -27,7 +28,7 @@ const ACTIONS = [
   },
   {
     value: "publish_post",
-    label: "Prepare publishing checkpoint (requires approval + MFA)",
+    label: "Prepare unpublished publishing draft (requires approval + MFA)",
     scopes: ["brandmind:read", "brandmind:publish"],
   },
 ] as const;
@@ -172,7 +173,7 @@ export default function AssistantOrchestrator({
           <button
             type="submit"
             disabled={busy || objective.trim().length < 5}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#0F52BA] px-4 text-xs font-semibold text-white disabled:opacity-50"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#6500D4] px-4 text-xs font-semibold text-white hover:bg-[#5200AA] disabled:opacity-50"
           >
             <AppIcon name="sparkles" size={13} /> Plan workflow
           </button>
@@ -187,9 +188,18 @@ export default function AssistantOrchestrator({
       ) : (
         <div className="grid gap-2">
           {runs.map((run) => {
-            const ev = run.verification_evidence && typeof run.verification_evidence === "object"
-              ? (run.verification_evidence as Record<string, unknown>)
-              : null;
+            const ev =
+              run.verification_evidence && typeof run.verification_evidence === "object"
+                ? (run.verification_evidence as Record<string, unknown>)
+                : null;
+            const details =
+              ev?.details && typeof ev.details === "object"
+                ? (ev.details as Record<string, unknown>)
+                : null;
+            const contentId = typeof details?.contentId === "string" ? details.contentId : null;
+            const boardId = typeof details?.boardId === "string" ? details.boardId : null;
+            const entityType = typeof ev?.entityType === "string" ? ev.entityType : null;
+
             return (
               <article key={run.id} className="rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-900">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -236,7 +246,7 @@ export default function AssistantOrchestrator({
                         type="button"
                         disabled={busy}
                         onClick={() => void runTransition(run.id, "retry")}
-                        className="inline-flex min-h-9 items-center gap-1 rounded border border-[#0F52BA] px-2.5 font-semibold text-[#0F52BA]"
+                        className="inline-flex min-h-9 items-center gap-1 rounded border border-[#6500D4] px-2.5 font-semibold text-[#6500D4]"
                       >
                         <AppIcon name="refresh-cw" size={12} /> Retry
                       </button>
@@ -244,9 +254,31 @@ export default function AssistantOrchestrator({
                   </div>
                 </div>
                 {typeof ev?.summary === "string" && (
-                  <p className="mt-1.5 rounded bg-slate-50 px-2 py-1 text-[11px] text-slate-700">
-                    Verified result: {ev.summary}
-                  </p>
+                  <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 rounded bg-slate-50 px-2 py-1.5 text-[11px] text-slate-700">
+                    <span>
+                      <strong>{entityType === "publishing_checkpoint" ? "Draft checkpoint:" : "Verified result:"}</strong>{" "}
+                      {ev.summary}
+                      {entityType === "publishing_checkpoint" && " (Unpublished — review & publish in Content Studio.)"}
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      {contentId && (
+                        <Link
+                          href={`/dashboard/content-studio?contentId=${encodeURIComponent(contentId)}`}
+                          className="font-semibold text-[#6500D4] hover:underline"
+                        >
+                          Open in Content Studio
+                        </Link>
+                      )}
+                      {boardId && (
+                        <Link
+                          href={`/ideation-studio?${run.brand_id ? `brandId=${encodeURIComponent(run.brand_id)}&` : ""}boardId=${encodeURIComponent(boardId)}`}
+                          className="font-semibold text-[#6500D4] hover:underline"
+                        >
+                          Open in Plan Studio
+                        </Link>
+                      )}
+                    </div>
+                  </div>
                 )}
                 {Array.isArray(run.plan_steps) && run.plan_steps.length > 0 && (
                   <ol className="mt-2 space-y-1 border-t border-slate-100 pt-2 text-[11px] text-slate-600">

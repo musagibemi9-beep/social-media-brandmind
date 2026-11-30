@@ -54,8 +54,8 @@ const advancedNavigation = [
 ];
 
 const workspaceNavigation = [
-  { label: "Integrations", href: "/dashboard/integrations", icon: "◎" },
-  { label: "Settings", href: "/dashboard/settings", icon: "⚙" },
+  { label: "Integrations", href: "/dashboard/integrations", icon: "integrations" },
+  { label: "Settings", href: "/dashboard/settings", icon: "settings" },
 ];
 
 function platformLabel(platform: string) {

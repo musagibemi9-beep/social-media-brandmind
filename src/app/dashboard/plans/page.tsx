@@ -13,7 +13,7 @@ function size(bytes: number | null | undefined): string {
   return mb >= 1024 ? `${Number((mb / 1024).toFixed(2))} GB` : `${Number(mb.toFixed(2))} MB`;
 }
 
-const primary = "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#0F52BA] px-4 py-2 text-sm font-semibold text-white";
+const primary = "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#6500D4] px-4 py-2 text-sm font-semibold text-white hover:bg-[#5200AA]";
 const secondary = "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-[#0F52BA]";
 const panel = "min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5";
 const tabs = [
@@ -24,10 +24,32 @@ const tabs = [
   { key: "billing", label: "Billing", icon: "credit-card" },
 ] as const;
 
+const ADDON_REQUEST_MAP: Record<string, { requestKey: string; units: number; unitLabel: string }> = {
+  Brands: { requestKey: "ext_brands", units: 2, unitLabel: "+2 brands" },
+  "Social accounts": { requestKey: "ext_social_accounts", units: 5, unitLabel: "+5 social accounts" },
+  Publications: { requestKey: "ext_publications", units: 150, unitLabel: "+150 posts/mo" },
+  "Team members": { requestKey: "ext_team_members", units: 3, unitLabel: "+3 team members" },
+  "AI actions": { requestKey: "ext_ai_actions", units: 200, unitLabel: "+200 AI actions" },
+  Campaigns: { requestKey: "ext_campaigns", units: 5, unitLabel: "+5 campaigns" },
+  "Recurring workflows": { requestKey: "ext_recurring_workflows", units: 5, unitLabel: "Enable recurring workflows" },
+  "Bulk design": { requestKey: "ext_bulk_design", units: 1, unitLabel: "Enable bulk design" },
+  "CRM automation": { requestKey: "ext_crm", units: 1, unitLabel: "Enable CRM automation" },
+  "Conversion analytics": { requestKey: "ext_conversion_analytics", units: 1, unitLabel: "Enable conversion analytics" },
+};
+
+const STAGE_LABEL: Record<string, string> = {
+  submitted: "Submitted",
+  under_review: "Under review",
+  approved: "Approved",
+  fulfilled: "Fulfilled",
+  rejected: "Declined",
+  cancelled: "Closed",
+};
+
 export default async function PlansPage({ searchParams }: { searchParams: Promise<{ tab?: string; pack?: string }> }) {
   const params = await searchParams;
-  const activeTab = tabs.find(t => t.key === params.tab)?.key ?? "overview";
-  const selectedPack = STORAGE_PACKAGES.find(p => p.key === params.pack);
+  const activeTab = tabs.find((t) => t.key === params.tab)?.key ?? "overview";
+  const selectedPack = STORAGE_PACKAGES.find((p) => p.key === params.pack);
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   if (!claims?.claims?.sub) return <div className="p-6">Sign in to view your subscription.</div>;
@@ -36,10 +58,12 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
   const planName = summary?.planLabel ?? "Unavailable";
   const planVerified = Boolean(summary && summary.planLabel !== "Unavailable");
   const planKey = planVerified ? summary?.planKey : null;
+  const validPlanKey: "free" | "pro" | "plus" | "custom" =
+    planKey === "pro" || planKey === "plus" || planKey === "custom" ? planKey : "free";
   const storageUsed = summary?.storageBytes ?? null;
   const storageLimit = summary?.storageThreshold.limitBytes ?? null;
   const remaining = storageUsed != null && storageLimit != null ? Math.max(0, storageLimit - storageUsed) : null;
-  const storagePct = storageUsed != null && storageLimit != null && storageLimit > 0 ? Math.min(100, Math.round(storageUsed / storageLimit * 100)) : null;
+  const storagePct = storageUsed != null && storageLimit != null && storageLimit > 0 ? Math.min(100, Math.round((storageUsed / storageLimit) * 100)) : null;
   const metrics = [
     { key: "brands", label: "Brands", icon: "layers" },
     { key: "accounts", label: "Social accounts", icon: "share-2" },
@@ -51,7 +75,13 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
   const href = (tab: string) => "/dashboard/plans?tab=" + tab;
   const statusLabel = !planVerified ? "Could not verify plan" : summary?.accessClassification.displayBadge;
   const { data: requestRows, error: requestError } = workspace && activeTab === "billing"
-    ? await supabase.from("brandmind_upgrade_requests").select("id,plan_key,request_type,status,created_at").eq("workspace_id", workspace.id).eq("user_id", claims.claims.sub).order("created_at", { ascending: false }).limit(20)
+    ? await supabase
+        .from("brandmind_upgrade_requests")
+        .select("id,plan_key,current_plan_key,request_type,request_key,requested_units,progress_stage,review_note,status,created_at")
+        .eq("workspace_id", workspace.id)
+        .eq("user_id", claims.claims.sub)
+        .order("created_at", { ascending: false })
+        .limit(30)
     : { data: null, error: null };
 
   const storageCard = (
@@ -62,7 +92,7 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
       </div>
       <div className="mt-3 text-2xl font-bold">{size(storageUsed)} <span className="text-sm font-medium text-slate-600">/ {size(storageLimit)}</span></div>
       {storagePct !== null ? (
-        <><div className="mt-3 h-3 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Storage used" aria-valuenow={storagePct} aria-valuemin={0} aria-valuemax={100}><div className={`h-full rounded-full ${storagePct >= 95 ? "bg-amber-600" : "bg-[#0F52BA]"}`} style={{ width: storagePct + "%" }} /></div>
+        <><div className="mt-3 h-3 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Storage used" aria-valuenow={storagePct} aria-valuemin={0} aria-valuemax={100}><div className={`h-full rounded-full ${storagePct >= 95 ? "bg-amber-600" : "bg-[#6500D4]"}`} style={{ width: storagePct + "%" }} /></div>
         <div className="mt-2 flex justify-between gap-2 text-sm"><span>{storagePct}% used</span><strong>{size(remaining)} available</strong></div></>
       ) : <p className="mt-2 text-sm text-slate-600">Storage remaining is temporarily unavailable.</p>}
       {summary?.storageThreshold.nonDestructiveNotice && <p role="status" className="mt-2 rounded-lg bg-amber-50 p-2 text-xs text-slate-700">Your existing files are safe. Add capacity or manage your files.</p>}
@@ -77,9 +107,9 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
           <Link href={href("plans")} className={primary}><AppIcon name="trending-up" size={16} /> Upgrade plan</Link>
         </header>
         <nav aria-label="Billing sections" className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
-          {tabs.map(tab => <Link key={tab.key} href={href(tab.key)} aria-current={activeTab === tab.key ? "page" : undefined} className={`inline-flex min-h-10 items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold ${activeTab === tab.key ? "bg-[#0F52BA] text-white" : "border border-slate-200 text-slate-700"}`}><AppIcon name={tab.icon} size={15} />{tab.label}</Link>)}
+          {tabs.map((tab) => <Link key={tab.key} href={href(tab.key)} aria-current={activeTab === tab.key ? "page" : undefined} className={`inline-flex min-h-10 items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold ${activeTab === tab.key ? "bg-[#6500D4] text-white" : "border border-slate-200 text-slate-700"}`}><AppIcon name={tab.icon} size={15} />{tab.label}</Link>)}
         </nav>
-        {(!summary || summary.degraded) && <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-slate-900">Some usage data is unavailable. <Link href={href("billing")} className="font-semibold underline">Get help</Link></div>}
+        {(!summary || summary.degraded) && <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-slate-900">Some usage data is unavailable{summary?.unavailableMetrics?.length ? ` (${summary.unavailableMetrics.join(", ")})` : ""}. <Link href={href("billing")} className="font-semibold underline">Get help</Link></div>}
         {activeTab === "overview" && <>
           <div className="grid gap-3 lg:grid-cols-2">
             <section className={panel} aria-label="Current plan">
@@ -94,12 +124,12 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
           <section className={panel} aria-label="Plan usage">
             <div className="flex items-center justify-between gap-2"><h2 className="text-base font-bold">Your usage</h2><Link href={href("addons")} className="text-sm font-semibold text-[#0F52BA]">Add capacity</Link></div>
             <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-3">
-              {metrics.map(metric => {
+              {metrics.map((metric) => {
                 const used = summary?.usage[metric.key] ?? null;
                 const limit = summary?.limits[metric.key] ?? null;
                 const known = !!summary && !summary.unavailableMetrics.includes(metric.key);
-                const pct = known && used != null && limit != null && limit > 0 ? Math.min(100, Math.round(used / limit * 100)) : null;
-                return <article key={metric.key} className="rounded-lg border border-slate-200 p-3"><div className="flex items-center gap-2 text-sm"><AppIcon name={metric.icon} size={15} />{metric.label}</div><div className="mt-2 text-lg font-bold">{known && used != null ? used.toLocaleString() : "Unavailable"}{known && limit != null && <span className="text-xs font-medium text-slate-600"> / {limit.toLocaleString()}</span>}</div>{pct !== null && <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label={metric.label} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><div className="h-full rounded-full bg-[#0F52BA]" style={{width:pct+"%"}} /></div>}{known && used != null && limit === null && <small className="text-slate-600">No configured limit</small>}</article>;
+                const pct = known && used != null && limit != null && limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : null;
+                return <article key={metric.key} className="rounded-lg border border-slate-200 p-3"><div className="flex items-center gap-2 text-sm"><AppIcon name={metric.icon} size={15} />{metric.label}</div><div className="mt-2 text-lg font-bold">{known && used != null ? used.toLocaleString() : "Unavailable"}{known && limit != null && <span className="text-xs font-medium text-slate-600"> / {limit.toLocaleString()}</span>}</div>{pct !== null && <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label={metric.label} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><div className="h-full rounded-full bg-[#6500D4]" style={{ width: pct + "%" }} /></div>}{known && used != null && limit === null && <small className="text-slate-600">No configured limit</small>}</article>;
               })}
             </div>
           </section>
@@ -110,23 +140,23 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
           </div>
         </>}
         {activeTab === "plans" && <>
-          <section className={panel}><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-base font-bold">Choose a plan</h2><span className="text-sm">Current: {planName}</span></div><p className="mt-1 text-xs text-slate-600">Proposed prices. Upgrade requests are reviewed; no payment is taken.</p>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{OFFERS.map(p => <article key={p.key} className={`flex flex-col rounded-xl border p-4 ${planKey === p.key ? "border-[#0F52BA]" : "border-slate-200"}`}><h3 className="text-base font-bold">{p.name}</h3><p className="text-xs text-slate-600">{p.purpose}</p><p className="mt-3 text-2xl font-bold">{p.monthlyCents === null ? "By agreement" : "$"+(p.monthlyCents/100).toFixed(2)}</p><p className="text-xs">per month</p><div className="my-3 space-y-1.5 text-sm"><p>{p.brands ?? "Custom"} brands</p><p>{p.accountsPerBrand === null ? p.key === "plus" ? "No plan cap" : "Custom" : p.accountsPerBrand} accounts / brand</p><p>{p.storageMB === null ? "Custom storage" : size(p.storageMB*1024*1024)+" storage"}</p>{p.allowances && <p>{p.allowances.publications} monthly posts</p>}</div><div className="mt-auto">{planKey === p.key ? <span className="block rounded-lg border border-[#0F52BA] p-2 text-center text-sm font-bold">Current plan</span> : workspace && (p.key === "pro" || p.key === "plus" || p.key === "custom") ? <RequestUpgrade workspaceId={workspace.id} planKey={p.key} /> : <Link href={href("billing")} className={secondary}>Ask billing</Link>}</div></article>)}</div>
+          <section className={panel}><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-base font-bold">Choose a plan</h2><span className="text-sm">Current: {planName}</span></div><p className="mt-1 text-xs text-slate-600">Proposed prices. Requests do not overwrite standalone storage or add-on requests; no payment is taken.</p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{OFFERS.map((p) => <article key={p.key} className={`flex flex-col rounded-xl border p-4 ${planKey === p.key ? "border-[#6500D4] ring-1 ring-[#6500D4]" : "border-slate-200"}`}><h3 className="text-base font-bold">{p.name}</h3><p className="text-xs text-slate-600">{p.purpose}</p><p className="mt-3 text-2xl font-bold">{p.monthlyCents === null ? "By agreement" : "$" + (p.monthlyCents / 100).toFixed(2)}</p><p className="text-xs text-slate-500">{p.monthlyCents === null ? "custom terms" : "per month"}</p><div className="my-3 space-y-1.5 text-sm"><p>{p.brands ?? "Custom"} brands</p><p>{p.accountsPerBrand === null ? (p.key === "plus" ? "Unlimited accounts / brand" : "Custom accounts") : `${p.accountsPerBrand} accounts / brand`}</p><p>{p.storageMB === null ? "Custom storage" : size(p.storageMB * 1024 * 1024) + " storage"}</p>{p.allowances ? <><p>{p.allowances.publications.toLocaleString()} monthly posts</p><p>{p.allowances.aiActions.toLocaleString()} cloud AI actions</p><p>{p.allowances.reports} report runs{p.allowances.campaigns > 0 ? ` · ${p.allowances.campaigns} campaigns` : ""}</p></> : <p>Custom campaigns, workflows &amp; CRM extensions</p>}</div><div className="mt-auto">{planKey === p.key ? <span className="block rounded-lg border border-[#6500D4] p-2 text-center text-sm font-bold text-[#6500D4]">Current plan</span> : workspace && (p.key === "pro" || p.key === "plus" || p.key === "custom") ? <RequestUpgrade workspaceId={workspace.id} planKey={p.key} requestType={p.key === "custom" ? "custom_plan" : "upgrade"} requestKey={p.key} /> : <Link href={href("billing")} className={secondary}>Ask billing</Link>}</div></article>)}</div>
           </section>
-          <details className={panel}><summary className="cursor-pointer font-semibold">Compare included tools</summary><div className="mt-3 overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th>Tool</th><th>Free core</th><th>Optional</th></tr></thead><tbody>{CORE_MODULES.map(m=><tr key={m.name} className="border-t border-slate-200"><th className="p-2">{m.name}</th><td className="p-2">{m.included}</td><td className="p-2">{m.extra}</td></tr>)}</tbody></table></div></details>
+          <details className={panel}><summary className="cursor-pointer font-semibold">Compare included tools</summary><div className="mt-3 overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th>Tool</th><th>Free core</th><th>Optional</th></tr></thead><tbody>{CORE_MODULES.map((m) => <tr key={m.name} className="border-t border-slate-200"><th className="p-2">{m.name}</th><td className="p-2">{m.included}</td><td className="p-2">{m.extra}</td></tr>)}</tbody></table></div></details>
         </>}
         {activeTab === "storage" && <>
           {storageCard}
-          <section className={panel}><h2 className="text-base font-bold">Independent storage packages</h2><p className="mt-1 text-xs text-slate-600">Keep your current plan. Research prices only; checkout is not available.</p><div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-3">{STORAGE_PACKAGES.map(p=><article key={p.key} className="rounded-lg border border-slate-200 p-3"><h3 className="text-lg font-bold">{p.storageGiB} GB</h3><p className="text-sm">${(p.researchMonthlyUsdCents/100).toFixed(2)}/mo proposed</p><Link href={href("storage")+"&pack="+p.key} className={`${secondary} mt-3 w-full`}>Request storage</Link></article>)}</div></section>
-          {selectedPack && workspace && <section className={panel}><h2 className="text-base font-bold">Request {selectedPack.storageGiB} GB</h2><BillingInquiryForm key={selectedPack.key} workspaceId={workspace.id} initialCategory="other" initialSummary={`Storage request: ${selectedPack.storageGiB} GB additional capacity, retaining current plan. No payment requested.`} /></section>}
+          <section className={panel}><h2 className="text-base font-bold">Independent storage packages</h2><p className="mt-1 text-xs text-slate-600">Keep your current <strong>{planName}</strong> plan unchanged while requesting extra media storage. Research prices only; checkout is not active.</p><div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{STORAGE_PACKAGES.map((p) => <article key={p.key} className="flex flex-col rounded-lg border border-slate-200 p-3.5"><h3 className="text-lg font-bold">{p.storageGiB} GB</h3><p className="text-sm text-slate-600">${(p.researchMonthlyUsdCents / 100).toFixed(2)}/mo proposed</p><p className="mt-1 text-xs text-slate-500">Retains current {planName} plan</p>{workspace ? <RequestUpgrade workspaceId={workspace.id} planKey={validPlanKey} requestType="storage_package" requestKey={p.key} requestedUnits={p.storageMiB} notes={`Standalone ${p.storageGiB} GB storage request retaining ${planName} plan.`} label={`Request ${p.storageGiB} GB pack`} variant={selectedPack?.key === p.key ? "primary" : "secondary"} /> : <Link href={href("billing")} className={`${secondary} mt-3 w-full`}>Ask billing</Link>}</article>)}</div></section>
+          {workspace && <section className={panel}><h2 className="text-base font-bold">Custom storage inquiry</h2><BillingInquiryForm key={selectedPack?.key ?? "custom-storage"} workspaceId={workspace.id} initialCategory="other" initialSummary={selectedPack ? `Storage request: ${selectedPack.storageGiB} GB additional capacity, retaining current plan. No payment requested.` : "Storage capacity inquiry"} /></section>}
         </>}
         {activeTab === "addons" && <>
-          <section className={panel}><h2 className="text-base font-bold">Active add-ons</h2>{!summary || summary.degraded ? <p className="mt-2 text-sm">Some entitlement details may be unavailable.</p> : summary.activeExtensions.length === 0 ? <p className="mt-2 text-sm">No active add-ons.</p> : null}{summary?.activeExtensions.map(g=><div key={g.id} className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-3 text-sm"><strong>{g.extension_key}</strong><span>+{g.units} · Until {new Date(g.expires_at).toLocaleDateString("en-GB")}</span></div>)}<Link className={`${secondary} mt-3`} href={href("storage")}>Add storage</Link></section>
-          <section className={panel}><h2 className="text-base font-bold">Explore add-ons</h2><div className="mt-3 grid gap-3 sm:grid-cols-2">{EXTENSION_CATEGORIES.map(c=><details key={c.key} className="rounded-lg border border-slate-200 p-3"><summary className="cursor-pointer font-semibold">{c.name}</summary><div className="mt-2 space-y-2">{c.items.map(i=><div key={i.name}><strong className="text-sm">{i.name}</strong><p className="text-xs text-slate-600">{i.description}</p></div>)}<Link className={secondary} href={href("billing")}>Request add-on</Link></div></details>)}</div></section>
+          <section className={panel}><h2 className="text-base font-bold">Active add-ons</h2>{!summary || summary.degraded ? <p className="mt-2 text-sm">Some entitlement details may be unavailable.</p> : summary.activeExtensions.length === 0 ? <p className="mt-2 text-sm">No active add-ons.</p> : null}{summary?.activeExtensions.map((g) => <div key={g.id} className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-3 text-sm"><strong>{g.extension_key}</strong><span>+{g.units} · Until {new Date(g.expires_at).toLocaleDateString("en-GB")}</span></div>)}<Link className={`${secondary} mt-3`} href={href("storage")}>Add storage</Link></section>
+          <section className={panel}><h2 className="text-base font-bold">Explore add-ons</h2><p className="mt-1 text-xs text-slate-600">Request standalone capacity or feature add-ons without changing your current <strong>{planName}</strong> plan.</p><div className="mt-3 grid gap-3 sm:grid-cols-2">{EXTENSION_CATEGORIES.map((c) => <details open key={c.key} className="rounded-lg border border-slate-200 p-3.5"><summary className="cursor-pointer font-semibold">{c.name} <span className="text-xs font-normal text-slate-500">· {c.benefit}</span></summary><div className="mt-3 space-y-3">{c.items.map((i) => { const reqMeta = ADDON_REQUEST_MAP[i.name]; return <div key={i.name} className="rounded-lg border border-slate-100 bg-slate-50/70 p-2.5"><div className="flex items-center justify-between gap-2"><strong className="text-sm">{i.name}</strong>{reqMeta && <span className="text-xs font-semibold text-slate-600">{reqMeta.unitLabel}</span>}</div><p className="mt-1 text-xs text-slate-600">{i.description}</p>{reqMeta && workspace ? <RequestUpgrade workspaceId={workspace.id} planKey={validPlanKey} requestType="extension" requestKey={reqMeta.requestKey} requestedUnits={reqMeta.units} notes={`Standalone add-on request: ${i.name} (${reqMeta.unitLabel}), retaining ${planName}.`} label={`Request ${i.name.toLowerCase()}`} variant="secondary" /> : <Link className={`${secondary} mt-2`} href={href("billing")}>Ask billing</Link>}</div>; })}</div></details>)}</div></section>
         </>}
         {activeTab === "billing" && <>
           <section className={panel}><h2 className="text-base font-bold">Payment methods &amp; invoices</h2><p className="mt-2 text-sm text-slate-600">Checkout is not enabled. No payment method is required. Invoices are not issued by this portal yet.</p></section>
-          <section className={panel}><h2 className="text-base font-bold">Your upgrade requests</h2>{requestError ? <p role="alert" className="mt-2 text-sm">Request history unavailable.</p> : !requestRows?.length ? <p className="mt-2 text-sm">No upgrade requests.</p> : <div className="mt-2 space-y-2">{requestRows.map(r=><div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-3 text-sm"><strong>{r.plan_key}</strong><span>{r.status}</span><span>{new Date(r.created_at).toLocaleDateString("en-GB")}</span></div>)}</div>}</section>
+          <section className={panel}><h2 className="text-base font-bold">Your billing &amp; capacity requests</h2>{requestError ? <p role="alert" className="mt-2 text-sm">Request history unavailable.</p> : !requestRows?.length ? <p className="mt-2 text-sm">No billing or upgrade requests yet.</p> : <div className="mt-2 space-y-2">{requestRows.map((r) => <div key={r.id} className="rounded-lg border border-slate-200 p-3 text-sm"><div className="flex flex-wrap items-center justify-between gap-2"><div><strong className="capitalize">{(r.request_key || r.plan_key).replace(/_/g, " ")}</strong><span className="ml-2 rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-700">{r.request_type.replace(/_/g, " ")}</span>{r.current_plan_key && r.request_type !== "upgrade" && <span className="ml-2 text-xs text-slate-500">retains {r.current_plan_key}</span>}</div><div className="flex items-center gap-2"><span className="rounded-full bg-violet-50 px-2.5 py-0.5 text-xs font-semibold text-[#6500D4]">{STAGE_LABEL[r.progress_stage ?? ""] ?? r.status}</span><span className="text-xs text-slate-500">{new Date(r.created_at).toLocaleDateString("en-GB")}</span></div></div>{r.review_note && <p className="mt-1.5 text-xs text-slate-600">Reviewer note: {r.review_note}</p>}</div>)}</div>}</section>
           {workspace && <section className={panel}><h2 className="text-base font-bold">Billing support</h2><BillingInquiryForm workspaceId={workspace.id} /></section>}
           <Link href="/support" className={secondary}>Open support centre</Link>
         </>}
