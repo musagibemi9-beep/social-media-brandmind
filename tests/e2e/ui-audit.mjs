@@ -421,6 +421,18 @@ async function main() {
 
   const summaryLine = `Views=${views.length} (${desktopViews.length}d/${mobileViews.length}m) Fatal=${fatalErrors} Overflows=${overflows.length} AvgIconPct=${avgIconPct}% AvgWords=${avgMainWords} VerboseP=${verboseParagraphTotal} LongCTA=${longButtonTotal} BrokenImg=${brokenImagesTotal} DesignCanvas=${ds?.canvasHeightPct ?? "?"}% DesignFocus=${interaction?.designFocusCanvasPct ?? "?"}% PlanCanvas=${ps?.canvasHeightPct ?? "?"}% PlanExpanded=${interaction?.planExpandedCanvasPct ?? "?"}% DarkVerified=${darkOk.length}/${darkChecked.length} CrossStudio=${crossOk}/${crossTotal} Public=${pubOk}/${pubTotal}`;
   console.log(summaryLine);
+  const fatalViews = report.filter(
+    (r) =>
+      (r.viewport === "desktop" || r.viewport === "mobile") &&
+      (r.status >= 500 || (r.pageErrors?.length ?? 0) > 0 || (r.serverErrors?.length ?? 0) > 0),
+  );
+  if (fatalViews.length) {
+    const details = fatalViews.map((v) => `${v.viewport}:${v.id}(status=${v.status},pe=${(v.pageErrors ?? []).join(";")},se=${(v.serverErrors ?? []).join(";")})`).join(" | ");
+    console.error(`Fatal views: ${details}`);
+    if (process.env.GITHUB_ACTIONS) {
+      console.log(`::warning title=Fatal Views::${details}`);
+    }
+  }
   if (process.env.GITHUB_ACTIONS) {
     console.log(`::notice title=UI Audit Summary::${summaryLine}`);
     if (overflows.length) {
