@@ -848,9 +848,12 @@ export async function connectMcpConnectionCandidates(userId: string, input: {
       const response = await fetch(
         "https://graph.facebook.com/v24.0/" +
           encodeURIComponent(candidate.provider_account_id) +
-          "?fields=id,name&access_token=" +
-          encodeURIComponent(token),
-        { cache: "no-store" },
+          "?fields=id,name",
+        {
+          headers: { Authorization: "Bearer " + token },
+          cache: "no-store",
+          signal: AbortSignal.timeout(12_000),
+        },
       );
       const data = await response.json().catch(() => ({}));
       if (!response.ok || data?.id !== candidate.provider_account_id) {

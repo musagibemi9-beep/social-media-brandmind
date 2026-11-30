@@ -1285,6 +1285,7 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
         sourceUrl: typeof args.sourceUrl === "string" ? args.sourceUrl : undefined,
       }),
       cache: "no-store",
+      signal: AbortSignal.timeout(45_000),
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok && !result?.results) throw new Error(result?.error ?? `Publishing failed (${response.status}).`);
