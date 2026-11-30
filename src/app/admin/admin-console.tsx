@@ -126,7 +126,7 @@ type WorkspaceItem = {
   id: string;
   name: string;
   slug: string;
-  activeBrands: number;
+  activeBrands: number | null;
   subscription: {
     plan_key: string;
     payment_status: string;
@@ -400,6 +400,10 @@ export default function AdminConsole({
       setWsTotal(typeof data.total === "number" ? data.total : null);
       if (!grantWorkspaceId && data.workspaces?.[0]?.id) setGrantWorkspaceId(data.workspaces[0].id);
       if (!backupWsId && data.workspaces?.[0]?.id) setBackupWsId(data.workspaces[0].id);
+    } else {
+      setWorkspaces([]);
+      setWsTotal(null);
+      setErrorMsg("Customer search is temporarily unavailable.");
     }
   }, [wsSearch, wsPage, grantWorkspaceId, backupWsId]);
 
