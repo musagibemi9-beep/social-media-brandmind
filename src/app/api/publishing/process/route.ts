@@ -37,10 +37,11 @@ async function processScheduledPosts(request: Request) {
   try {
     const supabase = createAdminClient();
     const now = new Date().toISOString();
-    const { data: targets, error } = await supabase.from("content_targets").select("id,content_id,social_account_id,attempt_count").eq("status", "queued").lte("scheduled_at", now).order("scheduled_at", { ascending: true }).limit(1);
+    const { data: targets, error } = await supabase.from("content_targets").select("id,content_id,social_account_id,attempt_count").eq("status", "queued").lte("scheduled_at", now).order("scheduled_at", { ascending: true }).limit(3);
     if (error) throw new Error(error.message);
     const results: Array<{ id: string; status: "published" | "failed" | "uncertain"; error?: string }> = [];
     for (const target of targets ?? []) {
+      if (Date.now() - startedAtMs > 35_000) break;
       const { data: claimed } = await supabase.from("content_targets").update({ status: "publishing", attempt_count: (target.attempt_count ?? 0) + 1, updated_at: now }).eq("id", target.id).eq("status", "queued").select("id").maybeSingle();
       if (!claimed) continue;
       try {
@@ -48,15 +49,18 @@ async function processScheduledPosts(request: Request) {
           content_target_id: target.id, status: "started",
         });
         if (attemptError) throw new Error("Publishing attempt could not be recorded. Provider dispatch was blocked.");
-        const { data: content } = await supabase.from("content_items").select("brand_id,title,caption,media_urls").eq("id", target.content_id).single();
+        const { data: content } = await supabase.from("content_items").select("brand_id,title,caption,media_urls,brands(status)").eq("id", target.content_id).single();
         const { data: account } = await supabase.from("social_accounts").select("id,brand_id,status,platform,provider_account_id,access_token_encrypted,refresh_token_encrypted,token_expires_at,refresh_token_expires_at,metadata").eq("id", target.social_account_id).single();
         if (!content || !account) throw new Error("Publishing target data could not be loaded.");
-        // Recheck authorization at execution time. An account may have been
+        const joinedBrand = Array.isArray(content.brands) ? content.brands[0] : content.brands;
+        const brandStatus = joinedBrand && typeof joinedBrand === "object" ? (joinedBrand as { status?: string | null }).status ?? null : null;
+        // Recheck authorization at execution time. An account or brand may have been
         // disconnected or archived after the destination was originally queued.
         const guard = validatePublishingAccountGuard({
           contentBrandId: content.brand_id,
           accountBrandId: account.brand_id,
           accountStatus: account.status,
+          brandStatus,
           metadata: account.metadata,
         });
         if (!guard.valid) throw new SocialPublishError(guard.message, 409, { code: guard.code });

@@ -8,6 +8,7 @@ import { enabledVideoPilot,isMp4Video,PILOT_VIDEO_MAX,facebookVideoParams,thread
 import { isInstagramReelUrl, buildInstagramReelParams } from "./instagram-reels";
 import { buildPinterestImagePin, isPinterestBoardId } from "./pinterest";
 import { inspectMediaForPlatform, isTrustedMediaStorageUrl } from "@/lib/media/media-readiness";
+import { isProviderAuthorizationRevokedError } from "@/lib/publishing/provider-error-guidance";
 import {
   buildLinkedInPostPayload,buildXPostPayload,buildBlueskyPostRecord,
   buildFacebookSinglePhotoParams,buildFacebookMultiPhotoFeedParams,
@@ -72,6 +73,47 @@ function providerErrorMessage(provider: string, action: string, status: number, 
 }
 
 async function uploadLinkedInImage(token: string, owner: string, mediaUrl: string) {
+  let sourceResponse: Response;
+  try {
+    sourceResponse = await fetch(mediaUrl, { cache: "no-store", signal: AbortSignal.timeout(12000) });
+  } catch (fetchError) {
+    throw new SocialPublishError(
+      `Unable to fetch media for LinkedIn before upload: ${fetchError instanceof Error ? fetchError.message : "timeout"}.`,
+      400,
+      { code: "MEDIA_FETCH_BEFORE_PUBLISH_FAILED", preSubmit: true },
+    );
+  }
+  if (!sourceResponse.ok) {
+    throw new SocialPublishError(
+      `Unable to fetch media for LinkedIn (${sourceResponse.status}).`,
+      400,
+      { code: "MEDIA_FETCH_BEFORE_PUBLISH_FAILED", sourceStatus: sourceResponse.status, preSubmit: true },
+    );
+  }
+
+  const rawSourceType = (sourceResponse.headers.get("content-type") || "").split(";")[0].toLowerCase().trim();
+  const sourceType = rawSourceType && rawSourceType !== "application/octet-stream" && rawSourceType !== "binary/octet-stream"
+    ? rawSourceType
+    : "image/jpeg";
+  if (!["image/jpeg", "image/jpg", "image/png", "image/gif"].includes(sourceType)) {
+    await sourceResponse.body?.cancel().catch(() => undefined);
+    throw new SocialPublishError(
+      `LinkedIn media URL returned unsupported type (${rawSourceType || "unknown"}). Save the image in BrandMind Media Library before publishing.`,
+      400,
+      { code: "LINKEDIN_UNSUPPORTED_MEDIA_TYPE", contentType: rawSourceType, preSubmit: true },
+    );
+  }
+  const imageBytes = await sourceResponse.arrayBuffer();
+  if (imageBytes.byteLength === 0 || imageBytes.byteLength > 20 * 1024 * 1024) {
+    throw new SocialPublishError(
+      imageBytes.byteLength === 0
+        ? "LinkedIn media file is empty."
+        : "LinkedIn image exceeds the 20 MB limit.",
+      400,
+      { code: "LINKEDIN_MEDIA_SIZE_INVALID", byteLength: imageBytes.byteLength, preSubmit: true },
+    );
+  }
+
   const initializeResponse = await fetch(
     "https://api.linkedin.com/rest/images?action=initializeUpload",
     {
@@ -83,37 +125,35 @@ async function uploadLinkedInImage(token: string, owner: string, mediaUrl: strin
       },
       body: JSON.stringify({ initializeUploadRequest: { owner } }),
       cache: "no-store",
+      signal: AbortSignal.timeout(15000),
     },
   );
 
   const initialized = await initializeResponse.json().catch(() => ({}));
   if (!initializeResponse.ok) {
-    throw new Error(`LinkedIn image initialization failed (${initializeResponse.status}).`);
+    throw new SocialPublishError(
+      `LinkedIn image initialization failed (${initializeResponse.status}).`,
+      initializeResponse.status,
+      initialized,
+    );
   }
 
   const uploadUrl = initialized?.value?.uploadUrl;
   const imageUrn = initialized?.value?.image;
   if (typeof uploadUrl !== "string" || typeof imageUrn !== "string") {
-    throw new Error("LinkedIn image initialization returned an invalid upload target.");
+    throw new SocialPublishError("LinkedIn image initialization returned an invalid upload target.", 502, initialized);
   }
-
-  const sourceResponse = await fetch(mediaUrl, { cache: "no-store" });
-  if (!sourceResponse.ok) {
-    throw new Error(`Unable to fetch media for LinkedIn (${sourceResponse.status}).`);
-  }
-
-  const sourceType = sourceResponse.headers.get("content-type") || "image/jpeg";
-  const imageBytes = await sourceResponse.arrayBuffer();
 
   const uploadResponse = await fetch(uploadUrl, {
     method: "PUT",
-    headers: { "Content-Type": sourceType },
+    headers: { "Content-Type": sourceType === "image/jpg" ? "image/jpeg" : sourceType },
     body: imageBytes,
     cache: "no-store",
+    signal: AbortSignal.timeout(20000),
   });
 
   if (!uploadResponse.ok) {
-    throw new Error(`LinkedIn image upload failed (${uploadResponse.status}).`);
+    throw new SocialPublishError(`LinkedIn image upload failed (${uploadResponse.status}).`, uploadResponse.status, null);
   }
 
   return imageUrn;
@@ -123,7 +163,7 @@ async function createThreadsContainer(token: string, params: URLSearchParams, ac
   const response = await fetch("https://graph.threads.com/me/threads", {
     method: "POST",
     headers: { Authorization: "Bearer " + token, "Content-Type": "application/x-www-form-urlencoded" },
-    body: params, cache: "no-store",
+    body: params, cache: "no-store", signal: AbortSignal.timeout(15000),
   });
   const result = await response.json().catch(() => ({})) as Record<string, unknown>;
   if (!response.ok || (typeof result.id !== "string" && typeof result.id !== "number")) {
@@ -137,7 +177,7 @@ async function waitForThreadsContainer(token: string, creationId: string, phase:
     const url = new URL("https://graph.threads.com/" + encodeURIComponent(creationId));
     url.searchParams.set("fields", "status,error_message");
     const response = await fetch(url, {
-      headers: { Authorization: "Bearer " + token }, cache: "no-store",
+      headers: { Authorization: "Bearer " + token }, cache: "no-store", signal: AbortSignal.timeout(10000),
     });
     const result = await response.json().catch(() => ({})) as Record<string, unknown>;
     if (!response.ok) {
@@ -170,7 +210,7 @@ async function publishThreadsContainer(token: string, creationId: string) {
   const response = await fetch("https://graph.threads.com/me/threads_publish", {
     method: "POST",
     headers: { Authorization: "Bearer " + token, "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ creation_id: creationId }), cache: "no-store",
+    body: new URLSearchParams({ creation_id: creationId }), cache: "no-store", signal: AbortSignal.timeout(15000),
   });
   const result = await response.json().catch(() => ({})) as Record<string, unknown>;
   if (!response.ok || (typeof result.id !== "string" && typeof result.id !== "number")) {
@@ -376,25 +416,45 @@ async function publishLinkedIn(
     },
     body: JSON.stringify(body),
     cache: "no-store",
+    signal: AbortSignal.timeout(15000),
   });
 
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(`LinkedIn publish failed (${response.status}).`);
+  if (!response.ok) throw new SocialPublishError(`LinkedIn publish failed (${response.status}).`, response.status, data);
 
   return { providerPostId: response.headers.get("x-restli-id"), response: data };
 }
 
 async function uploadXImage(token: string, mediaUrl: string) {
-  const source = await fetch(mediaUrl, { cache: "no-store" });
-  if (!source.ok) throw new Error(`Unable to fetch media for X (${source.status}).`);
-
-  const bytes = Buffer.from(await source.arrayBuffer());
-  const mediaType = source.headers.get("content-type")?.split(";")[0] || "image/jpeg";
-  if (!["image/jpeg", "image/png", "image/gif"].includes(mediaType)) {
-    throw new Error(`X image type is not supported: ${mediaType}.`);
+  let source: Response;
+  try {
+    source = await fetch(mediaUrl, { cache: "no-store", signal: AbortSignal.timeout(12000) });
+  } catch (fetchError) {
+    throw new SocialPublishError(
+      `Unable to fetch media for X before upload: ${fetchError instanceof Error ? fetchError.message : "timeout"}.`,
+      400,
+      { code: "MEDIA_FETCH_BEFORE_PUBLISH_FAILED", preSubmit: true },
+    );
   }
-  if (bytes.byteLength > 5 * 1024 * 1024) {
-    throw new Error("X images must be 5 MB or smaller.");
+  if (!source.ok) {
+    throw new SocialPublishError(
+      `Unable to fetch media for X (${source.status}).`,
+      400,
+      { code: "MEDIA_FETCH_BEFORE_PUBLISH_FAILED", sourceStatus: source.status, preSubmit: true },
+    );
+  }
+
+  const rawMediaType = (source.headers.get("content-type") || "").split(";")[0].toLowerCase().trim();
+  const mediaType = rawMediaType && rawMediaType !== "application/octet-stream" && rawMediaType !== "binary/octet-stream"
+    ? (rawMediaType === "image/jpg" ? "image/jpeg" : rawMediaType)
+    : "image/jpeg";
+  if (!["image/jpeg", "image/png", "image/gif"].includes(mediaType)) {
+    await source.body?.cancel().catch(() => undefined);
+    throw new SocialPublishError(`X image type is not supported: ${rawMediaType || mediaType}.`, 400, { code: "X_UNSUPPORTED_MEDIA_TYPE", preSubmit: true });
+  }
+  const bytes = Buffer.from(await source.arrayBuffer());
+  if (bytes.byteLength === 0 || bytes.byteLength > 5 * 1024 * 1024) {
+    throw new SocialPublishError(bytes.byteLength === 0 ? "X media file is empty." : "X images must be 5 MB or smaller.", 400, { code: "X_MEDIA_SIZE_INVALID", preSubmit: true });
   }
 
   // X API v2 media upload: OAuth 2.0 User Context + media.write.
@@ -412,6 +472,7 @@ async function uploadXImage(token: string, mediaUrl: string) {
     },
     body: form,
     cache: "no-store",
+    signal: AbortSignal.timeout(20000),
   });
 
   const data = await response.json().catch(() => ({}));
@@ -449,6 +510,7 @@ async function publishX(token: string, content: Content) {
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: JSON.stringify(body),
     cache: "no-store",
+    signal: AbortSignal.timeout(15000),
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok || typeof data?.data?.id !== "string") throw new SocialPublishError(`X publish failed (${response.status}).`, response.status, data);
@@ -459,20 +521,56 @@ async function publishBluesky(account: SocialAccount, content: Content, media: s
   // Validate before uploading blobs so an invalid caption cannot create orphaned media.
   validateBlueskyText(content.caption);
 
+  const preparedMedia: Array<{ mimeType: string; bytes: Uint8Array }> = [];
+  for (const mediaUrl of media.slice(0, 4)) {
+    let source: Response;
+    try {
+      source = await fetch(mediaUrl, { cache: "no-store", signal: AbortSignal.timeout(12000) });
+    } catch (fetchError) {
+      throw new SocialPublishError(
+        `Unable to fetch media for Bluesky before upload: ${fetchError instanceof Error ? fetchError.message : "timeout"}.`,
+        400,
+        { code: "MEDIA_FETCH_BEFORE_PUBLISH_FAILED", preSubmit: true },
+      );
+    }
+    if (!source.ok) {
+      throw new SocialPublishError(
+        `Unable to fetch media for Bluesky (${source.status}).`,
+        400,
+        { code: "MEDIA_FETCH_BEFORE_PUBLISH_FAILED", sourceStatus: source.status, preSubmit: true },
+      );
+    }
+    const rawMime = (source.headers.get("content-type") || "").split(";")[0].toLowerCase().trim();
+    const mimeType = rawMime && rawMime !== "application/octet-stream" && rawMime !== "binary/octet-stream"
+      ? (rawMime === "image/jpg" ? "image/jpeg" : rawMime)
+      : "image/jpeg";
+    if (!["image/jpeg", "image/png", "image/webp"].includes(mimeType)) {
+      await source.body?.cancel().catch(() => undefined);
+      throw new SocialPublishError(
+        `Bluesky image type is not supported: ${rawMime || mimeType}. Save a JPG, PNG, or WebP in BrandMind Media Library.`,
+        400,
+        { code: "BLUESKY_UNSUPPORTED_MEDIA_TYPE", preSubmit: true },
+      );
+    }
+    const bytes = new Uint8Array(await source.arrayBuffer());
+    if (bytes.byteLength === 0 || bytes.byteLength > 2 * 1024 * 1024) {
+      throw new SocialPublishError(
+        bytes.byteLength === 0 ? "Bluesky media file is empty." : "Bluesky images must be 2 MB or smaller.",
+        400,
+        { code: "BLUESKY_MEDIA_SIZE_INVALID", preSubmit: true },
+      );
+    }
+    preparedMedia.push({ mimeType, bytes });
+  }
+
   // Bluesky OAuth sessions are DPoP-bound and must be used through the
   // ATProto OAuthSession/Agent rather than the generic bearer-token path.
   const oauthClient = await getBlueskyOAuthClient();
   const session = await oauthClient.restore(account.provider_account_id);
   const agent = new (await import("@atproto/api")).Agent(session);
   const embeds: Array<{ alt: string; image: unknown }> = [];
-  for (const mediaUrl of media.slice(0, 4)) {
-    const source = await fetch(mediaUrl, { cache: "no-store" });
-    if (!source.ok) throw new Error(`Unable to fetch media for Bluesky (${source.status}).`);
-    const bytes = new Uint8Array(await source.arrayBuffer());
-    if (bytes.byteLength > 2 * 1024 * 1024) throw new Error("Bluesky images must be 2 MB or smaller.");
-    const mimeType = source.headers.get("content-type")?.split(";")[0] || "image/jpeg";
-    if (!["image/jpeg", "image/png", "image/webp"].includes(mimeType)) throw new Error(`Bluesky image type is not supported: ${mimeType}.`);
-    const uploadData = await agent.com.atproto.repo.uploadBlob(bytes, { encoding: mimeType });
+  for (const item of preparedMedia) {
+    const uploadData = await agent.com.atproto.repo.uploadBlob(item.bytes, { encoding: item.mimeType });
     if (!uploadData.success || !uploadData.data.blob) {
       throw new SocialPublishError("Bluesky image upload failed.", 502, uploadData.data);
     }
@@ -819,6 +917,7 @@ async function publishFacebook(
         access_token: token,
       }),
       cache: "no-store",
+      signal: AbortSignal.timeout(15000),
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || typeof data.id !== "string") {
@@ -832,6 +931,7 @@ async function publishFacebook(
       method: "POST",
       body: buildFacebookSinglePhotoParams(token, media[0], content.caption),
       cache: "no-store",
+      signal: AbortSignal.timeout(20000),
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || typeof data.id !== "string") {
@@ -850,6 +950,7 @@ async function publishFacebook(
         access_token: token,
       }),
       cache: "no-store",
+      signal: AbortSignal.timeout(15000),
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || typeof data.id !== "string") {
@@ -864,6 +965,7 @@ async function publishFacebook(
     method: "POST",
     body: params,
     cache: "no-store",
+    signal: AbortSignal.timeout(15000),
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok || typeof data.id !== "string") {
@@ -889,6 +991,7 @@ async function createInstagramImageContainer(
         imageUrl, caption, token, isCarouselItem,
       }),
       cache: "no-store",
+      signal: AbortSignal.timeout(15000),
     },
   );
   const data = await response.json().catch(() => ({}));
@@ -913,7 +1016,7 @@ async function waitForInstagramContainer(
   for (let attempt = 0; attempt < 15; attempt += 1) {
     const response = await fetch(
       `${endpoint}?fields=status_code,status&access_token=${encodeURIComponent(token)}`,
-      { cache: "no-store" },
+      { cache: "no-store", signal: AbortSignal.timeout(10000) },
     );
     const data = await response.json().catch(() => ({}));
 
@@ -1015,6 +1118,7 @@ async function publishInstagram(
           access_token: token,
         }),
         cache: "no-store",
+        signal: AbortSignal.timeout(15000),
       },
     );
     const carousel = await carouselResponse.json().catch(() => ({}));
@@ -1039,6 +1143,7 @@ async function publishInstagram(
         access_token: token,
       }),
       cache: "no-store",
+      signal: AbortSignal.timeout(15000),
     },
   );
   const published = await publishResponse.json().catch(() => ({}));
@@ -1116,8 +1221,15 @@ export async function publishToSocialAccount(
     if (account.platform === "threads") return await publishThreads(token, content, media);
     throw new Error(`Publishing is not implemented for ${account.platform}.`);
   } catch (error) {
-    // Provider/content failures belong to the publishing target, not the account.
-    // Token lifecycle failures are handled above and can invalidate the account.
+    // Only mark the social account expired when the provider explicitly reports
+    // revoked OAuth tokens or missing channel/Page permissions. Never mark an
+    // account disconnected on content, media, rate-limit, or billing errors.
+    if (
+      error instanceof SocialPublishError &&
+      isProviderAuthorizationRevokedError(account.platform, error.status, error.providerResponse, error.message)
+    ) {
+      await markSocialAccountError(account.id, error.message.slice(0, 500), "expired").catch(() => undefined);
+    }
     throw error;
   }
 }

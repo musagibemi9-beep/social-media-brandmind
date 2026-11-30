@@ -67,4 +67,17 @@ describe("buildBrandContext", () => {
     expect(context.knowledge).toEqual([{ id: "k1", title: "Fact", knowledgeType: "about", content: "Fact", sourceUrl: "https://example.com", sourceType: "website", reviewStatus: "approved" }]);
     expect(context.recentFeedback).toEqual([{ text: "Use a direct opening.", platform: "linkedin", objective: null, format: null, createdAt: "2026-10-13T00:00:00Z" }]);
   });
+
+  it("refuses to load brand context for archived brands", async () => {
+    mocks.from.mockReturnValueOnce({
+      select: vi.fn().mockReturnValue({
+        eq: vi.fn().mockReturnThis(),
+        maybeSingle: vi.fn().mockResolvedValue({
+          data: { id: "brand-archived", workspace_id: "ws-1", status: "archived", name: "Old" },
+          error: null,
+        }),
+      }),
+    });
+    await expect(buildBrandContext("brand-archived")).rejects.toThrow("Brand not found.");
+  });
 });

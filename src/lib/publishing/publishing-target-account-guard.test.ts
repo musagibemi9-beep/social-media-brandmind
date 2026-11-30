@@ -19,4 +19,7 @@ describe("scheduled publishing account guard", () => {
   it("denies missing brand ownership by default", () => {
     expect(validatePublishingAccountGuard({ ...valid, contentBrandId: null })).toMatchObject({ valid: false, code: "BRAND_MISMATCH" });
   });
+  it("blocks publishing when the owning brand is archived", () => {
+    expect(validatePublishingAccountGuard({ ...valid, brandStatus: "archived" })).toMatchObject({ valid: false, code: "ACCOUNT_INACTIVE" });
+  });
 });

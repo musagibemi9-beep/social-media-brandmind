@@ -24,7 +24,7 @@ export async function getValidSocialAccessToken(account: {
     const url = new URL("https://graph.threads.com/refresh_access_token");
     url.searchParams.set("grant_type", "th_refresh_token");
     url.searchParams.set("access_token", accessToken);
-    const response = await fetch(url, { cache: "no-store" });
+    const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(15000) });
     const data = await response.json().catch(() => ({})) as Record<string, unknown>;
     if (!response.ok || typeof data.access_token !== "string")
       throw new Error("Threads authorization refresh failed. Reconnect the account.");
@@ -47,7 +47,7 @@ export async function getValidSocialAccessToken(account: {
     const url = new URL("https://graph.instagram.com/refresh_access_token");
     url.searchParams.set("grant_type", "ig_refresh_token");
     url.searchParams.set("access_token", accessToken);
-    const response = await fetch(url, { cache: "no-store" });
+    const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(15000) });
     const data = await response.json() as Record<string, unknown>;
     if (!response.ok || typeof data.access_token !== "string") throw new Error("Instagram authorization refresh failed. Reconnect the account.");
     const supabase = createAdminClient();
@@ -65,7 +65,7 @@ export async function getValidSocialAccessToken(account: {
   if (account.platform === "bluesky" && account.refresh_token_encrypted) {
     const service = typeof account.metadata?.service === "string" ? account.metadata.service : "https://bsky.social";
     const refreshToken = await decryptSocialToken(account.refresh_token_encrypted);
-    const response = await fetch(service + "/xrpc/com.atproto.server.refreshSession", { method: "POST", headers: { Authorization: "Bearer " + refreshToken }, cache: "no-store" });
+    const response = await fetch(service + "/xrpc/com.atproto.server.refreshSession", { method: "POST", headers: { Authorization: "Bearer " + refreshToken }, cache: "no-store", signal: AbortSignal.timeout(15000) });
     const data = await response.json().catch(() => ({})) as Record<string, unknown>;
     if (!response.ok || typeof data.accessJwt !== "string") throw new Error("Bluesky authorization refresh failed. Reconnect the account.");
     const supabase = createAdminClient();
@@ -94,6 +94,7 @@ export async function getValidSocialAccessToken(account: {
         refresh_token: refreshToken,
       }),
       cache: "no-store",
+      signal: AbortSignal.timeout(15000),
     });
     const data = await response.json().catch(() => ({})) as Record<string, unknown>;
     if (!response.ok || typeof data.access_token !== "string") {
@@ -199,6 +200,7 @@ export async function getValidSocialAccessToken(account: {
         grant_type: "refresh_token", refresh_token: refreshToken,
       }),
       cache: "no-store",
+      signal: AbortSignal.timeout(15000),
     });
     const data = await response.json().catch(() => ({})) as Record<string, unknown>;
     if (!response.ok || typeof data.access_token !== "string") {
@@ -233,6 +235,7 @@ export async function getValidSocialAccessToken(account: {
       },
       body,
       cache: "no-store",
+      signal: AbortSignal.timeout(15000),
     });
     const data = await response.json().catch(() => ({})) as Record<string, unknown>;
     if (!response.ok || typeof data.access_token !== "string") {
@@ -264,7 +267,7 @@ export async function getValidSocialAccessToken(account: {
   if (!config.clientId || !config.clientSecret || !config.tokenUrl) throw new Error("LinkedIn OAuth is not configured.");
   const refreshToken = await decryptSocialToken(account.refresh_token_encrypted);
   const body = new URLSearchParams({ grant_type: "refresh_token", refresh_token: refreshToken, client_id: config.clientId, client_secret: config.clientSecret });
-  const response = await fetch(config.tokenUrl, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body, cache: "no-store" });
+  const response = await fetch(config.tokenUrl, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body, cache: "no-store", signal: AbortSignal.timeout(15000) });
   const data = await response.json() as Record<string, unknown>;
   if (!response.ok || typeof data.access_token !== "string") throw new Error("Social authorization refresh failed. Reconnect the account.");
   const supabase = createAdminClient();

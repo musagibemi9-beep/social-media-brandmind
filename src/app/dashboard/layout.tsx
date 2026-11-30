@@ -19,8 +19,17 @@ export default async function DashboardLayout({
 
   const workspaces = await listMyWorkspacesAndBrands();
   const activeWorkspace = await getActiveWorkspace(workspaces);
-  // Only brands the authenticated user can access, with UI filtered by active brand.
-  const brandIds = workspaces.flatMap((workspace) => workspace.brands.filter(brand=>brand.status!=="archived").map((brand) => brand.id));
+  const activeWorkspaces = workspaces.map((workspace) => {
+    const activeBrands = workspace.brands.filter((brand) => brand.status !== "archived");
+    return {
+      id: workspace.id,
+      name: workspace.name,
+      brandIds: activeBrands.map((brand) => brand.id),
+      brands: activeBrands.map((brand) => ({ id: brand.id, name: brand.name })),
+    };
+  });
+  // Only active brands the authenticated user can access, with UI filtered by active brand.
+  const brandIds = activeWorkspaces.flatMap((workspace) => workspace.brandIds);
 
   const { data: accounts } = brandIds.length
     ? await supabase
@@ -35,7 +44,7 @@ export default async function DashboardLayout({
     <DashboardShell
       workspaceName={activeWorkspace?.name ?? "Workspace"}
       workspaceId={activeWorkspace?.id ?? ""}
-      workspaces={workspaces.map((workspace) => ({ id: workspace.id, name: workspace.name, brandIds: workspace.brands.map((brand) => brand.id), brands: workspace.brands.map((brand) => ({ id: brand.id, name: brand.name })) }))}
+      workspaces={activeWorkspaces}
       email={email}
       preferenceRole={data.claims.user_metadata?.arstar_profile_role}
       preferenceGoals={data.claims.user_metadata?.arstar_profile_goals}

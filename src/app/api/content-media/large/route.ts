@@ -1,7 +1,6 @@
 import {NextResponse} from "next/server";
 import {createClient} from "@/lib/supabase/server";
 import {createAdminClient} from "@/lib/supabase/admin";
-import {drivePickerConfig} from "@/lib/integrations/drive-picker-config";
 import {sniffMediaSignature} from "@/lib/media/media-readiness";
 import {readImageDimensions} from "@/lib/media/image-dimensions";
 import {checkWorkspaceStorageAllowance} from "@/lib/billing/workspace-usage";
@@ -27,7 +26,7 @@ export async function POST(request:Request){
   const brandId=typeof input?.brandId==="string"?input.brandId:"";
   if(!uuid.test(brandId))return fail("Select a brand.");
   const {data:brand,error:brandError}=await supabase.from("brands").select("id,workspace_id,status").eq("id",brandId).maybeSingle();
-  if(brandError||!brand||brand.status==="archived"||!drivePickerConfig(brand.workspace_id))return fail("Larger uploads are not enabled for this brand.",403);
+  if(brandError||!brand||brand.status==="archived")return fail("Select an active brand.",403);
   const admin=createAdminClient();
   const prefix=brandId+"/"+user.id+"/";
   if(input.action==="prepare"){

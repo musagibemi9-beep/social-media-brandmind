@@ -4,6 +4,8 @@ import { evaluateWorkerHeartbeats, type WorkerHeartbeatRow } from "@/lib/operati
 import { evaluatePublishingQueueHealth } from "@/lib/operations/publishing-queue-health";
 import { recordOperationalEvent, resolveOperationalEvent } from "@/lib/operations/monitoring";
 import { getPublishingAuthorizationHealth } from "@/lib/publishing/recovery-guidance";
+import { reconcileContentPublishingState } from "@/lib/publishing/reconcile-content-state";
+import { UNCONFIRMED_PUBLISHING_MESSAGE } from "@/lib/publishing/uncertain-publish";
 import { markWorkerFailed, markWorkerStarted, markWorkerSucceeded } from "@/lib/operations/worker-heartbeats";
 
 export const runtime = "nodejs";
@@ -153,7 +155,55 @@ async function processWatchdog(request: Request) {
       .order("scheduled_at", { ascending: true, nullsFirst: false })
       .limit(1000);
     if (queueError) throw queueError;
-    const queueIssues = evaluatePublishingQueueHealth(targetRows ?? []);
+
+    // Auto-quarantine orphaned 'publishing' targets (> 15 min) to 'needs_review'
+    // without ever retrying or modifying published targets.
+    const nowMs = Date.now();
+    const STALLED_QUARANTINE_MS = 15 * 60 * 1000;
+    let quarantinedCount = 0;
+    const effectiveRows = [];
+    for (const row of targetRows ?? []) {
+      if (row.status === "publishing" && row.updated_at) {
+        const startedMs = Date.parse(row.updated_at);
+        if (Number.isFinite(startedMs) && nowMs - startedMs > STALLED_QUARANTINE_MS) {
+          const quarantineAt = new Date().toISOString();
+          const { data: quarantined } = await admin
+            .from("content_targets")
+            .update({
+              status: "needs_review",
+              last_error: UNCONFIRMED_PUBLISHING_MESSAGE + " [quarantined after stale publishing]",
+              updated_at: quarantineAt,
+            })
+            .eq("id", row.id)
+            .eq("status", "publishing")
+            .eq("updated_at", row.updated_at)
+            .is("published_at", null)
+            .is("provider_post_id", null)
+            .select("id")
+            .maybeSingle();
+          if (quarantined) {
+            quarantinedCount += 1;
+            await reconcileContentPublishingState(row.content_id).catch(() => undefined);
+            effectiveRows.push({ ...row, status: "needs_review", updated_at: quarantineAt });
+            continue;
+          }
+        }
+      }
+      effectiveRows.push(row);
+    }
+
+    const queueIssues = evaluatePublishingQueueHealth(effectiveRows, nowMs);
+
+    const { data: existingQueueAlerts, error: alertsReadError } = await admin
+      .from("operational_events")
+      .select("dedupe_key,severity,last_seen_at")
+      .eq("status", "open")
+      .like("dedupe_key", "watchdog-target:%")
+      .limit(1000);
+    if (alertsReadError) throw alertsReadError;
+    const existingAlertByKey = new Map(
+      (existingQueueAlerts ?? []).map((item) => [item.dedupe_key as string, item]),
+    );
 
     const issueContentIds = [...new Set(queueIssues.map((item) => item.contentId))];
     const { data: affectedContent, error: contentError } = issueContentIds.length
@@ -163,12 +213,28 @@ async function processWatchdog(request: Request) {
     const contentById = new Map((affectedContent ?? []).map((item) => [item.id, item]));
     const activeIssueKeys = new Set(queueIssues.map((item) => "watchdog-target:" + item.targetId));
 
+    const DAILY_ALERT_REFRESH_MS = 24 * 60 * 60 * 1000;
     for (const item of queueIssues) {
+      const dedupeKey = "watchdog-target:" + item.targetId;
+      const desiredSeverity = item.kind === "stalled" ? "critical" : "warning";
+      const existing = existingAlertByKey.get(dedupeKey);
+      // Avoid 288x/day redundant writes for already-quarantined needs_review items
+      // while ensuring any legacy critical alert downgrades once cleanly.
+      if (
+        item.kind === "needs_review" &&
+        existing &&
+        existing.severity === desiredSeverity &&
+        existing.last_seen_at &&
+        nowMs - Date.parse(existing.last_seen_at) < DAILY_ALERT_REFRESH_MS
+      ) {
+        continue;
+      }
+
       const content = contentById.get(item.contentId);
       await recordOperationalEvent({
-        dedupeKey: "watchdog-target:" + item.targetId,
+        dedupeKey,
         category: "publishing",
-        severity: item.kind === "stalled" || item.kind === "needs_review" ? "critical" : "warning",
+        severity: desiredSeverity,
         source: "api/operations/watchdog/process",
         summary: item.kind === "overdue"
           ? "Scheduled post has remained queued more than 15 minutes after its due time."
@@ -191,33 +257,32 @@ async function processWatchdog(request: Request) {
     // Resolve only once a target recovers or leaves the active queue.
     // If the scan hit its limit, an unseen target must not be falsely resolved.
     if ((targetRows ?? []).length < 1000) {
-      const { data: openQueueAlerts, error: alertsError } = await admin
-        .from("operational_events")
-        .select("dedupe_key")
-        .eq("status", "open")
-        .like("dedupe_key", "watchdog-target:%")
-        .limit(1000);
-      if (alertsError) throw alertsError;
-      for (const alert of openQueueAlerts ?? []) {
+      for (const alert of existingQueueAlerts ?? []) {
         if (!activeIssueKeys.has(alert.dedupe_key)) {
           await resolveOperationalEvent(alert.dedupe_key);
         }
       }
     }
 
+    // Opportunistically prune OAuth state tokens expired > 24h ago so transient state tables stay small.
+    const expiredCutoff = new Date(nowMs - 24 * 60 * 60 * 1000).toISOString();
+    await admin.from("social_oauth_states").delete().lt("expires_at", expiredCutoff).then(undefined, () => undefined);
+
     const unhealthy = workerHealth.filter((worker) => !worker.ok);
     await resolveOperationalEvent("worker:production-watchdog");
-    const hasProblems = unhealthy.length > 0 || queueIssues.length > 0;
+    const activeProblems = queueIssues.filter((item) => item.kind === "overdue" || item.kind === "stalled");
+    const hasProblems = unhealthy.length > 0 || activeProblems.length > 0;
 
     await markWorkerSucceeded("production-watchdog", startedAtMs, {
       workersChecked: workerHealth.length,
       unhealthyWorkers: unhealthy.length,
       accountsChecked: (connectedAccounts ?? []).length,
       accountsExpiredMarked: expiredAuthorizationAccounts,
-      queueActive: (targetRows ?? []).length,
+      queueActive: effectiveRows.length,
       queueOverdue: queueIssues.filter((item) => item.kind === "overdue").length,
       queueStalled: queueIssues.filter((item) => item.kind === "stalled").length,
       queueNeedsReview: queueIssues.filter((item) => item.kind === "needs_review").length,
+      quarantinedStalled: quarantinedCount,
       hasProblems,
     });
 
@@ -229,10 +294,11 @@ async function processWatchdog(request: Request) {
         expiredMarked: expiredAuthorizationAccounts,
       },
       queue: {
-        active: (targetRows ?? []).length,
+        active: effectiveRows.length,
         overdue: queueIssues.filter((item) => item.kind === "overdue").length,
         stalled: queueIssues.filter((item) => item.kind === "stalled").length,
         needsReview: queueIssues.filter((item) => item.kind === "needs_review").length,
+        quarantinedStalled: quarantinedCount,
         truncated: (targetRows ?? []).length === 1000,
       },
       unhealthy: unhealthy.map((worker) => ({

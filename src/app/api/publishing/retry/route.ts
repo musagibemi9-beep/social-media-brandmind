@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getPublishingRecoveryGuidance } from "@/lib/publishing/recovery-guidance";
 import { validatePublishingPreflight } from "@/lib/social/publishing-preflight";
+import { inspectMediaForPlatform } from "@/lib/media/media-readiness";
 import { reconcileContentPublishingState } from "@/lib/publishing/reconcile-content-state";
 import { getRecordedRetryBlock } from "@/lib/publishing/uncertain-publish";
 import { requireVerifiedStepUp } from "@/lib/auth/require-step-up";
@@ -77,13 +78,24 @@ export async function POST(request: Request) {
   if (contentError || !content) {
     return NextResponse.json({ error: "The post is no longer accessible." }, { status: 404 });
   }
+  const selectedMedia = Array.isArray(content.media_urls)
+    ? content.media_urls.filter((value): value is string => typeof value === "string")
+    : [];
   const validation = validatePublishingPreflight({
     platform: rawAccount?.platform ?? "",
     caption: content.caption ?? "",
-    mediaUrls: Array.isArray(content.media_urls) ? content.media_urls : [],
+    mediaUrls: selectedMedia,
   });
   if (!validation.valid) {
     return NextResponse.json({ error: validation.message, code: validation.code }, { status: 400 });
+  }
+  const readiness = await inspectMediaForPlatform({
+    platform: rawAccount?.platform ?? "",
+    mediaUrls: selectedMedia,
+  });
+  const blockedMedia = readiness.items.find((item) => item.status === "blocked");
+  if (blockedMedia) {
+    return NextResponse.json({ error: blockedMedia.message, code: blockedMedia.code }, { status: 400 });
   }
 
   const now = new Date().toISOString();

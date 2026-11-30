@@ -11,5 +11,7 @@ export const config = {
     '/auth/:path*',
     '/ideation-studio',
     '/plan-studio',
+    '/ideas',
+    '/integrations',
   ],
 }
