@@ -11,9 +11,9 @@ const CATEGORIES = [
   { value: "other", label: "Other billing question" },
 ] as const;
 
-export default function BillingInquiryForm({ workspaceId }: { workspaceId: string }) {
-  const [category, setCategory] = useState<string>("quota_confusion");
-  const [summary, setSummary] = useState("");
+export default function BillingInquiryForm({ workspaceId, initialCategory = "quota_confusion", initialSummary = "" }: { workspaceId: string; initialCategory?: string; initialSummary?: string }) {
+  const [category, setCategory] = useState<string>(initialCategory);
+  const [summary, setSummary] = useState(initialSummary);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [savedMsg, setSavedMsg] = useState("");
@@ -59,7 +59,7 @@ export default function BillingInquiryForm({ workspaceId }: { workspaceId: strin
           </select>
         </label>
         <div className="flex items-end text-xs text-slate-600">
-          Billing &amp; quota cases appear directly in the Admin Operations Queue.
+          Our support team will review your request. No payment is taken.
         </div>
       </div>
       <label className="grid gap-1 text-xs font-semibold">
