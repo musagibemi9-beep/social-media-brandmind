@@ -4,7 +4,7 @@ import {
   requirePlatformAdmin,
   validateAuditedAdminMutation,
 } from "@/lib/admin/platform-admin";
-import { getWorkspaceUsageSummary } from "@/lib/billing/workspace-usage";
+import { getAdminWorkspaceUsageSummary } from "@/lib/billing/workspace-usage";
 import { classifySubscriptionAccess } from "@/lib/billing/workspace-usage-math";
 
 export const runtime = "nodejs";
@@ -56,7 +56,7 @@ const headers = { "Cache-Control": "private, no-store", "X-Content-Type-Options"
 
 function mapTxRpcStatus(message: string): number {
   if (/NOT_FOUND/i.test(message)) return 404;
-  if (/PAYMENT_PROOF_REQUIRED|SELF_REVOCATION_FORBIDDEN/i.test(message)) return 409;
+  if (/PAYMENT_PROOF_REQUIRED|SELF_REVOCATION_FORBIDDEN|UPGRADE_ALREADY_REVIEWED/i.test(message)) return 409;
   if (/Invalid|between|characters/i.test(message)) return 400;
   return 503;
 }
@@ -210,7 +210,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: msg }, { status: mapTxRpcStatus(msg), headers });
     }
 
-    const summary = await getWorkspaceUsageSummary(workspaceId).catch(() => null);
+    const summary = await getAdminWorkspaceUsageSummary(guard.admin, workspaceId).catch(() => null);
     return NextResponse.json({ ok: true, grant: (data as Record<string, unknown>).grant, summary }, { status: 201, headers });
   }
 
