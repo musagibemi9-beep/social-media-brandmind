@@ -75,7 +75,7 @@ function formatTime(value: string) {
 export default function CalendarView({ items, brands, accounts }: { items: CalendarItem[]; brands: { id: string; name: string; websiteUrl: string | null }[]; accounts: { id: string; brand_id: string; platform: string; account_name: string | null; username: string | null; status: string; provider_account_id: string;metadata?:unknown }[] }) {
   const [month, setMonth] = useState(() => new Date());
   const [viewMode, setViewMode] = useState<"month" | "week" | "day" | "agenda">("agenda");
-  const [statusFilter, setStatusFilter] = useState<"all" | "queued" | "published" | "failed" | "publishing" | "needs_review">("queued");
+  const [statusFilter, setStatusFilter] = useState<"all" | "queued" | "published" | "failed" | "publishing" | "needs_review" | "needs_attention">("queued");
   const [channelFilter, setChannelFilter] = useState("all");
   const [brandFilter,setBrandFilter]=useState("all");
   const [selectedDate, setSelectedDate] = useState(() => new Date());
@@ -117,7 +117,7 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
   }
 
   const filteredItems = useMemo(() => items.filter((item) =>
-    (statusFilter === "all" || item.status === statusFilter) && (channelFilter === "all" || item.account?.id === channelFilter) && (brandFilter==="all"||accounts.some(a=>a.id===item.account?.id&&a.brand_id===brandFilter)),
+    (statusFilter === "all" || (statusFilter === "needs_attention" ? (item.status === "failed" || item.status === "needs_review") : item.status === statusFilter)) && (channelFilter === "all" || item.account?.id === channelFilter) && (brandFilter==="all"||accounts.some(a=>a.id===item.account?.id&&a.brand_id===brandFilter)),
   ), [items, statusFilter, channelFilter,brandFilter,accounts]);
 
   const days = useMemo(() => {
@@ -191,8 +191,67 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
     setSelectedDate(today);
   };
 
+  const brandScopedItems = useMemo(
+    () => items.filter((item) => (brandFilter === "all" || accounts.some((a) => a.id === item.account?.id && a.brand_id === brandFilter))),
+    [items, brandFilter, accounts],
+  );
+  const queuedCount = brandScopedItems.filter((i) => i.status === "queued").length;
+  const publishedCount = brandScopedItems.filter((i) => i.status === "published").length;
+  const attentionCount = brandScopedItems.filter((i) => i.status === "failed" || i.status === "needs_review").length;
+
+  function exportCalendarCsv() {
+    const safeCell = (raw: string) => {
+      const cleaned = raw.replace(/[\r\n]+/g, " ").trim();
+      const escaped = /^[=+\-@\t]/.test(cleaned) ? `'${cleaned}` : cleaned;
+      return `"${escaped.replace(/"/g, '""')}"`;
+    };
+    const header = ["Scheduled At", "Status", "Brand", "Channel", "Platform", "Title", "Caption", "Last Error"];
+    const rows = filteredItems.map((item) => [
+      safeCell(item.scheduled_at ? new Date(item.scheduled_at).toISOString() : ""),
+      safeCell(item.status),
+      safeCell(item.brand?.name ?? ""),
+      safeCell(item.account?.account_name || item.account?.username || ""),
+      safeCell(item.account?.platform ?? ""),
+      safeCell(item.content?.title ?? ""),
+      safeCell(item.content?.caption ?? ""),
+      safeCell(item.last_error ?? ""),
+    ]);
+    const csv = [header.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `arstarcom-schedule-${localDateKey(month)}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    setFeedback(`Exported ${filteredItems.length} schedule row${filteredItems.length === 1 ? "" : "s"} to CSV.`);
+  }
+
   return (
     <div className="bm-calendar-experience bm-publishing-calendar mt-4" data-view={viewMode}>
+      <div className="ar-cal-summary-strip mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs" role="region" aria-label="Publishing status summary">
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => setStatusFilter("queued")} className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-semibold ${statusFilter === "queued" ? "border-[#6500D4] bg-violet-50 text-[#6500D4]" : "border-slate-200 text-slate-700"}`}>
+            <span>Scheduled</span> <strong>{queuedCount}</strong>
+          </button>
+          <button type="button" onClick={() => setStatusFilter("published")} className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-semibold ${statusFilter === "published" ? "border-emerald-500 bg-emerald-50 text-emerald-800" : "border-slate-200 text-slate-700"}`}>
+            <span>Published</span> <strong>{publishedCount}</strong>
+          </button>
+          <button type="button" onClick={() => setStatusFilter("needs_attention")} className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-semibold ${statusFilter === "needs_attention" || statusFilter === "failed" || statusFilter === "needs_review" ? "border-rose-500 bg-rose-50 text-rose-800" : attentionCount > 0 ? "border-amber-300 bg-amber-50 text-amber-900" : "border-slate-200 text-slate-700"}`}>
+            <span>Needs attention</span> <strong>{attentionCount}</strong>
+          </button>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {attentionCount > 0 && (
+            <Link href="/dashboard/publishing/recovery" className="inline-flex items-center gap-1 font-semibold text-[#6500D4] underline">
+              <AppIcon name="refresh-cw" size={12} /> Open recovery
+            </Link>
+          )}
+          <button type="button" onClick={exportCalendarCsv} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 font-semibold text-slate-700 hover:border-[#6500D4] hover:text-[#6500D4]">
+            <AppIcon name="download" size={12} /> Export CSV
+          </button>
+        </div>
+      </div>
       <div className="bm-calendar-toolbar" aria-label="Calendar display controls">
         <div className="bm-calendar-views" role="group" aria-label="Calendar view">
           {(["month", "week", "day", "agenda"] as const).map((mode) => (
@@ -218,7 +277,7 @@ export default function CalendarView({ items, brands, accounts }: { items: Calen
         <label className="bm-calendar-status-filter">Status
           <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)} aria-label="Filter calendar by publishing status">
             <option value="all">All posts</option><option value="queued">Scheduled</option>
-            <option value="published">Published</option><option value="failed">Failed</option><option value="publishing">Publishing</option><option value="needs_review">Needs review</option>
+            <option value="published">Published</option><option value="needs_attention">Needs attention</option><option value="failed">Failed</option><option value="publishing">Publishing</option><option value="needs_review">Needs review</option>
           </select>
         </label>
         <button type="button" className="bm-calendar-reset inline-flex items-center gap-1" onClick={()=>{setBrandFilter("all");setChannelFilter("all");setStatusFilter("all");}}><AppIcon name="x" size={13}/> Clear filters</button><small className="bm-calendar-local-time">Local time · {Intl.DateTimeFormat().resolvedOptions().timeZone}</small>

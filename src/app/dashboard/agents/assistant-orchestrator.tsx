@@ -33,6 +33,29 @@ const ACTIONS = [
   },
 ] as const;
 
+const RECIPES = [
+  {
+    label: "Audit brand readiness",
+    actionName: "inspect_brand_context",
+    objective: "Verify brand voice, active knowledge base, and identity context",
+  },
+  {
+    label: "Plan product launch",
+    actionName: "prepare_campaign_brief",
+    objective: "Create a structured multi-channel product launch campaign board",
+  },
+  {
+    label: "Draft weekly tip post",
+    actionName: "create_content_draft",
+    objective: "Draft an educational social post sharing practical customer value",
+  },
+  {
+    label: "Prepare draft checkpoint",
+    actionName: "publish_post",
+    objective: "Prepare an unpublished social post checkpoint for final review",
+  },
+] as const;
+
 export default function AssistantOrchestrator({
   workspaceId,
   brands = [],
@@ -132,6 +155,24 @@ export default function AssistantOrchestrator({
 
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5" aria-label="Quick workflow recipes">
+        <span className="text-[11px] font-semibold text-slate-600">Quick recipes:</span>
+        {RECIPES.map((r) => (
+          <button
+            key={r.label}
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              const bName = brands.find((b) => b.id === brandId)?.name;
+              setActionName(r.actionName);
+              setObjective(bName ? `${r.objective} for ${bName}` : r.objective);
+            }}
+            className="inline-flex min-h-8 items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-[#6500D4] hover:text-[#6500D4]"
+          >
+            <AppIcon name="sparkles" size={11} /> {r.label}
+          </button>
+        ))}
+      </div>
       <form onSubmit={createPlan} className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-4">
         <select
           aria-label="Assistant task type"

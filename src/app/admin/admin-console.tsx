@@ -829,12 +829,20 @@ export default function AdminConsole({
     }
   }
 
-  const tabs: Array<{ id: Tab; label: string; icon: string }> = [
+  const tabs: Array<{ id: Tab; label: string; icon: string; badge?: number | null }> = [
     { id: "overview", label: "Overview", icon: "layout-grid" },
-    { id: "support", label: "Support inbox", icon: "help-circle" },
-    { id: "billing", label: "Plans & Billing", icon: "credit-card" },
+    { id: "support", label: "Support inbox", icon: "help-circle", badge: overview?.metrics.openTickets ?? null },
+    {
+      id: "billing",
+      label: "Plans & Billing",
+      icon: "credit-card",
+      badge:
+        overview?.metrics.pendingUpgrades != null || overview?.metrics.openBillingComplaints != null
+          ? (overview?.metrics.pendingUpgrades ?? 0) + (overview?.metrics.openBillingComplaints ?? 0)
+          : null,
+    },
     { id: "extensions", label: "Extensions & Capacity", icon: "package" },
-    { id: "workspaces", label: "Customers", icon: "briefcase" },
+    { id: "workspaces", label: "Customers", icon: "briefcase", badge: overview?.metrics.activeWorkspaceRestrictions ?? null },
     { id: "economics", label: "Infrastructure", icon: "bar-chart-3" },
     { id: "validation", label: "Validation & Cohorts", icon: "trending-up" },
     { id: "backups", label: "Backups & Recovery", icon: "shield" },
@@ -843,6 +851,20 @@ export default function AdminConsole({
 
   const workspaceNameMap = new Map(workspaces.map((w) => [w.id, w.name]));
   const fmtMetric = (val: number | null | undefined) => (val === null || val === undefined ? "Unavailable" : String(val));
+  const attentionQueue: Array<{ label: string; target: Tab; unreadOnly: boolean }> = [
+    ...(overview?.metrics.urgentTickets && overview.metrics.urgentTickets > 0
+      ? [{ label: `${overview.metrics.urgentTickets} urgent ticket${overview.metrics.urgentTickets === 1 ? "" : "s"}`, target: "support" as Tab, unreadOnly: false }]
+      : []),
+    ...(overview?.metrics.newTickets && overview.metrics.newTickets > 0
+      ? [{ label: `${overview.metrics.newTickets} unread ticket${overview.metrics.newTickets === 1 ? "" : "s"}`, target: "support" as Tab, unreadOnly: true }]
+      : []),
+    ...(overview?.metrics.pendingUpgrades && overview.metrics.pendingUpgrades > 0
+      ? [{ label: `${overview.metrics.pendingUpgrades} pending billing request${overview.metrics.pendingUpgrades === 1 ? "" : "s"}`, target: "billing" as Tab, unreadOnly: false }]
+      : []),
+    ...(overview?.metrics.openBillingComplaints && overview.metrics.openBillingComplaints > 0
+      ? [{ label: `${overview.metrics.openBillingComplaints} billing inquiry${overview.metrics.openBillingComplaints === 1 ? "" : "s"}`, target: "billing" as Tab, unreadOnly: false }]
+      : []),
+  ];
 
   return (
     <main className="bm-admin-console min-h-screen bg-[#f4f6fa] px-4 py-6 text-slate-900 sm:px-8">
@@ -899,6 +921,11 @@ export default function AdminConsole({
               }`}
             >
               <AppIcon name={item.icon} size={14} /> {item.label}
+              {item.badge != null && item.badge > 0 && (
+                <span className={`ml-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold ${tab === item.id ? "bg-white/20 text-white" : "bg-violet-100 text-[#6500D4]"}`}>
+                  {item.badge}
+                </span>
+              )}
             </button>
           ))}
         </nav>
@@ -917,6 +944,29 @@ export default function AdminConsole({
         {tab === "overview" && (
           <section className="space-y-4">
             <h2 className="text-lg font-bold">What needs your attention?</h2>
+            {attentionQueue.length > 0 && (
+              <div className="rounded-xl border border-[#6500D4]/25 bg-violet-50/60 p-4" role="region" aria-label="Guided operator action queue">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <strong className="text-xs font-bold uppercase tracking-wider text-[#6500D4]">Priority triage queue</strong>
+                  <span className="text-xs text-slate-600">{attentionQueue.length} active queue{attentionQueue.length === 1 ? "" : "s"}</span>
+                </div>
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  {attentionQueue.map((item) => (
+                    <button
+                      key={item.label}
+                      type="button"
+                      onClick={() => {
+                        if (item.unreadOnly) setTicketUnreadOnly(true);
+                        setTab(item.target);
+                      }}
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#6500D4]/30 bg-white px-3 py-1.5 text-xs font-semibold text-[#1B3764] hover:border-[#6500D4]"
+                    >
+                      <AppIcon name="arrow-right" size={12} /> {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {[
                 {
