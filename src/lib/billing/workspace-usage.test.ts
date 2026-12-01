@@ -148,7 +148,7 @@ describe("workspace usage & sustainable entitlement resolution", () => {
     ).toMatchObject({ ok: false, status: 413, reason: "limit_reached" });
   });
 
-  it("isolates individual metric query failures inside computeWorkspaceUsageSummary without collapsing available metrics", async () => {
+  it.each([false, true])("isolates metric failures and fails closed on entitlement lookup failure=%s", async (extensionFailure) => {
     const fakeSupabase = {
       from: (table: string) => {
         if (table === "brandmind_workspace_subscriptions") {
@@ -199,13 +199,13 @@ describe("workspace usage & sustainable entitlement resolution", () => {
           };
         }
         if (table === "arstar_extension_grants") {
-          return {
-            select: () => ({
-              eq: () => ({
-                order: vi.fn().mockResolvedValue({ data: [], error: null }),
+            return {
+              select: () => ({
+                eq: () => ({
+                  order: vi.fn().mockResolvedValue(extensionFailure ? { data: null, error: { message: "extension lookup unavailable" } } : { data: [], error: null }),
+                }),
               }),
-            }),
-          };
+            };
         }
         if (table === "arstar_workspace_custom_policies") {
           return {
@@ -279,6 +279,13 @@ describe("workspace usage & sustainable entitlement resolution", () => {
     expect(summary?.usage.ai_actions).toBe(4);
     expect(summary?.usage.storage_mb).toBe(5);
     expect(summary?.usage.seats).toBeNull();
-    expect(summary?.unavailableMetrics).toEqual(["seats"]);
+    if (extensionFailure) {
+      expect(summary?.limits.storage_mb).toBeNull();
+      expect(summary?.storageThreshold.limitBytes).toBeNull();
+      expect(summary?.unavailableMetrics).toContain("storage_mb");
+      expect(summary?.planLabel).not.toBe("Unavailable");
+    } else {
+      expect(summary?.unavailableMetrics).toEqual(["seats"]);
+    }
   });
 });

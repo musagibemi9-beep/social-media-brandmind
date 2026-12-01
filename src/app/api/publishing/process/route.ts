@@ -8,9 +8,11 @@ import { reconcileContentPublishingState } from "@/lib/publishing/reconcile-cont
 import { isUncertainPublishFailure, UNCONFIRMED_PUBLISHING_MESSAGE } from "@/lib/publishing/uncertain-publish";
 import { DEFAULT_PUBLISH_BUDGET_MS, hasPublishHeadroom } from "@/lib/publishing/execution-budget";
 import {
+  checkWorkspacePublicationAllowance,
   reserveWorkspacePublicationQuota,
   settleWorkspacePublicationQuota,
 } from "@/lib/billing/entitlements";
+import { DEFAULT_QUEUE_CONFIG, computeNextOpenSlot, computeUpcomingSlots } from "@/lib/publishing/queue-slots";
 
 export const maxDuration = 60;
 
@@ -44,7 +46,7 @@ async function processScheduledPosts(request: Request) {
     const now = new Date().toISOString();
     const { data: targets, error } = await supabase.from("content_targets").select("id,content_id,social_account_id,attempt_count").eq("status", "queued").lte("scheduled_at", now).order("scheduled_at", { ascending: true }).limit(3);
     if (error) throw new Error(error.message);
-    const results: Array<{ id: string; status: "published" | "failed" | "uncertain"; error?: string }> = [];
+    const results: Array<{ id: string; contentId: string; status: "published" | "failed" | "uncertain"; error?: string }> = [];
     const deadlineMs = startedAtMs + DEFAULT_PUBLISH_BUDGET_MS;
     for (const target of targets ?? []) {
       if (!hasPublishHeadroom(startedAtMs)) break;
@@ -74,6 +76,9 @@ async function processScheduledPosts(request: Request) {
           accountStatus: account.status,
           brandStatus,
           metadata: account.metadata,
+          tokenExpiresAt: account.token_expires_at,
+          hasRefreshToken: Boolean(account.refresh_token_encrypted),
+          refreshTokenExpiresAt: account.refresh_token_expires_at,
         });
         if (!guard.valid) throw new SocialPublishError(guard.message, 409, { code: guard.code });
         if (!workspaceId) {
@@ -112,7 +117,7 @@ async function processScheduledPosts(request: Request) {
         );
         await supabase.from("publishing_attempts").update({ status: "succeeded", provider_response: result.response }).eq("content_target_id", target.id).eq("status", "started");
         await resolveOperationalEvent("publishing-target:" + target.id);
-        results.push({ id: target.id, status: "published" });
+        results.push({ id: target.id, contentId: target.content_id, status: "published" });
       } catch (publishError) {
         const uncertain = isUncertainPublishFailure(publishError);
         if (uncertain) {
@@ -157,7 +162,7 @@ async function processScheduledPosts(request: Request) {
             nextStep: uncertain ? "Check provider history before manual resolution. Never automatically retry an unconfirmed attempt." : "Review the provider's confirmed rejection.",
           },
         });
-        results.push({ id: target.id, status: uncertain ? "uncertain" : "failed", error: message });
+        results.push({ id: target.id, contentId: target.content_id, status: uncertain ? "uncertain" : "failed", error: message });
       } finally {
         if (pubReserved && pubWorkspaceId) {
           await settleWorkspacePublicationQuota({
@@ -188,6 +193,83 @@ async function processScheduledPosts(request: Request) {
         }
       }
     }
+    // Automatically queue the next evergreen cycle when a post with explicit
+    // evergreen opt-in completes publishing across its targets.
+    const publishedContentIds = [...new Set(results.filter((r) => r.status === "published").map((r) => r.contentId))];
+    for (const contentId of publishedContentIds) {
+      if (!hasPublishHeadroom(startedAtMs)) break;
+      try {
+        const { data: item } = await supabase
+          .from("content_items")
+          .select("id,brand_id,status,evergreen_enabled,evergreen_repeat_days,evergreen_remaining_cycles,evergreen_source_id,brands(workspace_id,status)")
+          .eq("id", contentId)
+          .maybeSingle();
+
+        if (!item || item.status !== "published" || !item.evergreen_enabled || (item.evergreen_remaining_cycles ?? 0) <= 0) {
+          continue;
+        }
+        const rootId = item.evergreen_source_id ?? item.id;
+        const { data: existingCycle } = await supabase
+          .from("content_items")
+          .select("id")
+          .eq("evergreen_source_id", rootId)
+          .in("status", ["draft", "approved", "scheduled"])
+          .limit(1)
+          .maybeSingle();
+        if (existingCycle) continue;
+
+        const joinedBrand = Array.isArray(item.brands) ? item.brands[0] : item.brands;
+        const workspaceId = joinedBrand && typeof joinedBrand === "object"
+          ? (joinedBrand as { workspace_id?: string | null }).workspace_id ?? null
+          : null;
+        const brandStatus = joinedBrand && typeof joinedBrand === "object"
+          ? (joinedBrand as { status?: string | null }).status ?? null
+          : null;
+        if (!workspaceId || brandStatus === "archived") continue;
+
+        const [{ data: queueRow }, { data: futureQueued }, { count: publishedCount }] = await Promise.all([
+          supabase.from("arstar_brand_publishing_queues").select("*").eq("brand_id", item.brand_id).maybeSingle(),
+          supabase.from("content_targets").select("scheduled_at, content_items!inner(brand_id)").eq("content_items.brand_id", item.brand_id).eq("status", "queued").not("scheduled_at", "is", null).limit(200),
+          supabase.from("content_targets").select("id", { count: "exact", head: true }).eq("content_id", item.id).eq("status", "published"),
+        ]);
+
+        const repeatDays = item.evergreen_repeat_days ?? queueRow?.evergreen_cooldown_days ?? DEFAULT_QUEUE_CONFIG.evergreenCooldownDays;
+        const queueConfig = queueRow
+          ? { timezone: queueRow.timezone, slotDays: queueRow.slot_days, slotTimes: queueRow.slot_times }
+          : DEFAULT_QUEUE_CONFIG;
+        const existingIsos = (futureQueued ?? []).map((t) => t.scheduled_at);
+        const afterMs = Date.now() + repeatDays * 86_400_000;
+        const candidateSlots = computeUpcomingSlots({
+          config: queueConfig,
+          existingScheduledIsos: existingIsos,
+          afterMs,
+          count: 24,
+          minLeadMs: 0,
+        });
+        const fallbackSlot = computeNextOpenSlot({
+          config: queueConfig,
+          existingScheduledIsos: existingIsos,
+          afterMs,
+          minLeadMs: 0,
+        });
+        const slotList = candidateSlots.length ? candidateSlots : [fallbackSlot];
+
+        const allowance = await checkWorkspacePublicationAllowance(workspaceId, Math.max(1, publishedCount ?? 1), {
+          targetDateIso: slotList[0],
+        });
+        if (!allowance.ok) continue;
+
+        // Transactional clone guarded by FOR UPDATE + partial unique index + quota check
+        await supabase.rpc("arstar_clone_evergreen_cycle", {
+          p_source_content_id: item.id,
+          p_candidate_slots: slotList,
+          p_repeat_days: repeatDays,
+        });
+      } catch {
+        // Never allow optional evergreen cloning to disturb confirmed publishing responses.
+      }
+    }
+
     await resolveOperationalEvent("worker:publishing-processor");
     await markWorkerSucceeded("publishing-processor", startedAtMs, { processed: results.length, published: results.filter((item) => item.status === "published").length, failed: results.filter((item) => item.status === "failed").length, uncertain: results.filter((item) => item.status === "uncertain").length });
     return NextResponse.json({ processed: results.length, results });

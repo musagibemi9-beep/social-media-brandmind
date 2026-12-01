@@ -433,7 +433,10 @@ async function run() {
       'public.arstar_admin_set_platform_admin_tx(uuid,text,text,uuid,text,text,text,text)',
       'public.arstar_admin_update_ticket_tx(uuid,text,uuid,text,text,uuid,boolean,text,boolean,text,boolean,text,text,text)',
       'public.arstar_admin_reply_ticket_tx(uuid,text,uuid,text,boolean,text,text,text,text)',
-      'public.arstar_admin_upsert_storage_research_tx(uuid,text,text,integer,text,text,text,text)'
+      'public.arstar_admin_upsert_storage_research_tx(uuid,text,text,integer,text,text,text,text)',
+      'public.arstar_queue_content_atomic(uuid,uuid,uuid,jsonb,uuid[],timestamptz[],boolean,integer,integer)',
+      'public.arstar_clone_evergreen_cycle(uuid,timestamptz[],integer)',
+      'public.arstar_cancel_evergreen_automation(uuid,uuid,boolean)'
     ]) AS signatures(signature)
     WHERE to_regprocedure(signature) IS NOT NULL
   `);
@@ -452,7 +455,7 @@ async function run() {
     console.log(`[db-test] PASS re-applied ${file}`);
   }
 
-  for (const file of testFiles.filter((f) => f.startsWith("20261129_") || f.startsWith("20261130_") || f.startsWith("20261201_"))) {
+  for (const file of testFiles.filter((f) => f.startsWith("20261129_") || f.startsWith("20261130_") || f.startsWith("2026120"))) {
     const sql = readFileSync(join(testsDir, file), "utf8");
     await db.exec(sql);
     console.log(`[db-test] PASS post-rollback-reapply ${file}`);

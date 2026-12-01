@@ -242,11 +242,11 @@ describe("fail-closed billing quota & slot enforcement", () => {
     expect(reconnectAllowed).toEqual({ allowed: true });
   });
 
-  it("checkWorkspacePublicationAllowance enforces monthly UTC quota + reservations (429) and fails closed (503) on DB errors", async () => {
+  it("checkWorkspacePublicationAllowance enforces monthly UTC quota + reservations + queued backlog (429) and fails closed (503) on DB errors", async () => {
     mockCreateAdminClient.mockReturnValue({
       rpc: vi.fn().mockResolvedValue({ data: 60, error: null }),
       from: vi.fn().mockImplementation((table: string) => {
-        if (table === "arstar_publication_reservations") {
+        if (table === "arstar_publication_reservations" || table === "content_targets") {
           return makeQuery({ data: [], error: null });
         }
         return makeQuery({ count: 60, error: null });
@@ -259,11 +259,15 @@ describe("fail-closed billing quota & slot enforcement", () => {
       rpc: vi.fn().mockResolvedValue({ data: 60, error: null }),
       from: vi.fn().mockImplementation((table: string) => {
         if (table === "arstar_publication_reservations") {
-          return makeQuery({ data: [{ units: 2 }], error: null });
+          return makeQuery({ data: [{ units: 2, target_ids: ["t-res"] }], error: null });
         }
-        return makeQuery({ count: 57, error: null });
+        if (table === "content_targets") {
+          return makeQuery({ data: [{ id: "t-res" }, { id: "t-queued-1" }], error: null });
+        }
+        return makeQuery({ count: 56, error: null });
       }),
     });
+    // 56 usage + 2 reserved + 1 non-reserved queued = 59 used; incoming 2 => 61 > 60
     const batchOverLimitWithReservation = await checkWorkspacePublicationAllowance("ws-1", 2);
     expect(batchOverLimitWithReservation).toMatchObject({
       ok: false,
@@ -283,7 +287,7 @@ describe("fail-closed billing quota & slot enforcement", () => {
     mockCreateAdminClient.mockReturnValue({
       rpc: vi.fn().mockResolvedValue({ data: 60, error: null }),
       from: vi.fn().mockImplementation((table: string) => {
-        if (table === "arstar_publication_reservations") {
+        if (table === "arstar_publication_reservations" || table === "content_targets") {
           return makeQuery({ data: [], error: null });
         }
         return makeQuery({ count: 12, error: null });

@@ -317,6 +317,7 @@ export async function checkBrandSocialSlotCapacity(input: {
 export async function checkWorkspacePublicationAllowance(
   workspaceId: string,
   incomingCount = 1,
+  options?: { targetDateIso?: string | null; excludeTargetIds?: string[]; includeQueued?: boolean },
 ): Promise<
   | { ok: true; used: number; limit: number | null; remaining: number | null }
   | {
@@ -333,10 +334,15 @@ export async function checkWorkspacePublicationAllowance(
     const admin = createAdminClient();
     const now = new Date();
     const nowIso = now.toISOString();
-    const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
-    const monthEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString();
+    const targetMs = options?.targetDateIso ? Date.parse(options.targetDateIso) : NaN;
+    const targetDate = Number.isFinite(targetMs) ? new Date(targetMs) : now;
+    const monthStart = new Date(Date.UTC(targetDate.getUTCFullYear(), targetDate.getUTCMonth(), 1)).toISOString();
+    const monthEnd = new Date(Date.UTC(targetDate.getUTCFullYear(), targetDate.getUTCMonth() + 1, 1)).toISOString();
+    const isCurrentMonth =
+      targetDate.getUTCFullYear() === now.getUTCFullYear() && targetDate.getUTCMonth() === now.getUTCMonth();
+    const includeQueued = options?.includeQueued ?? true;
 
-    const [limitRes, usageRes, reservedRes] = await Promise.all([
+    const [limitRes, usageRes, reservedRes, queuedRes] = await Promise.all([
       admin.rpc("arstar_plan_limit", { p_workspace_id: workspaceId, p_metric: "publications" }),
       admin
         .from("arstar_publication_usage")
@@ -344,15 +350,27 @@ export async function checkWorkspacePublicationAllowance(
         .eq("workspace_id", workspaceId)
         .gte("published_at", monthStart)
         .lt("published_at", monthEnd),
-      admin
-        .from("arstar_publication_reservations")
-        .select("units")
-        .eq("workspace_id", workspaceId)
-        .eq("state", "reserved")
-        .gt("expires_at", nowIso),
+      isCurrentMonth
+        ? admin
+            .from("arstar_publication_reservations")
+            .select("units,target_ids")
+            .eq("workspace_id", workspaceId)
+            .eq("state", "reserved")
+            .gt("expires_at", nowIso)
+        : Promise.resolve({ data: [], error: null }),
+      includeQueued
+        ? admin
+            .from("content_targets")
+            .select("id,content_items!inner(brand_id,brands!inner(workspace_id))")
+            .eq("content_items.brands.workspace_id", workspaceId)
+            .in("status", ["queued", "publishing"])
+            .gte("scheduled_at", monthStart)
+            .lt("scheduled_at", monthEnd)
+            .limit(2000)
+        : Promise.resolve({ data: [], error: null }),
     ]);
 
-    if (limitRes.error || usageRes.error) {
+    if (limitRes.error || usageRes.error || queuedRes.error) {
       return {
         ok: false,
         status: 503,
@@ -376,11 +394,23 @@ export async function checkWorkspacePublicationAllowance(
       };
     }
 
-    const reservedUnits = (reservedRes.data ?? []).reduce(
-      (sum, row) => sum + (typeof row.units === "number" && row.units > 0 ? row.units : 0),
-      0,
-    );
-    const used = (usageRes.count ?? 0) + reservedUnits;
+    const reservedTargetIds = new Set<string>();
+    const excludeTargetIds = new Set(options?.excludeTargetIds ?? []);
+    let reservedUnits = 0;
+    for (const row of reservedRes.data ?? []) {
+      const targetIds = Array.isArray((row as { target_ids?: unknown }).target_ids)
+        ? (row as { target_ids: unknown[] }).target_ids.filter((id): id is string => typeof id === "string")
+        : [];
+      for (const id of targetIds) reservedTargetIds.add(id);
+      reservedUnits += typeof row.units === "number" && row.units > 0 ? row.units : 0;
+    }
+
+    const queuedBacklog = (queuedRes.data ?? []).filter((row) => {
+      const id = typeof (row as { id?: unknown }).id === "string" ? (row as { id: string }).id : "";
+      return !id || (!reservedTargetIds.has(id) && !excludeTargetIds.has(id));
+    }).length;
+
+    const used = (usageRes.count ?? 0) + reservedUnits + queuedBacklog;
     const limit = limitRes.data === null ? null : Number(limitRes.data);
     if (limit !== null && (!Number.isFinite(limit) || limit < 0)) {
       return {

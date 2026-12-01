@@ -95,6 +95,10 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
   const [minScheduleDateTime, setMinScheduleDateTime] = useState("");
   const [savedScheduleAt, setSavedScheduleAt] = useState("");
   const [isScheduled, setIsScheduled] = useState(false);
+  const [evergreenEnabled, setEvergreenEnabled] = useState(false);
+  const [evergreenRepeatDays, setEvergreenRepeatDays] = useState(21);
+  const [evergreenRemainingCycles, setEvergreenRemainingCycles] = useState(0);
+  const [nextQueuePreview, setNextQueuePreview] = useState<string | null>(null);
   const [objective, setObjective] = useState("Educate and build trust");
   const [sidePanel,setSidePanel]=useState<"preview"|"ai"|"templates">("preview");
   const [templateQuery,setTemplateQuery]=useState("");
@@ -221,6 +225,11 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
         setScheduleAt(loadedScheduleAt);
         setSavedScheduleAt(loadedScheduleAt);
         setIsScheduled(!duplicating && item.status === "scheduled" && Boolean(loadedScheduleAt));
+        setEvergreenEnabled(Boolean(item.evergreen_enabled));
+        setEvergreenRemainingCycles(typeof item.evergreen_remaining_cycles === "number" ? item.evergreen_remaining_cycles : 0);
+        if (typeof item.evergreen_repeat_days === "number" && item.evergreen_repeat_days >= 7) {
+          setEvergreenRepeatDays(item.evergreen_repeat_days);
+        }
         setObjective(item.objective ?? "Educate and build trust");
         setMedia(Array.isArray(item.media_urls) ? item.media_urls.filter((url: unknown): url is string => typeof url === "string").map((url: string) => ({
           url: /^https?:\/\//i.test(url) ? url : "",
@@ -249,7 +258,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
     const hasContent = Boolean(title.trim() || caption.trim() || sourceContent.trim() || uploadedMedia.length);
     if (media.some((item) => item.status === "uploading")) return;
     if (!hasContent || loading) return;
-    const snapshot=JSON.stringify([brandId,title,caption,hashtags,sourceContent,sourceUrl,rationale,objective,uploadedMedia.map(item=>item.url),isScheduled,savedScheduleAt]);
+    const snapshot=JSON.stringify([brandId,title,caption,hashtags,sourceContent,sourceUrl,rationale,objective,uploadedMedia.map(item=>item.url),isScheduled,savedScheduleAt,evergreenEnabled,evergreenRepeatDays]);
     if(savedSnapshot.current===snapshot)return;
     const timer = window.setTimeout(async () => {
       setAutoSaveState("saving");
@@ -269,6 +278,8 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
           mediaUrls: uploadedMedia.map((item) => item.url),
           status: isScheduled ? "scheduled" : "draft",
           scheduledAt: isScheduled && savedScheduleAt ? new Date(savedScheduleAt).toISOString() : null,
+          evergreenEnabled,
+          evergreenRepeatDays,
           ...(!draftId && initialArstarIdeaId ? { arstarIdeaId: initialArstarIdeaId } : {}),
         };
         const response = await fetch("/api/content", {
@@ -286,7 +297,24 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
       }
     }, 1200);
     return () => window.clearTimeout(timer);
-  }, [brandId, title, caption, hashtags, sourceContent, sourceUrl, rationale, objective, media, draftId, loading, isScheduled, savedScheduleAt,historicalPost]);
+  }, [brandId, title, caption, hashtags, sourceContent, sourceUrl, rationale, objective, media, draftId, loading, isScheduled, savedScheduleAt, historicalPost, evergreenEnabled, evergreenRepeatDays, initialArstarIdeaId]);
+
+  useEffect(() => {
+    let active = true;
+    if (!brandId) {
+      queueMicrotask(() => { if (active) setNextQueuePreview(null); });
+      return () => { active = false; };
+    }
+    fetch(`/api/publishing/queue-settings?brandId=${encodeURIComponent(brandId)}`, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && Array.isArray(data?.nextSlots) && typeof data.nextSlots[0] === "string") {
+          setNextQueuePreview(data.nextSlots[0]);
+        }
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [brandId]);
 
   const brandAccounts = useMemo(
     () => accounts.filter((a) => a.brand_id === brandId),
@@ -598,7 +626,7 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
     );
     if (!confirmed) return;
     const scheduledAtIso = scheduledDate.toISOString();
-    const payload = { contentId: draftId, brandId, title: postTitle, caption, hashtags: hashtags.split(/[\s,]+/).filter(Boolean), platform: "multi-platform", format: "social-post", objective, sourceContent: sourceContent || null, sourceUrl: sourceUrl || null, rationale: rationale || null, mediaUrls: media.filter((item) => item.status === "uploaded").map((item) => item.url), status: "scheduled", scheduledAt: scheduledAtIso, ...(!draftId && initialArstarIdeaId ? { arstarIdeaId: initialArstarIdeaId } : {}) };
+    const payload = { contentId: draftId, brandId, title: postTitle, caption, hashtags: hashtags.split(/[\s,]+/).filter(Boolean), platform: "multi-platform", format: "social-post", objective, sourceContent: sourceContent || null, sourceUrl: sourceUrl || null, rationale: rationale || null, mediaUrls: media.filter((item) => item.status === "uploaded").map((item) => item.url), status: "scheduled", scheduledAt: scheduledAtIso, evergreenEnabled, evergreenRepeatDays, ...(!draftId && initialArstarIdeaId ? { arstarIdeaId: initialArstarIdeaId } : {}) };
     const contentResponse = await fetch("/api/content", { method: draftId ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(draftId ? payload : { ...payload, contentId: undefined }) });
     const contentData = await contentResponse.json();
     if (!contentResponse.ok) throw new Error(contentData.error || "Could not save scheduled content.");
@@ -611,6 +639,141 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
     setAutoSaveState("saved");
     setStatus(`Scheduled for ${new Date(scheduleAt).toLocaleString()}. This post will publish automatically when the scheduler runs.`);
   }
+  async function queueNextSlot() {
+    if (loading || publicationSubmitted.current) { setStatus("Check Publishing before queuing again."); return; }
+    if (blueskyCaptionTooLong) { setStatus(blueskyValidation.error ?? "Shorten the Bluesky post before queuing."); return; }
+    if (!brandId || !caption.trim()) { setStatus("Write something for your post first."); return; }
+    if (media.some((item) => item.status === "uploading")) { setStatus("Wait for media upload to finish."); return; }
+    if (media.some((item) => item.status === "failed" || (item.url && !/^https?:\/\//i.test(item.url)))) {
+      setStatus("One or more media files failed. Re-upload or remove them before queuing.");
+      return;
+    }
+    if (!selectedAccounts.length) {
+      setFlowStep("accounts");
+      setStatus("Select at least one social account destination before adding to the queue.");
+      return;
+    }
+    const targetAccountIds = selectedAccounts;
+    const destinations = targetAccountIds.map((id) => brandAccounts.find((a) => a.id === id)).filter((a): a is Account => Boolean(a));
+    const slotText = nextQueuePreview ? new Date(nextQueuePreview).toLocaleString() : "the next open brand queue slot";
+    const confirmed = window.confirm(
+      `Queue for ${slotText}${evergreenEnabled ? ` (Evergreen auto-repeat every ${evergreenRepeatDays}d)` : ""}?\n\nDestinations:\n` +
+      destinations.map((account) => `${account.platform.toUpperCase()} — ${account.account_name || account.username || "Account"}`).join("\n")
+    );
+    if (!confirmed) return;
+
+    setLoading(true);
+    setStatus("Assigning next queue slot…");
+    try {
+      const postTitle = title.trim() || caption.trim().slice(0, 80) || "Social post";
+      const uploadedUrls = media.filter((item) => item.status === "uploaded" && /^https?:\/\//i.test(item.url)).map((item) => item.url);
+      const parsedHashtags = hashtags.split(/[\s,]+/).filter(Boolean);
+      let queueRequestBody: Record<string, unknown>;
+
+      if (draftId) {
+        const saveResp = await fetch("/api/content", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contentId: draftId,
+            brandId,
+            title: postTitle,
+            caption,
+            hashtags: parsedHashtags,
+            platform: "multi-platform",
+            format: "social-post",
+            objective,
+            sourceContent: sourceContent || null,
+            sourceUrl: sourceUrl || null,
+            rationale: rationale || null,
+            mediaUrls: uploadedUrls,
+            status: "draft",
+          }),
+        });
+        const saveJson = await saveResp.json();
+        if (!saveResp.ok || !saveJson.item?.id) throw new Error(saveJson.error || "Could not save draft before queuing.");
+        queueRequestBody = {
+          contentId: draftId,
+          brandId,
+          socialAccountIds: targetAccountIds,
+          evergreenEnabled,
+          evergreenRepeatDays,
+          evergreenCycles: 3,
+        };
+      } else {
+        queueRequestBody = {
+          newContent: {
+            brandId,
+            title: postTitle,
+            caption,
+            hashtags: parsedHashtags,
+            platform: "multi-platform",
+            format: "social-post",
+            objective,
+            sourceContent: sourceContent || null,
+            sourceUrl: sourceUrl || null,
+            rationale: rationale || null,
+            mediaUrls: uploadedUrls,
+            ...(initialArstarIdeaId ? { arstarIdeaId: initialArstarIdeaId } : {}),
+          },
+          socialAccountIds: targetAccountIds,
+          evergreenEnabled,
+          evergreenRepeatDays,
+          evergreenCycles: 3,
+        };
+      }
+
+      const queueResp = await fetch("/api/publishing/queue-next", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(queueRequestBody),
+      });
+      const queueJson = await queueResp.json();
+      if (!queueResp.ok || !queueJson.scheduledAt) throw new Error(queueJson.error || "Could not queue post.");
+
+      if (typeof queueJson.contentId === "string") setDraftId(queueJson.contentId);
+      const localAt = toLocalDateTimeInput(queueJson.scheduledAt);
+      setSelectedAccounts(targetAccountIds);
+      setScheduleAt(localAt);
+      setSavedScheduleAt(localAt);
+      setIsScheduled(true);
+      if (evergreenEnabled) setEvergreenRemainingCycles(typeof queueJson.evergreen_remaining_cycles === "number" ? queueJson.evergreen_remaining_cycles : 3);
+      setAutoSaveState("saved");
+      if (queueJson.nextAvailableAfter) setNextQueuePreview(queueJson.nextAvailableAfter);
+      setStatus(
+        `Queued for ${new Date(queueJson.scheduledAt).toLocaleString()}` +
+        (evergreenEnabled ? ` · Evergreen repeats every ${evergreenRepeatDays}d` : "") +
+        ".",
+      );
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Could not queue post.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function pauseEvergreenAutomation() {
+    if (!draftId || loading) return;
+    setLoading(true);
+    setStatus("Stopping Evergreen automation…");
+    try {
+      const resp = await fetch("/api/publishing/evergreen", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contentId: draftId, cancelQueuedTargets: false }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || "Could not pause Evergreen automation.");
+      setEvergreenEnabled(false);
+      setEvergreenRemainingCycles(0);
+      setStatus("Evergreen auto-repeat paused for this post.");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Could not pause Evergreen automation.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   async function saveDraft() {
     if(publicationSubmitted.current){setStatus("Check Publishing before editing this submitted post.");return;}
     if (isScheduled) {
@@ -637,6 +800,8 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
         sourceUrl: sourceUrl || null,
         mediaUrls: media.filter((item) => item.status === "uploaded").map((item) => item.url),
         status: "draft",
+        evergreenEnabled,
+        evergreenRepeatDays,
         ...(!draftId && initialArstarIdeaId ? { arstarIdeaId: initialArstarIdeaId } : {}),
       };
       const response = await fetch("/api/content", {
@@ -793,8 +958,31 @@ export default function ContentStudio({ brands, accounts, initialScheduledAt, on
                   ))}                </div>
               )}
             </div>
+            <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-violet-200/70 bg-violet-50/70 px-3 py-2 text-xs text-slate-700">
+              <label className="inline-flex cursor-pointer items-center gap-2 font-semibold text-[#292644]">
+                <input type="checkbox" checked={evergreenEnabled} disabled={loading || submittedForPublish} onChange={(e) => setEvergreenEnabled(e.target.checked)} className="h-4 w-4 accent-[#6500D4]" />
+                <span>Evergreen auto-repeat</span>
+              </label>
+              {evergreenEnabled && (
+                <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600">
+                  <span>Every</span>
+                  <select value={evergreenRepeatDays} disabled={loading || submittedForPublish} onChange={(e) => setEvergreenRepeatDays(Number(e.target.value))} className="rounded-lg border border-violet-200 bg-white px-2 py-1 text-xs font-semibold text-[#292644]">
+                    <option value={14}>14 days</option>
+                    <option value={21}>21 days</option>
+                    <option value={30}>30 days</option>
+                  </select>
+                </label>
+              )}
+              {draftId && (evergreenEnabled || evergreenRemainingCycles > 0) && (
+                <button type="button" disabled={loading} onClick={() => void pauseEvergreenAutomation()} className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-50">
+                  Pause repeats
+                </button>
+              )}
+              {nextQueuePreview && <span className="ml-auto text-[11px] text-slate-500">Next slot: <strong>{new Date(nextQueuePreview).toLocaleString()}</strong></span>}
+            </div>
             <div className="bm-composer-actions ar-creative-composer-actions mt-4 flex flex-wrap gap-2 border-t border-violet-100 pt-4">
-              <button type="button" onClick={() => setFlowStep("accounts")} disabled={loading||submittedForPublish} className="bm-action-primary inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-zinc-950"><AppIcon name="check" size={14}/> Review &amp; publish</button>
+              <button type="button" onClick={() => void queueNextSlot()} disabled={loading||submittedForPublish} className="bm-action-primary inline-flex items-center gap-1.5 rounded-xl bg-[#6500D4] px-4 py-2.5 text-xs font-bold text-white"><AppIcon name="zap" size={14}/> Add to queue</button>
+              <button type="button" onClick={() => setFlowStep("accounts")} disabled={loading||submittedForPublish} className="inline-flex items-center gap-1.5 rounded-xl border border-violet-200 bg-white px-4 py-2.5 text-xs font-bold text-[#292644]"><AppIcon name="check" size={14}/> Review &amp; publish</button>
               <button type="button" onClick={() => setFlowStep("schedule")} disabled={loading||submittedForPublish} className="inline-flex items-center gap-1.5 rounded-xl border border-violet-200 bg-violet-50 px-4 py-2.5 text-xs font-bold text-violet-800"><AppIcon name="calendar-check" size={14}/> Schedule</button>
               <button type="button" onClick={saveDraft} disabled={loading||isScheduled||submittedForPublish} className="inline-flex items-center gap-1.5 rounded-xl border border-violet-100 bg-white px-4 py-2.5 text-xs font-semibold text-[#6f6d86] disabled:opacity-50"><AppIcon name="file-text" size={14}/> Save draft</button>
             </div>

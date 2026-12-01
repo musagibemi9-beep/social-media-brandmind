@@ -44,7 +44,7 @@ export default async function DashboardPage(){
  const zero={count:0,error:null};
  const empty={data:[],error:null};
  const [accountsResult,draftsResult,upcomingResult,draftTotal,queuedTotal,weeklyTotal,uncertainResult,failedResult,overdueResult,followupsDueResult,knowledgePendingResult,openOpsResult,dismissedSuccessResult,openLeadsNoOutcomeResult,userPrefsResult]=ids.length?await Promise.all([
-  supabase.from("social_accounts").select("id,brand_id,platform,account_name,username,status,token_expires_at,analytics_status,metadata").in("brand_id",ids),
+  supabase.from("social_accounts").select("id,brand_id,platform,account_name,username,status,token_expires_at,refresh_token_encrypted,refresh_token_expires_at,metadata").in("brand_id",ids),
   supabase.from("content_items").select("id,brand_id,title,caption,media_urls,status,updated_at").in("brand_id",ids).eq("status","draft").order("updated_at",{ascending:false}).limit(2),
   supabase.from("content_targets").select("id,content_id,social_account_id,scheduled_at,content_items!inner(brand_id,title)").in("content_items.brand_id",ids).eq("status","queued").gte("scheduled_at",iso).order("scheduled_at",{ascending:true}).limit(3),
   supabase.from("content_items").select("id",{count:"exact",head:true}).in("brand_id",ids).eq("status","draft"),
@@ -63,7 +63,8 @@ export default async function DashboardPage(){
  const accounts=accountsResult.data??[],activeAccounts=accounts.filter(a=>a.metadata?.brandmindArchived!==true),connected=activeAccounts.filter(a=>a.status==="connected");
  const accountsAttention=accountsResult.error?null:activeAccounts.filter(a=>{
   if(a.status!=="connected")return true;
-  if(a.analytics_status==="permission_required"||a.analytics_status==="error")return true;
+  const meta=a.metadata&&typeof a.metadata==="object"&&!Array.isArray(a.metadata)?(a.metadata as Record<string,unknown>):null;
+  if(meta?.analyticsStatus==="permission_required"||meta?.analyticsStatus==="error")return true;
   if(a.token_expires_at){const exp=new Date(a.token_expires_at).getTime();if(!Number.isNaN(exp)&&exp<=tokenSoonCutoff)return true;}
   return false;
  }).length;
@@ -181,7 +182,7 @@ export default async function DashboardPage(){
  return <div className="ar-flow-page">
  <header className="ar-flow-heading"><div><p className="ar-flow-date">{day}</p><h1>{brands.length?greeting:"Welcome to ARSTARCOM"}</h1><p>{brands.length?"Exceptions and actions appear first so nothing slips.":"Set up your first brand to start creating."}</p></div><Link className="ar-flow-primary" href={brands.length?"/dashboard/content-studio":"/dashboard/brands?setup=1"}><AppIcon name="plus" size={18}/>{brands.length?"Create post":"Create brand"}</Link></header>
  {(!brands.length||(!accountsResult.error&&!connected.length))&&<section className="ar-flow-panel"><div className="ar-flow-section-head"><h2>Get started</h2></div><div className="ar-flow-list">{steps.map(s=><Link key={s.title} href={s.href} className="ar-flow-task"><AppIcon name={s.done===true?"calendar-check":"plus"} size={19}/><div><strong>{s.title}</strong><small>{s.description}</small></div><span>{s.done===true?"Done":s.action}</span></Link>)}</div></section>}
- <WorkflowLauncher key={activeWorkspace?.id??"no-brand"} brands={brands.map(b=>({id:b.id,name:b.name}))}/>
+ <WorkflowLauncher key={activeWorkspace?.id??"no-brand"} brands={brands.map(b=>({id:b.id,name:b.name}))} accounts={connected.map(a=>({id:a.id,brand_id:a.brand_id,platform:a.platform,account_name:a.account_name??null,username:a.username??null}))}/>
  {brands.length>0&&<>
  <section className="ar-flow-panel" aria-label="Exception triage">
   <div className="ar-flow-section-head">

@@ -4,6 +4,10 @@ export type PublishingAccountGuardInput = {
   accountStatus: string | null | undefined;
   brandStatus?: string | null | undefined;
   metadata: Record<string, unknown> | null | undefined;
+  tokenExpiresAt?: string | null | undefined;
+  hasRefreshToken?: boolean | undefined;
+  refreshTokenExpiresAt?: string | null | undefined;
+  nowMs?: number | undefined;
 };
 
 export function validatePublishingAccountGuard(input: PublishingAccountGuardInput):
@@ -28,6 +32,19 @@ export function validatePublishingAccountGuard(input: PublishingAccountGuardInpu
       code: "ACCOUNT_INACTIVE",
       message: "This social account is no longer available for publishing. Reconnect or choose a currently connected destination.",
     };
+  }
+  const nowMs = input.nowMs ?? Date.now();
+  const accessExpMs = input.tokenExpiresAt ? Date.parse(input.tokenExpiresAt) : NaN;
+  if (Number.isFinite(accessExpMs) && accessExpMs <= nowMs) {
+    const refreshExpMs = input.refreshTokenExpiresAt ? Date.parse(input.refreshTokenExpiresAt) : NaN;
+    const canRefresh = Boolean(input.hasRefreshToken) && (!Number.isFinite(refreshExpMs) || refreshExpMs > nowMs);
+    if (!canRefresh) {
+      return {
+        valid: false,
+        code: "ACCOUNT_INACTIVE",
+        message: "This social account authorization has expired. Reconnect the account before publishing.",
+      };
+    }
   }
   return { valid: true };
 }
