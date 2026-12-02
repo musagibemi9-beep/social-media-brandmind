@@ -10,7 +10,7 @@ export default function PlanStudioError({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error("[BrandMind Plan Studio] Rendering failed", error);
+    console.error("[ARSTARCOM Plan Studio] Rendering failed", error);
   }, [error]);
 
   return (
@@ -26,7 +26,7 @@ export default function PlanStudioError({
         </div>
         <div className="mt-6 flex flex-wrap gap-3">
           <button type="button" onClick={reset} className="rounded-xl bg-[#3157d5] px-5 py-3 text-sm font-bold text-white transition hover:-translate-y-0.5 hover:bg-[#2444af] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3157d5]">Try again</button>
-          <a href="/dashboard" className="rounded-xl border border-[#cbd5e6] bg-white px-5 py-3 text-sm font-bold text-[#18233b] transition hover:bg-[#edf1fa]">Back to BrandMind</a>
+          <a href="/dashboard" className="rounded-xl border border-[#cbd5e6] bg-white px-5 py-3 text-sm font-bold text-[#18233b] transition hover:bg-[#edf1fa]">Back to ARSTARCOM</a>
         </div>
       </section>
     </main>

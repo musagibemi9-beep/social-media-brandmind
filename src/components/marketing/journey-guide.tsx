@@ -42,7 +42,7 @@ export default function JourneyGuide(){
  const page=pages[pathname??""];
  const home=pathname==="/";
  if(home?!visible:!page)return null;
- return <aside className={"bm-journey-guide"+(open?" bm-guide-open":"")} aria-label="BrandMind website guide">
+ return <aside className={"bm-journey-guide"+(open?" bm-guide-open":"")} aria-label="ARSTARCOM website guide">
   {open&&<div className="bm-guide-panel" id="bm-guide-panel">
     <div className="bm-guide-panel-top"><strong>Find your next step</strong><button type="button" onClick={()=>setOpen(false)} aria-label="Close website guide">×</button></div>
     <p>{home?chapter.hint:page?.hint}</p>

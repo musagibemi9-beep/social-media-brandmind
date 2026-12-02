@@ -207,7 +207,7 @@ export async function DELETE(request: Request) {
       throw new Error(error.message);
     }
 
-    return NextResponse.json({ success: true, message: "Removed from BrandMind. This does not delete posts already published on social networks." });
+    return NextResponse.json({ success: true, message: "Removed from ARSTARCOM. This does not delete posts already published on social networks." });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to delete content.";
     return NextResponse.json({ error: message }, { status: message.includes("Authentication") ? 401 : 500 });

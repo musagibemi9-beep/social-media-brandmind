@@ -47,7 +47,7 @@ export default function ProviderIdentityCheck({accountId}: {accountId:string}){
         {mismatch&&<p className="rounded-lg border border-amber-200/20 bg-amber-200/[.06] p-2 text-amber-100">
           Saved label: “{result.storedName}”. Provider returned “{actual}”. Confirm this is the destination you intended before publishing.
         </p>}
-        <p>BrandMind brand: {result.brandName}</p>
+        <p>ARSTARCOM brand: {result.brandName}</p>
       </> : <p className="text-amber-100">{result.message}</p>}
     </div>}
     {error&&<p role="alert" className="mt-2 text-[11px] text-red-200">{error}</p>}

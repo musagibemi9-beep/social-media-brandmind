@@ -15,7 +15,7 @@ export default function WorkspacePreview() {
       </div>
       <div className="bm-site-workspace-preview">
         <div className="bm-site-preview-top">
-          <span className="bm-site-preview-brand" aria-label="BrandMind sample workspace">
+          <span className="bm-site-preview-brand" aria-label="ARSTARCOM sample workspace">
             <span aria-hidden="true">B</span><strong>Workspace preview</strong>
           </span>
           <span className="bm-site-preview-indicator"><i/>Illustrative interface</span>

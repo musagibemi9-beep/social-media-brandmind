@@ -26,7 +26,7 @@ export default function AccountSecurityPanel(){
   if(busy)return;setBusy(true);setMessage("");
   try{
    const {data,error}=await createClient().auth.mfa.enroll({
-    factorType:"totp",friendlyName:"BrandMind authenticator",
+    factorType:"totp",friendlyName:"ARSTARCOM authenticator",
    });
    if(error||!data?.totp?.qr_code)throw Error("Unable to start authenticator setup.");
    setFactorId(data.id);
@@ -43,7 +43,7 @@ export default function AccountSecurityPanel(){
    const client=createClient();
    const {data,error}=await client.auth.mfa.listFactors();
    if(error)throw Error("Could not check pending authenticator setups.");
-   const pending=data.all.filter(f=>f.factor_type==="totp"&&f.status==="unverified"&&f.friendly_name==="BrandMind authenticator");
+   const pending=data.all.filter(f=>f.factor_type==="totp"&&f.status==="unverified"&&f.friendly_name==="ARSTARCOM authenticator");
    for(const f of pending){
     const {error:removeError}=await client.auth.mfa.unenroll({factorId:f.id});
     if(removeError)throw Error("Could not reset the unfinished setup.");
@@ -93,6 +93,6 @@ export default function AccountSecurityPanel(){
   </form>}
   {status==="disabled"&&<button type="button" disabled={busy} onClick={restart} className="mt-3 block text-sm font-semibold underline">Restart unfinished authenticator setup</button>}
   {message&&<p role="status" className="mt-4 text-xs leading-6 text-[#A15A27]">{message}</p>}
-  <details className="bm-security-help mt-5 text-xs leading-6 text-[#63788E]"><summary className="cursor-pointer">Security details</summary><p className="mt-2">SMS verification requires a supported provider. BrandMind does not store SMS credentials in your browser. Keep access to your authenticator if you change devices.</p></details>
+  <details className="bm-security-help mt-5 text-xs leading-6 text-[#63788E]"><summary className="cursor-pointer">Security details</summary><p className="mt-2">SMS verification requires a supported provider. ARSTARCOM does not store SMS credentials in your browser. Keep access to your authenticator if you change devices.</p></details>
  </section>;
 }

@@ -5,7 +5,7 @@ export default function AuthErrorPage() {
     <main className="bm-auth-status bm-auth-experience flex min-h-screen items-center justify-center p-6">
       <section className="w-full max-w-md rounded-2xl border p-8 shadow-sm">
         <p className="mb-2 text-sm font-semibold uppercase tracking-wider text-gray-500">
-          BrandMind
+          ARSTARCOM
         </p>
         <h1 className="text-2xl font-semibold">Authentication link could not be verified</h1>
         <p className="mt-3 text-sm text-gray-600">

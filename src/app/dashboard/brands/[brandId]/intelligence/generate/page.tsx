@@ -70,7 +70,7 @@ export default function IntelligenceGeneratePage({ params }: { params: Promise<{
             finish(() => reject(new Error("The local model returned an unexpected response.")));
           }
         };
-        worker.onerror = () => finish(() => reject(new Error("The local AI worker could not run. Check browser compatibility and reload BrandMind.")));
+        worker.onerror = () => finish(() => reject(new Error("The local AI worker could not run. Check browser compatibility and reload ARSTARCOM.")));
         worker.postMessage({
           task: "generate_content",
           input: { sourceTitle, sourceContent, sourceUrl, platform, objective, format },

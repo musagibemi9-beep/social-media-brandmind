@@ -149,7 +149,7 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
     }
     return NextResponse.json({
       ok: true,
-      message: "Removed from BrandMind. This does not delete posts already published on social networks.",
+      message: "Removed from ARSTARCOM. This does not delete posts already published on social networks.",
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to delete content.";
