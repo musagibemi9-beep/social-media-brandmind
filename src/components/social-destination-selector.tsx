@@ -113,9 +113,6 @@ export default function SocialDestinationSelector({
     <section className="ar-dest-selector" aria-label="Publishing destinations">
       <div className="ar-dest-header">
         <h2 className="ar-dest-title">Publish to</h2>
-        <p className="ar-dest-subtitle">
-          Select connected accounts. Click a platform box to add or remove it.
-        </p>
       </div>
 
       <div className="ar-dest-grid">
@@ -167,7 +164,7 @@ export default function SocialDestinationSelector({
                   <div className="ar-dest-icon ar-dest-icon-outline">
                     <SocialPlatformIcon platform={group.platform} size={24} />
                   </div>
-                  <span className="ar-dest-connect-label">Connect {group.label}</span>
+                  <span className="ar-dest-connect-label">{group.label}</span>
                   <AppIcon name="arrow-right" size={14} className="ar-dest-connect-arrow" />
                 </Link>
               ))}
@@ -188,7 +185,7 @@ export default function SocialDestinationSelector({
             }}
             className="ar-dest-go"
           >
-            Continue to Content Studio <AppIcon name="arrow-right" size={14} />
+            Continue <AppIcon name="arrow-right" size={14} />
           </button>
         </div>
       )}

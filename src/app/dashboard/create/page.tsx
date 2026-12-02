@@ -43,7 +43,7 @@ export default async function CreatePage({searchParams}:{searchParams:Promise<{t
 
  return (
   <section className="ar-create-hub">
-   <header className="ar-create-heading"><div><h1>Create Post</h1><p>Select your brand, choose publishing destinations, write content, add media, preview and publish.</p></div><div><Link className="ar-create-secondary inline-flex items-center gap-1.5" href="/ideation-studio"><AppIcon name="compass" size={14}/> Plan Studio</Link><Link className="ar-create-primary inline-flex items-center gap-1.5" href={brandId?"/dashboard/create":"/dashboard/brands?setup=1"}><AppIcon name="plus" size={14}/> {brandId?"Choose destinations":"Create brand"}</Link></div></header>
+   <header className="ar-create-heading"><div><h1>Create Post</h1></div><div><Link className="ar-create-secondary inline-flex items-center gap-1.5" href="/ideation-studio"><AppIcon name="compass" size={14}/> Plan Studio</Link><Link className="ar-create-primary inline-flex items-center gap-1.5" href={brandId?"/dashboard/create":"/dashboard/brands?setup=1"}><AppIcon name="plus" size={14}/> {brandId?"Choose destinations":"Create brand"}</Link></div></header>
 
    {brandId && accounts.length > 0 ? (
     <SocialDestinationSelector brandId={brandId} accounts={accounts} onDestinationChange={handleDestinationChange} providerCapabilities={providerCapabilities} />
@@ -58,11 +58,8 @@ export default async function CreatePage({searchParams}:{searchParams:Promise<{t
    {brandId && (
     <section className="ar-create-import" aria-label="Import media from cloud and creative apps">
      <h2 className="ar-create-import-title">Import media</h2>
-     <p className="ar-create-import-subtitle">
-      Bring assets from connected cloud and creative tools into your post.
-      {creativeTrial.allowed && <span className="ar-create-import-trial">({creativeTrial.remainingUses} of {creativeTrial.limit} trial imports remaining)</span>}
-      {!creativeTrial.allowed && <span className="ar-create-import-trial ar-create-import-trial-exhausted">(Trial imports exhausted — upgrade to continue)</span>}
-     </p>
+     {creativeTrial.allowed && <p className="ar-create-import-trial">({creativeTrial.remainingUses} of {creativeTrial.limit} trial imports remaining)</p>}
+     {!creativeTrial.allowed && <p className="ar-create-import-trial ar-create-import-trial-exhausted">(Trial imports exhausted — upgrade to continue)</p>}
      <div className="ar-create-import-grid">
       <a href={composer({importProvider:"drive"})} className={`ar-create-import-card ${!creativeTrial.allowed ? "ar-create-import-card-disabled" : ""}`} aria-disabled={!creativeTrial.allowed ? "true" : undefined}><AppIcon name="drive" size={18}/><span>Google Drive</span></a>
       <a href={composer({importProvider:"dropbox"})} className={`ar-create-import-card ${!creativeTrial.allowed ? "ar-create-import-card-disabled" : ""}`} aria-disabled={!creativeTrial.allowed ? "true" : undefined}><AppIcon name="dropbox" size={18}/><span>Dropbox</span></a>
