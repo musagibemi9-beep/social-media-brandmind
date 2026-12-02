@@ -340,6 +340,26 @@ html body .bm-app.arstar-dashboard[data-theme] .ar-plans-compact :is(a,button)[c
   font-weight: 600;
   color: var(--ar-heading, #111827);
 }
+.ar-dest-platform-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.ar-dest-cap-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
 .ar-dest-go {
   display: inline-flex;
   align-items: center;
@@ -369,4 +389,57 @@ html body .bm-app.arstar-dashboard[data-theme] .ar-plans-compact :is(a,button)[c
   margin: 0 0 10px 0;
   font-size: 14px;
   color: var(--ar-text, #111827);
+}
+
+/* Create Post import media section */
+.ar-create-import {
+  margin-top: 20px;
+  padding: 16px;
+  border: 1px solid var(--ar-border, #e5e7eb);
+  border-radius: 10px;
+  background: var(--ar-ui-panel, #ffffff);
+}
+.ar-create-import-title {
+  margin: 0 0 6px 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ar-text, #111827);
+}
+.ar-create-import-subtitle {
+  margin: 0 0 12px 0;
+  font-size: 12px;
+  color: var(--ar-muted, #6b7280);
+}
+.ar-create-import-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+}
+.ar-create-import-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--ar-border, #e5e7eb);
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--ar-text, #111827);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+}
+.ar-create-import-card:hover {
+  border-color: var(--ar-ui-link, #6500D4);
+  background: #f8f6ff;
+}
+.ar-create-import-card:focus-visible {
+  outline: 2px solid var(--ar-ui-link, #6500D4);
+  outline-offset: 2px;
+}
+@media (max-width: 640px) {
+  .ar-create-import-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }

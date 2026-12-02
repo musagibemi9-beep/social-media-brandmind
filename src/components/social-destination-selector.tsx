@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState, useCallback, useMemo } from "react";
 import AppIcon from "@/components/app-icon";
 import SocialPlatformIcon from "@/components/social-platform-icon";
+import type { ProviderCapability } from "@/lib/social/provider-capabilities";
 
 type Account = {
   id: string;
@@ -37,13 +38,19 @@ type SocialDestinationSelectorProps = {
   brandId: string;
   accounts: Account[];
   onDestinationChange: (selectedAccountIds: string[]) => void;
+  providerCapabilities?: Record<string, ProviderCapability>;
 };
 
 export default function SocialDestinationSelector({
   brandId,
   accounts,
   onDestinationChange,
+  providerCapabilities,
 }: SocialDestinationSelectorProps) {
+  const capMap = useMemo(
+    () => providerCapabilities ?? {},
+    [providerCapabilities]
+  );
   const router = useRouter();
   const searchParams = useSearchParams();
   const [selected, setSelected] = useState<string[]>([]);
@@ -71,6 +78,34 @@ export default function SocialDestinationSelector({
 
   const isSelected = (id: string) => selected.includes(id);
 
+  function capabilityBadge(cap: ProviderCapability | undefined) {
+    if (!cap) return null;
+    const colorMap: Record<string, string> = {
+      live: "bg-emerald-50 text-emerald-700 border-emerald-100",
+      pilot: "bg-amber-50 text-amber-700 border-amber-100",
+      requires_payment: "bg-slate-50 text-slate-700 border-slate-100",
+      requires_review: "bg-orange-50 text-orange-700 border-orange-100",
+      disabled: "bg-slate-100 text-slate-500 border-slate-200",
+    };
+    const label =
+      cap.status === "live"
+        ? cap.publishing
+          ? "Live publishing"
+          : "Connected"
+        : cap.status === "pilot"
+          ? "Private pilot"
+          : cap.status === "requires_payment"
+            ? "API tier paused"
+            : cap.status === "requires_review"
+              ? "Review pending"
+              : "Not active";
+    return (
+      <span className={`ar-dest-cap-badge ${colorMap[cap.status] ?? colorMap.disabled}`}>
+        {label}
+      </span>
+    );
+  }
+
   const connectedPlatforms = byPlatform.filter((g) => g.accounts.length > 0);
   const unconnectedPlatforms = byPlatform.filter((g) => g.accounts.length === 0);
 
@@ -84,10 +119,15 @@ export default function SocialDestinationSelector({
       </div>
 
       <div className="ar-dest-grid">
-        {connectedPlatforms.map((group) => (
-          <section key={group.platform} className="ar-dest-platform">
-            <h3 className="ar-dest-platform-title">{group.label}</h3>
-            <div className="ar-dest-accounts">
+        {connectedPlatforms.map((group) => {
+          const cap = capMap[group.platform];
+          return (
+            <section key={group.platform} className="ar-dest-platform">
+              <div className="ar-dest-platform-header">
+                <h3 className="ar-dest-platform-title">{group.label}</h3>
+                {capabilityBadge(cap)}
+              </div>
+              <div className="ar-dest-accounts">
               {group.accounts.map((acc) => {
                 const sel = isSelected(acc.id);
                 return (
@@ -96,9 +136,7 @@ export default function SocialDestinationSelector({
                     type="button"
                     onClick={() => handleToggle(acc.id)}
                     aria-pressed={sel}
-                    className={`ar-dest-account ${
-                      sel ? "ar-dest-account-selected" : "ar-dest-account-unselected"
-                    } ${acc.status === "connected" ? "ar-dest-account-connected" : "ar-dest-account-disconnected"}`}
+                    className={`ar-dest-account ${sel ? "ar-dest-account-selected" : "ar-dest-account-unselected"} ${acc.status === "connected" ? "ar-dest-account-connected" : "ar-dest-account-disconnected"}`}
                   >
                     <div className="ar-dest-icon">
                       <SocialPlatformIcon platform={acc.platform} size={24} />
@@ -113,7 +151,7 @@ export default function SocialDestinationSelector({
               })}
             </div>
           </section>
-        ))}
+        )})}
 
         {unconnectedPlatforms.length > 0 && (
           <section className="ar-dest-platform ar-dest-platform-unconnected">

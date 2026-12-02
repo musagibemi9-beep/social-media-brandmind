@@ -2,6 +2,7 @@ import Link from "next/link";
 import {redirect} from "next/navigation";
 import AppIcon from "@/components/app-icon";
 import {createClient} from "@/lib/supabase/server";
+import {loadProviderCapabilityMap} from "@/lib/social/provider-capabilities-server";
 import {getActiveWorkspace,listMyWorkspacesAndBrands} from "@/lib/workspaces/workspace-service";
 import {hubIdeas,POST_TEMPLATES,publicSourceUrl,type HubIdea} from "@/lib/content/create-hub";
 import {createArstarIdea,updateArstarIdeaStatus} from "./actions";
@@ -16,6 +17,7 @@ export default async function CreatePage({searchParams}:{searchParams:Promise<{t
  const workspace=await getActiveWorkspace(await listMyWorkspacesAndBrands());
  const brands=(workspace?.brands??[]).filter(b=>b.status!=="archived");
  const ids=brands.map(b=>b.id),brandId=ids[0];
+ const providerCapabilities=await loadProviderCapabilityMap();
  const tab=p.tab==="templates"||p.tab==="feeds"?p.tab:"ideas",view=p.view==="board"?"board":"gallery",q=(p.q??"").slice(0,100).trim().toLowerCase(),group=(p.group??"").slice(0,120),tag=(p.tag??"").slice(0,80);
  const href=(params:Record<string,string>)=>`/dashboard/create?${new URLSearchParams({tab,view,...(q?{q}:{}),...(group?{group}:{}),...(tag?{tag}:{}),...params}).toString()}`;
  const composer=(params:Record<string,string>)=>`/dashboard/content-studio?${new URLSearchParams({...params,...(brandId?{brandId}:{})}).toString()}`;
@@ -42,7 +44,7 @@ export default async function CreatePage({searchParams}:{searchParams:Promise<{t
    <header className="ar-create-heading"><div><h1>Create Post</h1><p>Select your brand, choose publishing destinations, write content, add media, preview and publish.</p></div><div><Link className="ar-create-secondary inline-flex items-center gap-1.5" href="/ideation-studio"><AppIcon name="compass" size={14}/> Plan Studio</Link><Link className="ar-create-primary inline-flex items-center gap-1.5" href={brandId?"/dashboard/create":"/dashboard/brands?setup=1"}><AppIcon name="plus" size={14}/> {brandId?"Choose destinations":"Create brand"}</Link></div></header>
 
    {brandId && accounts.length > 0 ? (
-    <SocialDestinationSelector brandId={brandId} accounts={accounts} onDestinationChange={handleDestinationChange} />
+    <SocialDestinationSelector brandId={brandId} accounts={accounts} onDestinationChange={handleDestinationChange} providerCapabilities={providerCapabilities} />
    ) : brandId && accounts.length === 0 ? (
     <section className="ar-connect-prompt"><p>No connected social accounts yet for <strong>{brands.find(b=>b.id===brandId)?.name}</strong>.</p><Link href={`/dashboard/social-accounts?brandId=${encodeURIComponent(brandId)}`} className="ar-create-primary inline-flex items-center gap-1.5"><AppIcon name="link" size={14}/> Connect social accounts</Link></section>
    ) : null}
@@ -50,6 +52,20 @@ export default async function CreatePage({searchParams}:{searchParams:Promise<{t
    {!brandId ? (
     <section className="ar-brand-prompt"><p>Create a brand first to start publishing.</p><Link href="/dashboard/brands?setup=1" className="ar-create-primary inline-flex items-center gap-1.5"><AppIcon name="plus" size={14}/> Create brand</Link></section>
    ) : null}
+
+   {brandId && (
+    <section className="ar-create-import" aria-label="Import media from cloud and creative apps">
+     <h2 className="ar-create-import-title">Import media</h2>
+     <p className="ar-create-import-subtitle">Bring assets from connected cloud and creative tools into your post.</p>
+     <div className="ar-create-import-grid">
+      <a href={composer({importProvider:"drive"})} className="ar-create-import-card"><AppIcon name="drive" size={18}/><span>Google Drive</span></a>
+      <a href={composer({importProvider:"dropbox"})} className="ar-create-import-card"><AppIcon name="dropbox" size={18}/><span>Dropbox</span></a>
+      <a href={composer({importProvider:"onedrive"})} className="ar-create-import-card"><AppIcon name="onedrive" size={18}/><span>OneDrive</span></a>
+      <a href={composer({importProvider:"canva"})} className="ar-create-import-card"><AppIcon name="canva" size={18}/><span>Canva</span></a>
+      <a href={composer({importProvider:"adobe"})} className="ar-create-import-card"><AppIcon name="adobe" size={18}/><span>Adobe Express</span></a>
+     </div>
+    </section>
+   )}
 
    <nav className="ar-create-tabs" aria-label="Creation tools">{createTabs.map(({id:t,icon})=><Link key={t} href={href({tab:t,q:"",group:"",tag:""})} aria-current={t===tab?"page":undefined} className="inline-flex items-center gap-1.5"><AppIcon name={icon} size={14}/> {t[0].toUpperCase()+t.slice(1)}</Link>)}</nav>
    {tab==="ideas"?<>
