@@ -83,6 +83,8 @@ export default function SocialAccountsControl({
   linkedInPagesReady,
   connectOnly=false,
   providerCapabilities,
+  initialPlatform,
+  returnTo,
 }: {
   instagramDirectReady: boolean;
   linkedInPagesReady: boolean;
@@ -91,6 +93,8 @@ export default function SocialAccountsControl({
   accounts: Account[];
   activeBrandId: string;
   providerCapabilities?: Record<string, ProviderCapability>;
+  initialPlatform?: string;
+  returnTo?: string;
 }) {
   const capMap = useMemo(() => providerCapabilities ?? buildProviderCapabilityMap(), [providerCapabilities]);
   const [query, setQuery] = useState("");
@@ -130,6 +134,14 @@ export default function SocialAccountsControl({
     window.history.replaceState({}, "", window.location.pathname + "?" + params.toString());
     return () => { active = false; };
   }, [activeBrandId]);
+
+  useEffect(() => {
+    if (!initialPlatform) return;
+    queueMicrotask(() => {
+      setSelectedPlatform(initialPlatform);
+      setSelectedBrand(activeBrandId);
+    });
+  }, [initialPlatform, activeBrandId]);
 
   useEffect(() => {
     if (selectedPlatform !== "pinterest") return;
@@ -285,8 +297,12 @@ export default function SocialAccountsControl({
 
   function continueConnect() {
     if (!selectedPlatform || !selectedBrand) return;
+    const returnParam = returnTo ? `&returnTo=${encodeURIComponent(returnTo)}` : "";
+    if (returnTo) {
+      document.cookie = `arstar_oauth_return_to=${encodeURIComponent(returnTo)}; path=/; max-age=600; SameSite=Lax`;
+    }
     if(selectedPlatform==="whatsapp_business"){
-      window.location.href=`/dashboard/crm/whatsapp?brand=${encodeURIComponent(selectedBrand)}`;
+      window.location.href=`/dashboard/crm/whatsapp?brand=${encodeURIComponent(selectedBrand)}${returnParam}`;
       return;
     }
     if (selectedPlatform === "youtube" && !youtubeSetup?.configured) return;
@@ -295,10 +311,10 @@ export default function SocialAccountsControl({
     if (selectedPlatform === "bluesky") {
       const handle = blueskyHandle.trim().replace(/^@+/, "");
       if (!handle) return;
-      window.location.href = `/api/social/oauth/bluesky/start?brandId=${encodeURIComponent(selectedBrand)}&handle=${encodeURIComponent(handle)}`;
+      window.location.href = `/api/social/oauth/bluesky/start?brandId=${encodeURIComponent(selectedBrand)}&handle=${encodeURIComponent(handle)}${returnParam}`;
       return;
     }
-    window.location.href = `/api/social/oauth/${selectedPlatform}/start?brandId=${encodeURIComponent(selectedBrand)}`;
+    window.location.href = `/api/social/oauth/${selectedPlatform}/start?brandId=${encodeURIComponent(selectedBrand)}${returnParam}`;
   }
 
   return (
