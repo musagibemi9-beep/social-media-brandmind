@@ -179,3 +179,286 @@ html body .bm-app.arstar-dashboard[data-theme] .ar-plans-compact nav a[aria-curr
 html body .bm-app.arstar-dashboard[data-theme] .ar-plans-compact :is(a,button)[class~="text-[#0F52BA]"]:not([class~="bg-[#0F52BA]"]) {
   color: var(--ar-ui-link) !important;
 }
+
+/* ===== Create Post — Destination Selector (Section 18) ===== */
+.ar-dest-selector {
+  margin-top: 16px;
+  border: 1px solid var(--ar-border, #e5e7eb);
+  border-radius: 12px;
+  background: var(--ar-card-bg, #ffffff);
+  padding: 14px;
+}
+.ar-dest-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.ar-dest-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ar-heading, #111827);
+  margin: 0;
+}
+.ar-dest-subtitle {
+  font-size: 12px;
+  color: var(--ar-muted, #6b7280);
+  margin: 0;
+}
+.ar-dest-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.ar-dest-platform {
+  display: contents;
+}
+.ar-dest-platform-title {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ar-muted, #6b7280);
+  margin: 0 0 6px 0;
+  padding-left: 2px;
+}
+.ar-dest-accounts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ar-dest-account {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--ar-border, #e5e7eb);
+  border-radius: 8px;
+  background: var(--ar-bg, #f9fafb);
+  color: var(--ar-text, #111827);
+  font-size: 13px;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+.ar-dest-account:hover {
+  border-color: var(--ar-ui-link, #6500D4);
+  background: #f3f0ff;
+}
+.ar-dest-account-selected {
+  border-color: var(--ar-ui-link, #6500D4);
+  background: #edeaff;
+  box-shadow: 0 0 0 2px rgba(101, 0, 212, 0.12);
+}
+.ar-dest-account-disconnected {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.ar-dest-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--ar-border, #e5e7eb);
+  flex-shrink: 0;
+}
+.ar-dest-icon-outline {
+  background: transparent;
+  border-style: dashed;
+}
+.ar-dest-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.ar-dest-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ar-text, #111827);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ar-dest-username {
+  font-size: 11px;
+  color: var(--ar-muted, #6b7280);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ar-dest-check {
+  color: var(--ar-ui-link, #6500D4);
+  flex-shrink: 0;
+}
+.ar-dest-accounts-connect {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ar-dest-connect {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 120px;
+  padding: 8px 10px;
+  border: 1px dashed var(--ar-border, #e5e7eb);
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--ar-muted, #6b7280);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+.ar-dest-connect:hover {
+  border-color: var(--ar-ui-link, #6500D4);
+  background: #f3f0ff;
+  color: var(--ar-ui-link, #6500D4);
+  text-decoration: none;
+}
+.ar-dest-connect-label {
+  line-height: 1.4;
+}
+.ar-dest-connect-arrow {
+  color: var(--ar-ui-link, #6500D4);
+}
+.ar-dest-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 10px;
+  border-top: 1px solid var(--ar-border, #e5e7eb);
+}
+.ar-dest-count {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ar-heading, #111827);
+}
+.ar-dest-platform-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.ar-dest-cap-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.ar-dest-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: var(--ar-ui-link, #6500D4);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  border: none;
+}
+.ar-dest-go:hover {
+  background: #4a00a8;
+}
+.ar-connect-prompt, .ar-brand-prompt {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px dashed var(--ar-border, #e5e7eb);
+  border-radius: 10px;
+  background: #fbfbfd;
+  text-align: center;
+}
+.ar-connect-prompt p, .ar-brand-prompt p {
+  margin: 0 0 10px 0;
+  font-size: 14px;
+  color: var(--ar-text, #111827);
+}
+
+/* Create Post import media section */
+.ar-create-import {
+  margin-top: 20px;
+  padding: 16px;
+  border: 1px solid var(--ar-border, #e5e7eb);
+  border-radius: 10px;
+  background: var(--ar-ui-panel, #ffffff);
+}
+.ar-create-import-title {
+  margin: 0 0 6px 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ar-text, #111827);
+}
+.ar-create-import-subtitle {
+  margin: 0 0 12px 0;
+  font-size: 12px;
+  color: var(--ar-muted, #6b7280);
+}
+.ar-create-import-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+}
+.ar-create-import-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--ar-border, #e5e7eb);
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--ar-text, #111827);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+}
+.ar-create-import-card:hover {
+  border-color: var(--ar-ui-link, #6500D4);
+  background: #f8f6ff;
+}
+.ar-create-import-card:focus-visible {
+  outline: 2px solid var(--ar-ui-link, #6500D4);
+  outline-offset: 2px;
+}
+.ar-create-import-trial {
+  display: inline-block;
+  margin-left: 8px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ar-muted, #6b7280);
+}
+.ar-create-import-trial-exhausted {
+  color: var(--ar-error, #b91c1c);
+  font-weight: 600;
+}
+.ar-create-import-card-disabled {
+  opacity: 0.5;
+  pointer-events: none;
+  border-color: var(--ar-border, #e5e7eb) !important;
+  background: #f3f4f6 !important;
+  color: #9ca3af !important;
+  cursor: not-allowed;
+}
+@media (max-width: 640px) {
+  .ar-create-import-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

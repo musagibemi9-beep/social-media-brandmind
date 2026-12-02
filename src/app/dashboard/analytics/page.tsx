@@ -39,7 +39,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
     brandIds.length ? supabase.from("social_accounts").select("id,platform,account_name,username,status,metadata").in("brand_id", brandIds) : Promise.resolve({ data: [] }),
     brandIds.length ? supabase.from("brandmind_learning_events").select("event_type,feedback_text,metadata,created_at").in("brand_id", brandIds).order("created_at", { ascending: false }).limit(100) : Promise.resolve({ data: [] }),
   ]);
-  // Historical posts are kept separate from BrandMind publishing jobs.
+  // Historical posts are kept separate from ARSTARCOM publishing jobs.
   // Only show available metrics; an absent provider metric is not zero.
   type Archived = {id:string;social_account_id:string;caption:string|null;media_url:string|null;permalink:string|null;platform:string;brand_id:string;published_at:string|null;synced_at:string|null;metrics:Record<string,unknown>|null};
   const {data:archivedRows, error:archiveError} = brandIds.length
@@ -446,7 +446,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
                       </div>
                       <p className="mt-3 line-clamp-3 text-xs leading-5 text-slate-600">
                         {account.message || (account.analyticsStatus === "ready"
-                          ? "BrandMind can sync supported post-performance metrics for this account."
+                          ? "ARSTARCOM can sync supported post-performance metrics for this account."
                           : "Run performance sync to test this connection.")}
                       </p>
                       <div className="mt-3 flex items-center justify-between gap-3 border-t border-slate-100 pt-3 text-[10px] text-slate-400">
@@ -463,7 +463,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
                 })}
               </div>
             ) : (
-              <EmptyState title="No connected accounts to check" detail="Connect a social account and BrandMind will track analytics readiness here." />
+              <EmptyState title="No connected accounts to check" detail="Connect a social account and ARSTARCOM will track analytics readiness here." />
             )}
           </section>
 

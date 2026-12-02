@@ -83,6 +83,8 @@ export default function SocialAccountsControl({
   linkedInPagesReady,
   connectOnly=false,
   providerCapabilities,
+  initialPlatform,
+  returnTo,
 }: {
   instagramDirectReady: boolean;
   linkedInPagesReady: boolean;
@@ -91,6 +93,8 @@ export default function SocialAccountsControl({
   accounts: Account[];
   activeBrandId: string;
   providerCapabilities?: Record<string, ProviderCapability>;
+  initialPlatform?: string;
+  returnTo?: string;
 }) {
   const capMap = useMemo(() => providerCapabilities ?? buildProviderCapabilityMap(), [providerCapabilities]);
   const [query, setQuery] = useState("");
@@ -130,6 +134,14 @@ export default function SocialAccountsControl({
     window.history.replaceState({}, "", window.location.pathname + "?" + params.toString());
     return () => { active = false; };
   }, [activeBrandId]);
+
+  useEffect(() => {
+    if (!initialPlatform) return;
+    queueMicrotask(() => {
+      setSelectedPlatform(initialPlatform);
+      setSelectedBrand(activeBrandId);
+    });
+  }, [initialPlatform, activeBrandId]);
 
   useEffect(() => {
     if (selectedPlatform !== "pinterest") return;
@@ -285,8 +297,12 @@ export default function SocialAccountsControl({
 
   function continueConnect() {
     if (!selectedPlatform || !selectedBrand) return;
+    const returnParam = returnTo ? `&returnTo=${encodeURIComponent(returnTo)}` : "";
+    if (returnTo) {
+      document.cookie = `arstar_oauth_return_to=${encodeURIComponent(returnTo)}; path=/; max-age=600; SameSite=Lax`;
+    }
     if(selectedPlatform==="whatsapp_business"){
-      window.location.href=`/dashboard/crm/whatsapp?brand=${encodeURIComponent(selectedBrand)}`;
+      window.location.href=`/dashboard/crm/whatsapp?brand=${encodeURIComponent(selectedBrand)}${returnParam}`;
       return;
     }
     if (selectedPlatform === "youtube" && !youtubeSetup?.configured) return;
@@ -295,10 +311,10 @@ export default function SocialAccountsControl({
     if (selectedPlatform === "bluesky") {
       const handle = blueskyHandle.trim().replace(/^@+/, "");
       if (!handle) return;
-      window.location.href = `/api/social/oauth/bluesky/start?brandId=${encodeURIComponent(selectedBrand)}&handle=${encodeURIComponent(handle)}`;
+      window.location.href = `/api/social/oauth/bluesky/start?brandId=${encodeURIComponent(selectedBrand)}&handle=${encodeURIComponent(handle)}${returnParam}`;
       return;
     }
-    window.location.href = `/api/social/oauth/${selectedPlatform}/start?brandId=${encodeURIComponent(selectedBrand)}`;
+    window.location.href = `/api/social/oauth/${selectedPlatform}/start?brandId=${encodeURIComponent(selectedBrand)}${returnParam}`;
   }
 
   return (
@@ -473,7 +489,7 @@ export default function SocialAccountsControl({
               </div>
             ) : null}
             {selectedPlatform === "pinterest" && (
-              <details className="mt-4 rounded-xl border border-white/15 bg-white/[0.03] p-3 text-xs text-white/70"><summary className="cursor-pointer font-semibold text-white/90">Platform setup and troubleshooting (BrandMind administrators)</summary>
+              <details className="mt-4 rounded-xl border border-white/15 bg-white/[0.03] p-3 text-xs text-white/70"><summary className="cursor-pointer font-semibold text-white/90">Platform setup and troubleshooting (ARSTARCOM administrators)</summary>
               <section className="mt-4 space-y-3 rounded-xl border border-white/10 bg-white/[0.03] p-4 text-xs leading-5 text-white/75">
                 <h4 className="font-semibold text-white">Pinterest · Connection setup</h4>
                 <p>Register a Pinterest developer app and request the required API permissions. Do not paste your App Secret into this chat.</p>
@@ -496,10 +512,10 @@ export default function SocialAccountsControl({
               </details>
             )}
             {selectedPlatform === "google_business" && (
-              <details className="mt-4 rounded-xl border border-white/15 bg-white/[0.03] p-3 text-xs text-white/70"><summary className="cursor-pointer font-semibold text-white/90">Platform setup and troubleshooting (BrandMind administrators)</summary>
+              <details className="mt-4 rounded-xl border border-white/15 bg-white/[0.03] p-3 text-xs text-white/70"><summary className="cursor-pointer font-semibold text-white/90">Platform setup and troubleshooting (ARSTARCOM administrators)</summary>
               <section className="mt-4 space-y-3 rounded-md border border-white/15 bg-white/[0.035] p-4 text-xs leading-5 text-white/80">
                 <h4 className="font-semibold text-white">Google Business Profile</h4>
-                <p>Connect a business location you manage. Locations stay assigned to their selected BrandMind brand.</p>
+                <p>Connect a business location you manage. Locations stay assigned to their selected ARSTARCOM brand.</p>
                 <ol className="list-inside list-decimal space-y-1.5">
                   <li><a className="text-sky-200 underline" target="_blank" rel="noopener noreferrer" href="https://developers.google.com/my-business/content/basic-setup">Request Google Business Profile API access</a> for your Google Cloud project.</li>
                   <li>Enable the Business Profile Account Management and Business Information APIs once approved.</li>
@@ -515,7 +531,7 @@ export default function SocialAccountsControl({
               </details>
             )}
             {selectedPlatform === "youtube" && (
-              <details className="mt-4 rounded-xl border border-white/15 bg-white/[0.03] p-3 text-xs text-white/70"><summary className="cursor-pointer font-semibold text-white/90">Platform setup and troubleshooting (BrandMind administrators)</summary>
+              <details className="mt-4 rounded-xl border border-white/15 bg-white/[0.03] p-3 text-xs text-white/70"><summary className="cursor-pointer font-semibold text-white/90">Platform setup and troubleshooting (ARSTARCOM administrators)</summary>
               <section className="bm-youtube-setup mt-4" aria-label="Set up YouTube channel connection">
                 <div className="bm-youtube-setup-heading">
                   <span aria-hidden="true">▶</span>
@@ -554,7 +570,7 @@ export default function SocialAccountsControl({
                 </div>
                 <p className="bm-youtube-privacy-note">
                   YouTube decides Shorts eligibility. Eligible Shorts are square/vertical and up to 3 minutes.
-                  BrandMind pilot uploads are private by default, and public publishing is not yet certified.
+                  ARSTARCOM pilot uploads are private by default, and public publishing is not yet certified.
                 </p>
               </section>
               </details>
@@ -567,7 +583,7 @@ export default function SocialAccountsControl({
               <label className="mt-4 block text-xs font-semibold text-white/60">Bluesky handle</label>
               <input value={blueskyHandle} onChange={(event) => setBlueskyHandle(event.target.value)} placeholder="yourname.bsky.social" className="mt-2 w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-3 text-sm text-white outline-none placeholder:text-white/20 focus:border-violet-300/40" />
             </> : null}
-            {((selectedPlatform === "youtube" && !youtubeSetupLoading && !youtubeSetup?.configured) || (selectedPlatform === "google_business" && !googleBusinessSetupLoading && !googleBusinessSetup?.configured) || (selectedPlatform === "pinterest" && !pinterestSetupLoading && !pinterestSetup?.configured)) && <p role="status" className="mt-3 rounded-xl border border-amber-300/30 bg-amber-200/10 p-3 text-xs text-amber-100">This connection is not available yet. BrandMind must finish the provider setup. You do not need to create a developer app or configure callback URLs.</p>}
+            {((selectedPlatform === "youtube" && !youtubeSetupLoading && !youtubeSetup?.configured) || (selectedPlatform === "google_business" && !googleBusinessSetupLoading && !googleBusinessSetup?.configured) || (selectedPlatform === "pinterest" && !pinterestSetupLoading && !pinterestSetup?.configured)) && <p role="status" className="mt-3 rounded-xl border border-amber-300/30 bg-amber-200/10 p-3 text-xs text-amber-100">This connection is not available yet. ARSTARCOM must finish the provider setup. You do not need to create a developer app or configure callback URLs.</p>}
             {selectedPlatform === "instagram" && !instagramDirectReady && <p>Direct Instagram login is awaiting setup. You can connect a Facebook-linked professional account below.</p>}
             {selectedPlatform === "linkedin" && !linkedInPagesReady && <p>Company Page access is awaiting activation. You can connect your personal profile below.</p>}
             <div className="mt-6 flex flex-wrap justify-end gap-2">

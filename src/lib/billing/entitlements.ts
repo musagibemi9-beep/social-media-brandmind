@@ -648,3 +648,87 @@ export async function checkWorkspaceBrandCreationCapacity(workspaceId: string): 
   }
   return { allowed: true, used, limit };
 }
+
+export type CreativeTrialResult = {
+  allowed: boolean;
+  remainingUses: number;
+  limit: number;
+  message?: string;
+};
+
+const CREATIVE_TRIAL_EXTENSION_KEY = "creative_trial";
+const CREATIVE_TRIAL_DEFAULT_UNITS = 7;
+
+export async function checkCreativeTrialAllowance(workspaceId: string): Promise<CreativeTrialResult> {
+  try {
+    const admin = createAdminClient();
+    const { data: grants, error } = await admin
+      .from("arstar_extension_grants")
+      .select("id,extension_key,units,starts_at,expires_at,revoked_at,scope_type,target_brand_id")
+      .eq("workspace_id", workspaceId)
+      .eq("extension_key", CREATIVE_TRIAL_EXTENSION_KEY)
+      .is("revoked_at", null);
+
+    if (error) throw error;
+
+    const active = filterActiveExtensions((grants ?? []) as ExtensionGrantRecord[]);
+    const totalUnits = active.reduce((sum, g) => sum + (Number.isFinite(g.units) ? g.units : 0), 0);
+
+    if (totalUnits <= 0) {
+      return {
+        allowed: false,
+        remainingUses: 0,
+        limit: CREATIVE_TRIAL_DEFAULT_UNITS,
+        message: "Creative import trial allowance exhausted. Upgrade or add a creative extensions pack to continue importing from cloud and creative apps.",
+      };
+    }
+
+    return {
+      allowed: true,
+      remainingUses: totalUnits,
+      limit: CREATIVE_TRIAL_DEFAULT_UNITS,
+    };
+  } catch {
+    return {
+      allowed: false,
+      remainingUses: 0,
+      limit: CREATIVE_TRIAL_DEFAULT_UNITS,
+      message: "Creative import trial verification is temporarily unavailable. Import blocked safely.",
+    };
+  }
+}
+
+export async function deductCreativeTrialUse(workspaceId: string): Promise<{ success: boolean; remainingUses: number }> {
+  try {
+    const admin = createAdminClient();
+    const { data: grants, error } = await admin
+      .from("arstar_extension_grants")
+      .select("id,units,expires_at")
+      .eq("workspace_id", workspaceId)
+      .eq("extension_key", CREATIVE_TRIAL_EXTENSION_KEY)
+      .is("revoked_at", null)
+      .order("expires_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (error || !grants) {
+      return { success: false, remainingUses: 0 };
+    }
+
+    const currentUnits = Number.isFinite(grants.units) ? grants.units : 0;
+    if (currentUnits <= 0) {
+      return { success: false, remainingUses: 0 };
+    }
+
+    const { error: updateError } = await admin
+      .from("arstar_extension_grants")
+      .update({ units: currentUnits - 1 })
+      .eq("id", grants.id);
+
+    if (updateError) throw updateError;
+
+    return { success: true, remainingUses: currentUnits - 1 };
+  } catch {
+    return { success: false, remainingUses: 0 };
+  }
+}

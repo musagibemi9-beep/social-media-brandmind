@@ -66,7 +66,7 @@ export default async function WebsiteIntelligencePage({ params, searchParams }: 
           <FindingGroup title="Social profiles" items={grouped.social_profile} brandId={brandId} />
         </div>
 
-        {!latest && <section className="mt-6 rounded-[24px] border border-dashed border-white/10 bg-white/[0.02] p-10 text-center"><p className="font-semibold">No discovery run yet</p><p className="mt-2 text-sm text-zinc-500">Start a scan to populate BrandMind intelligence.</p></section>}
+        {!latest && <section className="mt-6 rounded-[24px] border border-dashed border-white/10 bg-white/[0.02] p-10 text-center"><p className="font-semibold">No discovery run yet</p><p className="mt-2 text-sm text-zinc-500">Start a scan to populate ARSTARCOM intelligence.</p></section>}
       </div>
     </main>
   );

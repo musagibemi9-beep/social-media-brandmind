@@ -148,7 +148,7 @@ export default async function PublishingCertificationPage() {
         <div>
           <h2 className="text-base font-semibold">Media readiness inspection</h2>
           <p className="mt-1 max-w-3xl text-xs leading-5 text-white/50">
-            Inspect the latest stored posts. BrandMind fetches only a bounded byte sample from its own public media-storage host, verifies file signatures and size, and reports unsupported files. External hosts remain unverified instead of being fetched.
+            Inspect the latest stored posts. ARSTARCOM fetches only a bounded byte sample from its own public media-storage host, verifies file signatures and size, and reports unsupported files. External hosts remain unverified instead of being fetched.
           </p>
         </div>
         {contentRes.error&&<p className="mt-3 text-xs text-red-200">Content could not be loaded for inspection.</p>}

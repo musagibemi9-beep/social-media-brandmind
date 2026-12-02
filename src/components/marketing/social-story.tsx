@@ -6,7 +6,7 @@ const channels=[["facebook","Facebook"],["instagram","Instagram"],["linkedin","L
 export function ChannelMark({id,name}:{id:string;name:string}){return <span title={name} aria-label={name} className={"bm-social-mark bm-social-"+id}><SocialPlatformIcon platform={id} size={22}/></span>}
 export function SocialStrip(){return <div className="bm-social-strip"><p>Connect your channels</p><div className="bm-social-strip-icons">{channels.map(([id,name])=><ChannelMark key={id} id={id} name={name}/>)}<Link href="/integrations" className="bm-social-more" aria-label="See additional integrations">+5</Link></div><Link href="/integrations" className="bm-social-strip-link">More integrations &amp; availability ↗</Link></div>}
 export function Creator({guide=false}:{guide?:boolean}){
- return <svg className={"bm-creator-svg"+(guide?" bm-guide-character":"")} viewBox="0 0 210 192" role="img" aria-label={guide?"BrandMind animated guide":"Animated creator working on social posts"}>
+ return <svg className={"bm-creator-svg"+(guide?" bm-guide-character":"")} viewBox="0 0 210 192" role="img" aria-label={guide?"ARSTARCOM animated guide":"Animated creator working on social posts"}>
  <ellipse cx="102" cy="177" rx="83" ry="8" fill="#07152d" opacity=".24"/>
  <g className="bm-worker-body">
  <path d="M52 154v-34c0-21 22-34 40-34h23c24 0 42 14 42 34v34" fill="#4769ed"/>

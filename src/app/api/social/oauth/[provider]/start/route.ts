@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { createOAuthState, createPKCEChallenge, createPKCEVerifier, getOAuthRedirectBaseUrl, requireInstagramDirectProvider, requireProviderClient } from "@/lib/social/social-oauth";
+import { createTikTokState, requireTikTokClient, TIKTOK_OAUTH_SCOPES, getTikTokRedirectUri } from "@/lib/social/tiktok-oauth";
+import { getBlueskyOAuthClient, BLUESKY_OAUTH_SCOPE } from "@/lib/social/bluesky-oauth";
 import type { SocialPlatform } from "@/lib/social/social-account-types";
 import { PINTEREST_SCOPES } from "@/lib/social/pinterest";
 import {requireVerifiedStepUp} from "@/lib/auth/require-step-up";
@@ -23,7 +26,7 @@ export async function GET(request: Request, context: { params: Promise<{ provide
   try {
     const { provider } = await context.params;
     const platform = provider as SocialPlatform;
-    if (!["facebook", "instagram", "linkedin", "x", "threads", "youtube", "pinterest", "google_business"].includes(platform)) return NextResponse.json({ error: "Unsupported OAuth provider." }, { status: 400 });
+    if (!["facebook", "instagram", "linkedin", "x", "threads", "youtube", "pinterest", "google_business", "tiktok", "bluesky"].includes(platform)) return NextResponse.json({ error: "Unsupported OAuth provider." }, { status: 400 });
 
     const requestUrl = new URL(request.url);
     const brandId = requestUrl.searchParams.get("brandId");
@@ -91,10 +94,50 @@ export async function GET(request: Request, context: { params: Promise<{ provide
       return NextResponse.json({ error: message, code: "SOCIAL_ACCOUNT_LIMIT_REACHED" }, { status: 409 });
     }
 
-    const config = directInstagram ? requireInstagramDirectProvider() : requireProviderClient(platform);
-    const state = directInstagram ? "igdirect_" + createOAuthState() : linkedInPages?"lipages_"+createOAuthState():createOAuthState();
-    const xPKCEVerifier = platform === "x" ? createPKCEVerifier() : null;
-    const redirectUri = getOAuthRedirectBaseUrl(request) + "/api/social/oauth/" + platform + "/callback";
+    let config: { clientId?: string; clientKey?: string; clientSecret: string; configId?: string; authorizationUrl: string; tokenUrl: string };
+    let state: string;
+    let xPKCEVerifier: string | null = null;
+    let redirectUri: string;
+
+    if (platform === "tiktok") {
+      config = requireTikTokClient();
+      state = createTikTokState(brandId, claimsData.claims.sub);
+      redirectUri = getTikTokRedirectUri(request);
+      const response = NextResponse.redirect(new URL(config.authorizationUrl));
+      response.cookies.set("arstarcom_tiktok_oauth", state, { httpOnly: true, secure: true, sameSite: "lax", path: "/api/social/oauth/tiktok", maxAge: 600 });
+      const tiktokUrl = new URL(config.authorizationUrl);
+      tiktokUrl.searchParams.set("client_key", config.clientKey!);
+      tiktokUrl.searchParams.set("response_type", "code");
+      tiktokUrl.searchParams.set("scope", TIKTOK_OAUTH_SCOPES.join(","));
+      tiktokUrl.searchParams.set("redirect_uri", redirectUri);
+      tiktokUrl.searchParams.set("state", state);
+      return NextResponse.redirect(tiktokUrl);
+    }
+
+    if (platform === "bluesky") {
+      const handle = requestUrl.searchParams.get("handle")?.trim().replace(/^@+/, "");
+      if (!handle) return NextResponse.json({ error: "Bluesky handle is required." }, { status: 400 });
+      const client = await getBlueskyOAuthClient();
+      state = Buffer.from(JSON.stringify({ brandId, userId: claimsData.claims.sub, createdAt: Date.now() }), "utf8").toString("base64url");
+      redirectUri = getOAuthRedirectBaseUrl(request) + "/api/social/oauth/bluesky/callback";
+      const { data: stateError } = await supabase.from("social_oauth_states").insert({
+        state,
+        brand_id: brandId,
+        user_id: claimsData.claims.sub,
+        provider: platform,
+        redirect_uri: redirectUri,
+        code_verifier: null,
+        expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+      });
+      if (stateError) throw new Error("Unable to create OAuth session.");
+      const authUrl = await client.authorize(handle, { state, scope: BLUESKY_OAUTH_SCOPE });
+      return NextResponse.redirect(authUrl);
+    }
+
+    config = directInstagram ? requireInstagramDirectProvider() : requireProviderClient(platform);
+    state = directInstagram ? "igdirect_" + createOAuthState() : linkedInPages ? "lipages_" + createOAuthState() : createOAuthState();
+    xPKCEVerifier = platform === "x" ? createPKCEVerifier() : null;
+    redirectUri = getOAuthRedirectBaseUrl(request) + "/api/social/oauth/" + platform + "/callback";
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
 
     const { error: stateError } = await supabase.from("social_oauth_states").insert({
@@ -109,7 +152,7 @@ export async function GET(request: Request, context: { params: Promise<{ provide
     if (stateError) throw new Error("Unable to create OAuth session.");
 
     const url = new URL(config.authorizationUrl);
-    url.searchParams.set("client_id", config.clientId);
+    url.searchParams.set("client_id", config.clientId!);
     url.searchParams.set("redirect_uri", redirectUri);
     url.searchParams.set("response_type", "code");
     url.searchParams.set("state", state);

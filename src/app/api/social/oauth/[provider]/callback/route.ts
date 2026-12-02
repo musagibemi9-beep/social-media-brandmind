@@ -2,18 +2,30 @@ import {discoverLinkedInPages} from "@/lib/social/linkedin-pages";
 import {hasLinkedInPageScopes} from "@/lib/social/linkedin-pages-policy";
 import {requireVerifiedStepUp} from "@/lib/auth/require-step-up";
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { getInstagramDirectProviderConfig, requireInstagramDirectProvider, requireProviderClient } from "@/lib/social/social-oauth";
 import { saveSocialAccount } from "@/lib/social/social-account-persistence";
 import { encryptSocialToken } from "@/lib/social/social-token-crypto";
 import type { SocialPlatform } from "@/lib/social/social-account-types";
 import { PINTEREST_SCOPES, pinterestBasicAuthorization, parsePinterestGrantedScopes } from "@/lib/social/pinterest";
+import { exchangeTikTokCode, fetchTikTokCreatorInfo, fetchTikTokUser, verifyTikTokState } from "@/lib/social/tiktok-oauth";
+import { BLUESKY_OAUTH_SCOPE, getBlueskyOAuthClient } from "@/lib/social/bluesky-oauth";
+import { Agent } from "@atproto/api";
 import { recordOperationalEvent, resolveOperationalEvent } from "@/lib/operations/monitoring";
 
 function redirectToAccounts(request: Request, brandId: string, params: Record<string, string>) {
   const url = new URL("/dashboard/brands/" + brandId + "/social-accounts", request.url);
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
   return NextResponse.redirect(url);
+}
+
+async function resolveReturnTo(request: Request): Promise<string | null> {
+  try {
+    return (await cookies()).get("arstar_oauth_return_to")?.value ?? null;
+  } catch {
+    return null;
+  }
 }
 
 async function exchangeCode(platform: SocialPlatform, code: string, redirectUri: string, codeVerifier?: string | null) {
@@ -219,7 +231,7 @@ async function fetchMetaInstagramAccounts(page: Record<string, unknown>, pageAcc
 export async function GET(request: Request, context: { params: Promise<{ provider: string }> }) {
   const { provider } = await context.params;
   const platform = provider as SocialPlatform;
-  if (!["facebook", "instagram", "linkedin", "x", "threads", "youtube", "pinterest", "google_business"].includes(platform)) return NextResponse.json({ error: "Unsupported OAuth provider." }, { status: 400 });
+  if (!["facebook", "instagram", "linkedin", "x", "threads", "youtube", "pinterest", "google_business", "tiktok", "bluesky"].includes(platform)) return NextResponse.json({ error: "Unsupported OAuth provider." }, { status: 400 });
 
   const url = new URL(request.url);
   const state = url.searchParams.get("state");
@@ -272,6 +284,116 @@ export async function GET(request: Request, context: { params: Promise<{ provide
 
       await resolveOperationalEvent("oauth:" + oauthState.brand_id + ":instagram");
       return redirectToAccounts(request, oauthState.brand_id, { connected: "instagram" });
+    }
+
+    if (platform === "tiktok") {
+      const browserState = (await cookies()).get("arstarcom_tiktok_oauth")?.value;
+      if (!state || !browserState || state !== browserState) {
+        return redirectToAccounts(request, oauthState.brand_id, { error: "TikTok authorization session expired or does not match this browser. Start the connection again." });
+      }
+      const verified = verifyTikTokState(state);
+      if (verified.brandId !== oauthState.brand_id || verified.userId !== oauthState.user_id) {
+        return redirectToAccounts(request, oauthState.brand_id, { error: "TikTok authorization belongs to a different session." });
+      }
+      if (providerError) return redirectToAccounts(request, oauthState.brand_id, { error: providerError });
+      if (!code) return redirectToAccounts(request, oauthState.brand_id, { error: "TikTok did not return an authorization code." });
+
+      const token = await exchangeTikTokCode(code, oauthState.redirect_uri);
+      const accessToken = String(token.access_token);
+      const refreshToken = typeof token.refresh_token === "string" ? token.refresh_token : null;
+      const user = await fetchTikTokUser(accessToken);
+      const grantedScopes = (typeof token.scope === "string" ? token.scope : url.searchParams.get("scopes") ?? "")
+        .split(/[\s,]+/).map(s => s.trim()).filter(Boolean);
+      let creator: Awaited<ReturnType<typeof fetchTikTokCreatorInfo>> | null = null;
+      let creatorInfoIssue: string | null = null;
+      if (grantedScopes.includes("video.publish")) {
+        try { creator = await fetchTikTokCreatorInfo(accessToken); }
+        catch (error) { creatorInfoIssue = error instanceof Error ? error.message.slice(0, 220) : "TikTok Direct Post access could not be verified."; }
+      } else {
+        creatorInfoIssue = "TikTok has not granted video.publish for this account.";
+      }
+      const expiresAt = typeof token.expires_in === "number"
+        ? new Date(Date.now() + token.expires_in * 1000).toISOString() : null;
+      const refreshExpiresAt = typeof token.refresh_expires_in === "number"
+        ? new Date(Date.now() + token.refresh_expires_in * 1000).toISOString() : null;
+
+      await saveSocialAccount({
+        brandId: oauthState.brand_id,
+        platform: "tiktok",
+        providerAccountId: String(token.open_id || user.open_id),
+        accountName: creator?.creator_nickname || user.display_name || "TikTok account",
+        username: creator?.creator_username || null,
+        profileUrl: creator?.creator_username ? "https://www.tiktok.com/@" + creator.creator_username : null,
+        accessToken,
+        refreshToken,
+        tokenExpiresAt: expiresAt,
+        refreshTokenExpiresAt: refreshExpiresAt,
+        scopes: grantedScopes,
+        metadata: {
+          provider: "tiktok",
+          creatorInfo: creator,
+          creatorInfoIssue,
+          publishingPermissionVerified: grantedScopes.includes("video.publish") && Boolean(creator),
+          avatarUrl: user.avatar_url ?? null,
+        },
+      });
+
+      await resolveOperationalEvent("oauth:" + oauthState.brand_id + ":tiktok");
+      const tiktokReturnTo = await resolveReturnTo(request);
+      if (tiktokReturnTo) {
+        const response = NextResponse.redirect(new URL(tiktokReturnTo, request.url));
+        response.cookies.set("arstar_oauth_return_to", "", { path: "/", maxAge: 0 });
+        return response;
+      }
+      return redirectToAccounts(request, oauthState.brand_id, { connected: "tiktok" });
+    }
+
+    if (platform === "bluesky") {
+      const client = await getBlueskyOAuthClient();
+      const result = await client.callback(url.searchParams);
+      if (typeof result.state !== "string" || !result.state) {
+        return redirectToAccounts(request, oauthState.brand_id, { error: "Invalid Bluesky OAuth application state." });
+      }
+      let context: { brandId?: string; createdAt?: number };
+      try {
+        context = JSON.parse(Buffer.from(result.state, "base64url").toString("utf8")) as { brandId?: string; createdAt?: number };
+      } catch {
+        return redirectToAccounts(request, oauthState.brand_id, { error: "Invalid Bluesky OAuth application state." });
+      }
+      if (context.brandId !== oauthState.brand_id || !context.createdAt || Date.now() - context.createdAt > 10 * 60 * 1000) {
+        return redirectToAccounts(request, oauthState.brand_id, { error: "Invalid or expired Bluesky OAuth application state." });
+      }
+      const session = result.session;
+      const agent = new Agent(session);
+      const profile = await agent.getProfile({ actor: session.did });
+
+      await saveSocialAccount({
+        brandId: oauthState.brand_id,
+        platform: "bluesky",
+        providerAccountId: session.did,
+        accountName: profile.data.displayName ?? profile.data.handle,
+        username: profile.data.handle,
+        profileUrl: "https://bsky.app/profile/" + profile.data.handle,
+        accessToken: "",
+        refreshToken: null,
+        tokenExpiresAt: null,
+        scopes: BLUESKY_OAUTH_SCOPE.split(" "),
+        metadata: {
+          provider: "bluesky",
+          authMethod: "oauth",
+          did: session.did,
+          handle: profile.data.handle,
+        },
+      });
+
+      await resolveOperationalEvent("oauth:" + oauthState.brand_id + ":bluesky");
+      const blueskyReturnTo = await resolveReturnTo(request);
+      if (blueskyReturnTo) {
+        const response = NextResponse.redirect(new URL(blueskyReturnTo, request.url));
+        response.cookies.set("arstar_oauth_return_to", "", { path: "/", maxAge: 0 });
+        return response;
+      }
+      return redirectToAccounts(request, oauthState.brand_id, { connected: "bluesky" });
     }
 
     const token = platform === "x" ? await exchangeXCode(code, oauthState.redirect_uri, oauthState.code_verifier ?? "") : await exchangeCode(platform, code, oauthState.redirect_uri, oauthState.code_verifier);
@@ -462,6 +584,12 @@ export async function GET(request: Request, context: { params: Promise<{ provide
       if (!saved) throw new Error(platform === "instagram" ? "No Instagram business account was found on the connected Pages." : "No Facebook Page could be connected.");
     }
     await resolveOperationalEvent("oauth:" + oauthState.brand_id + ":" + platform);
+    const returnTo = await resolveReturnTo(request);
+    if (returnTo) {
+      const response = NextResponse.redirect(new URL(returnTo, request.url));
+      response.cookies.set("arstar_oauth_return_to", "", { path: "/", maxAge: 0 });
+      return response;
+    }
     if (platform === "facebook" || platform === "instagram" || platform === "google_business") return redirectToAccounts(request, oauthState.brand_id, { select: platform });
     return redirectToAccounts(request, oauthState.brand_id, { connected: platform });
   } catch (error) {
@@ -478,6 +606,12 @@ export async function GET(request: Request, context: { params: Promise<{ provide
         directInstagram,
       },
     });
+    const errorReturnTo = await resolveReturnTo(request);
+    if (errorReturnTo) {
+      const response = NextResponse.redirect(new URL(errorReturnTo, request.url));
+      response.cookies.set("arstar_oauth_return_to", "", { path: "/", maxAge: 0 });
+      return response;
+    }
     return redirectToAccounts(request, oauthState.brand_id, { error: message });
   }
 }

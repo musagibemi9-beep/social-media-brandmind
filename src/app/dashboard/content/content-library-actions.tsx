@@ -40,7 +40,7 @@ export default function ContentLibraryActions({
   }
 
   async function remove() {
-    if (!window.confirm("Delete this item from BrandMind? Published posts will remain on the social platform.")) return;
+    if (!window.confirm("Delete this item from ARSTARCOM? Published posts will remain on the social platform.")) return;
     setBusy(true);
     setError("");
     try {

@@ -41,7 +41,7 @@ function analyticsStateLabel(status: string) {
   return "Analytics not checked";
 }
 
-export default function BrandSocialAccounts({brandId,brandName,instagramDirectReady,linkedInPagesReady,firstSetup,initialFilter="all",providerCapabilities}:{brandId:string;brandName:string;instagramDirectReady:boolean;linkedInPagesReady:boolean;firstSetup:boolean;initialFilter?:"all"|"connected"|"attention";providerCapabilities?:Record<string,ProviderCapability>}) {
+export default function BrandSocialAccounts({brandId,brandName,instagramDirectReady,linkedInPagesReady,firstSetup,initialFilter="all",providerCapabilities,initialPlatform,returnTo}:{brandId:string;brandName:string;instagramDirectReady:boolean;linkedInPagesReady:boolean;firstSetup:boolean;initialFilter?:"all"|"connected"|"attention";providerCapabilities?:Record<string,ProviderCapability>;initialPlatform?:string;returnTo?:string}) {
   const [accounts, setAccounts] = useState<SocialAccountSummary[]>([]);
   const [accountFilter, setAccountFilter] = useState<"all" | "connected" | "attention">(initialFilter);
   const [loading, setLoading] = useState(true);
@@ -235,7 +235,7 @@ export default function BrandSocialAccounts({brandId,brandName,instagramDirectRe
   return (
     <main className="bm-brand-detail-page ar-social-center">
       <header className="ar-directory-heading"><div><h1>Your connected accounts</h1><p className="ar-social-subtitle">{brandName}</p></div>{firstSetup&&<Link className="ar-connect-action" href="/dashboard">Finish setup</Link>}</header>
-      <SocialAccountsControl connectOnly brands={[{id:brandId,name:brandName}]} activeBrandId={brandId} accounts={connectAccounts} instagramDirectReady={instagramDirectReady} linkedInPagesReady={linkedInPagesReady} providerCapabilities={providerCapabilities}/>
+      <SocialAccountsControl connectOnly brands={[{id:brandId,name:brandName}]} activeBrandId={brandId} accounts={connectAccounts} instagramDirectReady={instagramDirectReady} linkedInPagesReady={linkedInPagesReady} providerCapabilities={providerCapabilities} initialPlatform={initialPlatform} returnTo={returnTo}/>
       {message && <div role="status" className="ar-social-feedback">{message}</div>}
       {error && <div role="alert" className="ar-social-feedback ar-social-feedback-error">{error}</div>}
 

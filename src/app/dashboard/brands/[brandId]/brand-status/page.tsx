@@ -197,7 +197,7 @@ export default async function BrandStatusPage({
         </section>
 
         <section className="mt-6 grid gap-6 lg:grid-cols-[1.15fr_.85fr]">
-          <StatusPanel title="Open incidents" subtitle="Deduplicated operational issues recorded by BrandMind">
+          <StatusPanel title="Open incidents" subtitle="Deduplicated operational issues recorded by ARSTARCOM">
             <div className="space-y-3">
               {incidents.length ? incidents.map((incident) => (
                 <div key={incident.id} className="rounded-2xl border border-white/[0.07] bg-black/10 p-4">

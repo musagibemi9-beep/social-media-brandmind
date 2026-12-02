@@ -30,7 +30,7 @@ import "./brandmind-content-workflow.css";
 import "./brandmind-youtube-onboarding.css";
 // Public marketing styles are scoped to .bm-site; authenticated UI is untouched.
 import "./brandmind-marketing-site.css";
-// Last public/auth design layer: BrandMind cinema, not Photex.
+// Last public/auth design layer: ARSTARCOM cinema, not Photex.
 import "./brandmind-cinematic.css";
 import "./brandmind-social-story.css";
 import "./brandmind-workspace-cleanup.css";

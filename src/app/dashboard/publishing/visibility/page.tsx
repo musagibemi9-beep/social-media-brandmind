@@ -156,10 +156,10 @@ export default async function PublishingVisibilityPage(){
               <p className="mt-1 text-sm font-semibold">{account?.platform.toUpperCase()||"Platform"} · {destination}</p>
               {account&&<p className="mt-1 break-all text-[11px] text-white/45">Provider account ID: {account.provider_account_id}</p>}
               {connectionNeedsAttention&&<p className="mt-2 text-xs leading-5 text-amber-100">
-                This destination is {account?.status??"missing"} in BrandMind. The stored publishing receipt remains intact, but an authenticated provider check may be inconclusive until the account is reconnected. Do not republish without checking the native post first.
+                This destination is {account?.status??"missing"} in ARSTARCOM. The stored publishing receipt remains intact, but an authenticated provider check may be inconclusive until the account is reconnected. Do not republish without checking the native post first.
               </p>}
               {mismatched&&<p className="mt-2 text-xs leading-5 text-amber-100">
-                Destination name differs from the BrandMind brand. Confirm this is the Page or profile you intended.
+                Destination name differs from the ARSTARCOM brand. Confirm this is the Page or profile you intended.
               </p>}
               <div className="mt-2 flex flex-wrap gap-3 text-xs">
                 {profile&&<a href={profile} rel="noopener noreferrer" target="_blank" className="text-cyan-200 underline">Open destination profile</a>}
@@ -168,7 +168,7 @@ export default async function PublishingVisibilityPage(){
             </div>
             {verificationAvailable
               ? <VerifyReceiptButton targetId={row.id} initial={last} savedAccountName={destination}/>
-              : <p className="mt-3 text-xs leading-5 text-amber-100/90">Verification is paused here. Open the recorded provider link to inspect the post directly; BrandMind will not mark this as verified or republish it.</p>}
+              : <p className="mt-3 text-xs leading-5 text-amber-100/90">Verification is paused here. Open the recorded provider link to inspect the post directly; ARSTARCOM will not mark this as verified or republish it.</p>}
           </article>;
         })}
       </div>
