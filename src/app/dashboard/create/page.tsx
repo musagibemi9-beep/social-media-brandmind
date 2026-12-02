@@ -3,6 +3,7 @@ import {redirect} from "next/navigation";
 import AppIcon from "@/components/app-icon";
 import {createClient} from "@/lib/supabase/server";
 import {loadProviderCapabilityMap} from "@/lib/social/provider-capabilities-server";
+import {checkCreativeTrialAllowance} from "@/lib/billing/entitlements";
 import {getActiveWorkspace,listMyWorkspacesAndBrands} from "@/lib/workspaces/workspace-service";
 import {hubIdeas,POST_TEMPLATES,publicSourceUrl,type HubIdea} from "@/lib/content/create-hub";
 import {createArstarIdea,updateArstarIdeaStatus} from "./actions";
@@ -18,6 +19,7 @@ export default async function CreatePage({searchParams}:{searchParams:Promise<{t
  const brands=(workspace?.brands??[]).filter(b=>b.status!=="archived");
  const ids=brands.map(b=>b.id),brandId=ids[0];
  const providerCapabilities=await loadProviderCapabilityMap();
+ const creativeTrial = workspace?.id ? await checkCreativeTrialAllowance(workspace.id) : { allowed: false, remainingUses: 0, limit: 7 };
  const tab=p.tab==="templates"||p.tab==="feeds"?p.tab:"ideas",view=p.view==="board"?"board":"gallery",q=(p.q??"").slice(0,100).trim().toLowerCase(),group=(p.group??"").slice(0,120),tag=(p.tag??"").slice(0,80);
  const href=(params:Record<string,string>)=>`/dashboard/create?${new URLSearchParams({tab,view,...(q?{q}:{}),...(group?{group}:{}),...(tag?{tag}:{}),...params}).toString()}`;
  const composer=(params:Record<string,string>)=>`/dashboard/content-studio?${new URLSearchParams({...params,...(brandId?{brandId}:{})}).toString()}`;
@@ -56,13 +58,17 @@ export default async function CreatePage({searchParams}:{searchParams:Promise<{t
    {brandId && (
     <section className="ar-create-import" aria-label="Import media from cloud and creative apps">
      <h2 className="ar-create-import-title">Import media</h2>
-     <p className="ar-create-import-subtitle">Bring assets from connected cloud and creative tools into your post.</p>
+     <p className="ar-create-import-subtitle">
+      Bring assets from connected cloud and creative tools into your post.
+      {creativeTrial.allowed && <span className="ar-create-import-trial">({creativeTrial.remainingUses} of {creativeTrial.limit} trial imports remaining)</span>}
+      {!creativeTrial.allowed && <span className="ar-create-import-trial ar-create-import-trial-exhausted">(Trial imports exhausted — upgrade to continue)</span>}
+     </p>
      <div className="ar-create-import-grid">
-      <a href={composer({importProvider:"drive"})} className="ar-create-import-card"><AppIcon name="drive" size={18}/><span>Google Drive</span></a>
-      <a href={composer({importProvider:"dropbox"})} className="ar-create-import-card"><AppIcon name="dropbox" size={18}/><span>Dropbox</span></a>
-      <a href={composer({importProvider:"onedrive"})} className="ar-create-import-card"><AppIcon name="onedrive" size={18}/><span>OneDrive</span></a>
-      <a href={composer({importProvider:"canva"})} className="ar-create-import-card"><AppIcon name="canva" size={18}/><span>Canva</span></a>
-      <a href={composer({importProvider:"adobe"})} className="ar-create-import-card"><AppIcon name="adobe" size={18}/><span>Adobe Express</span></a>
+      <a href={composer({importProvider:"drive"})} className={`ar-create-import-card ${!creativeTrial.allowed ? "ar-create-import-card-disabled" : ""}`} aria-disabled={!creativeTrial.allowed ? "true" : undefined}><AppIcon name="drive" size={18}/><span>Google Drive</span></a>
+      <a href={composer({importProvider:"dropbox"})} className={`ar-create-import-card ${!creativeTrial.allowed ? "ar-create-import-card-disabled" : ""}`} aria-disabled={!creativeTrial.allowed ? "true" : undefined}><AppIcon name="dropbox" size={18}/><span>Dropbox</span></a>
+      <a href={composer({importProvider:"onedrive"})} className={`ar-create-import-card ${!creativeTrial.allowed ? "ar-create-import-card-disabled" : ""}`} aria-disabled={!creativeTrial.allowed ? "true" : undefined}><AppIcon name="onedrive" size={18}/><span>OneDrive</span></a>
+      <a href={composer({importProvider:"canva"})} className={`ar-create-import-card ${!creativeTrial.allowed ? "ar-create-import-card-disabled" : ""}`} aria-disabled={!creativeTrial.allowed ? "true" : undefined}><AppIcon name="canva" size={18}/><span>Canva</span></a>
+      <a href={composer({importProvider:"adobe"})} className={`ar-create-import-card ${!creativeTrial.allowed ? "ar-create-import-card-disabled" : ""}`} aria-disabled={!creativeTrial.allowed ? "true" : undefined}><AppIcon name="adobe" size={18}/><span>Adobe Express</span></a>
      </div>
     </section>
    )}
