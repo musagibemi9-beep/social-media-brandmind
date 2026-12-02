@@ -11,14 +11,15 @@ describe("validateBrandKnowledgeInput", () => {
     reviewStatus: "pending" as const,
   };
 
-  it("trims valid knowledge and preserves provenance state", () => {
-    expect(validateBrandKnowledgeInput(base)).toEqual({
+  it("trims valid knowledge, preserves provenance state, and captures bounded change reasons", () => {
+    expect(validateBrandKnowledgeInput({ ...base, changeReason: "  Clarified Q4 campaign claim  " })).toEqual({
       title: "About Maple",
       knowledgeType: "about",
       content: "Approved brand fact.",
       sourceUrl: "https://example.com/about",
       sourceType: "website",
       reviewStatus: "pending",
+      changeReason: "Clarified Q4 campaign claim",
     });
   });
 

@@ -32,7 +32,11 @@ async function facebook(account:Account,token:string,cursor:string|null):Promise
  return {posts:rows.filter(r=>plain(r.id)).map(r=>({
   provider_post_id:plain(r.id),caption:plain(r.message),permalink:goodHttps(r.permalink_url),media_url:goodHttps(r.full_picture),
   published_at:plain(r.created_time)||null,
-  metrics:{likes:positive((r.likes as any)?.summary?.total_count)??null,comments:positive((r.comments as any)?.summary?.total_count)??null,shares:positive((r.shares as any)?.count)??null},
+  metrics:{
+    likes:positive((r.likes as {summary?:{total_count?:unknown}}|undefined)?.summary?.total_count)??null,
+    comments:positive((r.comments as {summary?:{total_count?:unknown}}|undefined)?.summary?.total_count)??null,
+    shares:positive((r.shares as {count?:unknown}|undefined)?.count)??null
+  },
  })),nextCursor};
 }
 async function instagram(account:Account,token:string,cursor:string|null):Promise<{posts:ExternalPost[];nextCursor:string|null}>{
@@ -96,7 +100,7 @@ async function youtube(account:Account,token:string,cursor:string|null):Promise<
      for(const video of body.items||[])counts.set(video.id,video.statistics||{});
    }
  }
- const numberOrNull=(s:unknown)=>typeof s==="string"&&/^\\d+$/.test(s)?Number(s):null;
+ const numberOrNull=(s:unknown)=>typeof s==="string"&&/^\d+$/.test(s)?Number(s):null;
  return {posts:videos.flatMap(video=>{
    const id=video.contentDetails?.videoId;if(!id)return[];
    const stats=counts.get(id);

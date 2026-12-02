@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { buildBrandContext } from "@/lib/brand/brand-context";
 import { boundedText, classifyAiProviderFailure, CONTENT_TASKS, validateGeneratedBrandContent } from "@/lib/ai/generation-contract";
+import { consumeWorkspaceAiAction } from "@/lib/billing/workspace-usage";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -25,7 +26,16 @@ type DecisionBody = {
  */
 export async function POST(request: Request) {
   try {
-    const body = await request.json() as DecisionBody | null;
+    const rawText = await request.text();
+    if (rawText.length > 32_000) {
+      return NextResponse.json({ error: "AI request payload exceeds maximum size." }, { status: 413 });
+    }
+    let body: DecisionBody | null = null;
+    try {
+      body = rawText ? (JSON.parse(rawText) as DecisionBody | null) : null;
+    } catch {
+      return NextResponse.json({ error: "A valid JSON content request is required." }, { status: 400 });
+    }
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       return NextResponse.json({ error: "A valid JSON content request is required." }, { status: 400 });
     }
@@ -73,6 +83,14 @@ export async function POST(request: Request) {
     }
     if (task === "rewrite" && !existingDraft.trim() && !prompt) {
       return NextResponse.json({ error: "Provide a draft or instructions for the rewrite." }, { status: 400 });
+    }
+
+    const quota = await consumeWorkspaceAiAction(brandContext.workspaceId, 1);
+    if (!quota.ok) {
+      return NextResponse.json({
+        error: quota.message,
+        code: quota.reason === "limit_reached" ? "AI_LIMIT_REACHED" : "AI_QUOTA_UNAVAILABLE",
+      }, { status: quota.reason === "limit_reached" ? 429 : 503 });
     }
 
     // Bound knowledge size so one brand cannot cause an unexpectedly large request.

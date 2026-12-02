@@ -1,3 +1,5 @@
+import { validateProviderPostUrl } from "./manual-recovery-validation";
+
 export type ReceiptVisibilityState = "public_visible" | "provider_found" | "not_found" | "unverified";
 export type ReceiptCheck = {
   state: ReceiptVisibilityState;
@@ -37,23 +39,17 @@ export function acceptedPostLink(platform: string, providerPostId: string, provi
   if (platform==="x" && /^\d+$/.test(providerPostId)) {
     return "https://x.com/i/web/status/"+providerPostId;
   }
+  if (platform==="youtube" && /^[A-Za-z0-9_-]{6,64}$/.test(providerPostId)) {
+    return "https://www.youtube.com/watch?v="+encodeURIComponent(providerPostId);
+  }
+  if (platform==="pinterest" && /^\d+$/.test(providerPostId)) {
+    return "https://www.pinterest.com/pin/"+providerPostId+"/";
+  }
   return null;
 }
 
 function validatedPermalink(raw: unknown, platform: string): string | null {
-  if(typeof raw!=="string")return null;
-  try {
-    const u=new URL(raw);
-    const domains:Record<string,string[]>={
-      facebook:["facebook.com","www.facebook.com","m.facebook.com"],
-      instagram:["instagram.com","www.instagram.com"],
-      linkedin:["linkedin.com","www.linkedin.com"],
-      bluesky:["bsky.app"],
-      x:["x.com","www.x.com","twitter.com","www.twitter.com"],
-    };
-    return u.protocol==="https:" && !u.username && !u.password &&
-      (domains[platform]??[]).includes(u.hostname.toLowerCase()) ? u.toString():null;
-  }catch {return null;}
+  return validateProviderPostUrl(platform, raw);
 }
 
 async function json(response: Response): Promise<Record<string,unknown>> {
@@ -167,6 +163,50 @@ export async function verifyProviderReceipt(
           acceptedPostLink(platform,postId,account.providerAccountId));
       return outcome("unverified","X could not confirm the post with this account and token.",response.status);
     }catch{return outcome("unverified","X's read-only post lookup could not be completed.");}
+  }
+  if(platform==="threads"){
+    if(!/^\d+$/.test(postId))return outcome("unverified","Threads media receipt format is invalid.");
+    if(!account.accessToken)return outcome("unverified","Threads read verification needs a valid access token.");
+    try{
+      const url="https://graph.threads.com/"+encodeURIComponent(postId)+"?fields=id,permalink,username";
+      const response=await get(url,{
+        method:"GET",redirect:"manual",cache:"no-store",signal:AbortSignal.timeout(8500),
+        headers:{Authorization:"Bearer "+account.accessToken},
+      });
+      const data=await json(response);
+      if(response.ok && data.id===postId){
+        return outcome("provider_found","Threads API returned this published post.",response.status,
+          validatedPermalink(data.permalink,"threads"),getString(data.username));
+      }
+      return outcome("unverified","Threads did not return a matching post.",response.status);
+    }catch{return outcome("unverified","Threads read-only post lookup timed out or was unavailable.");}
+  }
+  if(platform==="youtube"){
+    const link=acceptedPostLink("youtube",postId,account.providerAccountId);
+    if(!link)return outcome("unverified","YouTube video receipt format is invalid.");
+    if(!account.accessToken)return outcome("unverified","YouTube read verification needs a valid access token.",null,link);
+    try{
+      const url="https://www.googleapis.com/youtube/v3/videos?part=status,snippet&id="+encodeURIComponent(postId);
+      const response=await get(url,{
+        method:"GET",redirect:"manual",cache:"no-store",signal:AbortSignal.timeout(8500),
+        headers:{Authorization:"Bearer "+account.accessToken},
+      });
+      const data=await json(response);
+      const items=Array.isArray(data.items)?data.items as Array<Record<string,unknown>>:[];
+      const video=items[0];
+      const snippet=video?.snippet as Record<string,unknown>|undefined;
+      const status=video?.status as Record<string,unknown>|undefined;
+      if(response.ok && video?.id===postId && snippet?.channelId===account.providerAccountId){
+        const privacy=getString(status?.privacyStatus);
+        return outcome(privacy==="public"?"public_visible":"provider_found",
+          privacy==="public"?"YouTube returned this video with public privacy status.":"YouTube returned this video ("+(privacy??"non-public")+").",
+          response.status,link,getString(snippet?.channelTitle));
+      }
+      if(response.ok && !items.length){
+        return outcome("not_found","YouTube did not find this video ID on the channel.",response.status,link);
+      }
+      return outcome("unverified","YouTube could not confirm video ownership for this channel.",response.status,link);
+    }catch{return outcome("unverified","YouTube read-only video lookup timed out or was unavailable.",null,link);}
   }
   return outcome("unverified","A read-only visibility lookup is not yet available for this adapter.");
 }

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import SafeImage from "@/components/safe-image";
 import SocialPlatformIcon from "@/components/social-platform-icon";
 import { approveFindingAction, reviewFindingAction, scanWebsiteAction } from "./actions";
 import { getLatestBrandDiscovery, listBrandDiscoveryFindings } from "@/lib/brand/brand-discovery-service";
@@ -104,7 +105,16 @@ function FindingCard({ item, brandId }: { item: Awaited<ReturnType<typeof listBr
         </div>
       ) : (
         <div className="relative aspect-[16/7] w-full overflow-hidden bg-white/[0.035]">
-          {previewUrl ? <img src={previewUrl} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-xs font-semibold uppercase tracking-wide text-white/25">Website page</div>}
+          {previewUrl ? (
+            <SafeImage
+              src={previewUrl}
+              alt=""
+              className="h-full w-full object-cover"
+              fallback={<div className="flex h-full items-center justify-center text-xs font-semibold uppercase tracking-wide text-white/25">Website page</div>}
+            />
+          ) : (
+            <div className="flex h-full items-center justify-center text-xs font-semibold uppercase tracking-wide text-white/25">Website page</div>
+          )}
           <span className="absolute right-3 top-3 rounded-full border border-white/10 bg-black/50 px-2 py-1 text-[10px] capitalize text-white/55 backdrop-blur">{item.reviewStatus}</span>
         </div>
       )}

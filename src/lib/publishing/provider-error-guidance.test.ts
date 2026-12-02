@@ -1,5 +1,5 @@
 import { describe,expect,it } from "vitest";
-import { getProviderFailureAdvice } from "./provider-error-guidance";
+import { getProviderFailureAdvice, isProviderAuthorizationRevokedError } from "./provider-error-guidance";
 
 describe("safe actionable publishing failure guidance",()=>{
  it("identifies X 402 as an account billing limitation, not a retryable post error",()=>{
@@ -22,5 +22,13 @@ describe("safe actionable publishing failure guidance",()=>{
  });
  it("avoids false certainty for unrecognized provider errors",()=>{
   expect(getProviderFailureAdvice("tiktok",null)).toMatchObject({category:"unknown",safeToRetry:false});
+ });
+ it("classifies Meta code=190 / missing pages permissions and 401 as revoked authorization without misclassifying media 324/9004 or billing 402",()=>{
+  expect(isProviderAuthorizationRevokedError("facebook",400,{error:{code:190,message:"Error validating access token"}})).toBe(true);
+  expect(isProviderAuthorizationRevokedError("instagram",400,{error:{code:200,message:"Any of the pages_read_engagement, pages_manage_metadata permissions"}})).toBe(true);
+  expect(isProviderAuthorizationRevokedError("linkedin",401,{})).toBe(true);
+  expect(isProviderAuthorizationRevokedError("facebook",400,{error:{code:324,message:"Missing or invalid image file"}})).toBe(false);
+  expect(isProviderAuthorizationRevokedError("instagram",400,{error:{code:9004,message:"Only photo or video can be accepted"}})).toBe(false);
+  expect(isProviderAuthorizationRevokedError("x",402,{error:"Payment required"})).toBe(false);
  });
 });

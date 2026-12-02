@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 
 export interface BrandContext {
+  workspaceId: string;
   brand: {
     id: string;
     name: string;
@@ -59,11 +60,11 @@ export async function buildBrandContext(brandId: string): Promise<BrandContext> 
 
   const { data: brand, error: brandError } = await supabase
     .from("brands")
-    .select("id, name, website_url, mission, vision, audience, positioning, tone_of_voice, values, content_pillars, preferred_vocabulary, prohibited_vocabulary")
+    .select("id, workspace_id, status, name, website_url, mission, vision, audience, positioning, tone_of_voice, values, content_pillars, preferred_vocabulary, prohibited_vocabulary")
     .eq("id", brandId)
     .maybeSingle();
   if (brandError) throw new Error("Unable to load brand context.");
-  if (!brand) throw new Error("Brand not found.");
+  if (!brand || brand.status === "archived") throw new Error("Brand not found.");
 
   const { data: identity, error: identityError } = await supabase
     .from("brand_identity")
@@ -123,6 +124,7 @@ export async function buildBrandContext(brandId: string): Promise<BrandContext> 
   };
 
   return {
+    workspaceId: brand.workspace_id,
     brand: {
       id: brand.id,
       name: brand.name,

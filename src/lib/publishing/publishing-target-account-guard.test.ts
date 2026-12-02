@@ -19,4 +19,36 @@ describe("scheduled publishing account guard", () => {
   it("denies missing brand ownership by default", () => {
     expect(validatePublishingAccountGuard({ ...valid, contentBrandId: null })).toMatchObject({ valid: false, code: "BRAND_MISMATCH" });
   });
+  it("blocks publishing when the owning brand is archived", () => {
+    expect(validatePublishingAccountGuard({ ...valid, brandStatus: "archived" })).toMatchObject({ valid: false, code: "ACCOUNT_INACTIVE" });
+  });
+  it("blocks expired access tokens without valid refresh tokens and allows refreshable tokens", () => {
+    const nowMs = Date.parse("2026-12-01T12:00:00.000Z");
+    expect(
+      validatePublishingAccountGuard({
+        ...valid,
+        tokenExpiresAt: "2026-12-01T11:00:00.000Z",
+        hasRefreshToken: false,
+        nowMs,
+      }),
+    ).toMatchObject({ valid: false, code: "ACCOUNT_INACTIVE" });
+    expect(
+      validatePublishingAccountGuard({
+        ...valid,
+        tokenExpiresAt: "2026-12-01T11:00:00.000Z",
+        hasRefreshToken: true,
+        refreshTokenExpiresAt: "2026-12-01T11:30:00.000Z",
+        nowMs,
+      }),
+    ).toMatchObject({ valid: false, code: "ACCOUNT_INACTIVE" });
+    expect(
+      validatePublishingAccountGuard({
+        ...valid,
+        tokenExpiresAt: "2026-12-01T11:00:00.000Z",
+        hasRefreshToken: true,
+        refreshTokenExpiresAt: "2026-12-15T00:00:00.000Z",
+        nowMs,
+      }),
+    ).toEqual({ valid: true });
+  });
 });

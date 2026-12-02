@@ -1,9 +1,11 @@
 import {NextResponse} from "next/server";
 import {createClient} from "@/lib/supabase/server";
 import {createAdminClient} from "@/lib/supabase/admin";
-import {drivePickerConfig} from "@/lib/integrations/drive-picker-config";
 import {sniffMediaSignature} from "@/lib/media/media-readiness";
 import {readImageDimensions} from "@/lib/media/image-dimensions";
+import {saveOrReuseBrandMediaAsset} from "@/lib/media/asset-registry";
+import {recordStorageTransferEvent} from "@/lib/media/storage-telemetry";
+import {checkWorkspaceStorageAllowance,StorageQuotaError} from "@/lib/billing/workspace-usage";
 
 export const runtime="nodejs";
 export const maxDuration=60;
@@ -26,11 +28,13 @@ export async function POST(request:Request){
   const brandId=typeof input?.brandId==="string"?input.brandId:"";
   if(!uuid.test(brandId))return fail("Select a brand.");
   const {data:brand,error:brandError}=await supabase.from("brands").select("id,workspace_id,status").eq("id",brandId).maybeSingle();
-  if(brandError||!brand||brand.status==="archived"||!drivePickerConfig(brand.workspace_id))return fail("Larger uploads are not enabled for this brand.",403);
+  if(brandError||!brand||brand.status==="archived")return fail("Select an active brand.",403);
   const admin=createAdminClient();
   const prefix=brandId+"/"+user.id+"/";
   if(input.action==="prepare"){
    if(!allowed.includes(input.type)||!Number.isSafeInteger(input.size)||input.size<12||input.size>LIMIT)return fail("Choose supported media up to 25 MB.");
+   const storageAllowed=await checkWorkspaceStorageAllowance(brand.workspace_id,input.size);
+   if(!storageAllowed.ok)return fail(storageAllowed.message,storageAllowed.status);
    const {data:bucket,error:bucketError}=await admin.storage.getBucket(STAGING);
    if(bucketError||!bucket){
     const {error:createError}=await admin.storage.createBucket(STAGING,{public:false,fileSizeLimit:LIMIT,allowedMimeTypes:allowed});
@@ -68,11 +72,38 @@ export async function POST(request:Request){
    if(bucketError||!bucket||!bucket.public)return fail("Publishing media storage is unavailable.",503);
    if(bucket.file_size_limit&&file.size>Number(bucket.file_size_limit))return fail("The file exceeds the storage limit.");
    const name=(typeof input.name==="string"?input.name:"media").slice(0,180).replace(/[^a-zA-Z0-9._-]/g,"-")||"media";
-   const publicPath=path+"-"+name;
-   const {error:uploadError}=await admin.storage.from(PUBLIC_BUCKET).upload(publicPath,file,{contentType:type,upsert:false,cacheControl:"31536000"});
-   if(uploadError)return fail("Unable to save the validated media. Check storage capacity.",503);
-   const {data}=admin.storage.from(PUBLIC_BUCKET).getPublicUrl(publicPath);
-   return NextResponse.json({url:data.publicUrl,path:publicPath,name,type,size:file.size,width:dimensions?.width??null,height:dimensions?.height??null});
+   const bytes=new Uint8Array(await file.arrayBuffer());
+   if(bytes.byteLength!==file.size||bytes.byteLength>LIMIT)return fail("The uploaded file size is invalid.");
+   let saved;
+   try{
+    saved=await saveOrReuseBrandMediaAsset({
+     admin,
+     brandId,
+     userId:user.id,
+     filename:name,
+     mimeType:type,
+     bytes,
+     width:dimensions?.width??null,
+     height:dimensions?.height??null,
+     source:"content-media-large",
+     workspaceId:brand.workspace_id,
+     stagedBytesToExclude:file.size,
+    });
+    await recordStorageTransferEvent({
+     admin,
+     workspaceId:brand.workspace_id,
+     brandId,
+     assetId:saved.assetId,
+     operation:"upload",
+     bytesTransferred:saved.deduplicated?0:file.size,
+     cacheStatus:saved.deduplicated?"hit":"origin",
+     deliveryChannel:"staging",
+    });
+   }catch(err){
+    if(err instanceof StorageQuotaError)return fail(err.message,err.status);
+    return fail("Unable to save the validated media. Check storage capacity.",503);
+   }
+   return NextResponse.json({url:saved.url,path:saved.path,name,type,size:file.size,width:saved.width,height:saved.height,deduplicated:saved.deduplicated,assetId:saved.assetId});
   }finally{await staged.remove([path]);}
  }catch{return fail("Large media upload could not complete. Try again.",500);}
 }

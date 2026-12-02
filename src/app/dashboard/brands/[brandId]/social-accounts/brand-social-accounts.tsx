@@ -7,6 +7,7 @@ import AppIcon from "@/components/app-icon";
 import SocialPlatformIcon from "@/components/social-platform-icon";
 import SocialAccountsControl from "../../../social-accounts/social-accounts-control";
 import PinterestBoardPicker from "./pinterest-board-picker";
+import type { ProviderCapability } from "@/lib/social/provider-capabilities";
 
 const platforms: Array<{ id: SocialPlatform; name: string; description: string }> = [
   { id: "linkedin", name: "LinkedIn", description: "Connect a LinkedIn account for publishing." },
@@ -40,8 +41,9 @@ function analyticsStateLabel(status: string) {
   return "Analytics not checked";
 }
 
-export default function BrandSocialAccounts({brandId,brandName,instagramDirectReady,linkedInPagesReady,firstSetup}:{brandId:string;brandName:string;instagramDirectReady:boolean;linkedInPagesReady:boolean;firstSetup:boolean}) {
+export default function BrandSocialAccounts({brandId,brandName,instagramDirectReady,linkedInPagesReady,firstSetup,initialFilter="all",providerCapabilities}:{brandId:string;brandName:string;instagramDirectReady:boolean;linkedInPagesReady:boolean;firstSetup:boolean;initialFilter?:"all"|"connected"|"attention";providerCapabilities?:Record<string,ProviderCapability>}) {
   const [accounts, setAccounts] = useState<SocialAccountSummary[]>([]);
+  const [accountFilter, setAccountFilter] = useState<"all" | "connected" | "attention">(initialFilter);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [checking, setChecking] = useState<string | null>(null);
@@ -52,6 +54,8 @@ export default function BrandSocialAccounts({brandId,brandName,instagramDirectRe
   const [selecting, setSelecting] = useState(false);
   const [blueskyOpen, setBlueskyOpen] = useState(false);
   const [blueskyIdentifier, setBlueskyIdentifier] = useState("");
+  const [blueskyReconnectAccountId, setBlueskyReconnectAccountId] = useState<string | null>(null);
+  const [nowMs] = useState(() => Date.now());
 
   async function loadAccounts() {
     setLoading(true);
@@ -67,29 +71,54 @@ export default function BrandSocialAccounts({brandId,brandName,instagramDirectRe
     }
   }
 
-  useEffect(() => { void loadAccounts(); }, [brandId]);
   useEffect(() => {
+    let active = true;
+    void fetch(`/api/social/accounts?brandId=${encodeURIComponent(brandId)}`, { cache: "no-store" })
+      .then(async (response) => {
+        const data = await response.json() as { accounts?: SocialAccountSummary[]; error?: string };
+        if (!response.ok) throw new Error(data.error ?? "Unable to load social accounts.");
+        if (active) setAccounts(data.accounts ?? []);
+      })
+      .catch((e) => {
+        if (active) setError(e instanceof Error ? e.message : "Unable to load social accounts.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, [brandId]);
+
+  useEffect(() => {
+    let active = true;
     const query = new URLSearchParams(window.location.search);
     const connected = query.get("connected");
     const connectionError = query.get("error");
-    if (connected) setMessage(connected === "tiktok" && query.get("publishing") === "pending"
-      ? "TikTok account connected. Direct video publishing is not yet verified for this account; TikTok permission or app approval may still be required."
-      : `${connected} connected successfully.`);
-    if (connectionError) setError(connectionError);
-    if (query.get("select")) void loadCandidates();
-    if (connected || connectionError || query.get("select")) window.history.replaceState({}, "", `/dashboard/brands/${brandId}/social-accounts`);
-  }, [brandId]);
-
-  async function loadCandidates() {
-    try {
-      const response = await fetch(`/api/social/candidates?brandId=${encodeURIComponent(brandId)}`, { cache: "no-store" });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error ?? "Unable to load accounts.");
-      setCandidates(data.candidates ?? []);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Unable to load account candidates.");
+    const selectParam = query.get("select");
+    queueMicrotask(() => {
+      if (!active) return;
+      if (connected) {
+        setMessage(connected === "tiktok" && query.get("publishing") === "pending"
+          ? "TikTok account connected. Direct video publishing is not yet verified for this account; TikTok permission or app approval may still be required."
+          : `${connected} connected successfully.`);
+      }
+      if (connectionError) setError(connectionError);
+    });
+    if (selectParam) {
+      void fetch(`/api/social/candidates?brandId=${encodeURIComponent(brandId)}`, { cache: "no-store" })
+        .then(async (response) => {
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error ?? "Unable to load accounts.");
+          if (active) setCandidates(data.candidates ?? []);
+        })
+        .catch((e) => {
+          if (active) setError(e instanceof Error ? e.message : "Unable to load account candidates.");
+        });
     }
-  }
+    if (connected || connectionError || selectParam) {
+      window.history.replaceState({}, "", `/dashboard/brands/${brandId}/social-accounts`);
+    }
+    return () => { active = false; };
+  }, [brandId]);
 
   async function confirmCandidates() {
     if (!selectedCandidates.length) return;
@@ -114,31 +143,35 @@ export default function BrandSocialAccounts({brandId,brandName,instagramDirectRe
     }
   }
 
-  function connect(platform: SocialPlatform) {
+  function connect(platform: SocialPlatform, reconnectAccountId?: string) {
     if (platform === "pinterest") {
-      window.location.href = "/dashboard/brands/"+encodeURIComponent(brandId)+"/social-accounts?setup=pinterest";
+      window.location.assign("/dashboard/brands/"+encodeURIComponent(brandId)+"/social-accounts?setup=pinterest");
       return;
     }
     if (platform === "bluesky") {
+      setBlueskyReconnectAccountId(reconnectAccountId ?? null);
       setBlueskyOpen(true);
       return;
     }
-    window.location.href = `/api/social/oauth/${platform}/start?brandId=${encodeURIComponent(brandId)}`;
+    const reconnectParam = reconnectAccountId ? `&reconnectAccountId=${encodeURIComponent(reconnectAccountId)}` : "";
+    window.location.assign(`/api/social/oauth/${platform}/start?brandId=${encodeURIComponent(brandId)}${reconnectParam}`);
   }
 
   function reconnect(account: SocialAccountSummary) {
     setError("");
     if (account.platform === "bluesky") {
       setBlueskyIdentifier(account.username ?? "");
+      setBlueskyReconnectAccountId(account.id);
       setBlueskyOpen(true);
       return;
     }
-    connect(account.platform);
+    connect(account.platform, account.id);
   }
 
   function connectBluesky() {
     if (!blueskyIdentifier.trim()) return;
-    window.location.href = `/api/social/oauth/bluesky/start?brandId=${encodeURIComponent(brandId)}&handle=${encodeURIComponent(blueskyIdentifier.trim())}`;
+    const reconnectParam = blueskyReconnectAccountId ? `&reconnectAccountId=${encodeURIComponent(blueskyReconnectAccountId)}` : "";
+    window.location.href = `/api/social/oauth/bluesky/start?brandId=${encodeURIComponent(brandId)}&handle=${encodeURIComponent(blueskyIdentifier.trim())}${reconnectParam}`;
   }
 
   async function disconnect(accountId: string) {
@@ -183,10 +216,26 @@ export default function BrandSocialAccounts({brandId,brandName,instagramDirectRe
   }
 
   const connectAccounts=accounts.map(a=>({id:a.id,brand_id:brandId,platform:a.platform,account_name:a.accountName,username:a.username,status:a.status,token_expires_at:a.tokenExpiresAt,analytics_status:a.analyticsStatus,analytics_message:a.analyticsMessage}));
+  function tokenExpiryHint(iso: string | null | undefined): string | null {
+    if (!iso) return null;
+    const ms = Date.parse(iso);
+    if (!Number.isFinite(ms)) return null;
+    const days = Math.ceil((ms - nowMs) / 86_400_000);
+    if (days <= 0) return "Token expired — reconnect";
+    if (days <= 7) return `Token expires in ${days}d`;
+    return null;
+  }
+  const visibleAccounts = accounts.filter((account) => {
+    if (accountFilter === "connected") return account.status === "connected" && account.analyticsStatus !== "permission_required" && account.analyticsStatus !== "error";
+    if (accountFilter === "attention") return account.status !== "connected" || account.analyticsStatus === "permission_required" || account.analyticsStatus === "error";
+    return true;
+  });
+  const attentionCount = accounts.filter((account) => account.status !== "connected" || account.analyticsStatus === "permission_required" || account.analyticsStatus === "error").length;
+
   return (
     <main className="bm-brand-detail-page ar-social-center">
       <header className="ar-directory-heading"><div><h1>Your connected accounts</h1><p className="ar-social-subtitle">{brandName}</p></div>{firstSetup&&<Link className="ar-connect-action" href="/dashboard">Finish setup</Link>}</header>
-      <SocialAccountsControl connectOnly brands={[{id:brandId,name:brandName}]} activeBrandId={brandId} accounts={connectAccounts} instagramDirectReady={instagramDirectReady} linkedInPagesReady={linkedInPagesReady}/>
+      <SocialAccountsControl connectOnly brands={[{id:brandId,name:brandName}]} activeBrandId={brandId} accounts={connectAccounts} instagramDirectReady={instagramDirectReady} linkedInPagesReady={linkedInPagesReady} providerCapabilities={providerCapabilities}/>
       {message && <div role="status" className="ar-social-feedback">{message}</div>}
       {error && <div role="alert" className="ar-social-feedback ar-social-feedback-error">{error}</div>}
 
@@ -215,12 +264,37 @@ export default function BrandSocialAccounts({brandId,brandName,instagramDirectRe
 
       {blueskyOpen&&<section className="ar-social-panel"><label className="text-xs">Bluesky handle<input value={blueskyIdentifier} onChange={e=>setBlueskyIdentifier(e.target.value)} placeholder="yourname.bsky.social" className="block rounded border p-2"/></label><button disabled={!blueskyIdentifier.trim()} onClick={connectBluesky}>Continue</button><button onClick={()=>setBlueskyOpen(false)}>Cancel</button></section>}
       <section className="ar-social-panel"><h2>Account status ({accounts.filter(a=>a.status==="connected").length} connected)</h2><p className="ar-phase4-context">Manage publishing and analytics access separately. Select a network above to add another account.</p>
-        {loading?<p role="status">Loading…</p>:accounts.length===0?<p>No linked accounts.</p>:<div className="ar-social-account-list">{accounts.map(account=><article className="ar-social-account-row" key={account.id} data-platform={account.platform}>
+        {accounts.length > 0 && (
+          <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Filter connected accounts">
+            {([
+              { key: "all", label: `All (${accounts.length})` },
+              { key: "attention", label: `Needs attention (${attentionCount})` },
+              { key: "connected", label: `Healthy (${accounts.length - attentionCount})` },
+            ] as const).map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                aria-pressed={accountFilter === item.key}
+                onClick={() => setAccountFilter(item.key)}
+                className="inline-flex min-h-9 items-center rounded-md border px-3 py-1.5 text-xs font-semibold"
+                style={
+                  accountFilter === item.key
+                    ? { background: "var(--ar-ui-action)", borderColor: "var(--ar-ui-action)", color: "#FFFFFF" }
+                    : { background: "var(--ar-ui-panel)", borderColor: "var(--ar-ui-line)", color: "var(--ar-ui-ink)" }
+                }
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        )}
+        {loading?<p role="status">Loading…</p>:accounts.length===0?<p>No linked accounts.</p>:visibleAccounts.length===0?<p>No accounts match this filter. <button type="button" className="inline-flex min-h-9 items-center px-2 underline" onClick={() => setAccountFilter("all")}>Show all</button></p>:<div className="ar-social-account-list">{visibleAccounts.map(account=><article className="ar-social-account-row" key={account.id} data-platform={account.platform}>
         <span className="ar-social-logo" data-platform={account.platform}><SocialPlatformIcon platform={account.platform} size={24}/></span>
-        <div className="ar-social-name"><strong>{account.accountName??account.username??account.providerAccountId}</strong><small>{account.platform==="google_business"?"Google Business Profile":account.platform}</small></div>
+        <div className="ar-social-name"><strong>{account.accountName??account.username??account.providerAccountId}</strong><small>{account.platform==="google_business"?"Google Business Profile":account.platform}{providerCapabilities?.[account.platform]?` · ${providerCapabilities[account.platform].status}`:""}</small></div>
         <span className="ar-social-state" data-state={account.status}>{account.status}</span>
+        {tokenExpiryHint(account.tokenExpiresAt)&&<span className="rounded bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">{tokenExpiryHint(account.tokenExpiresAt)}</span>}
         <span className="ar-social-state" data-state={account.analyticsStatus}>{analyticsStateLabel(account.analyticsStatus)}</span>
-        <div className="ar-social-actions"><button type="button" disabled={checking!==null||busy!==null} onClick={()=>void checkConnection(account.id)} title="Check connection" aria-label="Check connection"><AppIcon name="refresh-cw" size={14}/>Check</button>{account.status!=="connected"&&<button type="button" onClick={()=>account.platform==="instagram"||account.platform==="facebook"?connect("facebook"):reconnect(account)} title="Reconnect" aria-label="Reconnect"><AppIcon name="plus" size={14}/>Reconnect</button>}<button type="button" disabled={busy!==null||checking!==null} onClick={()=>void disconnect(account.id)} title="Disconnect account" aria-label="Disconnect account"><AppIcon name="unlink" size={14}/>Disconnect</button></div>
+        <div className="ar-social-actions"><button type="button" disabled={checking!==null||busy!==null} onClick={()=>void checkConnection(account.id)} title="Check connection" aria-label="Check connection"><AppIcon name="refresh-cw" size={14}/>Check</button>{account.status!=="connected"&&<button type="button" onClick={()=>account.platform==="instagram"||account.platform==="facebook"?connect("facebook",account.id):reconnect(account)} title="Reconnect" aria-label="Reconnect"><AppIcon name="plus" size={14}/>Reconnect</button>}<button type="button" disabled={busy!==null||checking!==null} onClick={()=>void disconnect(account.id)} title="Disconnect account" aria-label="Disconnect account"><AppIcon name="unlink" size={14}/>Disconnect</button></div>
         {(account.lastError||account.analyticsMessage||account.analyticsStatus==="permission_required")&&<details className="ar-social-details"><summary>Connection details</summary>{account.analyticsStatus==="permission_required"&&<p>Additional provider permission is required for analytics.</p>}{account.analyticsMessage&&<p>{account.analyticsMessage}</p>}{account.lastError&&<p>{account.lastError}</p>}</details>}
         {account.platform==="pinterest"&&account.status==="connected"&&<div className="ar-social-details"><PinterestBoardPicker brandId={brandId} accountId={account.id}/></div>}
         </article>)}</div>}

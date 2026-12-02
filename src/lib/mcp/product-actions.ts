@@ -10,6 +10,7 @@ import { validatePublishingPreflight } from "@/lib/social/publishing-preflight";
 import { reconcileContentPublishingState } from "@/lib/publishing/reconcile-content-state";
 import { evaluateWorkerHeartbeats, type WorkerHeartbeatRow } from "@/lib/operations/health";
 import { inferAnalyticsPermissionState } from "@/lib/social/social-scopes";
+import { checkBrandSocialSlotCapacity, checkWorkspacePublicationAllowance } from "@/lib/billing/entitlements";
 
 type Scope = {
   workspaceIds: string[];
@@ -124,10 +125,6 @@ export async function updateMcpContent(userId: string, input: {
   status?: "draft" | "approved" | "archived";
 }) {
   const { item } = await requireContent(userId, input.contentId);
-  if (item.status === "published") {
-    throw new Error("Published content cannot be rewritten through this tool. Create a new draft instead.");
-  }
-
   const updates: Record<string, unknown> = {};
   if (typeof input.title === "string") updates.title = input.title.trim().slice(0, 300) || item.title;
   if (typeof input.caption === "string") updates.caption = input.caption.slice(0, 30000);
@@ -145,31 +142,35 @@ export async function updateMcpContent(userId: string, input: {
   if (!Object.keys(updates).length) throw new Error("No editable content fields were provided.");
 
   const admin = createAdminClient();
-  const { data, error } = await admin
-    .from("content_items")
-    .update(updates)
-    .eq("id", item.id)
-    .select("*")
-    .single();
-  if (error) throw new Error(error.message);
+  const { data, error } = await admin.rpc("update_editable_content_item", {
+    p_content_id: item.id,
+    p_actor_id: userId,
+    p_expected_brand_id: item.brand_id,
+    p_updates: updates,
+  });
+  if (error) {
+    if (error.code === "23514" || error.message.includes("CONTENT_HISTORY_LOCKED")) {
+      throw new Error("This content has publishing history and cannot be rewritten through this tool. Create a new draft instead.");
+    }
+    throw new Error(error.message);
+  }
+  if (!data) throw new Error("Content state changed while saving. Refresh before editing.");
   return { item: data };
 }
 
 export async function deleteMcpContent(userId: string, input: { contentId: string }) {
   const { item } = await requireContent(userId, input.contentId);
   const admin = createAdminClient();
-  const { data: targets, error: targetError } = await admin
-    .from("content_targets")
-    .select("id,status")
-    .eq("content_id", item.id);
-  if (targetError) throw new Error(targetError.message);
-
-  if ((targets ?? []).some((target) => target.status === "publishing")) {
-    throw new Error("This content is currently publishing and cannot be deleted.");
+  const { error } = await admin.rpc("delete_safe_content_item", {
+    p_content_id: item.id,
+    p_actor_id: userId,
+  });
+  if (error) {
+    if (error.code === "23514" || error.code === "23503" || error.message.includes("CONTENT_DELETE_BLOCKED")) {
+      throw new Error("This content has an active or unverified publishing attempt and cannot be deleted until resolved.");
+    }
+    throw new Error(error.message);
   }
-
-  const { error } = await admin.from("content_items").delete().eq("id", item.id);
-  if (error) throw new Error(error.message);
   return {
     deleted: true,
     contentId: item.id,
@@ -234,6 +235,9 @@ export async function getMcpCalendar(userId: string, input: {
 async function validateScheduleInputs(userId: string, contentId: string, socialAccountIds: string[]) {
   if (!socialAccountIds.length) throw new Error("Select at least one social account.");
   const { item } = await requireContent(userId, contentId);
+  if (["published", "partial", "publishing", "failed", "needs_review", "archived"].includes(item.status)) {
+    throw new Error("Published, active, or historical content cannot be scheduled directly. Create a new draft instead.");
+  }
   const admin = createAdminClient();
   const { data: accounts, error } = await admin
     .from("social_accounts")
@@ -274,6 +278,12 @@ export async function scheduleMcpContent(userId: string, input: {
 
   const ids = [...new Set(input.socialAccountIds.filter((value) => typeof value === "string" && value.trim()).map((value) => value.trim()))];
   const { item } = await validateScheduleInputs(userId, input.contentId, ids);
+  const scope = await userScope(userId);
+  const workspaceId = scope.brandToWorkspace.get(item.brand_id);
+  if (!workspaceId) throw new Error("Workspace could not be resolved for this brand.");
+  const pubAllowance = await checkWorkspacePublicationAllowance(workspaceId, ids.length);
+  if (!pubAllowance.ok) throw new Error(pubAllowance.message);
+
   const admin = createAdminClient();
   const rows = ids.map((socialAccountId) => ({
     content_id: item.id,
@@ -288,14 +298,10 @@ export async function scheduleMcpContent(userId: string, input: {
     .from("content_targets")
     .insert(rows)
     .select("id,content_id,social_account_id,status,scheduled_at");
+  if (error?.code === "23514") throw new Error("Published, active, or historical content cannot be scheduled directly. Create a new draft instead.");
   if (error?.code === "23505") throw new Error("A selected destination already has a publishing record. Open its schedule or publishing history.");
   if (error) throw new Error(error.message);
 
-  const { error: contentError } = await admin
-    .from("content_items")
-    .update({ status: "scheduled", scheduled_at: new Date(scheduledAt).toISOString() })
-    .eq("id", item.id);
-  if (contentError) throw new Error(contentError.message);
   await reconcileContentPublishingState(item.id);
   return { scheduled: true, targets: data ?? [] };
 }
@@ -330,7 +336,6 @@ export async function rescheduleMcpTarget(userId: string, input: { targetId: str
   if (error) throw new Error(error.message);
   if (!data) throw new Error("This destination changed. Refresh its publishing history.");
 
-  await admin.from("content_items").update({ status: "scheduled", scheduled_at: value }).eq("id", content.id);
   await reconcileContentPublishingState(content.id);
   return { rescheduled: true, target: data };
 }
@@ -355,15 +360,6 @@ export async function cancelMcpSchedule(userId: string, input: { targetId: strin
   if (error) throw new Error(error.message);
   if (!data) throw new Error("This destination changed. Refresh its publishing history.");
 
-  const { data: active, error: activeError } = await admin
-    .from("content_targets")
-    .select("id,status,scheduled_at")
-    .eq("content_id", content.id)
-    .in("status", ["queued", "publishing", "published"]);
-  if (activeError) throw new Error(activeError.message);
-  if (!(active ?? []).length) {
-    await admin.from("content_items").update({ status: "draft", scheduled_at: null }).eq("id", content.id);
-  }
   await reconcileContentPublishingState(content.id);
   return { canceled: true, target: data };
 }
@@ -414,7 +410,7 @@ export async function getMcpPublishingStatus(userId: string, input: {
 }
 
 export async function retryMcpPublishing(userId: string, input: { targetId: string }) {
-  const { target } = await requireTarget(userId, input.targetId);
+  const { scope, target } = await requireTarget(userId, input.targetId);
   if (target.status !== "failed") throw new Error("Only failed publishing destinations can be retried.");
   const retryBlock=getRecordedRetryBlock({providerPostId:target.provider_post_id,publishedAt:target.published_at,lastError:target.last_error});
   if(retryBlock)throw new Error(retryBlock);
@@ -425,6 +421,11 @@ export async function retryMcpPublishing(userId: string, input: { targetId: stri
     mediaUrls: Array.isArray(item.media_urls) ? item.media_urls : [],
   });
   if (!validation.valid) throw new Error(validation.message);
+
+  const workspaceId = scope.brandToWorkspace.get(item.brand_id);
+  if (!workspaceId) throw new Error("Workspace could not be resolved for this brand.");
+  const pubAllowance = await checkWorkspacePublicationAllowance(workspaceId, 1);
+  if (!pubAllowance.ok) throw new Error(pubAllowance.message);
 
   const admin = createAdminClient();
   const now = new Date().toISOString();
@@ -595,7 +596,7 @@ export async function getMcpAttentionItems(userId: string, input: { brandId?: st
         .from("content_targets")
         .select("id,content_id,social_account_id,status,scheduled_at,last_error,attempt_count,updated_at,provider_post_id,published_at")
         .in("content_id", contentIds)
-        .in("status", ["failed", "publishing"])
+        .in("status", ["failed", "publishing", "needs_review"])
         .order("updated_at", { ascending: false })
         .limit(limit)
     : { data: [], error: null };
@@ -741,6 +742,7 @@ export async function getMcpAttentionItems(userId: string, input: { brandId?: st
     workers: unhealthyWorkers,
     summary: {
       failedOrPublishingTargets: publishingTargets.length,
+      needsReviewTargets: publishingTargets.filter((target) => target.status === "needs_review").length,
       retryableTargets: publishingTargets.filter((target) => target.recovery.action === "retry_publish").length,
       reconnectRequiredTargets: publishingTargets.filter((target) => target.recovery.action === "reconnect_account").length,
       stuckPublishingTargets: publishingTargets.filter((target) => target.recovery.action === "inspect_stuck_publish").length,
@@ -829,7 +831,9 @@ export async function connectMcpConnectionCandidates(userId: string, input: {
   brandId: string;
   candidateIds: string[];
 }) {
-  await requireBrand(userId, input.brandId);
+  const scope = await requireBrand(userId, input.brandId);
+  const workspaceId = scope.brandToWorkspace.get(input.brandId);
+  if (!workspaceId) throw new Error("Workspace could not be resolved for this brand.");
   const ids = [...new Set(
     input.candidateIds
       .filter((value) => typeof value === "string" && value.trim())
@@ -853,14 +857,27 @@ export async function connectMcpConnectionCandidates(userId: string, input: {
 
   const connected: Array<{ id: string; platform: string; accountName: string | null; username: string | null }> = [];
   for (const candidate of candidates) {
+    const slotCapacity = await checkBrandSocialSlotCapacity({
+      brandId: input.brandId,
+      workspaceId,
+      incomingPlatform: candidate.platform,
+      incomingProviderAccountId: candidate.provider_account_id,
+    });
+    if (!slotCapacity.allowed) {
+      throw new Error(slotCapacity.message ?? "Social account limit reached for this brand.");
+    }
+
     if (candidate.platform === "facebook") {
       const token = await decryptSocialToken(candidate.access_token_encrypted);
       const response = await fetch(
         "https://graph.facebook.com/v24.0/" +
           encodeURIComponent(candidate.provider_account_id) +
-          "?fields=id,name&access_token=" +
-          encodeURIComponent(token),
-        { cache: "no-store" },
+          "?fields=id,name",
+        {
+          headers: { Authorization: "Bearer " + token },
+          cache: "no-store",
+          signal: AbortSignal.timeout(12_000),
+        },
       );
       const data = await response.json().catch(() => ({}));
       if (!response.ok || data?.id !== candidate.provider_account_id) {
@@ -893,7 +910,12 @@ export async function connectMcpConnectionCandidates(userId: string, input: {
       }, { onConflict: "brand_id,platform,provider_account_id" })
       .select("id,platform,account_name,username")
       .single();
-    if (accountError || !account) throw new Error(accountError?.message ?? "Unable to connect selected account.");
+    if (accountError || !account) {
+      if (accountError?.code === "23514" || /Social account limit reached/i.test(accountError?.message ?? "")) {
+        throw new Error(accountError?.message || "Social account limit reached for this brand. Existing accounts remain safe.");
+      }
+      throw new Error(accountError?.message ?? "Unable to connect selected account.");
+    }
     connected.push({
       id: account.id,
       platform: account.platform,

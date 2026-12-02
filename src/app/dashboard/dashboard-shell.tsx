@@ -54,8 +54,8 @@ const advancedNavigation = [
 ];
 
 const workspaceNavigation = [
-  { label: "Integrations", href: "/dashboard/integrations", icon: "◎" },
-  { label: "Settings", href: "/dashboard/settings", icon: "⚙" },
+  { label: "Integrations", href: "/dashboard/integrations", icon: "integrations" },
+  { label: "Settings", href: "/dashboard/settings", icon: "settings" },
 ];
 
 function platformLabel(platform: string) {
@@ -141,10 +141,14 @@ export default function DashboardShell({
 
 
   useEffect(() => {
+    let active = true;
     const saved = window.localStorage.getItem("brandmind-theme");
     // Restore the two supported design systems. Older experimental palettes
     // migrate to the accessible Studio Light theme rather than broken overrides.
-    setTheme(saved === "obsidian" ? "obsidian" : "pearl");
+    queueMicrotask(() => {
+      if (active) setTheme(saved === "obsidian" ? "obsidian" : "pearl");
+    });
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -200,7 +204,11 @@ export default function DashboardShell({
   }
 
   const closeMobile = () => setMobileOpen(false);
-  useEffect(() => { setMobileOpen(false); }, [pathname]);
+  useEffect(() => {
+    let active = true;
+    queueMicrotask(() => { if (active) setMobileOpen(false); });
+    return () => { active = false; };
+  }, [pathname]);
   useEffect(() => {
     if (!mobileOpen) return;
     const handleEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setMobileOpen(false); };
@@ -318,7 +326,7 @@ export default function DashboardShell({
                 <Link href="/dashboard/settings" className="ar-account-settings">Account settings</Link>
               </div>
               <form action="/auth/signout" method="post">
-                <button type="submit" className="rounded-lg px-2 py-1 text-xs text-white/30 transition hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80" title="Sign out">↗</button>
+                <button type="submit" className="inline-flex items-center justify-center rounded-lg px-2 py-1 text-xs text-white/30 transition hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80" title="Sign out" aria-label="Sign out"><AppIcon name="log-out" size={14}/></button>
               </form>
             </div>
           </div>
@@ -335,13 +343,13 @@ export default function DashboardShell({
                 <span className="max-w-[260px] truncate text-sm font-medium text-white/80">{activeWorkspaceName}</span>
               </div>
               <button type="button" onClick={() => setSearchOpen(true)} aria-label="Search ARSTARCOM (Ctrl or Command K)" className="bm-top-search mx-auto hidden w-full max-w-[560px] items-center rounded-2xl border border-white/[0.09] bg-white/[0.035] px-4 py-2.5 text-left text-sm text-white/35 shadow-[inset_0_1px_0_rgba(255,255,255,.03)] transition hover:border-white/[0.14] hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 lg:flex">
-                <span className="mr-3 text-white/45">⌕</span>
+                <span className="mr-3 inline-flex text-white/45"><AppIcon name="search" size={15}/></span>
                 Search pages, brands, channels…
                 <span className="ml-auto rounded-md border border-white/10 px-1.5 py-0.5 text-[9px] text-white/25">Ctrl K</span>
               </button>
               <div className="bm-topbar-actions ml-auto flex items-center gap-2.5">
                 <Link href="/" title="ARSTARCOM website" aria-label="ARSTARCOM website home" className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-current/15 px-2.5 py-2 text-xs font-semibold text-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m3 10 9-7 9 7v10h-6v-7H9v7H3z" strokeLinejoin="round"/></svg><span className="hidden md:inline">Website</span>
+                  <AppIcon name="home" size={16}/><span className="hidden md:inline">Website</span>
                 </Link>
                 <div className="bm-theme-control bm-appearance-menu">
                   <button
@@ -349,10 +357,11 @@ export default function DashboardShell({
                     aria-haspopup="menu"
                     aria-expanded={themeOpen}
                     onClick={() => setThemeOpen((open) => !open)}
-                    className="rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2 text-sm text-white/60 hover:border-white/15 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2 text-sm text-white/60 hover:border-white/15 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80"
                     title="Change appearance"
                   >
-                    ◐ <span className="ml-1 hidden md:inline">{theme === "pearl" ? "Light" : "Dark"}</span>
+                    <AppIcon name={theme === "pearl" ? "sun" : "moon"} size={15} />
+                    <span className="hidden md:inline">{theme === "pearl" ? "Light" : "Dark"}</span>
                   </button>
                   {themeOpen && (
                     <div className="bm-theme-menu" role="menu" aria-label="Appearance">
@@ -367,18 +376,18 @@ export default function DashboardShell({
                         >
                           <span className="bm-theme-dot" />
                           {option === "pearl" ? "Light" : "Dark"}
-                          {theme === option && <span className="ml-auto">✓</span>}
+                          {theme === option && <span className="ml-auto inline-flex"><AppIcon name="check" size={13}/></span>}
                         </button>
                       ))}
                     </div>
                   )}
                 </div>
                 <div className="relative hidden sm:block">
-                  <button type="button" aria-expanded={notificationsOpen} aria-haspopup="dialog" onClick={() => setNotificationsOpen((open) => !open)} className="relative rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2 text-sm text-white/55 transition hover:border-white/15 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80" aria-label="Workspace notifications"><NavSymbol name="Alerts" /><span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-cyan-300" /></button>
-                  {notificationsOpen && <div role="dialog" aria-label="Account status" className="absolute right-0 top-[calc(100%+10px)] z-[80] w-[min(88vw,320px)] rounded-2xl border border-white/10 bg-[#101219] p-4 shadow-[0_24px_70px_rgba(0,0,0,.45)]"><div className="flex items-center justify-between"><p className="text-sm font-semibold text-white">Account status</p><button type="button" onClick={() => setNotificationsOpen(false)} className="rounded-md px-2 py-1 text-white/40 hover:bg-white/5" aria-label="Close notifications"><AppIcon name="x"/></button></div><div className="mt-3 flex gap-3 rounded-xl border border-white/[0.07] bg-white/[0.025] p-3"><span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-cyan-300" /><div><p className="text-xs font-semibold text-white/80">{visibleAccounts.length} connected channel{visibleAccounts.length===1?"":"s"}</p><p className="mt-1 text-[11px] leading-5 text-white/40">{visibleAccounts.length ? "" : "Connect an account."}</p><Link href={accountsUrl} onClick={() => setNotificationsOpen(false)} className="mt-2 inline-flex text-[11px] font-semibold text-cyan-200 hover:text-white">Accounts</Link></div></div><p className="mt-3 text-[10px] leading-4 text-white/25"></p></div>}
+                  <button type="button" aria-expanded={notificationsOpen} aria-haspopup="dialog" onClick={() => setNotificationsOpen((open) => !open)} className="relative rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2 text-sm text-white/55 transition hover:border-white/15 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300/80" aria-label="Workspace notifications" title="Workspace notifications"><NavSymbol name="Alerts" /><span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-cyan-300" /></button>
+                  {notificationsOpen && <div role="dialog" aria-label="Account status" className="ar-alerts-popover absolute right-0 top-[calc(100%+10px)] z-[80] w-[min(88vw,320px)] rounded-2xl border border-white/10 bg-[#101219] p-4 shadow-[0_24px_70px_rgba(0,0,0,.45)]"><div className="flex items-center justify-between"><p className="text-sm font-semibold text-white">Account status</p><button type="button" onClick={() => setNotificationsOpen(false)} className="rounded-md px-2 py-1 text-white/40 hover:bg-white/5" aria-label="Close notifications"><AppIcon name="x" size={14}/></button></div><div className="mt-3 flex gap-3 rounded-xl border border-white/[0.07] bg-white/[0.025] p-3"><span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-cyan-300" /><div><p className="text-xs font-semibold text-white/80">{visibleAccounts.length} connected channel{visibleAccounts.length===1?"":"s"}</p><p className="mt-1 text-[11px] leading-5 text-white/40">{visibleAccounts.length ? "" : "Connect an account."}</p><Link href={accountsUrl} onClick={() => setNotificationsOpen(false)} className="mt-2 inline-flex text-[11px] font-semibold text-cyan-200 hover:text-white">Accounts</Link></div></div><p className="mt-3 text-[10px] leading-4 text-white/25"></p></div>}
                 </div>
-                <Link href="/dashboard/content-studio" className="bm-action-primary bm-top-create bm-primary-button rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 shadow-[0_8px_30px_rgba(255,255,255,.08)] transition hover:-translate-y-0.5 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#08090c]">
-                  + New post
+                <Link href="/dashboard/content-studio" className="bm-action-primary bm-top-create bm-primary-button inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 shadow-[0_8px_30px_rgba(255,255,255,.08)] transition hover:-translate-y-0.5 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#08090c]" title="Create a new post">
+                  <AppIcon name="plus" size={15} /> New post
                 </Link>
               </div>
             </div>
@@ -391,8 +400,8 @@ export default function DashboardShell({
       {searchOpen && (
         <div className="fixed inset-0 z-[90] flex items-start justify-center bg-black/70 px-4 pt-[12vh] backdrop-blur-md" role="dialog" aria-modal="true" aria-label="Search ARSTARCOM">
           <button type="button" aria-label="Close search" className="absolute inset-0 cursor-default" onClick={() => { setSearchOpen(false); setSearchQuery(""); }} />
-          <div className="relative w-full max-w-xl overflow-hidden rounded-2xl border border-white/10 bg-[#101219] shadow-[0_30px_100px_rgba(0,0,0,.55)]">
-            <div className="flex items-center gap-3 border-b border-white/[0.08] px-5 py-4"><span className="text-xl text-violet-200">⌕</span><input autoFocus value={searchQuery}
+          <div className="ar-search-modal relative w-full max-w-xl overflow-hidden rounded-2xl border border-white/10 bg-[#101219] shadow-[0_30px_100px_rgba(0,0,0,.55)]">
+            <div className="flex items-center gap-3 border-b border-white/[0.08] px-5 py-4"><span className="inline-flex text-violet-200"><AppIcon name="search" size={18}/></span><input autoFocus value={searchQuery}
   onChange={(event) => { setSearchQuery(event.target.value); setSearchSelection(0); }}
   onKeyDown={(event) => {
     if (event.key === "ArrowDown") { event.preventDefault(); setSearchSelection((index) => Math.min(filteredItems.length - 1, index + 1)); }
@@ -415,7 +424,7 @@ export default function DashboardShell({
                   <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/[0.05] text-white/55"><NavSymbol name={item.icon} /></span>
                   <span className="min-w-0 flex-1 truncate">{item.label}</span>
                   <span className="bm-command-type">{item.category}</span>
-                  <span className="text-xs text-white/25" aria-hidden="true">↗</span>
+                  <span className="inline-flex text-white/25" aria-hidden="true"><AppIcon name="arrow-right" size={13}/></span>
                 </Link>
               )) : <p className="px-4 py-8 text-center text-sm text-white/35">No matches in this workspace.</p>}
             </div>
@@ -436,7 +445,7 @@ export default function DashboardShell({
                 </select>
                 {switchError && <p role="alert" className="bm-switch-error">{switchError}</p>}
               </div>
-              <button type="button" onClick={closeMobile} aria-label="Close navigation" className="rounded-xl border border-white/10 px-3 py-2 text-white/60">×</button>
+              <button type="button" onClick={closeMobile} aria-label="Close navigation" className="inline-flex items-center justify-center rounded-xl border border-white/10 px-3 py-2 text-white/60"><AppIcon name="x" size={16}/></button>
             </div>
             <nav className="bm-scrollbar flex-1 overflow-y-auto px-4 py-5">
               <NewActions key={pathname+activeWorkspaceId} accountsUrl={accountsUrl} onNavigate={closeMobile}/><NavGroup>{contextNavigation.map((item) => <NavItem key={item.href} {...item} active={isActive(pathname, item.href)} onClick={closeMobile} />)}</NavGroup><details className="ar-expanded-tools ar-disclosure mt-3 px-2" open={advancedNavigation.some(item=>isActive(pathname,item.href)) || undefined}><summary>Studios &amp; tools</summary><div className="ar-dock-tool-groups">{toolGroups.map(group=><div key={group.name} className="ar-dock-tool-group"><span className="ar-dock-group-label">{group.name}</span>{group.items.map(item=><NavItem key={item.href} {...item} active={isActive(pathname,item.href)} onClick={closeMobile}/> )}</div>)}</div></details>

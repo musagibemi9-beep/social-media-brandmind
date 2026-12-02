@@ -53,7 +53,7 @@ export async function signup(formData: FormData): Promise<never> {
   const confirmation = String(formData.get('confirmation') ?? '')
 
   if (!email || !password || !confirmation) redirect(`/signup?error=${encodeMessage('Complete all fields.')}`)
-  if (password.length < 6) redirect(`/signup?error=${encodeMessage('Password must be at least 6 characters.')}`)
+  if (password.length < 8) redirect(`/signup?error=${encodeMessage('Password must be at least 8 characters.')}`)
   if (password !== confirmation) redirect(`/signup?error=${encodeMessage('Passwords do not match.')}`)
 
   const supabase = await createClient()

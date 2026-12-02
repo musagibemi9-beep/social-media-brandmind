@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import AppIcon from "@/components/app-icon";
 
 type BrandOption = { id: string; name: string };
 type Assessment = {
@@ -95,7 +96,7 @@ export default function IntelligenceWorkbench({ brands, workspaceName }: { brand
   };
 
   return (
-    <main className="bm-intelligence-page min-h-[calc(100vh-4.25rem)] bg-[radial-gradient(circle_at_80%_0%,rgba(124,58,237,.13),transparent_30rem),radial-gradient(circle_at_8%_25%,rgba(34,211,238,.06),transparent_25rem)] px-4 py-6 text-white sm:px-6 lg:px-8 lg:py-8">
+    <main className="bm-intelligence-page ar-theme-surface min-h-[calc(100vh-4.25rem)] bg-[radial-gradient(circle_at_80%_0%,rgba(124,58,237,.13),transparent_30rem),radial-gradient(circle_at_8%_25%,rgba(34,211,238,.06),transparent_25rem)] px-4 py-6 text-white sm:px-6 lg:px-8 lg:py-8">
       <div className="mx-auto max-w-5xl">
         <header className="relative overflow-hidden rounded-[30px] border border-white/[0.09] bg-[linear-gradient(135deg,rgba(124,58,237,.18),rgba(255,255,255,.035)_46%,rgba(34,211,238,.08))] p-6 sm:p-8">
           <div className="relative">
@@ -127,7 +128,8 @@ export default function IntelligenceWorkbench({ brands, workspaceName }: { brand
                 <textarea value={goal} onChange={(event) => setGoal(event.target.value)} required minLength={3} maxLength={4000} rows={4} placeholder="Example: We want to increase meaningful engagement. Help me determine what we need to learn before choosing a strategy." className="resize-y rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-sm font-normal leading-6 text-white outline-none placeholder:text-white/25 focus:border-violet-300/60" />
               </label>
               <div className="flex flex-wrap items-center gap-3">
-                <button type="submit" disabled={loading || !brandId || goal.trim().length < 3} className="rounded-xl bg-white px-5 py-3 text-sm font-bold text-zinc-950 transition hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-50">
+                <button type="submit" disabled={loading || !brandId || goal.trim().length < 3} className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-zinc-950 transition hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-50">
+                  <AppIcon name="sparkles" size={16} />
                   {loading ? "Assessing the goal…" : "Assess goal"}
                 </button>
                 <span className="text-xs text-white/35">Runs on your device. First use downloads model files to your browser.</span>
@@ -207,6 +209,40 @@ export default function IntelligenceWorkbench({ brands, workspaceName }: { brand
                 </div>
               </article>
             ) : null}
+
+            <article className="rounded-[24px] border border-white/[0.08] bg-white/[0.025] p-5">
+              <h3 className="font-semibold">Take this goal into a studio</h3>
+              <p className="mt-1 text-xs text-white/55">Carry this brand selection and goal directly into your creative workflow.</p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Link
+                  href={`/dashboard/content-studio?${new URLSearchParams({
+                    ...(brandId ? { brandId } : {}),
+                    goal: result.assessment.goal || goal,
+                  }).toString()}`}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#6500D4] px-4 py-2.5 text-xs font-bold text-white"
+                >
+                  <AppIcon name="pencil" size={14} /> Draft post with this goal
+                </Link>
+                <Link
+                  href={`/dashboard/design-studio?${new URLSearchParams({
+                    ...(brandId ? { brandId } : {}),
+                    goal: result.assessment.goal || goal,
+                  }).toString()}`}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 px-4 py-2.5 text-xs font-semibold text-white/85 hover:bg-white/5"
+                >
+                  <AppIcon name="palette" size={14} /> Design visual
+                </Link>
+                <Link
+                  href={`/ideation-studio?${new URLSearchParams({
+                    ...(brandId ? { brandId } : {}),
+                    goal: result.assessment.goal || goal,
+                  }).toString()}`}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 px-4 py-2.5 text-xs font-semibold text-white/85 hover:bg-white/5"
+                >
+                  <AppIcon name="compass" size={14} /> Map in Plan Studio
+                </Link>
+              </div>
+            </article>
           </section>
         ) : null}
       </div>

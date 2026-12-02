@@ -13,6 +13,10 @@ import { isAllowedMcpOrigin, mcpAuthChallengeHeader } from "@/lib/mcp/transport-
 import { addMcpPlanIdeas, createMcpCampaignPlan, getMcpBrandContext, getMcpPlan, loadMcpWorkspaceScope } from "@/lib/mcp/ai-actions";
 import { cancelMcpSchedule, connectMcpConnectionCandidates, deleteMcpContent, dismissMcpFailedPublishing, disconnectMcpSocialAccount, getMcpAnalyticsHealth, getMcpAttentionItems, getMcpCalendar, getMcpContent, getMcpOperationalAnalytics, getMcpPublishingStatus, getMcpSystemHealth, getMcpSocialConnectionLink, listMcpConnectionCandidates, rescheduleMcpTarget, retryMcpPublishing, scheduleMcpContent, syncMcpSocialPerformance, updateMcpContent } from "@/lib/mcp/product-actions";
 import { addMcpBrandKnowledge, listMcpBrandAssets, listMcpBrandKnowledge, listMcpWorkspaceMembers, reviewMcpBrandKnowledge, updateMcpBrandIdentity, updateMcpBrandProfile } from "@/lib/mcp/brand-actions";
+import { saveOrReuseBrandMediaAsset } from "@/lib/media/asset-registry";
+import { consumeWorkspaceAiAction } from "@/lib/billing/workspace-usage";
+import { requireWorkspaceFeatureEntitlement } from "@/lib/billing/entitlements";
+import { evaluateAssistantApprovalBoundary, recordAssistantRun } from "@/lib/ai/assistant-governance";
 import { recordOperationalEvent, resolveOperationalEvent } from "@/lib/operations/monitoring";
 
 export const runtime = "nodejs";
@@ -750,6 +754,21 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
   const brandIds = brands.map((brand) => brand.id);
   if (!workspaceIds.length) throw new Error("No BrandMind workspace is available for this connection.");
 
+  // Enforce workspace-level entitlement matrix for campaign & MCP automation actions while keeping core reads/analytics open.
+  const targetBrandForCheck = typeof args.brandId === "string" ? args.brandId : "";
+  const workspaceForBrand = workspaces.find((ws) =>
+    Array.isArray(ws.brands) && ws.brands.some((b) => b.id === targetBrandForCheck),
+  )?.id ?? workspaceIds[0];
+
+  if (name === "brandmind_create_campaign_plan") {
+    const ent = await requireWorkspaceFeatureEntitlement({
+      workspaceId: workspaceForBrand,
+      feature: "campaigns",
+      customLabel: "Campaign creation",
+    });
+    if (!ent.allowed) throw new Error(ent.message);
+  }
+
   if (name === "brandmind_get_brand_context") {
     const brandId = typeof args.brandId === "string" ? args.brandId : "";
     if (!brandId) throw new Error("brandId is required.");
@@ -1106,34 +1125,47 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
     const safeName = filename.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "image";
     const extension = safeName.includes(".") ? safeName.slice(safeName.lastIndexOf(".")) : (mimeType === "image/jpeg" ? ".jpg" : mimeType === "image/webp" ? ".webp" : mimeType === "image/gif" ? ".gif" : ".png");
     const baseName = safeName.replace(/\.[^.]+$/, "");
-    const objectPath = brandId + "/" + crypto.randomUUID() + "-" + baseName + extension;
+    const resolvedName = baseName + extension;
+
+    const { data: brandRow } = await admin
+      .from("brands")
+      .select("workspace_id,status")
+      .eq("id", brandId)
+      .maybeSingle();
+    if (!brandRow || brandRow.status === "archived") {
+      throw new Error("Brand is archived or unavailable.");
+    }
 
     const bucket = "brandmind-media";
-    const { error: bucketError } = await admin.storage.createBucket(bucket, { public: true, fileSizeLimit: "8MB" });
-    if (bucketError && !/already exists|duplicate/i.test(bucketError.message)) {
-      throw new Error("Unable to initialize media storage: " + bucketError.message);
-    }
-    const { error: bucketUpdateError } = await admin.storage.updateBucket(bucket, { public: true, fileSizeLimit: "8MB" });
-    if (bucketUpdateError && !/not found/i.test(bucketUpdateError.message)) {
-      throw new Error("Unable to configure media storage: " + bucketUpdateError.message);
+    const { data: buckets, error: listBucketsError } = await admin.storage.listBuckets();
+    if (listBucketsError) throw new Error("Unable to check media storage: " + listBucketsError.message);
+    if (!buckets?.some((entry) => entry.name === bucket)) {
+      const { error: bucketError } = await admin.storage.createBucket(bucket, { public: true, fileSizeLimit: "25MB" });
+      if (bucketError && !/already exists|duplicate/i.test(bucketError.message)) {
+        throw new Error("Unable to initialize media storage: " + bucketError.message);
+      }
     }
 
-    const { error: uploadError } = await admin.storage.from(bucket).upload(objectPath, bytes, {
-      contentType: mimeType,
-      cacheControl: "31536000",
-      upsert: false,
+    const saved = await saveOrReuseBrandMediaAsset({
+      admin,
+      brandId,
+      userId,
+      filename: resolvedName,
+      mimeType,
+      bytes: new Uint8Array(bytes),
+      source: "mcp",
+      workspaceId: brandRow.workspace_id,
     });
-    if (uploadError) throw new Error("Media upload failed: " + uploadError.message);
-
-    const { data } = admin.storage.from(bucket).getPublicUrl(objectPath);
     return {
       media: {
-        url: data.publicUrl,
+        url: saved.url,
         filename: safeName,
         mimeType,
         sizeBytes: bytes.length,
         bucket,
-        path: objectPath,
+        path: saved.path,
+        deduplicated: saved.deduplicated,
+        assetId: saved.assetId,
       },
     };
   }
@@ -1197,9 +1229,13 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
     }
     const gate = cloudGate(process.env, userId);
     if (gate !== "CLOUD_READY") throw new Error(cloudGateMessages[gate]);
-    const { data: brand, error: brandError } = await admin.from("brands").select("name").eq("id", brandId).single();
+    const { data: brand, error: brandError } = await admin.from("brands").select("name,workspace_id").eq("id", brandId).single();
     if (brandError || !brand) throw new Error("Brand unavailable.");
-    const { data: identity } = await admin.from("brand_identities").select("primary_color,secondary_color,accent_color").eq("brand_id",brandId).maybeSingle();
+    const aiQuota = await consumeWorkspaceAiAction(brand.workspace_id, 1);
+    if (!aiQuota.ok) {
+      throw new Error(aiQuota.message);
+    }
+    const { data: identity } = await admin.from("brand_identity").select("primary_color,secondary_color,accent_color").eq("brand_id",brandId).maybeSingle();
     const palette = [identity?.primary_color,identity?.secondary_color,identity?.accent_color]
       .filter((v): v is string => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v));
     const brief = buildPhotoBrief(prompt,brand.name,palette,Number(width),Number(height));
@@ -1281,6 +1317,7 @@ async function handleTool(name: string, args: Record<string, unknown>, userId: s
         sourceUrl: typeof args.sourceUrl === "string" ? args.sourceUrl : undefined,
       }),
       cache: "no-store",
+      signal: AbortSignal.timeout(45_000),
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok && !result?.results) throw new Error(result?.error ?? `Publishing failed (${response.status}).`);
@@ -1379,20 +1416,60 @@ export async function POST(request: Request) {
       });
     }
 
+    const startedAt = Date.now();
+    const boundary = evaluateAssistantApprovalBoundary(name, requiredScope);
+    let resolvedWorkspaceId: string | null = null;
     try {
+      const scopeWorkspaces = await workspaceSnapshot(auth.userId).catch(() => []);
+      const argBrandId = typeof args.brandId === "string" ? args.brandId : "";
+      resolvedWorkspaceId =
+        scopeWorkspaces.find((w) => Array.isArray(w.brands) && w.brands.some((b) => b.id === argBrandId))?.id ??
+        scopeWorkspaces[0]?.id ??
+        null;
+
       const result = await handleTool(
         name, args, auth.userId,
         auth.delegatedAccessToken
           ? { accessToken: auth.delegatedAccessToken, resourceOrigin: new URL(request.url).origin }
           : undefined,
       );
+      if (resolvedWorkspaceId) {
+        await recordAssistantRun({
+          workspaceId: resolvedWorkspaceId,
+          brandId: argBrandId || null,
+          userId: auth.userId,
+          assistantName: "mcp-client",
+          actionName: name,
+          scopesUsed: Array.from(auth.scopes),
+          approvalStatus: boundary.requiresExplicitUserApproval ? "user_confirmed" : "not_required",
+          status: "completed",
+          durationMs: Date.now() - startedAt,
+          requestSummary: { riskLevel: boundary.riskLevel },
+        });
+      }
       return jsonRpc(id, {
         content: [{ type: "text", text: JSON.stringify(result) }],
         structuredContent: result,
       });
     } catch (error) {
+      const errorMsg = error instanceof Error ? error.message : "BrandMind tool failed.";
+      if (resolvedWorkspaceId) {
+        await recordAssistantRun({
+          workspaceId: resolvedWorkspaceId,
+          brandId: typeof args.brandId === "string" ? args.brandId : null,
+          userId: auth.userId,
+          assistantName: "mcp-client",
+          actionName: name,
+          scopesUsed: Array.from(auth.scopes),
+          approvalStatus: boundary.requiresExplicitUserApproval ? "user_confirmed" : "not_required",
+          status: "failed",
+          errorMessage: errorMsg,
+          durationMs: Date.now() - startedAt,
+          requestSummary: { riskLevel: boundary.riskLevel },
+        });
+      }
       return jsonRpc(id, {
-        content: [{ type: "text", text: error instanceof Error ? error.message : "BrandMind tool failed." }],
+        content: [{ type: "text", text: errorMsg }],
         isError: true,
       });
     }

@@ -33,8 +33,8 @@ export async function POST(request: Request) {
     if (!ids.length) return NextResponse.json({ error: "Select at least one account." }, { status: 400 });
 
     const { data: brand, error: brandError } = await supabase.from("brands")
-      .select("workspace_id").eq("id", brandId).maybeSingle();
-    if (brandError || !brand) return NextResponse.json({ error: "Brand not found." }, { status: 404 });
+      .select("workspace_id,status").eq("id", brandId).maybeSingle();
+    if (brandError || !brand || brand.status === "archived") return NextResponse.json({ error: "Brand not found." }, { status: 404 });
     const { data: membership, error: membershipError } = await supabase.from("workspace_members")
       .select("workspace_id").eq("workspace_id", brand.workspace_id).eq("user_id", userId).maybeSingle();
     if (membershipError || !membership) return NextResponse.json({ error: "Brand access denied." }, { status: 403 });
@@ -51,7 +51,7 @@ export async function POST(request: Request) {
       const role=await supabase.from("workspace_members").select("role").eq("workspace_id",brand.workspace_id).eq("user_id",userId).maybeSingle();
       if(role.error||!["owner","admin"].includes(role.data?.role??""))return NextResponse.json({error:"Administrator access required."},{status:403});
       for(const c of selected.filter(c=>c.platform==="linkedin")){
-        if(!hasLinkedInPageScopes(c.scopes)||!/^\\d+$/.test(c.provider_account_id)||c.metadata?.authorUrn!=="urn:li:organization:"+c.provider_account_id||c.metadata?.accountType!=="organization")throw new Error("LinkedIn Page permission unavailable.");
+        if(!hasLinkedInPageScopes(c.scopes)||!/^\d+$/.test(c.provider_account_id)||c.metadata?.authorUrn!=="urn:li:organization:"+c.provider_account_id||c.metadata?.accountType!=="organization")throw new Error("LinkedIn Page permission unavailable.");
         const token=await decryptSocialToken(c.access_token_encrypted);
         if(!(await listLinkedInAdminPages(token)).includes(c.provider_account_id))throw new Error("LinkedIn Page role no longer available.");
       }
@@ -71,7 +71,7 @@ export async function POST(request: Request) {
       if (candidate.platform === "facebook") {
         const verifyResponse = await fetch(
           `https://graph.facebook.com/v24.0/${encodeURIComponent(candidate.provider_account_id)}?fields=id,name&access_token=${encodeURIComponent(token)}`,
-          { cache: "no-store" },
+          { cache: "no-store", signal: AbortSignal.timeout(12000) },
         );
         const verifyData = await verifyResponse.json().catch(() => ({}));
         if (!verifyResponse.ok || verifyData?.id !== candidate.provider_account_id) {
@@ -100,6 +100,8 @@ export async function POST(request: Request) {
     await supabase.from("social_connection_candidates").update({ selected_at: new Date().toISOString() }).in("id", ids).eq("brand_id", brandId).eq("user_id", userId);
     return NextResponse.json({ connected: selected.length });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Unable to connect selected accounts." }, { status: 500 });
+    const message = error instanceof Error ? error.message : "Unable to connect selected accounts.";
+    const status = /limit reached/i.test(message) ? 409 : 500;
+    return NextResponse.json({ error: message }, { status });
   }
 }

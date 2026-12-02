@@ -24,6 +24,11 @@ describe("publishing queue health", () => {
       status: "publishing", updated_at: "2026-11-03T11:45:00Z",
     })], NOW)).toMatchObject([{ kind: "stalled" }]);
   });
+  it("flags needs_review targets immediately so monitoring alerts remain active until resolved", () => {
+    expect(evaluatePublishingQueueHealth([row({
+      status: "needs_review", updated_at: "2026-11-03T11:59:00Z",
+    })], NOW)).toMatchObject([{ targetId: "target-1", kind: "needs_review", ageMs: 60_000 }]);
+  });
   it("never flags finished posts for automatic retry", () => {
     expect(evaluatePublishingQueueHealth([
       row({ status: "published" }),row({ status: "failed" }),row({ status: "canceled" }),

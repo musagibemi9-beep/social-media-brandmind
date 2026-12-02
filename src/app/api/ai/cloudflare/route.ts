@@ -7,6 +7,7 @@ import {readBrief} from "@/app/dashboard/design-studio/layout-generator";
 import {buildPhotoBrief,readFluxPhoto} from "@/app/dashboard/design-studio/photo-composition";
 import {runWorkersAI,parseModelJSON,CloudFailure} from "@/lib/ai/cloudflare";
 import {cloudGate,cloudGateMessages} from "@/lib/ai/cloud-gate";
+import {consumeWorkspaceAiAction} from "@/lib/billing/workspace-usage";
 export const runtime="nodejs";
 export const maxDuration=60;
 const fail=(error:string,status:number,code?:string)=>NextResponse.json({error,...(code?{code}:{})},{status,headers:{"Cache-Control":"no-store"}});
@@ -26,6 +27,8 @@ export async function POST(request:Request){
   const palette=[ctx.identity?.primaryColor,ctx.identity?.secondaryColor,ctx.identity?.accentColor,ctx.identity?.backgroundColor,ctx.identity?.textColor].filter((v):v is string=>typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v));
   const admin=createAdminClient();
   const reserve=async()=>{
+   const quota=await consumeWorkspaceAiAction(ctx.workspaceId,1);
+   if(!quota.ok)throw new CloudFailure(quota.message,quota.reason==="limit_reached"?429:503);
    const {data,error}=await admin.rpc("reserve_brandmind_cloud_ai",{p_user:userId,p_kind:kind});
    if(error){console.error("Cloud AI quota reservation unavailable",{code:error.code});throw new CloudFailure("Database quota safeguards are unavailable. No cloud request was sent. Contact the administrator.",503);}
    if(data!==true)throw new CloudFailure("Pilot daily usage limit reached. No cloud request was sent.",429);

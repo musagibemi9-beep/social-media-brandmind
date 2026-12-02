@@ -20,7 +20,7 @@ export async function GET(request:NextRequest){
   // This is a UX safeguard, not an authorization boundary. Supabase OAuth
   // returns the verified identity only after session exchange.
   const created=Date.parse(data.user.created_at);
-  if(!Number.isFinite(created)||created<intent.startedAt){
+  if(!Number.isFinite(created)||created<intent.startedAt-30000){
    await supabase.auth.signOut({scope:"local"});
    return respond("/login?message=use-signin");
   }

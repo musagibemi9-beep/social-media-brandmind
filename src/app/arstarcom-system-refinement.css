@@ -36,3 +36,146 @@ html body .bm-site :is(.bm-site-feature-row,.bm-site-integration-card,.bm-site-t
 html body .bm-site :is(a,button,summary):focus-visible{outline:2px solid #D4A63A!important;outline-offset:3px}
 @media(max-width:600px){html body .arstar-auth-layout .arstar-auth-form{padding:22px 18px!important;align-items:flex-start}html body .arstar-auth-layout .arstar-auth-form input{font-size:16px!important}}
 @media(prefers-reduced-motion:reduce){html body .bm-site.bm-cinema-site .bm-cinema-reveal,html body .bm-site.bm-cinema-site .bm-site-feature-row,html body .bm-site.bm-cinema-site .bm-site-timeline-item,html body .bm-site.bm-cinema-site .bm-site-integration-card{opacity:1!important;transform:none!important;transition:none!important;animation:none!important}}
+
+/* Stage 2: Vector icon alignment, full Pearl/Obsidian parity, and Plan Studio canvas ergonomics. */
+.ar-app-icon{display:inline-block;vertical-align:middle;flex-shrink:0}
+body .bm-app.arstar-dashboard[data-theme="pearl"] .ar-search-modal,
+body .bm-app.arstar-dashboard[data-theme="pearl"] .ar-alerts-popover{background:#ffffff!important;border-color:var(--ar-ui-line)!important;color:var(--ar-ui-ink)!important;box-shadow:0 24px 64px rgba(15,23,42,.18)!important}
+body .bm-app.arstar-dashboard[data-theme="pearl"] :is(.ar-search-modal,.ar-alerts-popover) :is(p,a,span,button,input,kbd){color:var(--ar-ui-ink)!important}
+body .bm-app.arstar-dashboard[data-theme="pearl"] .ar-search-modal input::placeholder{color:var(--ar-ui-muted)!important}
+body .bm-app.arstar-dashboard[data-theme="pearl"] .ar-search-modal a:hover,
+body .bm-app.arstar-dashboard[data-theme="pearl"] .ar-search-modal a[data-selected="true"]{background:var(--ar-ui-active)!important}
+body .bm-app.arstar-dashboard[data-theme="pearl"] .ar-alerts-popover > div > div{background:var(--ar-ui-soft)!important;border-color:var(--ar-ui-line)!important}
+
+/* Pearl Light semantic surface overrides for pages originally styled dark-only */
+body .bm-app.arstar-dashboard[data-theme="pearl"] .ar-theme-surface{background:var(--ar-ui-canvas)!important;color:var(--ar-ui-ink)!important}
+body .bm-app.arstar-dashboard[data-theme="pearl"] .ar-theme-surface header{border-color:var(--ar-ui-line)!important}
+body .bm-app.arstar-dashboard[data-theme="pearl"] .ar-theme-surface :is(section,article,div)[class*="bg-white/"],
+body .bm-app.arstar-dashboard[data-theme="pearl"] .ar-theme-surface :is(section,article,div)[class*="bg-black/"]{background:var(--ar-ui-panel)!important;border-color:var(--ar-ui-line)!important;color:var(--ar-ui-ink)!important}
+body .bm-app.arstar-dashboard[data-theme="pearl"] .ar-theme-surface :is(h1,h2,h3,strong,label,p,span,a):not([class*="bg-[#0F52BA]"]):not([class*="text-emerald-"]):not([class*="text-rose-"]):not([class*="text-red-"]):not([class*="text-amber-"]){color:var(--ar-ui-ink)!important}
+body .bm-app.arstar-dashboard[data-theme="pearl"] .ar-theme-surface :is(p,span)[class*="text-white/"]{color:var(--ar-ui-muted)!important}
+body .bm-app.arstar-dashboard[data-theme="pearl"] .ar-theme-surface :is(input,select,textarea){background:#ffffff!important;color:var(--ar-ui-ink)!important;border-color:var(--ar-ui-line)!important}
+body .bm-app.arstar-dashboard[data-theme="pearl"] .ar-theme-surface button[type="submit"],
+body .bm-app.arstar-dashboard[data-theme="pearl"] .ar-theme-surface a[class*="bg-white"]{background:#0F52BA!important;color:#ffffff!important;border-color:#0F52BA!important}
+
+/* Pearl Light composer parity */
+body .bm-app.arstar-dashboard[data-theme="pearl"] .bm-publishing-composer :is(input:not([type=checkbox]):not([type=radio]),textarea,select){background:#ffffff!important;color:var(--ar-ui-ink)!important;border-color:var(--ar-ui-line)!important}
+body .bm-app.arstar-dashboard[data-theme="pearl"] .bm-publishing-composer .bm-social-feed-mockup{background:#ffffff!important;color:var(--ar-ui-ink)!important;border-color:var(--ar-ui-line)!important;box-shadow:0 12px 32px rgba(15,23,42,.08)!important}
+body .bm-app.arstar-dashboard[data-theme="pearl"] .bm-publishing-composer .bm-social-feed-mockup :is(p,span){color:var(--ar-ui-ink)!important}
+body .bm-app.arstar-dashboard[data-theme="pearl"] .bm-publishing-composer .ar-composer-assistant{color:var(--ar-ui-ink)!important}
+body .bm-app.arstar-dashboard[data-theme="pearl"] .bm-publishing-composer .ar-composer-assistant :is(label,p,span,summary){color:var(--ar-ui-ink)!important}
+
+/* Obsidian Dark semantic parity for Growth, CRM, Social History, Recovery, Brands, and Plan Studio */
+body .bm-app.arstar-dashboard[data-theme="obsidian"] .ar-growth-page,
+body .bm-app.arstar-dashboard[data-theme="obsidian"] .ar-crm-compact,
+body .bm-app.arstar-dashboard[data-theme="obsidian"] .bm-social-history,
+body .bm-app.arstar-dashboard[data-theme="obsidian"] .ar-recovery,
+body .bm-app.arstar-dashboard[data-theme="obsidian"] .bm-brands-page{background:var(--ar-ui-canvas)!important;color:var(--ar-ui-ink)!important}
+body .bm-app.arstar-dashboard[data-theme="obsidian"] .ar-recovery :is(.ar-recovery-stats>div,.ar-recovery-item){background:var(--ar-ui-panel)!important;border-color:var(--ar-ui-line)!important;color:var(--ar-ui-ink)!important}
+body .bm-app.arstar-dashboard[data-theme="obsidian"] .ar-recovery :is(h1,h2,h3,strong){color:var(--ar-ui-ink)!important}
+body .bm-app.arstar-dashboard[data-theme="obsidian"] .ar-recovery :is(p,.ar-recovery-meta){color:var(--ar-ui-muted)!important}
+body .bm-app.arstar-dashboard[data-theme="obsidian"] .ar-recovery .ar-recovery-action{background:var(--ar-ui-soft)!important;border-color:var(--ar-ui-line)!important;color:#93c5fd!important}
+body .bm-app.arstar-dashboard[data-theme="obsidian"] :is(.ar-growth-page,.ar-crm-compact,.bm-social-history,.bm-brands-page) :is(section,article,form.grid,div.rounded-xl,div.rounded-2xl)[class*="bg-white"],
+body .bm-app.arstar-dashboard[data-theme="obsidian"] :is(.ar-growth-page,.ar-crm-compact,.bm-social-history,.bm-brands-page) :is(section,article,form,div)[class*="bg-slate-50"],
+body .bm-app.arstar-dashboard[data-theme="obsidian"] :is(.ar-growth-page,.ar-crm-compact,.bm-social-history,.bm-brands-page) li[class*="bg-slate-50"]{background:var(--ar-ui-panel)!important;border-color:var(--ar-ui-line)!important;color:var(--ar-ui-ink)!important}
+body .bm-app.arstar-dashboard[data-theme="obsidian"] :is(.ar-growth-page,.ar-crm-compact,.ar-plans-compact,.bm-social-history,.bm-brands-page) :is(h1,h2,h3,h4,strong,summary,label,dt,dd,td,th):not([class*="text-rose-"]){color:var(--ar-ui-ink)!important}
+body .bm-app.arstar-dashboard[data-theme="obsidian"] :is(.ar-growth-page,.ar-crm-compact,.ar-plans-compact,.bm-social-history,.bm-brands-page) :is(p,span,small,li)[class*="text-slate-"]{color:var(--ar-ui-muted)!important}
+body .bm-app.arstar-dashboard[data-theme="obsidian"] .ar-plans-compact :is(details,tr)[class*="border-slate"]{border-color:var(--ar-ui-line)!important}
+body .bm-app.arstar-dashboard[data-theme="obsidian"] .ar-plans-compact :is(a,strong)[class*="text-[#0F52BA]"]{color:var(--p1-focus)!important;border-color:var(--p1-focus)!important}
+body .bm-app.arstar-dashboard[data-theme="obsidian"] .ar-plans-compact [class*="bg-slate-100"],
+body .bm-app.arstar-dashboard[data-theme="obsidian"] .ar-plans-compact [class*="bg-slate-50"]{background:var(--ar-ui-soft)!important;color:var(--ar-ui-ink)!important;border-color:var(--ar-ui-line)!important}
+body .bm-app.arstar-dashboard[data-theme="obsidian"] .ar-plans-compact [class*="bg-amber-50"]{background:rgba(212,166,58,.16)!important;color:var(--ar-ui-ink)!important}
+body .bm-app.arstar-dashboard[data-theme="obsidian"] .ar-plans-compact [class*="bg-emerald-50"]{background:rgba(16,185,129,.16)!important;color:#6ee7b7!important}
+body .bm-app.arstar-dashboard[data-theme="obsidian"] .ar-plans-compact [class*="bg-violet-"]{background:rgba(101,0,212,.25)!important;color:#e9d5ff!important}
+body .bm-app.arstar-dashboard[data-theme="obsidian"] .bm-publishing-calendar .ar-cal-summary-strip{background:var(--ar-ui-panel)!important;border-color:var(--ar-ui-line)!important;color:var(--ar-ui-ink)!important}
+body .bm-app.arstar-dashboard[data-theme="obsidian"] .bm-publishing-calendar .ar-cal-summary-strip button{background:var(--ar-ui-soft)!important;border-color:var(--ar-ui-line)!important;color:var(--ar-ui-ink)!important}
+body .bm-app.arstar-dashboard[data-theme="obsidian"] :is(.ar-growth-page,.ar-crm-compact,.ar-plans-compact,.bm-social-history,.bm-brands-page) :is(input:not([type=checkbox]):not([type=radio]):not([type=color]),select,textarea){background:var(--ar-ui-soft)!important;color:var(--ar-ui-ink)!important;border-color:var(--ar-ui-line)!important}
+body .bm-app.arstar-dashboard[data-theme="obsidian"] :is(.ar-growth-page,.ar-crm-compact) a[class*="bg-white"],
+body .bm-app.arstar-dashboard[data-theme="obsidian"] :is(.ar-growth-page,.ar-crm-compact) button[class*="bg-slate-50"],
+body .bm-app.arstar-dashboard[data-theme="obsidian"] :is(.ar-growth-page,.ar-crm-compact) button[class*="bg-white"]{background:var(--ar-ui-soft)!important;border-color:var(--ar-ui-line)!important;color:var(--ar-ui-ink)!important}
+body .bm-app.arstar-dashboard[data-theme="obsidian"] :is(.ar-growth-page,.ar-crm-compact) button[class*="bg-slate-900"],
+body .bm-app.arstar-dashboard[data-theme="obsidian"] :is(.ar-growth-page,.ar-crm-compact) a[class*="bg-slate-900"]{background:#3b82f6!important;color:#ffffff!important;border-color:#3b82f6!important}
+
+/* Plan Studio canvas viewport maximization + Obsidian Dark parity */
+body .arstar-plan-studio .ar-plan-viewport{height:calc(100vh - 190px)!important;min-height:480px}
+body .arstar-plan-studio .ar-plan-canvas-layout{min-height:600px}
+body .bm-app.arstar-dashboard[data-theme="obsidian"] .arstar-plan-studio{background:#090b11!important;color:#edf2ff!important}
+body .bm-app.arstar-dashboard[data-theme="obsidian"] .arstar-plan-studio :is(.bm-plan-header,.ar-plan-sidebar,.bm-plan-main-panel,.bm-plan-unified-toolbar,.bm-plan-boardbar,.bm-plan-tools-menu,.ar-plan-starter){background:#121521!important;border-color:rgba(255,255,255,.11)!important;color:#edf2ff!important}
+body .bm-app.arstar-dashboard[data-theme="obsidian"] .arstar-plan-studio :is(.ar-plan-canvas-layout,.ar-plan-viewport){background-color:#0b0e16!important;color:#edf2ff!important}
+body .bm-app.arstar-dashboard[data-theme="obsidian"] .arstar-plan-studio :is(.bm-plan-header,.bm-plan-unified-toolbar,.bm-plan-boardbar,.ar-plan-sidebar) :is(h1,h2,h3,p,span,a,button,label){color:#e2e8f0!important}
+body .bm-app.arstar-dashboard[data-theme="obsidian"] .arstar-plan-studio :is(input,select,textarea){background:#0f121c!important;color:#edf2ff!important;border-color:rgba(255,255,255,.14)!important}
+body .bm-app.arstar-dashboard[data-theme="obsidian"] .arstar-plan-studio .bm-plan-add-button{background:#2563eb!important;color:#fff!important;border-color:#2563eb!important}
+
+/* Shared primary-action contract. Keep provider identity, chart series, editor
+   swatches, neutral controls and semantic danger/success/warning colours intact. */
+:root {
+  --ar-action-primary: #6500D4;
+  --ar-action-primary-hover: #5200AA;
+  --ar-action-primary-pressed: #45008F;
+  --ar-action-primary-ink: #FFFFFF;
+}
+html body .bm-app.arstar-dashboard[data-theme] {
+  --ar-ui-action: var(--ar-action-primary);
+}
+html body :is(button,a,[role="button"],input[type="submit"]):is([class~="bg-[#0F52BA]"],[class~="bg-[#0f52ba]"],[class~="bg-[#1B3764]"],[class~="bg-[#1b3764]"],[class~="bg-[#0B3E8F]"],[class~="bg-[#2563EB]"],[class~="bg-[#2563eb]"],[class~="bg-blue-600"],[class~="bg-blue-700"],[class~="bg-indigo-600"],[class~="bg-indigo-700"],[class~="bg-violet-600"],[class~="bg-purple-600"],[class~="bg-[#6500D4]"],[class~="bg-[#6500d4]"],[class~="bg-[#283EDB]"]):not([data-variant="danger"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-emerald-"]):not([class*="bg-amber-"]):not([class*="bg-green-"]):not([data-platform]),
+html body .bm-app.arstar-dashboard[data-theme] :is(.bm-action-primary,.bm-primary-button,.bm-top-create,.bm-oh-primary,.bm-calendar-create,.ds-primary,.ar-create-primary,.ar-flow-primary,.ar-onboarding-primary,.bm-plan-add-button,.ar-new-actions>summary,.ar-admin-primary,.ar-settings-action):not([data-variant="danger"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-emerald-"]):not([class*="bg-amber-"]):not([class*="bg-green-"]):not([data-platform]),
+html body .bm-app.arstar-dashboard[data-theme] :is(.ar-plans-compact,.ar-crm-compact,.bm-saas-settings-page,.bm-admin-console) button[type="submit"]:not([data-variant="danger"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-emerald-"]):not([class*="bg-amber-"]):not([class*="bg-green-"]):not([class*="border-slate-"]):not([class*="bg-white"]):not([data-platform]),
+html body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-composer-actions .bm-action-primary:not([data-variant="danger"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-emerald-"]):not([class*="bg-amber-"]):not([class*="bg-green-"]):not([data-platform]),
+html body .bm-app.arstar-dashboard[data-theme] .bm-design-studio .ds-header .ds-primary:not([data-variant="danger"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-emerald-"]):not([class*="bg-amber-"]):not([class*="bg-green-"]):not([data-platform]),
+html body .bm-app.arstar-dashboard[data-theme] .arstar-plan-studio .bm-plan-add-button:not([data-variant="danger"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-emerald-"]):not([class*="bg-amber-"]):not([class*="bg-green-"]):not([data-platform]),
+html body .bm-app.arstar-dashboard[data-theme="obsidian"] .arstar-plan-studio .bm-plan-add-button:not([data-variant="danger"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-emerald-"]):not([class*="bg-amber-"]):not([class*="bg-green-"]):not([data-platform]),
+html body .bm-photex-ideation.bm-plan-studio-v4.arstar-plan-studio .bm-plan-unified-toolbar .bm-plan-add-button:not([data-variant="danger"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-emerald-"]):not([class*="bg-amber-"]):not([class*="bg-green-"]):not([data-platform]),
+html body .bm-app.arstar-dashboard[data-theme] :is(.ar-growth-page,.ar-crm-compact) :is(a,button)[class~="bg-slate-900"]:not([data-variant="danger"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-emerald-"]):not([class*="bg-amber-"]):not([class*="bg-green-"]):not([data-platform]),
+html body .ar-onboarding-stage .ar-preference-actions :is(button,.ar-onboarding-primary):not([data-variant="danger"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-emerald-"]):not([class*="bg-amber-"]):not([class*="bg-green-"]):not([data-platform]),
+html body .arstarcom-info .bm-site-button:not(.bm-site-button-secondary):not(.bm-site-button-outline):not([data-variant="danger"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-emerald-"]):not([class*="bg-amber-"]):not([class*="bg-green-"]):not([data-platform]),
+html body :is(.arstar-auth-layout,.auth-clean) button[type="submit"]:not([class*="bg-rose"]):not([class*="bg-red"]):not([data-variant="danger"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-emerald-"]):not([class*="bg-amber-"]):not([class*="bg-green-"]):not([data-platform]),
+html body .bm-app.arstar-dashboard[data-theme] .ar-plans-compact nav a[aria-current="page"]:not([data-variant="danger"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-emerald-"]):not([class*="bg-amber-"]):not([class*="bg-green-"]):not([data-platform]) {
+  background: var(--ar-action-primary) !important;
+  background-image: none !important;
+  color: var(--ar-action-primary-ink) !important;
+  border-color: var(--ar-action-primary) !important;
+  box-shadow: none !important;
+}
+html body :is(button,a,[role="button"],input[type="submit"]):is([class~="bg-[#0F52BA]"],[class~="bg-[#0f52ba]"],[class~="bg-[#1B3764]"],[class~="bg-[#1b3764]"],[class~="bg-[#0B3E8F]"],[class~="bg-[#2563EB]"],[class~="bg-[#2563eb]"],[class~="bg-blue-600"],[class~="bg-blue-700"],[class~="bg-indigo-600"],[class~="bg-indigo-700"],[class~="bg-violet-600"],[class~="bg-purple-600"],[class~="bg-[#6500D4]"],[class~="bg-[#6500d4]"],[class~="bg-[#283EDB]"]):not([data-variant="danger"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-emerald-"]):not([class*="bg-amber-"]):not([class*="bg-green-"]):not([data-platform]):hover:not(:disabled):not([aria-disabled="true"]),
+html body .bm-app.arstar-dashboard[data-theme] :is(.bm-action-primary,.bm-primary-button,.bm-top-create,.bm-oh-primary,.bm-calendar-create,.ds-primary,.ar-create-primary,.ar-flow-primary,.ar-onboarding-primary,.bm-plan-add-button,.ar-new-actions>summary,.ar-admin-primary,.ar-settings-action):not([data-variant="danger"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-emerald-"]):not([class*="bg-amber-"]):not([class*="bg-green-"]):not([data-platform]):hover:not(:disabled):not([aria-disabled="true"]),
+html body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-composer-actions .bm-action-primary:not([data-variant="danger"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-emerald-"]):not([class*="bg-amber-"]):not([class*="bg-green-"]):not([data-platform]):hover:not(:disabled):not([aria-disabled="true"]),
+html body .bm-app.arstar-dashboard[data-theme] .bm-design-studio .ds-header .ds-primary:not([data-variant="danger"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-emerald-"]):not([class*="bg-amber-"]):not([class*="bg-green-"]):not([data-platform]):hover:not(:disabled):not([aria-disabled="true"]),
+html body .bm-app.arstar-dashboard[data-theme] .arstar-plan-studio .bm-plan-add-button:not([data-variant="danger"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-emerald-"]):not([class*="bg-amber-"]):not([class*="bg-green-"]):not([data-platform]):hover:not(:disabled):not([aria-disabled="true"]),
+html body .bm-app.arstar-dashboard[data-theme="obsidian"] .arstar-plan-studio .bm-plan-add-button:not([data-variant="danger"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-emerald-"]):not([class*="bg-amber-"]):not([class*="bg-green-"]):not([data-platform]):hover:not(:disabled):not([aria-disabled="true"]),
+html body .bm-photex-ideation.bm-plan-studio-v4.arstar-plan-studio .bm-plan-unified-toolbar .bm-plan-add-button:not([data-variant="danger"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-emerald-"]):not([class*="bg-amber-"]):not([class*="bg-green-"]):not([data-platform]):hover:not(:disabled):not([aria-disabled="true"]),
+html body .bm-app.arstar-dashboard[data-theme] :is(.ar-growth-page,.ar-crm-compact) :is(a,button)[class~="bg-slate-900"]:not([data-variant="danger"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-emerald-"]):not([class*="bg-amber-"]):not([class*="bg-green-"]):not([data-platform]):hover:not(:disabled):not([aria-disabled="true"]),
+html body .ar-onboarding-stage .ar-preference-actions :is(button,.ar-onboarding-primary):not([data-variant="danger"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-emerald-"]):not([class*="bg-amber-"]):not([class*="bg-green-"]):not([data-platform]):hover:not(:disabled):not([aria-disabled="true"]),
+html body .arstarcom-info .bm-site-button:not(.bm-site-button-secondary):not(.bm-site-button-outline):not([data-variant="danger"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-emerald-"]):not([class*="bg-amber-"]):not([class*="bg-green-"]):not([data-platform]):hover:not(:disabled):not([aria-disabled="true"]),
+html body :is(.arstar-auth-layout,.auth-clean) button[type="submit"]:not([class*="bg-rose"]):not([class*="bg-red"]):not([data-variant="danger"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-emerald-"]):not([class*="bg-amber-"]):not([class*="bg-green-"]):not([data-platform]):hover:not(:disabled):not([aria-disabled="true"]) {
+  background-color: var(--ar-action-primary-hover) !important;
+  border-color: var(--ar-action-primary-hover) !important;
+  color: var(--ar-action-primary-ink) !important;
+}
+html body :is(button,a,[role="button"],input[type="submit"]):is([class~="bg-[#0F52BA]"],[class~="bg-[#0f52ba]"],[class~="bg-[#1B3764]"],[class~="bg-[#1b3764]"],[class~="bg-[#0B3E8F]"],[class~="bg-[#2563EB]"],[class~="bg-[#2563eb]"],[class~="bg-blue-600"],[class~="bg-blue-700"],[class~="bg-indigo-600"],[class~="bg-indigo-700"],[class~="bg-violet-600"],[class~="bg-purple-600"],[class~="bg-[#6500D4]"],[class~="bg-[#6500d4]"],[class~="bg-[#283EDB]"]):not([data-variant="danger"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-emerald-"]):not([class*="bg-amber-"]):not([class*="bg-green-"]):not([data-platform]):active:not(:disabled):not([aria-disabled="true"]),
+html body .bm-app.arstar-dashboard[data-theme] :is(.bm-action-primary,.bm-primary-button,.bm-top-create,.bm-oh-primary,.bm-calendar-create,.ds-primary,.ar-create-primary,.ar-flow-primary,.ar-onboarding-primary,.bm-plan-add-button,.ar-new-actions>summary,.ar-admin-primary,.ar-settings-action):not([data-variant="danger"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-emerald-"]):not([class*="bg-amber-"]):not([class*="bg-green-"]):not([data-platform]):active:not(:disabled):not([aria-disabled="true"]) {
+  background-color: var(--ar-action-primary-pressed) !important;
+  border-color: var(--ar-action-primary-pressed) !important;
+  color: var(--ar-action-primary-ink) !important;
+}
+html body :is(button,input[type="submit"]):is([class~="bg-[#0F52BA]"],[class~="bg-[#6500D4]"],.bm-action-primary,.bm-primary-button,.ds-primary,.ar-flow-primary,.ar-admin-primary):disabled {
+  opacity: 0.55 !important;
+  cursor: not-allowed !important;
+}
+html body :is(button,a,[role="button"],input[type="submit"]):is([class~="bg-[#0F52BA]"],[class~="bg-[#0f52ba]"],[class~="bg-[#1B3764]"],[class~="bg-[#1b3764]"],[class~="bg-[#0B3E8F]"],[class~="bg-[#2563EB]"],[class~="bg-[#2563eb]"],[class~="bg-blue-600"],[class~="bg-blue-700"],[class~="bg-indigo-600"],[class~="bg-indigo-700"],[class~="bg-violet-600"],[class~="bg-purple-600"],[class~="bg-[#6500D4]"],[class~="bg-[#6500d4]"],[class~="bg-[#283EDB]"]):not([data-variant="danger"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-emerald-"]):not([class*="bg-amber-"]):not([class*="bg-green-"]):not([data-platform]):focus-visible,
+html body .bm-app.arstar-dashboard[data-theme] :is(.bm-action-primary,.bm-primary-button,.bm-top-create,.bm-oh-primary,.bm-calendar-create,.ds-primary,.ar-create-primary,.ar-flow-primary,.ar-onboarding-primary,.bm-plan-add-button,.ar-new-actions>summary,.ar-admin-primary,.ar-settings-action):not([data-variant="danger"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-emerald-"]):not([class*="bg-amber-"]):not([class*="bg-green-"]):not([data-platform]):focus-visible,
+html body .bm-app.arstar-dashboard[data-theme] .ar-focused-composer .bm-composer-actions .bm-action-primary:not([data-variant="danger"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-emerald-"]):not([class*="bg-amber-"]):not([class*="bg-green-"]):not([data-platform]):focus-visible,
+html body .bm-app.arstar-dashboard[data-theme] .bm-design-studio .ds-header .ds-primary:not([data-variant="danger"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-emerald-"]):not([class*="bg-amber-"]):not([class*="bg-green-"]):not([data-platform]):focus-visible,
+html body .bm-app.arstar-dashboard[data-theme] .arstar-plan-studio .bm-plan-add-button:not([data-variant="danger"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-emerald-"]):not([class*="bg-amber-"]):not([class*="bg-green-"]):not([data-platform]):focus-visible,
+html body .bm-app.arstar-dashboard[data-theme="obsidian"] .arstar-plan-studio .bm-plan-add-button:not([data-variant="danger"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-emerald-"]):not([class*="bg-amber-"]):not([class*="bg-green-"]):not([data-platform]):focus-visible,
+html body .bm-photex-ideation.bm-plan-studio-v4.arstar-plan-studio .bm-plan-unified-toolbar .bm-plan-add-button:not([data-variant="danger"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-emerald-"]):not([class*="bg-amber-"]):not([class*="bg-green-"]):not([data-platform]):focus-visible,
+html body .bm-app.arstar-dashboard[data-theme] :is(.ar-growth-page,.ar-crm-compact) :is(a,button)[class~="bg-slate-900"]:not([data-variant="danger"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-emerald-"]):not([class*="bg-amber-"]):not([class*="bg-green-"]):not([data-platform]):focus-visible,
+html body .ar-onboarding-stage .ar-preference-actions :is(button,.ar-onboarding-primary):not([data-variant="danger"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-emerald-"]):not([class*="bg-amber-"]):not([class*="bg-green-"]):not([data-platform]):focus-visible,
+html body .arstarcom-info .bm-site-button:not(.bm-site-button-secondary):not(.bm-site-button-outline):not([data-variant="danger"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-emerald-"]):not([class*="bg-amber-"]):not([class*="bg-green-"]):not([data-platform]):focus-visible,
+html body :is(.arstar-auth-layout,.auth-clean) button[type="submit"]:not([class*="bg-rose"]):not([class*="bg-red"]):not([data-variant="danger"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-emerald-"]):not([class*="bg-amber-"]):not([class*="bg-green-"]):not([data-platform]):focus-visible,
+html body .bm-app.arstar-dashboard[data-theme] .ar-plans-compact nav a[aria-current="page"]:not([data-variant="danger"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-emerald-"]):not([class*="bg-amber-"]):not([class*="bg-green-"]):not([data-platform]):focus-visible {
+  outline: 2px solid var(--ar-ui-link,var(--ar-action-primary)) !important;
+  outline-offset: 3px !important;
+}
+html body .bm-app.arstar-dashboard[data-theme] .ar-plans-compact :is(a,button)[class~="text-[#0F52BA]"]:not([class~="bg-[#0F52BA]"]) {
+  color: var(--ar-ui-link) !important;
+}

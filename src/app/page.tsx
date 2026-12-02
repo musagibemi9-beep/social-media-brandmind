@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { CSSProperties } from "react";
 import Link from "next/link";
+import AppIcon from "@/components/app-icon";
 import SocialPlatformIcon from "@/components/social-platform-icon";
 import StudioScene from "./studio-scene";
 import HomeMotion from "./home-motion";
@@ -20,7 +21,7 @@ const channels = [
 const audiencePositions = [[11,17],[31,10],[69,10],[89,17],[12,73],[31,86],[69,86],[88,73]];
 const asset = (name: string) => "/marketing/" + name + ".webp";
 
-function StartFree(){return <><Link className={styles.button} href="/signup">Start Free</Link><p className={styles.note}>No credit card needed.</p></>}
+function StartFree(){return <><Link className={styles.button} href="/signup"><span className="inline-flex items-center gap-1.5">Start Free <AppIcon name="arrow-right" size={15}/></span></Link><p className={styles.note}>No credit card needed.</p></>}
 
 function AudienceScene(){
  return <div className={styles.audienceScene} data-layer aria-label="Illustration of a connected audience">
@@ -49,7 +50,7 @@ function GalleryField() {
 }
 export default function Home(){return <HomeMotion className={styles.page}>
  <a className={styles.skip} href="#home-heading">Skip to content</a>
- <header className={styles.header}><Link href="/" className={styles.brand}>ARSTARCOM</Link><nav aria-label="Account"><Link href="/login">Sign in</Link><Link className={styles.button} href="/signup">Start Free</Link></nav></header>
+ <header className={styles.header}><Link href="/" className={styles.brand}>ARSTARCOM</Link><nav aria-label="Account"><Link href="/login">Sign in</Link><Link className={styles.button} href="/signup"><span className="inline-flex items-center gap-1.5">Start Free <AppIcon name="arrow-right" size={14}/></span></Link></nav></header>
  <main>
   <section className={styles.hero} data-scene aria-labelledby="home-heading">
    <img className={styles.heroBackground} src={asset("background")} alt="" width="1600" height="900" decoding="async"/>

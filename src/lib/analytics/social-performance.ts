@@ -66,7 +66,7 @@ async function disambiguateFacebookObjectError(account: SocialAccount, message: 
     url.searchParams.set("limit", "1");
     url.searchParams.set("access_token", token);
 
-    const response = await fetch(url, { cache: "no-store" });
+    const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(10000) });
     if (response.ok) return "unavailable" as const;
 
     const payload = await response.json().catch(() => ({})) as Record<string, unknown>;
@@ -180,7 +180,7 @@ function engagementRate(metrics: Omit<NormalizedPostMetrics, "engagementRate" | 
 
 async function graphJson(url: URL, token: string) {
   url.searchParams.set("access_token", token);
-  const response = await fetch(url, { cache: "no-store" });
+  const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(12000) });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
     const record = payload && typeof payload === "object" && !Array.isArray(payload) ? payload as Record<string, unknown> : {};
@@ -304,6 +304,7 @@ async function fetchXMetrics(providerPostId: string, token: string): Promise<Nor
   const response = await fetch(url, {
     headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
+    signal: AbortSignal.timeout(12000),
   });
   const payload = await response.json().catch(() => ({})) as Record<string, unknown>;
   if (!response.ok) throw new Error(`X analytics request failed (${response.status}).`);
@@ -366,8 +367,12 @@ async function fetchTikTokMetrics(
     },
     body: JSON.stringify({ filters: { video_ids: [providerPostId] } }),
     cache: "no-store",
+    signal: AbortSignal.timeout(12000),
   });
-  const payload = await response.json().catch(() => ({})) as Record<string, any>;
+  const payload = await response.json().catch(() => ({})) as {
+    error?: { code?: string; message?: string };
+    data?: { videos?: Record<string, unknown>[] };
+  };
   const errorCode = typeof payload?.error?.code === "string" ? payload.error.code : null;
   if (!response.ok || (errorCode && errorCode !== "ok")) {
     const message =
@@ -434,8 +439,13 @@ async function fetchLinkedInMetric(
       "Content-Type": "application/json",
     },
     cache: "no-store",
+    signal: AbortSignal.timeout(12000),
   });
-  const payload = await response.json().catch(() => ({})) as Record<string, any>;
+  const payload = await response.json().catch(() => ({})) as {
+    message?: string;
+    error_description?: string;
+    elements?: Array<{ count?: unknown }>;
+  };
 
   if (!response.ok) {
     const providerMessage =
@@ -478,8 +488,13 @@ async function fetchLinkedInMetrics(
   const values = new Map<string, number>();
   const rawMetrics: Record<string, unknown> = {};
 
-  for (const metricType of metricTypes) {
-    const result = await fetchLinkedInMetric(postUrn, token, metricType);
+  const settled = await Promise.all(
+    metricTypes.map(async (metricType) => ({
+      metricType,
+      result: await fetchLinkedInMetric(postUrn, token, metricType),
+    })),
+  );
+  for (const { metricType, result } of settled) {
     values.set(metricType, result.count);
     rawMetrics[metricType] = result.payload;
   }
@@ -510,7 +525,7 @@ async function fetchLinkedInMetrics(
 async function fetchBlueskyMetrics(providerPostId: string): Promise<NormalizedPostMetrics> {
   const url = new URL("https://public.api.bsky.app/xrpc/app.bsky.feed.getPosts");
   url.searchParams.append("uris", providerPostId);
-  const response = await fetch(url, { cache: "no-store" });
+  const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(10000) });
   const payload = await response.json().catch(() => ({})) as { posts?: Array<Record<string, unknown>> };
   if (!response.ok) {
     throw new Error(`Bluesky analytics request failed (${response.status}).`);
@@ -667,7 +682,13 @@ export async function syncSocialPostPerformance(input: {
     return current;
   };
 
+  const startedAtMs = Date.now();
+  const SYNC_BUDGET_MS = 40_000;
   for (const target of selectedTargets) {
+    if (Date.now() - startedAtMs > SYNC_BUDGET_MS) {
+      results.push({ targetId: target.id, platform: accountById.get(target.social_account_id)?.platform ?? null, status: "skipped", error: "Deferred to keep worker within execution budget." });
+      continue;
+    }
     const account = accountById.get(target.social_account_id);
     const contentItem = contentById.get(target.content_id);
 

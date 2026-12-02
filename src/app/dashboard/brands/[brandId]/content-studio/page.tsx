@@ -32,7 +32,16 @@ export default function BrandContentStudioPage() {
     if (response.ok) setDrafts(data.drafts ?? []);
   }
 
-  useEffect(() => { void loadDrafts(); }, [brandId]);
+  useEffect(() => {
+    let active = true;
+    void fetch(`/api/content-drafts?brandId=${encodeURIComponent(brandId)}`)
+      .then(async (response) => {
+        const data = await response.json();
+        if (active && response.ok) setDrafts(data.drafts ?? []);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [brandId]);
 
   async function generate() {
     setLoading(true); setError(""); setMessage("");

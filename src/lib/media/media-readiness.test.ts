@@ -133,4 +133,20 @@ describe("bounded server-side media readiness", () => {
     );
     expect(report.items[0]).toMatchObject({status:"blocked",code:"MEDIA_MIME_MISMATCH"});
   });
+  it("blocks ephemeral Adobe short URLs before dispatching external publishes", async () => {
+    const mock=responder(jpeg);
+    const report=await inspectMediaForPlatform(
+      {
+        platform:"instagram",
+        mediaUrls:[
+          "https://photoshop-api.adobe.io/v2/short-url/urn:aaid:ps:US:1b910d96-704f-4ea1-9f13-29403c810000",
+          "https://at.adobe.com/k1tPt1oIbRdwKxmB",
+        ],
+      },
+      {storageOrigin:origin,fetchImpl:mock as unknown as typeof fetch},
+    );
+    expect(report).toMatchObject({status:"blocked",blocked:2});
+    expect(report.items.every((item)=>item.code==="EPHEMERAL_MEDIA_URL_BLOCKED")).toBe(true);
+    expect(mock).not.toHaveBeenCalled();
+  });
 });

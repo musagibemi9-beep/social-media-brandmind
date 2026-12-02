@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
+import AppIcon from "@/components/app-icon";
 import SocialPlatformIcon from "@/components/social-platform-icon";
 import { listMyWorkspacesAndBrands, getActiveWorkspace } from "@/lib/workspaces/workspace-service";
 import { getLatestSocialPerformance, getSocialAnalyticsHealth, getTopContentPerformance } from "@/lib/analytics/social-performance";
@@ -10,6 +11,7 @@ import AnalyticsSyncButton from "./analytics-sync-button";
 import ImportedChannelReport from "@/components/imported-channel-report";
 import PostCardMedia from "@/components/post-card-media";
 import AnalyticsExport from "@/components/analytics-export";
+import { topBestTimeSlots, type BestTimeRow } from "@/lib/growth/growth-validation";
 
 type ContentItem = { id: string; status: string; platform: string | null; created_at: string; published_at: string | null };
 type SocialAccount = { id: string; platform: string; account_name: string | null; username: string | null; status: string; metadata: Record<string, unknown> | null };
@@ -18,6 +20,7 @@ type LearningEvent = { event_type: string; feedback_text: string | null; metadat
 
 const platformMark = (platform: string) => ({ instagram: "◎", facebook: "f", linkedin: "in", tiktok: "♪", x: "𝕏", bluesky: "✦", pinterest: "P" }[platform] ?? "•");
 const palette = ["#8b5cf6", "#06b6d4", "#f97316", "#ec4899", "#84cc16", "#f59e0b", "#3b82f6"];
+const currentTimestampMs = () => Date.now();
 
 export default async function AnalyticsPage({ searchParams }: { searchParams: Promise<{ brand?: string;period?:string;rank?:string }> }) {
   const params = await searchParams;
@@ -53,8 +56,9 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
     },{total:0,available:0});
     return {platform,posts:rows.length,likes:sum("likes"),comments:sum("comments"),shares:sum("shares"),views:sum("views")};
   });
-  const archiveSince=Date.now()-period*86400000;
-  const periodArchive=archived.filter(row=>row.published_at&&Date.parse(row.published_at)>=archiveSince&&Date.parse(row.published_at)<=Date.now());
+  const nowTs = currentTimestampMs();
+  const archiveSince=nowTs-period*86400000;
+  const periodArchive=archived.filter(row=>row.published_at&&Date.parse(row.published_at)>=archiveSince&&Date.parse(row.published_at)<=nowTs);
   const rankMetric=params.rank==="comments"?"comments":"likes";
   const topImported=[...periodArchive].filter(row=>measurable(row.metrics?.[rankMetric])!==null).sort((a,b)=>(measurable(b.metrics?.[rankMetric])??0)-(measurable(a.metrics?.[rankMetric])??0)).slice(0,5);
   const all = (items ?? []) as ContentItem[];
@@ -96,9 +100,15 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   });
   const contentIds = all.map((item) => item.id);
   const accountIds = accounts.map((account) => account.id);
-  const { data: rawTargets } = contentIds.length && accountIds.length
-    ? await supabase.from("content_targets").select("id,status,content_id,social_account_id,published_at,scheduled_at,updated_at").in("content_id", contentIds).in("social_account_id", accountIds)
-    : { data: [] };
+  const [{ data: rawTargets }, { data: bestTimeRows }] = await Promise.all([
+    contentIds.length && accountIds.length
+      ? supabase.from("content_targets").select("id,status,content_id,social_account_id,published_at,scheduled_at,updated_at").in("content_id", contentIds).in("social_account_id", accountIds)
+      : Promise.resolve({ data: [] }),
+    brandIds.length
+      ? supabase.from("arstar_best_times").select("brand_id,platform,dow,hour,published_posts").in("brand_id", brandIds).order("published_posts", { ascending: false }).limit(50)
+      : Promise.resolve({ data: [] }),
+  ]);
+  const topSlots = topBestTimeSlots((bestTimeRows ?? []) as BestTimeRow[], 6);
   const targets = (rawTargets ?? []) as ContentTarget[];
   const learningEvents = (learningRows ?? []) as LearningEvent[];
   const count = (status: string) => all.filter((item) => item.status === status).length;
@@ -140,7 +150,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   }
   const publishingWorkerLastSuccess = publishingHeartbeat?.last_succeeded_at ?? null;
   const publishingWorkerFresh = publishingWorkerLastSuccess
-    ? Date.now() - Date.parse(publishingWorkerLastSuccess) < 5 * 60 * 1000
+    ? currentTimestampMs() - Date.parse(publishingWorkerLastSuccess) < 5 * 60 * 1000
     : false;
   const statusParts = [
     { label: "Published", value: publishedTargets, color: "#10b981" },
@@ -178,7 +188,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         </nav>
         <header className="bm-report-heading">
           <div><h1>Insights</h1><p>{selectedBrand?.name ?? "Choose a brand"} · Free performance analytics</p></div>
-          <div className="bm-report-actions"><Link href={"/dashboard/analytics/youtube"+(selectedBrand?"?brand="+encodeURIComponent(selectedBrand.id):"")} className="bm-analytics-secondary">YouTube reports</Link><Link href="/dashboard/social-accounts" className="bm-analytics-secondary">Accounts</Link><AnalyticsSyncButton disabledReason={providerBackendConfigured ? undefined : "Provider syncing is not configured."}/></div>
+          <div className="bm-report-actions"><Link href={"/dashboard/community"+(selectedBrand?"?brand="+encodeURIComponent(selectedBrand.id):"")} className="bm-analytics-secondary">Community</Link><Link href={"/dashboard/crm"+(selectedBrand?"?brand="+encodeURIComponent(selectedBrand.id):"")} className="bm-analytics-secondary">CRM</Link><Link href={"/dashboard/content-studio"+(selectedBrand?"?brandId="+encodeURIComponent(selectedBrand.id):"")} className="bm-analytics-secondary">New post</Link><Link href={"/dashboard/analytics/youtube"+(selectedBrand?"?brand="+encodeURIComponent(selectedBrand.id):"")} className="bm-analytics-secondary">YouTube reports</Link><Link href="/dashboard/social-accounts" className="bm-analytics-secondary">Accounts</Link><AnalyticsSyncButton disabledReason={providerBackendConfigured ? undefined : "Provider syncing is not configured."}/></div>
         </header>
         {availableBrands.length>1 && (
           <nav className="mt-3 flex flex-wrap items-center gap-2" aria-label="Select analytics brand">
@@ -190,7 +200,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
           </nav>
         )}
 
-        <nav className="flex flex-wrap items-center gap-2 my-2 text-xs" aria-label="Provider metric snapshot window"><span>Date range</span>{[7,30,90].map(days=><Link key={days} aria-current={period===days?"page":undefined} className={period===days?"rounded border border-[#0F52BA] bg-[#0F52BA] text-white px-2 py-1":"rounded border px-2 py-1"} href={"/dashboard/analytics?"+new URLSearchParams({period:String(days),...(selectedBrand?{brand:selectedBrand.id}:{})}).toString()}>{days} days</Link>)}<span>Latest measurements for posts in this window; not period-over-period growth.</span></nav>
+        <nav className="flex flex-wrap items-center gap-2 my-2 text-xs" aria-label="Provider metric snapshot window"><span>Date range</span>{[7,30,90].map(days=><Link key={days} aria-current={period===days?"page":undefined} className={period===days?"rounded border border-[#0F52BA] bg-[#0F52BA] text-white px-2 py-1":"rounded border px-2 py-1"} href={"/dashboard/analytics?"+new URLSearchParams({period:String(days),...(selectedBrand?{brand:selectedBrand.id}:{})}).toString()}>{days} days</Link>)}<span>Latest snapshots (non-cumulative).</span></nav>
         {providerAnalyticsUnavailable && (
           <div className="bm-analytics-service-status" role="status">
             <strong>Provider metrics temporarily unavailable</strong>
@@ -202,20 +212,20 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         <>
           <div className="ar-home-section-heading"><h2>Performance summary</h2><small>Latest available snapshots · {period} days</small></div>
           <section className="bm-analytics-metrics" aria-label="Real social performance">
-            <MetricCard label="Reach" value={measuredField("reach") ? compactNumber(performance.totals.reach) : "N/A"} detail={coverage("reach")} tone="cyan" icon="◎" />
-            <MetricCard label="Impressions" value={measuredField("impressions") ? compactNumber(performance.totals.impressions) : "N/A"} detail={coverage("impressions")} tone="violet" icon="◉" />
-            <MetricCard label="Engagements" value={["likes","comments","shares","saves","clicks"].some(measuredField) ? compactNumber(performanceEngagements) : "N/A"} detail={["likes","comments","shares","saves","clicks"].every(field=>fieldCount(field)===performance.postsWithMetrics)&&performance.engagementRate!==null?`${performance.engagementRate}% interactions per reach (aggregate; may exceed 100%)`:"Available interaction fields only"} tone="orange" icon="↗" />
-            <MetricCard label="Video views" value={measuredField("video_views") ? compactNumber(performance.totals.videoViews) : "N/A"} detail={coverage("video_views")} tone="green" icon="▶" />
+            <MetricCard label="Reach" value={measuredField("reach") ? compactNumber(performance.totals.reach) : "N/A"} detail={coverage("reach")} tone="cyan" icon="globe" />
+            <MetricCard label="Impressions" value={measuredField("impressions") ? compactNumber(performance.totals.impressions) : "N/A"} detail={coverage("impressions")} tone="violet" icon="eye" />
+            <MetricCard label="Engagements" value={["likes","comments","shares","saves","clicks"].some(measuredField) ? compactNumber(performanceEngagements) : "N/A"} detail={["likes","comments","shares","saves","clicks"].every(field=>fieldCount(field)===performance.postsWithMetrics)&&performance.engagementRate!==null?`${performance.engagementRate}% interactions per reach (aggregate; may exceed 100%)`:"Available interaction fields only"} tone="orange" icon="trending-up" />
+            <MetricCard label="Video views" value={measuredField("video_views") ? compactNumber(performance.totals.videoViews) : "N/A"} detail={coverage("video_views")} tone="green" icon="play" />
           </section>
         <section className="ar-insights-takeaways"><div className="ar-home-section-heading"><h2>Recommended next actions</h2></div><div className="ar-home-drafts"><article><strong>{queuedTargets===0?"Plan your next post":"Review your publishing schedule"}</strong><p>{queuedTargets===0?"No queued destinations in the loaded records. Prepare your next post.":queuedTargets+" queued destinations in the loaded records."}</p><Link href="/dashboard/calendar">Open calendar</Link></article><article><strong>{topImported.length?"Learn from your strongest content":"Explore your content performance"}</strong><p>{topImported.length?"Review the highest recorded "+rankMetric+" among imported posts in this window.":"Import supported social history or sync available performance data."}</p><Link href={topImported.length?"#top-posts":"/dashboard/social-history"}>{topImported.length?"Review top posts":"Open social history"}</Link></article></div></section>
           <section id="top-posts" className="ar-home-section"><div className="ar-home-section-heading"><h2>Top imported posts</h2><small>{period} days · latest available metrics</small><div className="ar-insights-rank">{["likes","comments"].map(rank=><Link key={rank} aria-current={rankMetric===rank?"page":undefined} href={"/dashboard/analytics?"+new URLSearchParams({period:String(period),rank,...(selectedBrand?{brand:selectedBrand.id}:{})}).toString()+"#top-posts"}>{rank==="likes"?"Likes":"Comments"}</Link>)}</div></div>
           {archiveError?<p role="alert">Imported posts unavailable.</p>:topImported.length?<div className="ar-insights-posts">{topImported.map((post,i)=><article className="ar-home-card ar-insights-post" key={post.id}><small>#{i+1} · {measurable(post.metrics?.[rankMetric])?.toLocaleString()} {rankMetric}</small><div className="ar-home-draft"><div><span className="ar-insights-platform"><SocialPlatformIcon platform={post.platform} size={14}/> {post.platform}</span><p>{post.caption||"Media post"}</p></div><div className="ar-home-thumb"><PostCardMedia media={post.media_url?[post.media_url]:[]}/></div></div><small>{post.published_at?new Date(post.published_at).toLocaleDateString("en-UG",{timeZone:"Africa/Kampala"}):"Date unavailable"}</small>{post.permalink&&/^https:\/\//i.test(post.permalink)&&<a href={post.permalink} target="_blank" rel="noopener noreferrer">View post</a>}</article>)}</div>:<div className="ar-home-card">No imported posts with measured {rankMetric} in this period.</div>}</section>
           <ImportedChannelReport rows={importedChannels} period={period} unavailable={Boolean(archiveError)}/>
           <details className="ar-insights-diagnostics"><summary>Content workflow counts</summary>          <section className="bm-analytics-metrics" aria-label="Content overview">
-            <MetricCard label="Posts" value={all.length} detail="For selected brand" tone="violet" icon="✳" />
-            <MetricCard label="Drafts" value={count("draft")} detail="Unpublished drafts" tone="orange" icon="✎" />
-            <MetricCard label="Scheduled" value={count("scheduled")} detail="Waiting in the queue" tone="cyan" icon="◷" />
-            <MetricCard label="Published" value={count("published")} detail={`${publishedThisMonth} published this month`} tone="green" icon="↗" />
+            <MetricCard label="Posts" value={all.length} detail="For selected brand" tone="violet" icon="sparkles" />
+            <MetricCard label="Drafts" value={count("draft")} detail="Unpublished drafts" tone="orange" icon="pencil" />
+            <MetricCard label="Scheduled" value={count("scheduled")} detail="Waiting in the queue" tone="cyan" icon="clock" />
+            <MetricCard label="Published" value={count("published")} detail={`${publishedThisMonth} published this month`} tone="green" icon="external-link" />
           </section>
 
 </details>
@@ -335,6 +345,34 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
             </article>
           </section>
 
+          <section className="bm-analytics-panel mt-5" aria-label="Best posting times and competitor benchmarks">
+            <div className="bm-panel-heading">
+              <div>
+                <h2>Best posting windows (180-day publishing footprint)</h2>
+                <p>Derived from verified published posts on this brand — no synthetic schedules.</p>
+              </div>
+              <Link href={selectedBrand ? `/dashboard/growth?brand=${encodeURIComponent(selectedBrand.id)}` : "/dashboard/growth"} className="bm-analytics-secondary">Competitors &amp; public pages →</Link>
+            </div>
+            {topSlots.length ? (
+              <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {topSlots.map((slot) => (
+                  <div key={`${slot.platform}-${slot.dow}-${slot.hour}`} className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">
+                    <div className="flex items-center gap-2">
+                      <SocialPlatformIcon platform={slot.platform} size={18} />
+                      <div>
+                        <strong className="block text-slate-900">{slot.label}</strong>
+                        <small className="capitalize text-slate-500">{slot.platform}</small>
+                      </div>
+                    </div>
+                    <span className="rounded-full bg-violet-50 px-2.5 py-1 text-xs font-semibold text-violet-800">{slot.published_posts} published</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <EmptyState title="No historical posting pattern yet" detail="Publish a few posts across your connected channels to surface your brand's top posting slots." />
+            )}
+          </section>
+
           <details className="ar-insights-diagnostics"><summary>Publishing reliability &amp; account permissions</summary>          <section className="bm-analytics-panel mt-5" aria-label="Publishing reliability">
             <div className="bm-panel-heading">
               <div>
@@ -438,8 +476,8 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
 }
 
 function MetricCard({ label, value, detail, tone, icon }: { label: string; value: number | string; detail: string; tone: string; icon: string }) {
-  return <article className={`bm-metric-card tone-${tone}`}><div className="bm-metric-top"><span>{label}</span><i>{icon}</i></div><strong>{value}</strong><p>{detail}</p></article>;
+  return <article className={`bm-metric-card tone-${tone}`}><div className="bm-metric-top"><span>{label}</span><i><AppIcon name={icon} size={16}/></i></div><strong>{value}</strong><p>{detail}</p></article>;
 }
 function EmptyState({ title, detail }: { title: string; detail: string }) {
-  return <div className="bm-empty-state"><span>✦</span><strong>{title}</strong><p>{detail}</p></div>;
+  return <div className="bm-empty-state"><span><AppIcon name="sparkles" size={18}/></span><strong>{title}</strong><p>{detail}</p></div>;
 }

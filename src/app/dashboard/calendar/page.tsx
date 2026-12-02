@@ -11,6 +11,9 @@ type CalendarContent = {
   caption: string;
   status: string;
   media_urls: unknown;
+  evergreen_enabled?: boolean | null;
+  evergreen_repeat_days?: number | null;
+  evergreen_remaining_cycles?: number | null;
   brands: CalendarBrand | CalendarBrand[] | null;
 };
 type CalendarTarget = {
@@ -45,13 +48,13 @@ export default async function CalendarPage() {
   const brandIds = (activeWorkspace?.brands ?? []).filter(brand=>brand.status!=="archived").map((brand) => brand.id);
 
   const { data: socialAccounts,error:accountError } = brandIds.length
-    ? await supabase.from("social_accounts").select("id,brand_id,platform,account_name,username,status,provider_account_id,metadata").in("brand_id", brandIds).order("created_at", { ascending: false })
+    ? await supabase.from("social_accounts").select("id,brand_id,platform,account_name,username,status,provider_account_id,token_expires_at,refresh_token_encrypted,refresh_token_expires_at,metadata").in("brand_id", brandIds).order("created_at", { ascending: false })
     : { data: [] as CalendarAccount[],error:null };
 
   const { data: targets, error,count:targetCount } = brandIds.length ? await supabase
     .from("content_targets")
     .select(
-      "id,content_id,scheduled_at,status,published_at,provider_post_id,last_error,social_accounts(id,platform,account_name,username),content_items!inner(id,brand_id,title,caption,status,media_urls,brands(id,name))", {count:"exact"}
+      "id,content_id,scheduled_at,status,published_at,provider_post_id,last_error,social_accounts(id,platform,account_name,username),content_items!inner(id,brand_id,title,caption,status,media_urls,evergreen_enabled,evergreen_repeat_days,evergreen_remaining_cycles,brands(id,name))", {count:"exact"}
     )
     .in("content_items.brand_id",brandIds)
     .not("scheduled_at", "is", null)
@@ -88,6 +91,9 @@ export default async function CalendarPage() {
             caption: content.caption,
             status: content.status,
             media_urls: content.media_urls,
+            evergreen_enabled: Boolean(content.evergreen_enabled),
+            evergreen_repeat_days: content.evergreen_repeat_days ?? null,
+            evergreen_remaining_cycles: content.evergreen_remaining_cycles ?? null,
           }
         : null,
       brand,
@@ -121,7 +127,7 @@ export default async function CalendarPage() {
         {error||accountError ? (
           <div className="mt-6 rounded-2xl border border-red-300/15 bg-red-300/[0.05] p-5 text-sm text-red-700" role="alert">Unable to load the publishing calendar.</div>
         ) : (
-          <CalendarView items={items.sort((a,b)=>(a.scheduled_at??"").localeCompare(b.scheduled_at??""))} brands={(activeWorkspace?.brands ?? []).filter(brand=>brand.status!=="archived").map((brand) => ({ id: brand.id, name: brand.name, websiteUrl: brand.website_url }))} accounts={(socialAccounts ?? []) as CalendarAccount[]} />
+          <CalendarView items={items.sort((a,b)=>(a.scheduled_at??"").localeCompare(b.scheduled_at??""))} brands={(activeWorkspace?.brands ?? []).filter(brand=>brand.status!=="archived").map((brand) => ({ id: brand.id, name: brand.name, websiteUrl: brand.website_url }))} accounts={(socialAccounts ?? []) as CalendarAccount[]} drafts={(draftResult.data ?? []).map((d) => ({ id: d.id, title: d.title, brandId: d.brand_id }))} />
         )}
       </div>
     </main>

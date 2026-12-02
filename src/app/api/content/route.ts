@@ -32,7 +32,7 @@ export async function GET(request: Request) {
 
 export async function PUT(request: Request) {
   try {
-    const { supabase } = await userId();
+    const { supabase, id } = await userId();
     const body = await request.json();
     if (!body.contentId) return NextResponse.json({ error: "contentId is required." }, { status: 400 });
 
@@ -42,18 +42,16 @@ export async function PUT(request: Request) {
       .eq("id", body.contentId)
       .maybeSingle();
     if (previousError) throw new Error(previousError.message);
-    if (!previous) return NextResponse.json({error:"Content not found."},{status:404});
-    if (body.brandId !== undefined && body.brandId !== previous.brand_id) return NextResponse.json({error:"Copy the post into the other brand instead of moving the original."},{status:409});
+    if (!previous) return NextResponse.json({ error: "Content not found." }, { status: 404 });
+    if (body.brandId !== undefined && body.brandId !== previous.brand_id) {
+      return NextResponse.json({ error: "Copy the post into the other brand instead of moving the original." }, { status: 409 });
+    }
 
-    // Historical destinations are authoritative even when a legacy parent says "draft".
-    const {data:historical,error:historyError}=await supabase.from("content_targets")
-      .select("id").eq("content_id",previous.id).or("status.neq.queued,provider_post_id.not.is.null,published_at.not.is.null").limit(1);
-    if(historyError)throw new Error("Unable to verify publication history.");
-    if(historical?.length||["published","partial","publishing","failed"].includes(previous.status)){
-      return NextResponse.json({error:"This post has publishing history. Create a copy to edit it.",code:"CONTENT_HISTORY_LOCKED"},{status:409});
+    const requestedStatus = body.status ?? "draft";
+    if (!["draft", "approved", "scheduled", "archived"].includes(requestedStatus)) {
+      return NextResponse.json({ error: "Status can only be set to draft, approved, scheduled, or archived." }, { status: 400 });
     }
     const updates = {
-      brand_id: previous.brand_id,
       title: body.title ?? "Untitled post",
       caption: body.caption ?? "",
       hashtags: body.hashtags ?? [],
@@ -64,12 +62,41 @@ export async function PUT(request: Request) {
       source_url: body.sourceUrl ?? null,
       ai_rationale: body.rationale ?? null,
       media_urls: body.mediaUrls ?? [],
-      status: body.status ?? "draft",
+      status: requestedStatus,
       scheduled_at: body.scheduledAt ?? null,
     };
-    const { data, error } = await supabase.from("content_items").update(updates).eq("id", body.contentId).eq("brand_id",previous.brand_id).eq("status",previous.status).select("*").maybeSingle();
-    if (error) throw new Error(error.message);
-    if(!data)return NextResponse.json({error:"This post changed. Refresh before editing."},{status:409});
+    const { data, error } = await supabase.rpc("update_editable_content_item", {
+      p_content_id: body.contentId,
+      p_actor_id: id,
+      p_expected_brand_id: body.brandId ?? previous.brand_id,
+      p_updates: updates,
+    });
+    if (error) {
+      if (error.code === "P0002") return NextResponse.json({ error: "Content not found." }, { status: 404 });
+      if (error.code === "23514") {
+        return NextResponse.json({ error: "This post has publishing history. Create a copy to edit it.", code: "CONTENT_HISTORY_LOCKED" }, { status: 409 });
+      }
+      if (error.code === "42501") {
+        if (error.message.includes("CROSS_BRAND_MOVE")) {
+          return NextResponse.json({ error: "Copy the post into the other brand instead of moving the original." }, { status: 409 });
+        }
+        return NextResponse.json({ error: "Not authorized to update this content." }, { status: 403 });
+      }
+      throw new Error(error.message);
+    }
+    if (!data) return NextResponse.json({ error: "This post changed. Refresh before editing." }, { status: 409 });
+
+    const saved = data as {
+      id: string;
+      brand_id: string;
+      title: string;
+      caption: string;
+      hashtags: unknown;
+      platform: string;
+      format: string;
+      objective: string | null;
+      status: string;
+    };
 
     if (previous) {
       const changedFields: string[] = [];
@@ -79,25 +106,25 @@ export async function PUT(request: Request) {
 
       for (const feedbackCategory of changedFields) {
         await recordLearningEvent({
-          brandId: data.brand_id,
-          contentItemId: data.id,
+          brandId: saved.brand_id,
+          contentItemId: saved.id,
           eventType: "edited",
           eventSource: "user_action",
-          metadata: { feedbackCategory, platform: data.platform, objective: data.objective ?? "unspecified", format: data.format },
+          metadata: { feedbackCategory, platform: saved.platform, objective: saved.objective ?? "unspecified", format: saved.format },
         });
       }
-      if (previous.status !== "approved" && data.status === "approved") {
+      if (previous.status !== "approved" && saved.status === "approved") {
         await recordLearningEvent({
-          brandId: data.brand_id,
-          contentItemId: data.id,
+          brandId: saved.brand_id,
+          contentItemId: saved.id,
           eventType: "approved",
           eventSource: "user_action",
-          metadata: { platform: data.platform, objective: data.objective ?? "unspecified", format: data.format },
+          metadata: { platform: saved.platform, objective: saved.objective ?? "unspecified", format: saved.format },
         });
       }
     }
 
-    return NextResponse.json({ item: data });
+    return NextResponse.json({ item: saved });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to update content.";
     return NextResponse.json({ error: message }, { status: message.includes("Authentication") ? 401 : 500 });
@@ -109,6 +136,19 @@ export async function POST(request: Request) {
     const { supabase, id } = await userId();
     const body = await request.json();
     if (!body.brandId || !body.title) return NextResponse.json({ error: "brandId and title are required." }, { status: 400 });
+    const initialStatus = body.status ?? "draft";
+    if (!["draft", "approved", "scheduled"].includes(initialStatus)) {
+      return NextResponse.json({ error: "New posts can only be created as draft, approved, or scheduled." }, { status: 400 });
+    }
+    const evergreenEnabled = Boolean(body.evergreenEnabled);
+    const repeatDaysRaw = Number(body.evergreenRepeatDays);
+    const evergreenRepeatDays = evergreenEnabled
+      ? (Number.isInteger(repeatDaysRaw) && repeatDaysRaw >= 7 && repeatDaysRaw <= 180 ? repeatDaysRaw : 21)
+      : null;
+    const cyclesRaw = Number(body.evergreenRemainingCycles);
+    const evergreenRemainingCycles = evergreenEnabled
+      ? (Number.isInteger(cyclesRaw) && cyclesRaw >= 1 && cyclesRaw <= 12 ? cyclesRaw : 3)
+      : 0;
     const { data, error } = await supabase.from("content_items").insert({
       brand_id: body.brandId,
       created_by: id,
@@ -122,11 +162,21 @@ export async function POST(request: Request) {
       source_url: body.sourceUrl ?? null,
       ai_rationale: body.rationale ?? null,
       media_urls: body.mediaUrls ?? [],
-      status: body.status ?? "draft",
+      status: initialStatus,
       scheduled_at: body.scheduledAt ?? null,
-      provider_post_ids: body.providerPostIds ?? {},
+      provider_post_ids: {},
+      evergreen_enabled: evergreenEnabled,
+      evergreen_repeat_days: evergreenRepeatDays,
+      evergreen_remaining_cycles: evergreenRemainingCycles,
     }).select("*").single();
     if (error) throw new Error(error.message);
+    if (typeof body.arstarIdeaId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.arstarIdeaId)) {
+      await supabase.rpc("arstar_promote_idea_to_draft", {
+        p_brand: body.brandId,
+        p_idea: body.arstarIdeaId,
+        p_content: data.id,
+      });
+    }
     return NextResponse.json({ item: data }, { status: 201 });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to save content.";
@@ -137,32 +187,25 @@ export async function POST(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
-    const { supabase } = await userId();
+    const { supabase, id } = await userId();
     const url = new URL(request.url);
     const contentId = url.searchParams.get("contentId");
     if (!contentId) return NextResponse.json({ error: "contentId is required." }, { status: 400 });
 
-    const { data: item, error: itemError } = await supabase
-      .from("content_items")
-      .select("id,status")
-      .eq("id", contentId)
-      .maybeSingle();
-    if (itemError) throw new Error(itemError.message);
-    if (!item) return NextResponse.json({ error: "Content not found." }, { status: 404 });
-
-    const { data: targets, error: targetsError } = await supabase
-      .from("content_targets")
-      .select("id,status")
-      .eq("content_id", contentId);
-    if (targetsError) throw new Error(targetsError.message);
-    if ((targets ?? []).some((target) => target.status === "publishing")) {
-      return NextResponse.json({ error: "This post is currently publishing. Try again when publishing finishes." }, { status: 409 });
+    const { error } = await supabase.rpc("delete_safe_content_item", {
+      p_content_id: contentId,
+      p_actor_id: id,
+    });
+    if (error) {
+      if (error.code === "P0002") return NextResponse.json({ error: "Content not found." }, { status: 404 });
+      if (error.code === "23514" || error.code === "23503") {
+        return NextResponse.json({ error: "This post has an active, unverified, or audited publishing attempt. Resolve or archive it before deleting.", code: "CONTENT_DELETE_BLOCKED" }, { status: 409 });
+      }
+      if (error.code === "42501") {
+        return NextResponse.json({ error: "Not authorized to delete this content." }, { status: 403 });
+      }
+      throw new Error(error.message);
     }
-
-    const { error: deleteTargetsError } = await supabase.from("content_targets").delete().eq("content_id", contentId);
-    if (deleteTargetsError) throw new Error(deleteTargetsError.message);
-    const { error: deleteItemError } = await supabase.from("content_items").delete().eq("id", contentId);
-    if (deleteItemError) throw new Error(deleteItemError.message);
 
     return NextResponse.json({ success: true, message: "Removed from BrandMind. This does not delete posts already published on social networks." });
   } catch (error) {

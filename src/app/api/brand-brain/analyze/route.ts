@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { normalizeBrandBrainAutoSetup } from "@/lib/brand/brand-brain-auto-setup";
 import { saveBrandBrainAnalysis } from "@/lib/brand/brand-brain-persistence";
+import { consumeWorkspaceAiAction } from "@/lib/billing/workspace-usage";
 import { createClient } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
@@ -22,6 +23,27 @@ export async function POST(request: Request) {
       return NextResponse.json({
         error: "Local Brand Brain analysis is required. Run the browser-local AI before saving.",
       }, { status: 400 });
+    }
+
+    const { data: brandRow, error: brandLookupError } = await supabase
+      .from("brands")
+      .select("workspace_id,status")
+      .eq("id", body.brandId)
+      .maybeSingle();
+    if (brandLookupError) {
+      return NextResponse.json({ error: "Unable to verify brand workspace." }, { status: 503 });
+    }
+    if (!brandRow || brandRow.status === "archived") {
+      return NextResponse.json({ error: "Brand not found or archived." }, { status: 404 });
+    }
+
+    // Server-side metering for persisted Brand Brain synthesis runs (free 50/mo starter included).
+    const quota = await consumeWorkspaceAiAction(brandRow.workspace_id, 1);
+    if (!quota.ok) {
+      return NextResponse.json(
+        { error: quota.message, code: quota.reason === "limit_reached" ? "AI_QUOTA_REACHED" : "AI_QUOTA_UNAVAILABLE" },
+        { status: quota.reason === "limit_reached" ? 429 : 503 },
+      );
     }
 
     const result = normalizeBrandBrainAutoSetup(body.result);

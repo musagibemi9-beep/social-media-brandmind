@@ -81,6 +81,7 @@ export async function exchangeTikTokCode(code: string, redirectUri: string) {
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body,
     cache: "no-store",
+    signal: AbortSignal.timeout(15000),
   });
   const data = await response.json().catch(() => ({})) as Record<string, unknown>;
   if (!response.ok || typeof data.access_token !== "string" || typeof data.open_id !== "string") {
@@ -92,9 +93,12 @@ export async function exchangeTikTokCode(code: string, redirectUri: string) {
 export async function fetchTikTokUser(accessToken: string) {
   const response = await fetch(
     "https://open.tiktokapis.com/v2/user/info/?fields=open_id,avatar_url,display_name",
-    { headers: { Authorization: "Bearer " + accessToken }, cache: "no-store" },
+    { headers: { Authorization: "Bearer " + accessToken }, cache: "no-store", signal: AbortSignal.timeout(15000) },
   );
-  const data = await response.json().catch(() => ({})) as Record<string, any>;
+  const data = await response.json().catch(() => ({})) as {
+    error?: { code?: string; message?: string };
+    data?: { user?: { open_id: string; avatar_url?: string; display_name?: string } };
+  };
   if (!response.ok || data?.error?.code !== "ok" || !data?.data?.user) {
     throw new Error(typeof data?.error?.message === "string" ? data.error.message : "Unable to load TikTok profile.");
   }
@@ -114,8 +118,20 @@ export async function fetchTikTokCreatorInfo(accessToken: string) {
     },
     body: "{}",
     cache: "no-store",
+    signal: AbortSignal.timeout(15000),
   });
-  const data = await response.json().catch(() => ({})) as Record<string, any>;
+  const data = await response.json().catch(() => ({})) as {
+    error?: { code?: string; message?: string };
+    data?: {
+      creator_username?: string;
+      creator_nickname?: string;
+      privacy_level_options?: string[];
+      comment_disabled?: boolean;
+      duet_disabled?: boolean;
+      stitch_disabled?: boolean;
+      max_video_post_duration_sec?: number;
+    };
+  };
   if (!response.ok || data?.error?.code !== "ok" || !data?.data) {
     throw new Error(typeof data?.error?.message === "string"
       ? data.error.message

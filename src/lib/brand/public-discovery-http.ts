@@ -50,13 +50,13 @@ export async function readPublicDiscoveryPage(url: URL): Promise<PageResponse> {
   if (!address) return null;
   return new Promise(resolve => {
     let finished = false;
-    let deadline: ReturnType<typeof setTimeout> | undefined;
-    const finish = (value: PageResponse) => {
+    const deadline: ReturnType<typeof setTimeout> = setTimeout(() => { finish(null); request.destroy(); }, NETWORK_TIMEOUT);
+    function finish(value: PageResponse) {
       if (finished) return;
       finished = true;
-      if (deadline) clearTimeout(deadline);
+      clearTimeout(deadline);
       resolve(value);
-    };
+    }
     const options: https.RequestOptions = {
       hostname: address,
       port: url.protocol === "https:" ? 443 : 80,
@@ -92,7 +92,6 @@ export async function readPublicDiscoveryPage(url: URL): Promise<PageResponse> {
       response.on("aborted", () => finish(null));
     });
     request.on("error", () => finish(null));
-    deadline = setTimeout(() => { finish(null); request.destroy(); }, NETWORK_TIMEOUT);
     request.end();
   });
 }
@@ -103,8 +102,9 @@ export async function readPublicImportResource(url:URL):Promise<PublicImportReso
  if(!isDiscoveryWebUrl(url)||url.protocol!=="https:"||url.href.length>2048)return null;
  const address=await resolvePublicAddress(url.hostname);if(!address)return null;
  return new Promise(resolve=>{
-  let finished=false;let timer:ReturnType<typeof setTimeout>|undefined;
-  const finish=(value:PublicImportResource)=>{if(finished)return;finished=true;if(timer)clearTimeout(timer);resolve(value);};
+  let finished=false;
+  const timer:ReturnType<typeof setTimeout>=setTimeout(()=>{finish(null);request.destroy();},NETWORK_TIMEOUT);
+  function finish(value:PublicImportResource){if(finished)return;finished=true;clearTimeout(timer);resolve(value);}
   const request=https.request({hostname:address,port:443,path:url.pathname+url.search,method:"GET",agent:false,servername:url.hostname,rejectUnauthorized:true,headers:{host:url.host,"user-agent":"ARSTARCOM/1.0 public-media-import",accept:"text/html,image/jpeg,image/png,image/webp","accept-encoding":"identity"}},response=>{
    const status=response.statusCode??0;
    if([301,302,303,307,308].includes(status)){const location=response.headers.location;finish(typeof location==="string"?{redirect:location}:null);response.destroy();return;}
@@ -115,7 +115,7 @@ export async function readPublicImportResource(url:URL):Promise<PublicImportReso
    response.on("data",(chunk:Buffer)=>{count+=chunk.length;if(count>MAX_BYTES){finish(null);response.destroy();return;}chunks.push(chunk);});
    response.on("end",()=>finish({mime,bytes:Buffer.concat(chunks)}));response.on("error",()=>finish(null));response.on("aborted",()=>finish(null));
   });
-  request.on("error",()=>finish(null));timer=setTimeout(()=>{finish(null);request.destroy();},NETWORK_TIMEOUT);request.end();
+  request.on("error",()=>finish(null));request.end();
  });
 }
 export async function fetchPublicImportResource(input:URL,maxRedirects=2){
