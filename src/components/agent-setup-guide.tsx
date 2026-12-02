@@ -60,7 +60,7 @@ const providers: Provider[] = [
     guide: "https://geminicli.com/docs/reference/configuration/",
     steps: [
       "Open the official Gemini CLI setup guide and install Gemini CLI if needed.",
-      "Open Gemini CLI's settings.json file and add an mcpServers entry for BrandMind.",
+      "Open Gemini CLI's settings.json file and add an mcpServers entry for ARSTARCOM.",
       "Set the ARSTARCOM server's httpUrl to the copied MCP address.",
       "Complete any authentication supported by the client, then test a read-only tool.",
     ],

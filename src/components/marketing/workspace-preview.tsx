@@ -30,7 +30,7 @@ export default function WorkspacePreview() {
             <span>▥ <span>Insights</span></span>
             <div className="bm-site-preview-sidebar-bottom"><span className="bm-site-preview-avatar">BM</span><span>Brand workspace</span></div>
           </aside>
-          <section className="bm-site-preview-main" aria-label="Illustrative BrandMind calendar">
+          <section className="bm-site-preview-main" aria-label="Illustrative ARSTARCOM calendar">
             <div className="bm-site-preview-title-row">
               <div><span className="bm-site-preview-mini">CONTENT OPERATIONS</span><h2>Content calendar</h2><p>One organized view for your next posts.</p></div>
               <span className="bm-site-preview-create">+ New post</span>
