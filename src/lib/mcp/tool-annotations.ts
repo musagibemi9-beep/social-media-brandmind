@@ -30,6 +30,8 @@ const EXTERNAL_WRITES = new Set([
 
 const DESTRUCTIVE = new Set([
   "brandmind_delete_content", "brandmind_disconnect_account",
+  "brandmind_update_brand_profile", "brandmind_update_brand_identity",
+  "brandmind_update_content", "brandmind_cancel_schedule", "brandmind_dismiss_failed_publish",
   "brandmind_schedule_post", "brandmind_reschedule_post",
   "brandmind_retry_publish", "brandmind_publish_now",
   "brandmind_upload_media",
@@ -40,7 +42,7 @@ export function publicationAnnotations(name: string) {
     return { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
   }
   if (INTERNAL_WRITES.has(name)) {
-    return { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
+    return { readOnlyHint: false, destructiveHint: DESTRUCTIVE.has(name), openWorldHint: false };
   }
   if (EXTERNAL_WRITES.has(name)) {
     return {
