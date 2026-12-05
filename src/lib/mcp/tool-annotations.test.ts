@@ -18,7 +18,7 @@ describe("MCP public listing tool hints", () => {
   });
 
   it("marks public social publishing and media uploads open-world and potentially irreversible", () => {
-    for (const name of ["brandmind_publish_now", "brandmind_retry_publish", "brandmind_schedule_post", "brandmind_upload_media"]) {
+    for (const name of ["brandmind_publish_now", "brandmind_retry_publish", "brandmind_schedule_post", "brandmind_upload_media", "brandmind_cancel_schedule"]) {
       expect(publicationAnnotations(name)).toEqual({
         readOnlyHint: false, destructiveHint: true, openWorldHint: true,
       });
@@ -26,7 +26,7 @@ describe("MCP public listing tool hints", () => {
   });
 
   it("marks destructive internal changes as destructive", () => {
-    for (const name of ["brandmind_delete_content", "brandmind_disconnect_account"]) {
+    for (const name of ["brandmind_delete_content", "brandmind_disconnect_account", "brandmind_update_brand_profile", "brandmind_update_brand_identity", "brandmind_update_content", "brandmind_dismiss_failed_publish"]) {
       expect(publicationAnnotations(name)).toEqual({
         readOnlyHint: false, destructiveHint: true, openWorldHint: false,
       });
