@@ -39,14 +39,12 @@ export default async function CreatePage({searchParams}:{searchParams:Promise<{t
 
  const card=(idea:HubIdea)=><article key={idea.boardId+":"+idea.id} className="ar-create-card"><div className="ar-create-card-meta"><span>{idea.boardName}</span><span>{idea.status}</span></div><h3>{idea.title}</h3><p>{idea.body||"No notes yet."}</p>{idea.tags.length>0&&<div className="ar-create-tags">{idea.tags.map((t,i)=><Link key={t+i} href={href({tag:t})}>{t}</Link>)}</div>}<div className="ar-create-card-actions">{idea.draftId?<Link href={"/dashboard/content-studio?contentId="+encodeURIComponent(idea.draftId)}>Open linked draft</Link>:brandId?<Link href={composer({boardId:idea.boardId,ideaId:idea.id})}>Use in new post</Link>:<Link href="/dashboard/brands?setup=1">Create a brand to post</Link>}<Link href="/ideation-studio">Edit in Plan Studio</Link></div></article>;
 
- const handleDestinationChange=(selectedIds:string[])=>{};
-
  return (
   <section className="ar-create-hub">
    <header className="ar-create-heading"><div><h1>Create Post</h1><p>Select your brand, choose publishing destinations, write content, add media, preview and publish.</p></div><div><Link className="ar-create-secondary inline-flex items-center gap-1.5" href="/ideation-studio"><AppIcon name="compass" size={14}/> Plan Studio</Link><Link className="ar-create-primary inline-flex items-center gap-1.5" href={brandId?"/dashboard/create":"/dashboard/brands?setup=1"}><AppIcon name="plus" size={14}/> {brandId?"Choose destinations":"Create brand"}</Link></div></header>
 
    {brandId && accounts.length > 0 ? (
-    <SocialDestinationSelector brandId={brandId} accounts={accounts} onDestinationChange={handleDestinationChange} providerCapabilities={providerCapabilities} />
+    <SocialDestinationSelector brandId={brandId} accounts={accounts} providerCapabilities={providerCapabilities} />
    ) : brandId && accounts.length === 0 ? (
     <section className="ar-connect-prompt"><p>No connected social accounts yet for <strong>{brands.find(b=>b.id===brandId)?.name}</strong>.</p><Link href={`/dashboard/social-accounts?brandId=${encodeURIComponent(brandId)}`} className="ar-create-primary inline-flex items-center gap-1.5"><AppIcon name="link" size={14}/> Connect social accounts</Link></section>
    ) : null}

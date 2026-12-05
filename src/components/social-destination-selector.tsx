@@ -37,7 +37,7 @@ const ALL_PLATFORMS: PlatformGroup[] = [
 type SocialDestinationSelectorProps = {
   brandId: string;
   accounts: Account[];
-  onDestinationChange: (selectedAccountIds: string[]) => void;
+  onDestinationChange?: (selectedAccountIds: string[]) => void;
   providerCapabilities?: Record<string, ProviderCapability>;
 };
 
@@ -69,7 +69,7 @@ export default function SocialDestinationSelector({
     (accountId: string) => {
       setSelected((prev) => {
         const next = prev.includes(accountId) ? prev.filter((id: string) => id !== accountId) : [...prev, accountId];
-        onDestinationChange(next);
+        onDestinationChange?.(next);
         return next;
       });
     },

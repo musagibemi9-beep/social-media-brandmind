@@ -23,7 +23,7 @@ function errorRedirect(uri: string, error: string, description: string, state: s
   url.searchParams.set("error_description", description);
   if (state) url.searchParams.set("state", state);
   url.searchParams.set("iss", issuer);
-  return NextResponse.redirect(url);
+  return NextResponse.redirect(url, 303);
 }
 
 function extract(source: URLSearchParams, origin: string): Params {
@@ -67,7 +67,7 @@ function consentPage(authorized: Validated, csrf: string) {
   };
   const inputs = Object.entries(fields).map(([k,v]) => '<input type="hidden" name="'+escapeHtml(k)+'" value="'+escapeHtml(v)+'">').join("");
   const grants = p.scope.split(/\s+/).map(s => '<li>'+escapeHtml(s)+'</li>').join("");
-  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Connect to BrandMind</title><style>body{font-family:system-ui,Arial;background:#f5f7fa;color:#0f2437;margin:0;padding:28px}.card{max-width:540px;margin:8vh auto;background:white;padding:32px;border:1px solid #d9e1e8;border-radius:16px}h1{margin:0 0 12px}button{border:0;padding:12px 22px;border-radius:8px;cursor:pointer}.approve{background:#113c66;color:#fff}.deny{background:#e8edf2;color:#1c2938}form{display:inline-block;margin:5px}code{background:#f1f4f6;padding:3px}li{margin:8px 0}</style></head><body><main class="card"><h1>Connect BrandMind</h1><p><strong>'+escapeHtml(authorized.clientName)+'</strong> wants access to your BrandMind workspaces.</p><p>Permissions requested:</p><ul>'+grants+'</ul><p>Only grant permissions you understand. Approving the connection does not approve any particular post or publication.</p><p>Redirect destination: <code>'+escapeHtml(new URL(p.redirectUri).origin)+'</code></p><form method="post" action="/oauth/authorize">'+inputs+'<button class="approve" type="submit" name="decision" value="approve">Authorize</button><button class="deny" type="submit" name="decision" value="deny">Cancel</button></form></main></body></html>';
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Connect to ARSTARCOM</title><style>body{font-family:system-ui,Arial;background:#f5f7fa;color:#0f2437;margin:0;padding:28px}.card{max-width:540px;margin:8vh auto;background:white;padding:32px;border:1px solid #d9e1e8;border-radius:16px}h1{margin:0 0 12px}button{border:0;padding:12px 22px;border-radius:8px;cursor:pointer}.approve{background:#113c66;color:#fff}.deny{background:#e8edf2;color:#1c2938}form{display:inline-block;margin:5px}code{background:#f1f4f6;padding:3px}li{margin:8px 0}</style></head><body><main class="card"><h1>Connect ARSTARCOM</h1><p><strong>'+escapeHtml(authorized.clientName)+'</strong> wants access to your ARSTARCOM workspaces.</p><p>Permissions requested:</p><ul>'+grants+'</ul><p>Only grant permissions you understand. Approving the connection does not approve any particular post or publication.</p><p>Redirect destination: <code>'+escapeHtml(new URL(p.redirectUri).origin)+'</code></p><form method="post" action="/oauth/authorize">'+inputs+'<button class="approve" type="submit" name="decision" value="approve">Authorize</button><button class="deny" type="submit" name="decision" value="deny">Cancel</button></form></main></body></html>';
 }
 
 export async function GET(request: NextRequest) {
@@ -78,8 +78,13 @@ export async function GET(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.redirect(new URL("/login?next="+encodeURIComponent(url.toString()), url.origin));
   const csrf = randomBytes(32).toString("hex");
+  // The registered ChatGPT callback must be permitted for browsers that apply
+  // form-action to the cross-origin redirect following consent.
+  const formAction = new URL(candidate.params.redirectUri).origin === "https://chatgpt.com"
+    ? "'self' https://chatgpt.com"
+    : "'self'";
   const response = new NextResponse(consentPage(candidate, csrf), {
-    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'" },
+    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action " + formAction + "; base-uri 'none'; frame-ancestors 'none'" },
   });
   response.cookies.set(COOKIE, csrf, { path: "/oauth/authorize", httpOnly: true, secure: url.protocol === "https:", sameSite: "lax", maxAge: 600 });
   return response;
@@ -135,7 +140,7 @@ export async function POST(request: NextRequest) {
       callback.searchParams.set("code",code);
       callback.searchParams.set("iss",url.origin);
       if(p.state) callback.searchParams.set("state",p.state);
-      return NextResponse.redirect(callback);
+      return NextResponse.redirect(callback, 303);
     })();
   response.cookies.delete(COOKIE);
   response.headers.set("Cache-Control", "no-store");
